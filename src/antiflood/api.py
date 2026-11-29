@@ -65,7 +65,7 @@ async def lifespan(app):
         app.state.gauges = gauge_list(gauges)
         app.state.preview_grid = grid
         threads = int(os.getenv("ANTIFLOOD_THREADS", "4"))
-        wait = float(os.getenv("ANTIFLOOD_FRAME_WAIT", "0.15"))
+        wait = frame_wait()
         if not 1 <= threads <= 64 or not 0 <= wait <= 10:
             raise ValueError("스레드 수는 1~64, 결과 표시 대기는 0~10초로 지정해 주세요.")
         if engine is not None:
@@ -82,6 +82,11 @@ async def lifespan(app):
     finally:
         if app.state.replay:
             app.state.replay.command("reset")
+
+
+def frame_wait():
+    # Optional pause between published frames for demonstrations; computation itself never waits.
+    return float(os.getenv("ANTIFLOOD_FRAME_WAIT", "0"))
 
 
 app = FastAPI(title="Anti-Flood", lifespan=lifespan)
@@ -274,7 +279,7 @@ def start(body: StartRequest):
             rasters = MapRasters(grid, app.state.dataset)
             replay = Replay(grid, TileGrid(grid), app.state.engine, mapping, gauges, catalog,
                             rasters, app.state.frame_root, body.threads,
-                            float(os.getenv("ANTIFLOOD_FRAME_WAIT", "0.15")))
+                            frame_wait())
             replay.settings = RunSettings(**body.model_dump(exclude={"scenario_id", "mode"})).model_dump(mode="json")
             replay.mode = body.mode
             app.state.replay = replay

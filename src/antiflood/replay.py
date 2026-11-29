@@ -142,7 +142,8 @@ class Replay:
             reference = None
             if self.mode == "compare":
                 reference = comparison.reusable_reference(self.output, conditions)
-                if reference is None:
+                reused = reference is not None
+                if not reused:
                     directory = self.output / uuid4().hex
                     if not self._calculate(scenario, directory, "reference", conditions):
                         return
@@ -150,8 +151,9 @@ class Replay:
                 directory = self.output / run_id
             elif self.mode == "optimized":
                 reference = comparison.reusable_reference(self.output, conditions)
+                reused = reference is not None
             mode = "reference" if self.mode == "reference" else "optimized"
-            if self._calculate(scenario, directory, mode, conditions, reference):
+            if self._calculate(scenario, directory, mode, conditions, reference, reused if reference else None):
                 with self.condition:
                     self.status = "completed"
                     self.condition.notify_all()
@@ -169,7 +171,9 @@ class Replay:
                 self.condition.notify_all()
             self._save_status(directory, "error", self.error)
 
-    def _calculate(self, scenario, directory, mode, conditions, reference=None):
+    def _calculate(self, scenario, directory, mode, conditions, reference=None, reference_reused=None):
+        # Wall time of this mode from setup to the last write; it includes any paused time.
+        began = perf_counter()
         directory.mkdir(parents=True)
         np.save(directory / "valid.npy", self.grid.valid)
         np.save(directory / "gauge_map.npy", self.gauge_map)
@@ -188,6 +192,7 @@ class Replay:
             "block_cells": BLOCK_CELLS,
             "conditions": conditions,
             "reference_id": reference.name if reference else None,
+            "reference_reused": reference_reused,
             "map": self.rasters.metadata(),
             "gauges": gauge_list(self.gauges),
             "rainfall_distribution": "nearest_station; constant_within_observed_interval",
@@ -221,7 +226,7 @@ class Replay:
                 latency = perf_counter() - started
                 calculation += latency
                 frame, stored, compared = self._publish(
-                    directory, session, index, latency, calculation, reference,
+                    directory, session, index, latency, calculation, reference, perf_counter() - began,
                 )
                 session.interval = None
                 del interval
@@ -248,7 +253,8 @@ class Replay:
             comparison_seconds=comparison_seconds,
             **{key: value for key, value in session.metrics().items()
                if key in ("valid_cell_count", "block_count", "step_count",
-                          "cumulative_cell_updates", "skipped_outflow_calls")},
+                          "cumulative_cell_updates", "skipped_outflow_calls",
+                          "cumulative_flux_updates", "skipped_flux_updates")},
             active_block_ratio=session.active_block_steps / (session.steps * session.blocks.count),
             maximum_depth_m=float(maximum.max()),
         )
@@ -263,6 +269,7 @@ class Replay:
             metadata["observed_overlap"] = None
             metadata["observed_error"] = "침수흔적도 원본을 읽지 못했습니다."
             LOG.warning("Observed footprint unavailable (%s)", type(exc).__name__)
+        metadata["elapsed_seconds"] = perf_counter() - began
         history.write_json(directory / "run.json", metadata)
         return True
 
@@ -276,7 +283,7 @@ class Replay:
         pending.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
         pending.replace(metadata)
 
-    def _publish(self, directory: Path, session, index, latency, calculation, reference):
+    def _publish(self, directory: Path, session, index, latency, calculation, reference, elapsed):
         water, error = session.verify()
         stem = f"{index:05d}"
         frame_id = f"{directory.name}_{stem}"
@@ -299,6 +306,7 @@ class Replay:
             "mass_error_m3": error,
             "calculation_seconds": calculation,
             "update_latency_seconds": latency,
+            "elapsed_seconds": elapsed,
             "frame_source": "computed",
             "sliding_mm": session.history.hour_mm.tolist(),
             "decaying_mm": session.history.decay_mm.tolist(),
@@ -320,6 +328,7 @@ class Replay:
                 **comparison.performance(match, frame),
                 "reference_seconds": match["calculation_seconds"],
                 "reference_cell_updates": match["cumulative_cell_updates"],
+                "reference_flux_updates": match.get("cumulative_flux_updates"),
             }
             compared = perf_counter() - started
         started = perf_counter()

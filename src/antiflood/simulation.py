@@ -48,7 +48,7 @@ class NativeEngine:
         self.reference.restype = integer
         self.blocks = self.library.wca_block_step
         self.blocks.argtypes = [
-            f64, f64, f64, f64, f64, i32, i32, i32, i32, i32, integer,
+            f64, f64, f64, f64, f64, i32, i32, i32, i32, i32, i32, i32, integer,
             real, real, real, integer, f64, f64, u8, u8, f64,
         ]
         self.blocks.restype = integer
@@ -57,7 +57,7 @@ class NativeEngine:
 class BlockGrid:
     """Fixed 16x16-cell blocks over the valid cells, built once per run."""
 
-    def __init__(self, valid):
+    def __init__(self, valid, cell_neighbours):
         rows, cols = np.nonzero(valid)
         width = valid.shape[1]
         block_cols = -(-width // BLOCK_CELLS)
@@ -79,6 +79,13 @@ class BlockGrid:
             hit = (found < ids.size) & (ids[np.minimum(found, ids.size - 1)] == target)
             neighbours[hit, k] = found[hit]
         self.neighbours = np.ascontiguousarray(neighbours)
+        # Cells with a valid four-neighbour in another block, grouped by block like self.cells.
+        links = cell_neighbours[self.cells]
+        linked = np.where(links >= 0, self.cell_block[np.maximum(links, 0)], -1)
+        own = self.cell_block[self.cells][:, None]
+        on_edge = ((linked >= 0) & (linked != own)).any(axis=1)
+        self.boundary_cells = np.ascontiguousarray(self.cells[on_edge])
+        self.boundary_start = np.r_[0, np.cumsum(np.add.reduceat(on_edge.astype(np.int32), self.start[:-1]))].astype(np.int32)
         self.active = np.zeros(ids.size, dtype=np.uint8)
         self.state = np.zeros(ids.size, dtype=np.uint8)
 
@@ -101,13 +108,14 @@ class SimulationSession:
         self.maximum_depth = np.zeros_like(self.depth)
         self.rain = np.zeros_like(self.depth)
         self.outflow = np.zeros((self.depth.size, 4))
-        # rain, drain, boundary outflow (m3), outflow kernel cells, deepest cell (m), active, receiver blocks
-        self.budget = np.zeros(7)
-        self.blocks = BlockGrid(grid.valid)
+        # rain, drain, boundary outflow (m3), outflow kernel cells, deepest cell (m), active, receiver blocks,
+        # cells whose depth took the horizontal flux update
+        self.budget = np.zeros(8)
+        self.blocks = BlockGrid(grid.valid, tiles.neighbours)
         self.rain_m3 = self.drain_m3 = self.boundary_outflow_m3 = 0.0
         self.threads = threads
         self.worker_count = 0
-        self.steps = self.outflow_calls = self.active_block_steps = 0
+        self.steps = self.outflow_calls = self.flux_updates = self.active_block_steps = 0
         self.interval_steps = self.interval_active_blocks = 0
         self.last_step_seconds = 0.0
         self.manning = 0.04
@@ -144,7 +152,8 @@ class SimulationSession:
             blocks = self.blocks
             team = self.engine.blocks(
                 grid.elevation, grid.boundary_elevation, self.depth, self.rain, grid.drain,
-                self.tiles.neighbours, blocks.cells, blocks.start, blocks.neighbours, blocks.cell_block,
+                self.tiles.neighbours, blocks.cells, blocks.start, blocks.boundary_cells, blocks.boundary_start,
+                blocks.neighbours, blocks.cell_block,
                 blocks.count, CELL_M, dt, self.manning, self.threads, self.outflow, self.budget,
                 blocks.active, blocks.state, self.maximum_depth,
             )
@@ -153,6 +162,7 @@ class SimulationSession:
         self.drain_m3 += self.budget[1]
         self.boundary_outflow_m3 += self.budget[2]
         self.outflow_calls += int(self.budget[3])
+        self.flux_updates += self.cells.size if self.mode == "reference" else int(self.budget[7])
         active = self.blocks.count if self.mode == "reference" else int(self.budget[5])
         self.active_block_steps += active
         self.interval_active_blocks += active
@@ -176,6 +186,8 @@ class SimulationSession:
             "step_count": int(self.steps),
             "cumulative_cell_updates": int(self.outflow_calls),
             "skipped_outflow_calls": int(possible - self.outflow_calls),
+            "cumulative_flux_updates": int(self.flux_updates),
+            "skipped_flux_updates": int(possible - self.flux_updates),
         }
 
     def verify(self):

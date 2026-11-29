@@ -148,11 +148,13 @@ extern "C" int wca_reference_step(
 
 // Zero-flow Block Skipping with the Reference arithmetic. After source/drain, a block whose
 // cells are all below IGNORE_WD emits no flux, so its outflow is not computed and reads as zero.
-// Only active blocks and their four edge neighbours can change by flow in this step.
+// Only active blocks and their four edge neighbours can change by flow in this step, and flow
+// reaches a receiver block only through its cells that touch another block (boundary_cells).
 // block_active: scratch flag per block. block_state: 0 skipped, 1 receiver, 2 active.
 extern "C" int wca_block_step(
     const double* elevation, const double* exterior, double* depth, const double* rain, const double* drain,
     const int32_t* neighbours, const int32_t* block_cells, const int32_t* block_start,
+    const int32_t* boundary_cells, const int32_t* boundary_start,
     const int32_t* block_neighbours, const int32_t* cell_block, int block_count,
     double length, double dt, double manning, int threads, double* outflow, double* budget,
     uint8_t* block_active, uint8_t* block_state, double* maximum
@@ -162,36 +164,39 @@ extern "C" int wca_block_step(
     double boundary_outflow = 0.0;
     double deepest = 0.0;
     long long kernel_cells = 0;
+    long long flux_cells = 0;
     int active_blocks = 0;
     int receiver_blocks = 0;
     int team_size = 0;
+    const double area = length * length;
     if (block_count > 0) {
         #pragma omp parallel num_threads(threads) \
-            reduction(+:rainfall_depth, drained_depth, boundary_outflow, kernel_cells, active_blocks, receiver_blocks) \
+            reduction(+:rainfall_depth, drained_depth, boundary_outflow, kernel_cells, flux_cells, \
+                      active_blocks, receiver_blocks) \
             reduction(max:deepest)
         {
             #pragma omp single
             team_size = omp_get_num_threads();
 
             // Source/drain for every valid cell; the block is classified in the same pass.
+            // A cell below IGNORE_WD emits nothing, so flow can only raise its depth further:
+            // its maximum is recorded here and again after any inflow.
             #pragma omp for schedule(static)
             for (int block = 0; block < block_count; ++block) {
                 bool wet = false;
                 for (int index = block_start[block]; index < block_start[block + 1]; ++index) {
                     const int id = block_cells[index];
                     source_cell(depth, rain, drain, id, dt, rainfall_depth, drained_depth);
-                    wet |= depth[id] >= IGNORE_WD;
+                    const double h = depth[id];
+                    if (h >= IGNORE_WD) {
+                        wet = true;
+                    } else {
+                        if (h > maximum[id]) maximum[id] = h;
+                        if (h > deepest) deepest = h;
+                    }
                 }
                 block_active[block] = wet;
                 active_blocks += wet;
-                if (!wet) {
-                    // Flow can only add water to a non-emitting block, so this is a lower bound.
-                    for (int index = block_start[block]; index < block_start[block + 1]; ++index) {
-                        const int id = block_cells[index];
-                        if (depth[id] > maximum[id]) maximum[id] = depth[id];
-                        if (depth[id] > deepest) deepest = depth[id];
-                    }
-                }
             }
 
             // Outflow reads neighbouring depths, so it starts only after every source update.
@@ -217,35 +222,54 @@ extern "C" int wca_block_step(
 
             #pragma omp for schedule(dynamic, 4)
             for (int block = 0; block < block_count; ++block) {
-                if (!block_state[block]) continue;
-                const bool emits = block_active[block];
-                for (int index = block_start[block]; index < block_start[block + 1]; ++index) {
-                    const int id = block_cells[index];
-                    const double* outgoing = outflow + id * 4;
-                    double net = 0.0;
-                    for (int k = 0; k < 4; ++k) {
-                        const double flux = emits ? outgoing[k] : 0.0;
-                        net -= flux;
-                        const int neighbour = neighbours[id * 4 + k];
-                        if (neighbour < 0) {
-                            boundary_outflow += flux;
-                        } else if (block_active[cell_block[neighbour]]) {
-                            net += outflow[neighbour * 4 + (k + 2) % 4];
+                const uint8_t state = block_state[block];
+                if (state == 2) {
+                    for (int index = block_start[block]; index < block_start[block + 1]; ++index) {
+                        const int id = block_cells[index];
+                        const double* outgoing = outflow + id * 4;
+                        double net = 0.0;
+                        for (int k = 0; k < 4; ++k) {
+                            const double flux = outgoing[k];
+                            net -= flux;
+                            const int neighbour = neighbours[id * 4 + k];
+                            if (neighbour < 0) {
+                                boundary_outflow += flux;
+                            } else if (block_active[cell_block[neighbour]]) {
+                                net += outflow[neighbour * 4 + (k + 2) % 4];
+                            }
                         }
+                        depth[id] += net / area;
+                        if (depth[id] > maximum[id]) maximum[id] = depth[id];
+                        if (depth[id] > deepest) deepest = depth[id];
                     }
-                    depth[id] += net / (length * length);
-                    if (depth[id] > maximum[id]) maximum[id] = depth[id];
-                    if (depth[id] > deepest) deepest = depth[id];
+                    flux_cells += block_start[block + 1] - block_start[block];
+                } else if (state == 1) {
+                    // A receiver emits nothing; only inflow from active neighbouring blocks is added.
+                    for (int index = boundary_start[block]; index < boundary_start[block + 1]; ++index) {
+                        const int id = boundary_cells[index];
+                        double net = 0.0;
+                        for (int k = 0; k < 4; ++k) {
+                            const int neighbour = neighbours[id * 4 + k];
+                            if (neighbour >= 0 && block_active[cell_block[neighbour]]) {
+                                net += outflow[neighbour * 4 + (k + 2) % 4];
+                            }
+                        }
+                        depth[id] += net / area;
+                        if (depth[id] > maximum[id]) maximum[id] = depth[id];
+                        if (depth[id] > deepest) deepest = depth[id];
+                    }
+                    flux_cells += boundary_start[block + 1] - boundary_start[block];
                 }
             }
         }
     }
-    budget[0] = rainfall_depth * length * length;
-    budget[1] = drained_depth * length * length;
+    budget[0] = rainfall_depth * area;
+    budget[1] = drained_depth * area;
     budget[2] = boundary_outflow;
     budget[3] = static_cast<double>(kernel_cells);
     budget[4] = deepest;
     budget[5] = active_blocks;
     budget[6] = receiver_blocks;
+    budget[7] = static_cast<double>(flux_cells);
     return team_size;
 }
