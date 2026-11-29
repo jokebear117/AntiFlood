@@ -335,33 +335,3 @@ class Replay:
         np.savez_compressed(directory / f"{stem}.npz", depth=depth, **extra)
         history.write_json(directory / f"{stem}.json", frame)
         return frame, perf_counter() - started, compared
-
-    def point(self, directory, stem, longitude, latitude):
-        x, y = transform("EPSG:4326", SEOUL_CRS, [longitude], [latitude])
-        col, row = (~self.grid.affine) * (x[0], y[0])
-        i, j = int(np.floor(row)), int(np.floor(col))
-        height, width = self.grid.valid.shape
-        if not (0 <= i < height and 0 <= j < width and self.grid.valid[i, j]):
-            return None
-        return self.tile(directory, stem, self.tiles.by_cell[i * width + j], i, j)
-
-    def tile(self, directory, stem, index, row=None, col=None):
-        meta = json.loads((directory / f"{stem}.json").read_text(encoding="utf-8"))
-        depth = history.load_depth(directory, stem)
-        cells = self.tiles.members[index]
-        values = depth.ravel()[cells]
-        tile_id = self.tiles.ids[index]
-        gauge_indices = self.gauge_map.ravel()[cells]
-        if row is not None:
-            gauge_indices = [self.gauge_map[row, col]]
-        return {
-            "tile_id": tile_id,
-            "time": meta["time"],
-            "depth_m": float(depth[row, col]) if row is not None else None,
-            "min_tile_depth_m": float(values.min()),
-            "max_tile_depth_m": float(values.max()),
-            "rain": [
-                {"station_id": self.gauges[i][0], "name": self.gauges[i][3], "mm": meta["rain_interval_mm"][i]}
-                for i in np.unique(gauge_indices)
-            ],
-        }

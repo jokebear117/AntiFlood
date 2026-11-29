@@ -161,7 +161,7 @@ async function openHistory(focus = true) {
     await selectFrame(frames.length-1);
     if (version !== historyVersion) return;
     el("reuse").disabled=false;
-    el("question").disabled=el("ask").disabled=true;
+    renderAgentContext();
     const historyStatus = {completed:"완료",stopped:"중단",interrupted:"서버 종료로 중단",running:"계산 중",paused:"일시 정지",error:"오류",archived:"이전 기록"}[run.status] || run.status;
     el("history-info").textContent = `저장된 시각 ${run.frames.length}개 (${historyStatus})`;
     el("history-info").hidden = false;
@@ -267,6 +267,7 @@ function renderFrameDetails(frame) {
   el("observed").textContent = formatTime(frame?.rain_observed_at);
   el("timeline").setAttribute("aria-valuetext", formatTime(frame?.time));
   renderMetrics(frame);
+  renderAgentContext();
 }
 
 function removeFrame() {
@@ -296,6 +297,7 @@ function resetTimeline(id) {
   el("header-scenario").textContent = "서울 침수 계산 비교";
   frameIndex = -1;
   follow = true;
+  setHighlight([]);
   removeFrame();
   updateTimeline();
 }
@@ -369,7 +371,8 @@ function choosePoint(point, Marker) {
   referenceMarker ??= new Marker({color:"#1b64b5",scale:.65});
   marker.setLngLat(point).addTo(map);
   referenceMarker.setLngLat(point).addTo(referenceMap);
-  openPanel("point-panel", false);
+  if (el("workspace-panel").hidden || el("agent-panel").hidden) openPanel("point-panel", false);
+  renderAgentContext();
   void showPoint(point);
 }
 
@@ -691,7 +694,7 @@ async function poll() {
   }
 }
 
-async function command(operation) {
+async function command(operation, startBody) {
   if (busy) return;
   historyVersion += 1;
   busy = true;
@@ -699,7 +702,7 @@ async function command(operation) {
   notice("");
   renderState(replayState);
   try {
-    const body = operation === "start" ? {...settings(),scenario_id: el("scenario").value,mode:el("mode").value} : undefined;
+    const body = operation === "start" ? startBody ?? {...settings(),scenario_id: el("scenario").value,mode:el("mode").value} : undefined;
     const state = await post(`/api/simulation/${operation}`, body);
     const wasViewingArchive = Boolean(archivedRun);
     if (operation === "start" || operation === "reset") {
@@ -964,6 +967,7 @@ async function initMap() {
         coverage: {type:"geojson",data:{type:"FeatureCollection",features:coverage}},
         draft: {type:"geojson",data:{type:"FeatureCollection",features:[]}},
         gauges: {type:"geojson",data:{type:"FeatureCollection",features:[]},attribution:"서울시 OA-1168 강우량"},
+        analysis: {type:"geojson",data:{type:"FeatureCollection",features:[]}},
         pumps: {type:"geojson",data:"/api/map/pumps",attribution:"서울시 OA-21179 빗물펌프장"},
         city: {type:"geojson",data:"/api/map/seoul", attribution:"통계청 SGIS 시도 경계 (2025)"},
         domain: {type: "geojson", data: {
@@ -985,6 +989,8 @@ async function initMap() {
             ["step", ["get", "rate_mm_h"], "#d64c34", 40, "#f0964a", 55, "#e0b23c", 70, "#3c8caf"]],
           "circle-stroke-color": "#fff", "circle-stroke-width": 1.5,
         }},
+        {id: "analysis-fill", type: "fill", source: "analysis", paint: {"fill-color": "#e0662b", "fill-opacity": .16}},
+        {id: "analysis-line", type: "line", source: "analysis", paint: {"line-color": "#c2410c", "line-width": 2.5}},
         {id: "gauges", type: "circle", source: "gauges", paint: {
           "circle-radius": ["case", ["<", ["get", "mm"], 0], 4,
             ["interpolate", ["linear"], ["get", "mm"], 0, 4, 5, 7, 15, 11, 30, 16]],
@@ -1009,6 +1015,7 @@ async function initMap() {
   referenceMap.addControl(new AttributionControl({compact: true}), "bottom-right");
   referenceMap.on("load", () => {
     referenceReady = true;
+    referenceMap.getSource("analysis").setData(highlight);
     updateDomain(mapBounds);
     updateGauges();
     if (frameIndex >= 0 || layer !== "depth") void selectFrame(frameIndex, true);
@@ -1030,6 +1037,7 @@ async function initMap() {
   });
   map.on("load", () => {
     mapReady = true;
+    map.getSource("analysis").setData(highlight);
     el("map-loading").hidden = true;
     updateDomain(mapBounds, true);
     map.jumpTo({pitch: 0});
@@ -1086,8 +1094,8 @@ async function init() {
   try {
     [health, catalog] = await Promise.all([api("/api/health"), api("/api/scenarios")]);
     el("scenario").replaceChildren(...catalog.map(scenarioOption));
-    el("question").disabled = el("ask").disabled = !(health.agent_ready && health.replay_ready);
-    if (!health.agent_ready) el("agent-status").textContent = "Solar에 질문하려면 서버에 UPSTAGE_API_KEY를 설정하세요.";
+    el("question").disabled = el("ask").disabled = !health.agent_ready;
+    if (!health.agent_ready) el("agent-status").textContent = "분석 에이전트를 쓰려면 서버의 .env에 UPSTAGE_API_KEY를 설정하고 서버를 다시 실행하세요.";
     renderState({status: health.replay_ready ? "ready" : "error", error: health.error});
     await initMap();
     await previewRegion(false);
@@ -1132,20 +1140,260 @@ el("latest").addEventListener("click", () => {
   follow = true;
   void selectFrame(frames.length - 1);
 });
+// Analysis agent: the server runs the Solar loop; the dashboard sends its context and applies validated actions.
+const emptyHighlight = {type: "FeatureCollection", features: []};
+let highlight = emptyHighlight;
+let analysisId;
+let analysisResult;
+const agentExamples = [
+  "이번 호우에서 침수가 집중된 지역을 찾아 특성을 분석해줘.",
+  "현재 선택한 지역의 강우와 수심 변화를 분석해줘.",
+  "최대 침수 면적이 발생한 시점을 찾아 지도에 표시해줘.",
+  "배수능력이 낮은 지역과 침수 집중 지역의 관계를 분석해줘.",
+  "Reference와 Optimized의 성능 차이를 분석해줘.",
+  "최적화 효과가 가장 낮았던 입력 구간을 찾아줘.",
+];
+const shownRunId = () => archivedRun?.id ?? currentRun?.id ?? runId;
+const stepStatus = {running: "진행 중", done: "완료", error: "오류", skipped: "실행 안 함"};
+
+function renderAgentContext() {
+  const run = archivedRun ?? currentRun;
+  el("context-run").textContent = run ? `${areaName(run.map.bounds)} / ${modeName(run.mode)} (${run.id.slice(0, 6)})` +
+    (archivedRun ? " · 저장 결과" : " · 현재 실행") : "열린 결과 없음";
+  el("context-time").textContent = shownFrame ? formatTime(shownFrame.time) : "—";
+  el("context-point").textContent = selectedPoint
+    ? `${selectedPoint.lat.toFixed(4)}°N, ${selectedPoint.lng.toFixed(4)}°E` : "없음 (지도를 눌러 선택)";
+}
+
+function analysisContext() {
+  const bounds = mapReady ? map.getBounds() : undefined;
+  return {
+    run_id: shownRunId() || undefined,
+    frame_id: shownFrame?.id,
+    point: selectedPoint ? [selectedPoint.lng, selectedPoint.lat] : undefined,
+    view_bounds: bounds ? [bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth()] : undefined,
+    layer, view: el("split").getAttribute("aria-pressed") === "true" ? "compare" : "single",
+  };
+}
+
+function setHighlight(features) {
+  highlight = features?.length ? {type: "FeatureCollection", features} : emptyHighlight;
+  for (const view of readyMaps()) view.getSource("analysis")?.setData(highlight);
+  el("clear-highlight").hidden = !features?.length;
+}
+
+function renderAnalysis(state) {
+  analysisResult = state;
+  const running = state.status === "running";
+  el("ask").disabled = running || !health?.agent_ready;
+  el("cancel-analysis").hidden = !running;
+  const ended = state.ended_by === "budget" ? " 분석 예산이 끝나 확보한 결과로 답했습니다." : "";
+  el("agent-status").textContent = {
+    running: "분석 중. 실제 실행한 작업만 아래에 표시합니다.",
+    completed: "분석을 마쳤습니다." + ended,
+    failed: state.error, cancelled: "분석을 중단했습니다.",
+  }[state.status] ?? "";
+  el("agent-steps").replaceChildren(...state.steps.map(step => {
+    const item = document.createElement("li");
+    item.dataset.status = step.status;
+    const title = document.createElement("strong");
+    title.textContent = step.label;
+    const status = document.createElement("span");
+    status.textContent = (step.level ? `Level ${step.level} · ` : "") + stepStatus[step.status];
+    item.append(title, status);
+    if (step.summary) {
+      const summary = document.createElement("p");
+      summary.textContent = step.summary;
+      item.append(summary);
+    }
+    return item;
+  }));
+  el("agent-result").hidden = !state.answer;
+  el("answer").textContent = state.answer ?? "";
+  const chart = state.visualization?.actions.find(action => action.type === "show_chart")?.chart;
+  renderAgentChart(chart, state.visualization?.run_id);
+  el("apply-view").hidden = !state.visualization;
+  el("apply-view").textContent = state.visualization?.run_id === shownRunId() ? "지도에 다시 표시" : "분석한 실행 열고 표시";
+  const tokens = state.usage.prompt_tokens + state.usage.completion_tokens;
+  el("agent-meta").textContent = `${state.run_label} 기준, 저장 시각 ${state.frames_used}개` +
+    (state.frame ? `, 기준 시각 ${state.frame}` : "") + `. Solar 요청 ${state.budget.requests[0]}/${state.budget.requests[1]}회, ` +
+    `분석 도구 ${state.budget.tool_calls[0]}/${state.budget.tool_calls[1]}회` + (tokens ? `, 토큰 ${tokens.toLocaleString("ko-KR")}` : "") +
+    ". 수치는 모의 결과를 분석한 값입니다.";
+  const proposal = state.proposal;
+  el("agent-proposal").hidden = !proposal || state.status === "running";
+  if (proposal) {
+    const changed = Object.entries(proposal.changed).map(([key, [from, to]]) => `${key} ${from} → ${to}`).join(", ");
+    el("proposal-text").textContent = `목적: ${proposal.purpose}\n바꿀 조건: ${changed}\n유지할 조건: 같은 계산 범위, 강우 시나리오, ` +
+      `스레드 ${proposal.settings.threads}개, Optimized 모드\n계산 규모: 유효 격자 ${proposal.cells.toLocaleString("ko-KR")}개, ` +
+      `10분 구간 ${proposal.intervals}개, 새 실행 1개` +
+      (proposal.compare_metrics.length ? `\n비교 지표: ${proposal.compare_metrics.join(", ")}` : "") +
+      "\n완료되면 분석 에이전트에 두 실행 비교를 요청하세요. 결과는 현재 근사 모델의 모의값입니다.";
+    el("approve-proposal").disabled = ["running", "paused"].includes(replayState.status);
+  }
+}
+
+async function pollAnalysis(id) {
+  while (id === analysisId) {
+    let state;
+    try {
+      state = await api("/api/agent/analyses/" + id);
+    } catch (error) {
+      el("agent-status").textContent = error.message;
+      el("ask").disabled = false;
+      return;
+    }
+    if (id !== analysisId) return;
+    renderAnalysis(state);
+    if (state.status !== "running") {
+      if (state.visualization?.run_id === shownRunId()) await applyVisualization(state.visualization);
+      return;
+    }
+    await new Promise(resolve => setTimeout(resolve, 700));
+  }
+}
+
+async function applyVisualization(visualization) {
+  if (visualization.run_id !== shownRunId()) {
+    el("history").value = visualization.run_id;
+    if (el("history").value !== visualization.run_id) await refreshHistory();
+    el("history").value = visualization.run_id;
+    await openHistory(false);
+    if (visualization.run_id !== shownRunId()) return;
+  }
+  for (const action of visualization.actions) {
+    if (action.type === "set_view") setCompare(action.view === "compare", false);
+    else if (action.type === "set_layer") document.querySelector(`[data-layer="${action.layer}"]`)?.click();
+    else if (action.type === "highlight") setHighlight(action.features);
+    else if (action.type === "fit_bounds" && mapReady) {
+      const [w, s, e, n] = action.bounds;
+      map.fitBounds([[w, s], [e, n]], {padding: 60, maxZoom: 15, duration: 600});
+    }
+  }
+  const target = visualization.actions.find(action => action.type === "select_frame");
+  const index = target ? frames.findIndex(frame => frame.id === target.frame_id) : -1;
+  if (index >= 0) {
+    stopPlayback();
+    follow = index === frames.length - 1;
+    await selectFrame(index);
+  }
+}
+
+function renderAgentChart(chart, chartRun) {
+  const target = el("agent-chart");
+  target.replaceChildren();
+  if (!chart) return;
+  const heading = document.createElement("h4");
+  heading.textContent = chart.title;
+  target.append(heading);
+  const sameRun = chartRun === shownRunId();
+  if (chart.kind === "bars") {
+    const maximum = Math.max(...chart.rows.map(row => row.value ?? 0), 1e-9);
+    for (const row of chart.rows) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "bar-row";
+      const bar = document.createElement("i");
+      bar.style.width = `${Math.max(2, 100 * (row.value ?? 0) / maximum)}%`;
+      const label = document.createElement("span");
+      label.textContent = row.label;
+      const value = document.createElement("span");
+      value.textContent = num(row.value, 3) + (row.detail == null ? "" : ` · 최대 ${num(row.detail, 3)}`);
+      button.append(label, bar, value);
+      button.disabled = !row.center || !mapReady;
+      button.addEventListener("click", () => map.flyTo({center: row.center, zoom: Math.max(map.getZoom(), 14)}));
+      target.append(button);
+    }
+    return;
+  }
+  const groups = new Map();
+  for (const series of chart.series) groups.set(series.unit, [...(groups.get(series.unit) ?? []), series]);
+  const colors = ["#1b64b5", "#a6602a", "#6a6788", "#087e94"];
+  let colorIndex = 0;
+  for (const [unit, members] of [...groups].slice(0, 3)) {
+    const n = chart.times.length;
+    const left = 40, right = 366, top = 8, bottom = 72;
+    const values = members.flatMap(series => series.values).filter(value => value != null);
+    const maximum = Math.max(...values, 1e-9);
+    const x = (i) => left + (right - left) * i / Math.max(1, n - 1);
+    const y = (value) => bottom - (bottom - top) * value / maximum;
+    const svg = chartFrame(`${members.map(series => series.label).join(", ")} 시계열, 최대 ${num(maximum, 3)} ${unit}`, 92);
+    for (const v of [0, maximum]) {
+      svgElement(svg, "line", {x1: left, x2: right, y1: y(v), y2: y(v), stroke: "#e3ecf3"});
+      svgElement(svg, "text", {x: left - 4, y: y(v) + 4, fill: "#526672", "font-size": 13, "text-anchor": "end"}, num(v, 3));
+    }
+    const keys = [];
+    for (const series of members) {
+      const color = colors[colorIndex++ % colors.length];
+      const points = series.values.map((v, i) => v == null ? null : `${x(i)},${y(v)}`).filter(Boolean).join(" ");
+      svgElement(svg, "polyline", {points, fill: "none", stroke: color, "stroke-width": 1.8});
+      keys.push([`${series.label} (${unit})`, color]);
+    }
+    const current = sameRun ? chart.frame_ids.indexOf(shownFrame?.id) : -1;
+    if (current >= 0) svgElement(svg, "line", {x1: x(current), x2: x(current), y1: top - 4, y2: bottom, stroke: "#163a60"});
+    svgElement(svg, "text", {x: left, y: 88, fill: "#526672", "font-size": 13}, formatTime(chart.times[0]));
+    svgElement(svg, "text", {x: right, y: 88, fill: "#526672", "font-size": 13, "text-anchor": "end"}, formatTime(chart.times.at(-1)));
+    if (sameRun) {
+      const hit = svgElement(svg, "rect", {x: left, y: top - 4, width: right - left, height: bottom - top + 4, fill: "transparent", class: "series-hit"});
+      hit.addEventListener("click", (event) => {
+        const box = svg.getBoundingClientRect();
+        const i = Math.round(((event.clientX - box.left) / box.width * 400 - left) / (right - left) * (n - 1));
+        const index = frames.findIndex(frame => frame.id === chart.frame_ids[Math.min(n - 1, Math.max(0, i))]);
+        if (index < 0) return;
+        stopPlayback();
+        follow = false;
+        void selectFrame(index).then(() => renderAgentChart(chart, chartRun));
+      });
+    }
+    target.append(svg, chartKey(keys));
+  }
+  if (sameRun) {
+    const note = document.createElement("p");
+    note.className = "chart-note";
+    note.textContent = "차트를 누르면 그 시각으로 지도를 옮깁니다.";
+    target.append(note);
+  }
+}
+
+el("agent-examples").replaceChildren(...agentExamples.map(text => {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = text;
+  button.addEventListener("click", () => {
+    el("question").value = text;
+    el("agent-form").requestSubmit();
+  });
+  return button;
+}));
 el("agent-form").addEventListener("submit", async (event) => {
   event.preventDefault();
-  const question = el("question").value.trim();
-  if (!question) return;
+  const goal = el("question").value.trim();
+  if (!goal || el("ask").disabled) return;
   el("ask").disabled = true;
-  el("answer").textContent = "최신 계산 결과를 확인하는 중";
+  el("agent-status").textContent = "분석을 시작하는 중";
+  el("agent-steps").replaceChildren();
+  el("agent-result").hidden = el("agent-proposal").hidden = true;
   try {
-    const result = await post("/api/agent/query", {question});
-    el("answer").textContent = result.answer;
+    const state = await post("/api/agent/analyses", {goal, context: analysisContext()});
+    analysisId = state.id;
+    renderAnalysis(state);
+    void pollAnalysis(state.id);
   } catch (error) {
-    el("answer").textContent = error.message;
-  } finally {
-    el("ask").disabled = false;
+    el("agent-status").textContent = error.message;
+    el("ask").disabled = !health?.agent_ready;
   }
+});
+el("cancel-analysis").addEventListener("click", () => {
+  if (analysisId) void post(`/api/agent/analyses/${analysisId}/cancel`).catch(() => {});
+});
+el("apply-view").addEventListener("click", () => {
+  if (analysisResult?.visualization) void applyVisualization(analysisResult.visualization).then(() => renderAnalysis(analysisResult));
+});
+el("clear-highlight").addEventListener("click", () => setHighlight([]));
+el("approve-proposal").addEventListener("click", () => {
+  const proposal = analysisResult?.proposal;
+  if (!proposal) return;
+  el("approve-proposal").disabled = true;
+  void command("start", {...proposal.settings, scenario_id: proposal.scenario_id, mode: proposal.mode});
 });
 
 el("area").addEventListener("change", () => {
@@ -1176,7 +1424,6 @@ el("live").addEventListener("click", async () => {
   historyVersion += 1;
   commandVersion += 1;
   archivedRun=undefined;
-  el("question").disabled=el("ask").disabled=!(health.agent_ready && health.replay_ready);
   el("history-info").hidden = true;
   el("reuse").disabled = true;
   resetTimeline(undefined);
@@ -1211,7 +1458,7 @@ for (const button of document.querySelectorAll("[data-layer]")) {
   });
 }
 let panelTrigger;
-const panelNames = {"setup-panel":"새 계산", "history-panel":"저장 결과", "inputs-panel":"조건과 한계", "analysis-panel":"결과 분석", "point-panel":"선택 지점", "agent-panel":"Solar에 질문"};
+const panelNames = {"setup-panel":"새 계산", "history-panel":"저장 결과", "inputs-panel":"조건과 한계", "analysis-panel":"결과 분석", "point-panel":"선택 지점", "agent-panel":"분석 에이전트"};
 function resizeMaps() {
   map?.resize();
   referenceMap?.resize();
@@ -1236,12 +1483,12 @@ function closePanel(restoreFocus = true) {
   resizeMaps();
   if (restoreFocus && panelTrigger?.isConnected) panelTrigger.focus();
 }
-function setCompare(enabled) {
+function setCompare(enabled, switchPanel = true) {
   el("split").setAttribute("aria-pressed", String(enabled));
   el("map-view").setAttribute("aria-pressed", String(!enabled));
   el("map-pair").classList.toggle("single", !enabled);
-  if (enabled) openPanel("analysis-panel");
-  else closePanel(false);
+  if (switchPanel && enabled) openPanel("analysis-panel");
+  else if (switchPanel) closePanel(false);
   resizeMaps();
   if (mapReady) fitRegion(mapBounds);
 }

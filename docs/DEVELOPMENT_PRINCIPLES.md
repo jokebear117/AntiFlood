@@ -27,7 +27,7 @@ AntiFlood는 서울의 지형과 강우 데이터를 기반으로 침수 상태�
 - **데이터** — `src/antiflood/prepare.py`는 입력 자료를 준비하고, `src/antiflood/data.py`는 지형·강우·관측소와 선택적 배수율 입력을 읽는다.
 - **스트림** — `src/antiflood/replay.py`가 관측 강우를 시간순으로 재생하고 실행 상태와 결과 저장을 관리한다. `src/antiflood/stream.py`는 최근 강우를 요약한다.
 - **엔진** — `src/antiflood/tiles.py`와 `src/antiflood/simulation.py`가 100m × 100m Tile과 30m 격자의 수심 상태를 관리한다. `engine/wca2d.cpp`는 CADDIES의 WCA2Dv1 유출 커널을 호출하며 OpenMP로 병렬 계산한다. 기존 활성 영역 선택은 제거 대상이며, 지역별 주기 구현 목표와 현재 구현을 구분한다. 새 알고리즘의 기준은 [프로젝트 개선 방향](DEVELOPMENT_SPEC.md)을 따른다.
-- **시각화** — `src/antiflood/frames.py`가 지도용 이미지를 만들고, `src/antiflood/api.py`의 FastAPI 서버가 결과를 제공한다. `web/`은 MapLibre로 3D 지형과 수심을 표시한다. `src/antiflood/agent.py`의 선택 기능인 Solar는 최신 상태와 Tile 정보를 읽어 설명한다.
+- **시각화** — `src/antiflood/frames.py`가 지도용 이미지를 만들고, `src/antiflood/api.py`의 FastAPI 서버가 결과를 제공한다. `web/`은 MapLibre로 3D 지형과 수심을 표시한다. `src/antiflood/analysis.py`의 분석 도구와 `src/antiflood/agent.py`의 Solar Agent Loop는 저장 결과를 분석하는 선택 기능이다.
 
 이 구조를 바꿔야 한다면 실제 문제와 변경 이유를 먼저 확인하라.
 

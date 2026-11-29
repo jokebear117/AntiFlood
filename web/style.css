@@ -132,7 +132,6 @@ progress { width: 100%; accent-color: var(--accent); margin-block: 12px; }
 .input-stats { display: grid; gap: 16px; }
 .input-stats div { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; }
 .summary { margin-top: 24px; display: grid; gap: 12px; }
-.panel-footer { margin: 20px; font-size: 14px; }
 #agent-form { margin-top: 24px; }
 #agent-form button { margin-top: 12px; }
 #answer,#point { white-space: pre-line; }
@@ -200,6 +199,31 @@ progress { width: 100%; accent-color: var(--accent); margin-block: 12px; }
   .workspace-alert { padding: 12px; align-items: flex-start; }
 }
 
+.agent-context { display: grid; gap: 6px; padding: 12px 16px; background: var(--soft); border-radius: 8px; font-size: 14px; }
+.agent-context div { display: flex; justify-content: space-between; gap: 12px; }
+.agent-context dt { color: var(--muted); white-space: nowrap; }
+.agent-context dd { text-align: right; overflow-wrap: anywhere; }
+.agent-examples { margin-top: 16px; }
+.agent-examples summary { min-height: 44px; font-size: 14px; color: var(--accent-strong); }
+#agent-examples { display: grid; gap: 6px; }
+#agent-examples button { text-align: left; font-size: 14px; }
+.agent-steps { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
+.agent-steps li { padding: 8px 12px; border-left: 3px solid var(--control-line); background: #f8fafb; font-size: 14px; }
+.agent-steps li[data-status="done"] { border-color: var(--accent); }
+.agent-steps li[data-status="running"] { border-color: #f6c24a; }
+.agent-steps li[data-status="error"],.agent-steps li[data-status="skipped"] { border-color: var(--error); }
+.agent-steps strong { display: block; font-weight: 600; }
+.agent-steps span { color: var(--muted); font-size: 13px; }
+.rail .agent-steps p { margin-top: 4px; font-size: 13px; }
+#agent-result h3,.agent-proposal h3 { font-size: 16px; margin-block: 24px 8px; }
+#agent-result #answer { color: var(--ink); font-size: 15px; }
+#agent-chart h4 { font-size: 14px; font-weight: 600; margin: 16px 0 8px; }
+#agent-chart svg + .chart-key { margin-bottom: 12px; }
+.bar-row { display: grid; grid-template-columns: 110px minmax(20px,1fr) auto; gap: 8px; align-items: center; width: 100%; min-height: 36px; padding: 4px 8px; margin-top: 4px; font-size: 13px; text-align: left; border-color: var(--line); }
+.bar-row i { height: 8px; background: #e0662b; }
+.agent-view-actions { margin-top: 12px; }
+.agent-proposal { margin-top: 16px; padding: 4px 16px 16px; border: 1px solid #f0c9a8; border-radius: 8px; background: #fffaf5; }
+#proposal-text { white-space: pre-line; }
 .point-method { margin-top: 24px; border-top: 1px solid var(--line); padding-top: 16px; }
 .point-method summary { min-height: 44px; font-size: 14px; }
 #point-reading { white-space: pre-line; font-size: 18px; color: var(--ink); }
