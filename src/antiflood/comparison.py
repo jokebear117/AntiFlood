@@ -91,4 +91,9 @@ def performance(reference, optimized):
         "speedup": ref_seconds / opt_seconds if opt_seconds else None,
         "time_reduction": 1 - opt_seconds / ref_seconds if ref_seconds else None,
         "cell_reduction": 1 - opt_cells / ref_cells if ref_cells else None,
+        "flux_reduction": reduction(reference.get("cumulative_flux_updates"), optimized.get("cumulative_flux_updates")),
     }
+
+
+def reduction(reference, optimized):
+    return 1 - optimized / reference if reference and optimized is not None else None

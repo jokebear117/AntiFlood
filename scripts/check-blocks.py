@@ -54,7 +54,8 @@ def main():
     assert optimized.depth.reshape(shape)[:, 32:].max() > 0.001, "Water did not cross block edges"
     metrics = optimized.metrics()
     print("OK identical depths;", metrics["cumulative_cell_updates"], "of",
-          metrics["cumulative_cell_updates"] + metrics["skipped_outflow_calls"], "outflow calls computed")
+          metrics["cumulative_cell_updates"] + metrics["skipped_outflow_calls"], "outflow calls and",
+          metrics["cumulative_flux_updates"], "flux updates computed")
 
 
 if __name__ == "__main__":

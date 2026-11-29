@@ -104,7 +104,7 @@ summary { cursor: pointer; }
 .kpis { display: flex; gap: 24px; border-left: 1px solid var(--line); padding: 4px 0 0 24px; align-items: flex-start; }
 .kpis dt { color: var(--muted); font-size: 13px; white-space: nowrap; }
 .kpis dd { font-size: 20px; margin-top: 4px; }
-.kpis dd,.time-readout strong,.analysis-metrics dd { font-variant-numeric: tabular-nums; }
+.kpis dd,.time-readout strong,.analysis-metrics dd,.perf-core dd { font-variant-numeric: tabular-nums; }
 .rail { min-width: 0; min-height: 0; overflow-y: auto; background: white; border-left: 1px solid var(--line); }
 .panel-heading { display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; border-bottom: 1px solid var(--line); background: white; position: sticky; top: 0; z-index: 4; }
 .panel-heading h2 { font-size: 18px; }
@@ -136,10 +136,20 @@ progress { width: 100%; accent-color: var(--accent); margin-block: 12px; }
 #agent-form { margin-top: 24px; }
 #agent-form button { margin-top: 12px; }
 #answer,#point { white-space: pre-line; }
-.analysis-metrics { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 20px 16px; margin: 24px 0; }
-.analysis-metrics dt { color: var(--muted); font-size: 14px; }
-.analysis-metrics dd { font-size: 20px; }
-.analysis-metrics small { font-size: 13px; color: var(--muted); }
+.metric-scope { margin: 24px 0 12px; font-size: 13px; color: var(--muted); }
+.perf-core { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 20px 16px; padding: 16px; background: var(--soft); border-radius: 8px; }
+.perf-core dt { color: var(--muted); font-size: 14px; }
+.perf-core dd { font-size: 20px; margin-top: 4px; }
+.perf-core small,.analysis-metrics small { display: block; font-size: 13px; color: var(--muted); }
+.perf-times { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
+.perf-headline dd { font-size: 32px; font-weight: 700; color: var(--accent-strong); }
+.analysis-metrics { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; margin: 24px 0; }
+.analysis-metrics dt,.time-breakdown dt { color: var(--muted); font-size: 13px; }
+.analysis-metrics dd { font-size: 16px; }
+.breakdown-title { font-size: 16px; margin-block: 24px 12px; }
+.time-breakdown { display: grid; gap: 8px; }
+.time-breakdown div { display: flex; justify-content: space-between; gap: 12px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.time-breakdown dd { font-size: 14px; font-variant-numeric: tabular-nums; }
 .charts { margin-top: 24px; }
 .charts h3,#point-panel h3 { font-size: 16px; margin-block: 24px 12px; }
 .chart svg { display: block; width: 100%; height: auto; overflow: visible; }

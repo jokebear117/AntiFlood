@@ -255,11 +255,14 @@ function renderFrameDetails(frame) {
   el("blocks").textContent = blockFrame ? percent(blockFrame.active_block_ratio) : frame?.mode === "reference" ? "전체 계산" : "—";
   el("block-detail").hidden = !blockFrame;
   el("block-detail").textContent = blockFrame ? "구간 평균. 마지막 단계 활성 " + num(blockFrame.active_block_count, 0) +
-    ", 반영 " + num(blockFrame.receiver_block_count, 0) + " / 전체 " + num(blockFrame.block_count, 0) + " Block" : "";
-  const compactCount = (value) => value == null ? "—" : Number(value).toLocaleString("ko-KR", {notation: "compact", maximumFractionDigits: 2}) + "회";
-  el("kernel-calls").textContent = compactCount(frame?.cumulative_cell_updates);
-  el("skipped-calls").textContent = compactCount(frame?.skipped_outflow_calls);
-  el("calculation-time").textContent = frame?.calculation_seconds == null ? "—" : num(frame.calculation_seconds, 1) + "초";
+    ", Receiver " + num(blockFrame.receiver_block_count, 0) + " / 전체 " + num(blockFrame.block_count, 0) + " Block" : "";
+  const compactCount = (value) => value == null ? "미측정" : Number(value).toLocaleString("ko-KR", {notation: "compact", maximumFractionDigits: 2}) + "회";
+  el("kernel-calls").textContent = frame ? compactCount(frame.cumulative_cell_updates) : "—";
+  el("skipped-calls").hidden = frame?.skipped_outflow_calls == null;
+  el("skipped-calls").textContent = "생략 " + compactCount(frame?.skipped_outflow_calls);
+  el("flux-calls").textContent = frame ? compactCount(frame.cumulative_flux_updates) : "—";
+  el("skipped-flux").hidden = frame?.skipped_flux_updates == null;
+  el("skipped-flux").textContent = "생략 " + compactCount(frame?.skipped_flux_updates);
   el("workers").textContent = frame ? frame.worker_count.toString() : "—";
   el("observed").textContent = formatTime(frame?.rain_observed_at);
   el("timeline").setAttribute("aria-valuetext", formatTime(frame?.time));
@@ -370,29 +373,47 @@ function choosePoint(point, Marker) {
   void showPoint(point);
 }
 
+const seconds = (value, digits = 2) => value == null ? "미측정" : num(value, digits) + "초";
+
 function renderMetrics(frame) {
   const data = frame?.comparison;
-  el("speedup").textContent = data?.time_reduction == null ? "미측정" :
-    percent(data.time_reduction) + " (" + num(data.speedup, 2) + "×)";
+  const own = frame?.calculation_seconds;
+  el("reference-time").textContent = seconds(frame?.mode === "reference" ? own : data?.reference_seconds);
+  el("calculation-time").textContent = seconds(frame?.mode === "optimized" ? own : null);
+  el("speedup").textContent = percent(data?.time_reduction);
+  el("speedup-ratio").hidden = data?.speedup == null;
+  el("speedup-ratio").textContent = data?.speedup == null ? "" : "처리 속도 " + num(data.speedup, 2) + "배";
   el("reduction").textContent = percent(data?.cell_reduction);
-  el("rmse").textContent = data ? num(data.rmse_m * 1000, 2) + " mm" : "미측정";
+  el("flux-reduction").textContent = percent(data?.flux_reduction);
+  el("rmse").textContent = data ? (data.rmse_m * 1000).toFixed(2) + " mm" : "미측정";
   el("flood-rmse").hidden = data?.flood_rmse_m == null;
   el("flood-rmse").textContent = data?.flood_rmse_m == null ? "" :
     "침수 영역 " + num(data.flood_rmse_m * 1000, 2) + " mm";
   el("iou").textContent = !data ? "미측정" : data.iou == null ? "침수 없음" : percent(data.iou);
   el("latency").textContent = frame?.update_latency_seconds == null ? "미측정" : num(frame.update_latency_seconds, 2) + "초";
-  const bars = el("performance-chart");
-  const compact = (value) => Number(value).toLocaleString("ko-KR", {notation: "compact", maximumFractionDigits: 2});
-  bars.textContent = data
-    ? "이 시각까지 누적 계산 시간 Reference " + num(data.reference_seconds, 1) + "초, " + modeName(frame.mode) + " " +
-      num(frame.calculation_seconds, 1) + "초. 유출 커널 호출 Reference " + compact(data.reference_cell_updates) +
-      "회, " + modeName(frame.mode) + " " + compact(frame.cumulative_cell_updates) + "회. 수심 최대 차이 " +
-      (data.max_abs_m == null ? "미측정" : num(data.max_abs_m * 1000, 3) + " mm") + "."
+  el("performance-chart").textContent = data
+    ? "선택 시각의 수심 최대 차이 " + (data.max_abs_m == null ? "미측정" : num(data.max_abs_m * 1000, 3) + " mm") + "."
     : "두 모드의 같은 시각 결과가 저장되면 누적 계산량을 비교합니다.";
   const total = currentRun?.performance;
-  el("total-performance").textContent = total ? "전체 실행 " + num(total.speedup, 2) + "×, 시간 개선율 " +
-    percent(total.time_reduction) + ", 유출 계산 감소율 " + percent(total.cell_reduction) +
-    ". 개선율이 음수이면 Reference보다 느립니다." : "";
+  el("total-performance").textContent = total ? "전체 실행 기준 계산 시간 단축 " + percent(total.time_reduction) +
+    " (" + num(total.speedup, 2) + "배), 유출 커널 호출 감소 " + percent(total.cell_reduction) +
+    ", 수평 유량 반영 감소 " + percent(total.flux_reduction) + ". 단축률이 음수이면 Reference보다 느립니다." : "";
+  renderTimeBreakdown(frame);
+}
+
+function renderTimeBreakdown(frame) {
+  // Storage, comparison and wall time are totals written when a run completes.
+  const run = currentRun?.status === "completed" && frame && currentRun.mode === frame.mode ? currentRun : null;
+  el("time-calculation").textContent = frame ? seconds(run?.calculation_seconds ?? frame.calculation_seconds) : "—";
+  el("time-storage").textContent = run ? seconds(run.storage_seconds) : frame ? "완료 후 표시" : "—";
+  el("time-comparison").textContent = !run ? (frame ? "완료 후 표시" : "—") :
+    run.reference_id ? seconds(run.comparison_seconds) : "비교 없음";
+  el("time-elapsed").textContent = frame ? seconds(run ? run.elapsed_seconds : frame.elapsed_seconds) : "—";
+  const notes = ["모드 실행 경과는 해당 모드의 준비부터 저장 완료까지 실제로 흐른 시간이며 일시정지한 시간을 포함합니다."];
+  if (run?.reference_reused === true) notes.push("Reference는 같은 조건의 저장 결과를 재사용해 이번 실행에서 계산하지 않았습니다.");
+  else if (run?.reference_reused === false && run.reference?.elapsed_seconds != null)
+    notes.push("이번 비교는 Reference를 먼저 실행했고, Reference의 모드 실행 경과는 " + seconds(run.reference.elapsed_seconds, 1) + "입니다.");
+  el("elapsed-note").textContent = frame ? notes.join(" ") : "";
 }
 
 function addKey(target, label, color) {
@@ -409,7 +430,8 @@ function renderLayerLegend(frame = shownFrame) {
   key.replaceChildren();
   renderScale();
   const entries = {
-    blocks: [["Active: 유출 계산","#1e89d2"],["Receiver: 유입 반영","#f6c24a"],["Skipped: 수평 유동 생략","#8c9ba8"]],
+    blocks: [["Active: 유출량 계산과 유량 반영","#1e89d2"],["Receiver: 경계 격자의 인접 유입량 반영","#f6c24a"],
+      ["Skipped: 수평 유동 연산 생략","#8c9ba8"],["강우와 배수는 모든 Block에서 계산","transparent"]],
     difference: [["−5cm 이하","#164fb1"],["−5cm ~ −1mm","#55a4d5"],["+1mm ~ +5cm","#f49851"],["+5cm 이상","#b83a1b"]],
     observed: [["2022년 8월 8~9일 서울시 침수흔적도","#8e2366"]],
   }[layer] ?? [];
@@ -579,7 +601,8 @@ async function showPoint(point, frame = shownFrame) {
     if (version !== pointVersion) return;
     el("point-reading").textContent = `${modeName(frame.mode)} 모의 수심 ${num(result.depth_m*1000, 1)} mm` + (result.reference_depth_m == null ? "" : ` / Reference ${num(result.reference_depth_m*1000, 1)} mm`) + (drainInfo ? `\n배수능력 ${num(drainInfo.drain_mm_h)} mm/h (추정·가정값)` : "");
     const ref = result.reference_depth_m;
-    const blockState = {active: "Active, 유출 계산", receiver: "Receiver, 유입 반영", skipped: "Skipped, 수평 유동 생략"}[result.block_state];
+    const blockState = {active: "Active, 유출량 계산과 유량 반영", receiver: "Receiver, 경계 격자의 인접 유입량 반영",
+      skipped: "Skipped, 수평 유동 연산 생략"}[result.block_state];
     el("point").textContent =
       "Tile " + result.tile_id + " · " + modeName(frame.mode) +
       (blockState ? "\nBlock " + result.block_id + " · " + blockState + " (" + formatTime(result.time) + " 직전 물리 계산 단계)" : "") +

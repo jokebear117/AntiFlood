@@ -119,18 +119,35 @@
       <section id="analysis-panel" class="panel-content" hidden>
         <label for="analysis-kind">분석 항목</label>
         <select id="analysis-kind"><option value="rain">강우와 수심</option><option value="performance">계산 성능과 오차</option></select>
-        <dl class="analysis-metrics" id="analysis-metrics" hidden>
-          <div><dt>유효 격자</dt><dd id="cells">—</dd></div>
-          <div><dt>활성 Block 비율</dt><dd id="blocks">—</dd><small id="block-detail" hidden></small></div>
-          <div><dt>유출 커널 호출</dt><dd id="kernel-calls">—</dd></div>
-          <div><dt>생략한 유출 계산</dt><dd id="skipped-calls">—</dd></div>
-          <div><dt>누적 계산 시간</dt><dd id="calculation-time">—</dd></div>
-          <div><dt>입력 구간 계산 지연</dt><dd id="latency">미측정</dd></div>
-          <div><dt>Reference 대비 시간 개선율</dt><dd id="speedup">미측정</dd></div>
-          <div><dt>유출 계산 감소율</dt><dd id="reduction">미측정</dd></div>
-          <div><dt>수심 RMSE</dt><dd id="rmse">미측정</dd><small id="flood-rmse" hidden></small></div>
-          <div><dt>침수 IoU</dt><dd id="iou">미측정</dd></div>
-        </dl>
+        <div id="analysis-metrics" hidden>
+          <p class="metric-scope">선택 시각까지의 누적값</p>
+          <dl class="perf-core">
+            <div class="perf-times">
+              <div><dt>Reference 계산 시간</dt><dd id="reference-time">미측정</dd></div>
+              <div><dt>Optimized 계산 시간</dt><dd id="calculation-time">미측정</dd></div>
+            </div>
+            <div class="perf-headline"><dt>계산 시간 단축</dt><dd id="speedup">미측정</dd><small id="speedup-ratio" hidden></small></div>
+            <div class="perf-headline"><dt>Reference 대비 수심 RMSE</dt><dd id="rmse">미측정</dd><small id="flood-rmse" hidden></small></div>
+            <div><dt>침수 영역 IoU</dt><dd id="iou">미측정</dd></div>
+            <div><dt>유출 커널 호출 감소</dt><dd id="reduction">미측정</dd></div>
+            <div><dt>수평 유량 반영 감소</dt><dd id="flux-reduction">미측정</dd></div>
+          </dl>
+          <dl class="analysis-metrics">
+            <div><dt>유효 격자</dt><dd id="cells">—</dd></div>
+            <div><dt>활성 Block 비율</dt><dd id="blocks">—</dd><small id="block-detail" hidden></small></div>
+            <div><dt>유출 커널 호출</dt><dd id="kernel-calls">—</dd><small id="skipped-calls" hidden></small></div>
+            <div><dt>수평 유량 반영</dt><dd id="flux-calls">—</dd><small id="skipped-flux" hidden></small></div>
+            <div><dt>입력 구간 계산 지연</dt><dd id="latency">미측정</dd></div>
+          </dl>
+          <h3 class="breakdown-title">처리 시간 구성</h3>
+          <dl class="time-breakdown">
+            <div><dt>계산</dt><dd id="time-calculation">—</dd></div>
+            <div><dt>결과 저장</dt><dd id="time-storage">—</dd></div>
+            <div><dt>결과 비교</dt><dd id="time-comparison">—</dd></div>
+            <div><dt>모드 실행 경과</dt><dd id="time-elapsed">—</dd></div>
+          </dl>
+          <p id="elapsed-note" class="chart-note"></p>
+        </div>
         <div class="charts">
           <section id="rain-analysis" aria-labelledby="series-title">
             <h3 id="series-title">입력 강우와 모의 수심</h3>
