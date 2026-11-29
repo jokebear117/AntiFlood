@@ -234,7 +234,7 @@ class RunSettings(BaseModel):
 
 class StartRequest(RunSettings):
     scenario_id: str
-    mode: Literal["compare", "reference", "streaming"] = "compare"
+    mode: Literal["compare", "reference", "optimized"] = "compare"
 
 
 def prepare_region(settings):
@@ -336,17 +336,10 @@ def render_saved_frame(directory, stem, layer):
     started = perf_counter()
     metadata = json.loads((directory / "run.json").read_text(encoding="utf8"))
     valid = np.load(directory / "valid.npy", mmap_mode="r")
-    if layer in ("active", "period"):
+    if layer == "blocks":
         with np.load(directory / f"{stem}.npz") as arrays:
-            if layer == "period" and "tile_step_seconds" not in arrays:
-                frame = json.loads((directory / f"{stem}.json").read_text(encoding="utf8"))
-                if frame.get("calculation_policy") != "full_grid_synchronous":
-                    raise HTTPException(404, "이 시각의 Tile 계산 간격 기록이 없습니다.")
-                values = np.full(valid.shape, frame["last_step_seconds"], dtype=np.float32)
-            else:
-                tile_map = np.load(directory / "tile_map.npy", mmap_mode="r")
-                name = "tile_step_seconds" if layer == "period" else "tile_modes"
-                values = arrays[name][tile_map]
+            state = arrays["block_state"]
+        values = state[np.load(directory / "block_map.npy")]
     else:
         values = history.load_depth(directory, stem)
         if layer == "difference":
@@ -357,15 +350,13 @@ def render_saved_frame(directory, stem, layer):
 
 
 @app.get("/api/frames/{frame_id}.png")
-def frame_image(frame_id: str, layer: Literal["depth", "active", "period", "difference"] = "depth"):
+def frame_image(frame_id: str, layer: Literal["depth", "blocks", "difference"] = "depth"):
     directory, stem = frame_file(frame_id)
     headers = {"Cache-Control": "private, max-age=86400, immutable"}
     if layer == "depth" and (directory / f"{stem}.png").is_file():
         return FileResponse(directory / f"{stem}.png", media_type="image/png", headers=headers)
     frame = json.loads((directory / f"{stem}.json").read_text(encoding="utf8"))
-    if ((layer == "active" and frame.get("mode") != "streaming")
-            or (layer == "period" and frame.get("calculation_policy") not in
-                ("subthreshold_tile_temporal_blocking", "dry_tile_temporal_blocking", "full_grid_synchronous"))
+    if ((layer == "blocks" and frame.get("mode") != "optimized")
             or (layer == "difference" and not frame.get("reference_frame_id"))):
         raise HTTPException(404, "이 시각에 해당 지도 자료가 없습니다.")
     image, seconds = render_saved_frame(directory, stem, layer)
@@ -394,9 +385,10 @@ def runs():
     result = []
     for path in sorted(app.state.frame_root.glob("*/run.json"), key=lambda p:p.stat().st_mtime, reverse=True):
         try:
-            info, frames = history.read_run(app.state.frame_root, path.parent.name)
+            info = json.loads(path.read_text(encoding="utf8"))
             result.append({"id":path.parent.name, "scenario":info["scenario"], "settings":info.get("settings"),
-                           "map":info["map"], "status":info.get("status", "archived"), "frame_count":len(frames),
+                           "map":info["map"], "status":info.get("status", "archived"),
+                           "frame_count":history.frame_count(path.parent),
                            "mode":info.get("mode"), "reference_id":info.get("reference_id")})
         except (ValueError, OSError, KeyError):
             continue

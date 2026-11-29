@@ -1,6 +1,8 @@
 # AntiFlood 개발 지침
 
-이번 개선 작업을 시작하기 전에 [프로젝트 개선 방향](docs/DEVELOPMENT_SPEC.md)과 [개발 및 자율 실행 지침](docs/AUTONOMOUS_DEVELOPMENT.md)을 읽는다. 사용자의 최신 요구사항과 이 두 명세가 기존 선택적 영역 계산 지침보다 우선한다. 전체 격자를 유지하는 지역별 적응형 계산이 목표이며, 현재 구현 여부는 코드와 STATE로 확인한다.
+작업을 시작하기 전에 [최종 개발 명세](docs/DEVELOPMENT_SPEC.md)를 읽는다. 이 명세가 이전의 선택적 영역 계산과 지역별 Adaptive Time Stepping 지침보다 우선한다. 최종 계산 방식은 전체 격자 공통 CFL 시간 간격과 Zero-flow Block Skipping이며, Reference 계산 방식은 비교 기준으로 보존한다. [개발 및 자율 실행 지침](docs/AUTONOMOUS_DEVELOPMENT.md)은 이전 목표를 위한 기록이며, 최종 명세와 충돌하지 않는 운영 원칙만 참고한다.
+
+Optimized 엔진을 수정한 뒤에는 WSL에서 `python scripts/check-blocks.py`로 Reference와 수심이 같은지 확인한다.
 
 모든 개발 작업을 시작하기 전에 [개발 원칙](docs/DEVELOPMENT_PRINCIPLES.md)을 읽고 프로젝트의 목적과 원칙을 준수한다. 이 문서는 구현의 단순성, 사용자 중심 설계, 자율적 개선, 필요한 범위의 검증, 기술적 정직성, 문서 품질을 판단하는 장기 기준이다.
 
@@ -17,3 +19,5 @@ Ralph 실행은 `python scripts/ralph-loop.py`를 사용한다. 시작 전에 `.
 섹션 구성, 프로젝트 주제 문장, 문체, 시각적 표현 방식은 사용자가 확정한 문서 규격이다. 이 규격을 변경하려면 사용자 승인을 받는다.
 
 구현 변경으로 README를 갱신할 때는 관련 내용만 수정하고 나머지 본문은 보존한다.
+
+문체 예시가 필요하면 사용자가 확정한 [README의 프로젝트 주제 문장](README.md#프로젝트-주제)과 현재 [프로젝트 동기](README.md#프로젝트-동기)의 설명 순서를 참고한다.

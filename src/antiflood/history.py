@@ -1,12 +1,12 @@
 """Read immutable run metadata and frames independently of the live simulation."""
 
 import json
+import os
 import re
 
 import numpy as np
 from rasterio import Affine
 from rasterio.warp import transform
-from .tiles import HALO
 
 RUN_ID = re.compile(r"[0-9a-f]{32}")
 
@@ -23,15 +23,6 @@ def load_depth(directory, stem):
         with np.load(compressed) as arrays:
             return arrays["depth"]
     return np.load(directory / f"{stem}.npy", mmap_mode="r")
-
-
-def tile_active(directory, stem, frame, index, tile_id):
-    if frame.get("mode") == "reference":
-        return True
-    if frame.get("mode") == "streaming":
-        with np.load(directory / f"{stem}.npz") as arrays:
-            return bool(arrays["tile_modes"][index] >= HALO)
-    return tile_id in frame["active_tiles"]
 
 
 def run_directory(root, run_id):
@@ -57,6 +48,12 @@ def read_run(root, run_id):
     return info, frames
 
 
+def frame_count(directory):
+    names = {entry.name for entry in os.scandir(directory)}
+    return sum(1 for name in names if re.fullmatch(r"[0-9]{5}\.json", name) and (
+        name[:5] + ".npz" in names or (name[:5] + ".npy" in names and name[:5] + ".png" in names)))
+
+
 def saved_point(directory, stem, longitude, latitude):
     info = json.loads((directory / "run.json").read_text(encoding="utf8"))
     meta = info["map"]
@@ -76,36 +73,30 @@ def saved_point(directory, stem, longitude, latitude):
     tile_id = f"{int(np.floor(center_x/100))}_{int(np.floor(center_y/100))}"
     rain = []
     mapping = directory / "gauge_map.npy"
-    tile_path = directory / "tile_map.npy"
-    index = None
-    detail = {"calculation_policy": frame.get("calculation_policy"),
-              "last_step_seconds": frame.get("last_step_seconds")}
-    if frame.get("calculation_policy") == "full_grid_synchronous":
-        detail["tile_step_seconds"] = frame.get("last_step_seconds")
-    if tile_path.is_file():
-        tile_map = np.load(tile_path, mmap_mode="r")
-        index = tile_map[row, col]
-        window = np.s_[max(0, row-4):row+5, max(0, col-4):col+5]
-        members = tile_map[window] == index
-        gauge_indices = np.unique(np.load(mapping, mmap_mode="r")[window][members])
+    gauge_indices = [int(np.load(mapping, mmap_mode="r")[row, col])] if mapping.is_file() else []
+    detail = {"calculation": frame.get("calculation"), "last_step_seconds": frame.get("last_step_seconds")}
+    # Cells of the same 100 m display tile lie within four cells of the selected one.
+    window = np.s_[max(0, row-4):row+5, max(0, col-4):col+5]
+    rows, cols = np.mgrid[window]
+    xs = affine.c + affine.a * (cols + .5) + affine.b * (rows + .5)
+    ys = affine.f + affine.d * (cols + .5) + affine.e * (rows + .5)
+    members = (np.floor(xs/100) == np.floor(center_x/100)) & (np.floor(ys/100) == np.floor(center_y/100))
+    members &= valid[window]
+    detail["max_tile_depth_m"] = float(depth[window][members].max())
+    block_path = directory / "block_map.npy"
+    if block_path.is_file():
+        block = int(np.load(block_path, mmap_mode="r")[row, col])
         with np.load(directory / f"{stem}.npz") as arrays:
-            detail.update(
-                tile_mode=int(arrays["tile_modes"][index]),
-                reasons=int(arrays["tile_reasons"][index]),
-                last_update_seconds=float(arrays["last_update"][index]),
-                max_tile_depth_m=float(depth[window][members].max()),
-                gauge_indices=gauge_indices.tolist(),
-            )
-            if "tile_step_seconds" in arrays:
-                detail["tile_step_seconds"] = float(arrays["tile_step_seconds"][index])
-        ref_id = info.get("reference_id")
-        if ref_id and frame.get("reference_frame_id") == f"{ref_id}_{stem}":
-            ref = float(load_depth(directory.parent / ref_id, stem)[row, col])
-            detail.update(reference_depth_m=ref, difference_m=float(depth[row, col]) - ref)
-        for name in ("rain_interval_mm", "sliding_mm", "decaying_mm"):
+            if "block_state" in arrays:
+                detail.update(block_id=block, block_state=("skipped", "receiver", "active")[int(arrays["block_state"][block])])
+    ref_id = info.get("reference_id")
+    if ref_id and frame.get("reference_frame_id") == f"{ref_id}_{stem}":
+        ref = float(load_depth(directory.parent / ref_id, stem)[row, col])
+        detail.update(reference_depth_m=ref, difference_m=float(depth[row, col]) - ref)
+    for name in ("rain_interval_mm", "sliding_mm", "decaying_mm"):
+        if name in frame and gauge_indices:
             detail[name] = max(frame[name][i] for i in gauge_indices)
-    else:
-        gauge_indices = [int(np.load(mapping, mmap_mode="r")[row, col])] if mapping.is_file() else []
+    detail["gauge_indices"] = gauge_indices
     drainage = directory / "drainage.npz"
     if drainage.is_file():
         with np.load(drainage) as arrays:
@@ -116,5 +107,5 @@ def saved_point(directory, stem, longitude, latitude):
         rain.append({"station_id":gauge["id"], "name":gauge["name"], "mm":frame["rain_interval_mm"][i]})
     return {
         "tile_id": tile_id, "depth_m": float(depth[row, col]), "time": frame["time"],
-        "active": tile_active(directory, stem, frame, index, tile_id), "rain": rain, **detail,
+        "rain": rain, **detail,
     }
