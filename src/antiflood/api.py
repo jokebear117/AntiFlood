@@ -8,15 +8,15 @@ import os
 from pathlib import Path
 import re
 from typing import Annotated, Literal
-from threading import Lock
+from threading import Lock, Thread
 from time import perf_counter
+from uuid import uuid4
 from zipfile import BadZipFile
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-import httpx
 import numpy as np
 from pydantic import BaseModel, ConfigDict, Field
 import shapefile
@@ -26,7 +26,7 @@ from starlette.middleware.gzip import GZipMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 import uvicorn
 
-from . import agent, drainage, history, observed
+from . import agent, analysis, drainage, history, observed
 from .data import ROOT, SEOUL_CRS, dataset_dir, load_gauges, load_grid, load_scenarios, DEFAULT_BOUNDS, MAX_CELLS, dem_paths
 from .frames import MapRasters, array_png
 from .replay import Replay, ReplayConflict, gauge_list
@@ -44,6 +44,8 @@ async def lifespan(app):
     output = Path(os.getenv("ANTIFLOOD_OUTPUT", ROOT / "outputs")).resolve()
     app.state.frame_root = output / "frames"
     app.state.configuration_lock = Lock()
+    app.state.analysis_lock = Lock()
+    app.state.analyses = {}
     app.state.dataset = dataset_dir()
     app.state.replay = app.state.rasters = app.state.preview_grid = None
     app.state.catalog = []
@@ -447,37 +449,71 @@ def run_drainage(run_id: str):
     return drainage_png(rate, source, valid, Affine(*info["map"]["grid_transform"]))
 
 
-class Question(BaseModel):
-    question: str = Field(min_length=1, max_length=500)
+Coordinate = Annotated[float, Field(allow_inf_nan=False)]
 
 
-@app.post("/api/agent/query")
-def question(body: Question):
+class AnalysisContext(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    run_id: str | None = Field(default=None, pattern=r"^[0-9a-f]{32}$")
+    frame_id: str | None = Field(default=None, pattern=r"^[0-9a-f]{32}_[0-9]{5}$")
+    point: tuple[Coordinate, Coordinate] | None = None
+    view_bounds: tuple[Coordinate, Coordinate, Coordinate, Coordinate] | None = None
+    layer: Literal["depth", "blocks", "difference", "observed", "drainage"] | None = None
+    view: Literal["single", "compare"] | None = None
+
+
+class AnalysisRequest(BaseModel):
+    goal: str = Field(min_length=1, max_length=500)
+    context: AnalysisContext = AnalysisContext()
+
+
+@app.post("/api/agent/analyses")
+def start_analysis(body: AnalysisRequest):
     if not agent.solar_key():
         raise HTTPException(503, "UPSTAGE_API_KEY를 설정하고 서버를 다시 실행해 주세요.")
-    replay = replay_or_503()
-    ask = body.question.strip()
-    if not ask:
-        raise HTTPException(422, "질문을 입력해 주세요.")
-    captured = {
-        **replay.state(),
-        "drainage_source": replay.grid.drainage_source,
-        "assumed_drain_mm_h": replay.grid.default_drain_mm_h,
-    }
+    goal = body.goal.strip()
+    if not goal:
+        raise HTTPException(422, "분석 목표를 입력해 주세요.")
+    context = body.context.model_dump(exclude_none=True)
+    run_id = context.pop("run_id", None) or (app.state.replay.state().get("run_id") if app.state.replay else None)
+    if not run_id:
+        raise HTTPException(409, "분석할 실행 결과가 없습니다. 저장 결과를 열거나 계산을 시작해 주세요.")
+    with app.state.analysis_lock:
+        if any(job.status == "running" for job in app.state.analyses.values()):
+            raise HTTPException(409, "진행 중인 분석이 끝나거나 중단된 뒤 새 분석을 시작해 주세요.")
+        try:
+            session = analysis.Session(app.state.frame_root, app.state.dataset, run_id, context)
+        except (FileNotFoundError, analysis.AnalysisError, ValueError, KeyError) as exc:
+            raise HTTPException(422, f"분석할 실행을 읽지 못했습니다. {exc}") from exc
+        if not session.run.frames:
+            raise HTTPException(409, "아직 저장된 시각이 없습니다. 첫 결과가 저장된 뒤 분석해 주세요.")
+        job = agent.Analysis(goal, session)
+        job_id = uuid4().hex
+        app.state.analyses[job_id] = job
+        for old in list(app.state.analyses)[:-5]:
+            app.state.analyses.pop(old)
+    Thread(target=job.run, daemon=True, name=f"analysis-{job_id[:6]}").start()
+    return {"id": job_id, **job.state()}
 
-    def tile(tile_id):
-        index = replay.tiles.lookup.get(tile_id)
-        if index is None or not captured["latest_frame_id"]:
-            return None
-        directory, stem = frame_file(captured["latest_frame_id"])
-        return replay.tile(directory, stem, index)
 
-    try:
-        return {"answer": agent.answer(ask, lambda: captured, tile)}
-    except (httpx.HTTPError, ValueError, KeyError, TypeError, IndexError) as exc:
-        # An upstream error can contain credential or request information.
-        LOG.warning("Solar query failed (%s)", type(exc).__name__)
-        raise HTTPException(502, "Solar 응답을 받지 못했습니다. API 키, 모델 이름, 네트워크를 확인해 주세요.") from None
+def analysis_job(analysis_id):
+    job = app.state.analyses.get(analysis_id)
+    if job is None:
+        raise HTTPException(404, "분석 기록을 찾을 수 없습니다.")
+    return job
+
+
+@app.get("/api/agent/analyses/{analysis_id}")
+def analysis_state(analysis_id: str):
+    return {"id": analysis_id, **analysis_job(analysis_id).state()}
+
+
+@app.post("/api/agent/analyses/{analysis_id}/cancel")
+def cancel_analysis(analysis_id: str):
+    job = analysis_job(analysis_id)
+    job.cancelled = True
+    return {"id": analysis_id, **job.state()}
 
 
 def main():

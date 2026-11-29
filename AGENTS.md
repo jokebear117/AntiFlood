@@ -2,6 +2,8 @@
 
 작업을 시작하기 전에 [최종 개발 명세](docs/DEVELOPMENT_SPEC.md)를 읽는다. 이 명세가 이전의 선택적 영역 계산과 지역별 Adaptive Time Stepping 지침보다 우선한다. 최종 계산 방식은 전체 격자 공통 CFL 시간 간격과 Zero-flow Block Skipping이며, Reference 계산 방식은 비교 기준으로 보존한다. [개발 및 자율 실행 지침](docs/AUTONOMOUS_DEVELOPMENT.md)은 이전 목표를 위한 기록이며, 최종 명세와 충돌하지 않는 운영 원칙만 참고한다.
 
+분석 에이전트의 도구는 `src/antiflood/analysis.py`, Solar 반복은 `src/antiflood/agent.py`에 있다. 도구를 바꾼 뒤에는 저장 결과에 도구를 직접 호출해 확인하고, 실제 Solar 확인은 대표 분석 한두 개로 끝낸다. 평가용 질문 세트나 반복 성공률 측정은 하지 않는다.
+
 Optimized 엔진을 수정한 뒤에는 WSL에서 `python scripts/check-blocks.py`로 Reference와 수심이 같은지 확인한다.
 
 모든 개발 작업을 시작하기 전에 [개발 원칙](docs/DEVELOPMENT_PRINCIPLES.md)을 읽고 프로젝트의 목적과 원칙을 준수한다. 이 문서는 구현의 단순성, 사용자 중심 설계, 자율적 개선, 필요한 범위의 검증, 기술적 정직성, 문서 품질을 판단하는 장기 기준이다.

@@ -6,8 +6,8 @@
   <title>Anti-Flood | 서울 침수 시뮬레이션</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/assets/vendor/maplibre-gl.css">
-  <link rel="stylesheet" href="/assets/style.css?v=workspace-3">
-  <script type="module" src="/assets/app.js?v=workspace-3"></script>
+  <link rel="stylesheet" href="/assets/style.css?v=agent-1">
+  <script type="module" src="/assets/app.js?v=agent-1"></script>
 </head>
 <body>
   <header class="top">
@@ -18,6 +18,7 @@
       <button id="split" type="button" aria-pressed="false" disabled>계산 비교</button>
     </nav>
     <span id="status" class="status" role="status">자료 불러오는 중</span>
+    <button type="button" data-panel="agent-panel" aria-controls="workspace-panel" aria-expanded="false">분석 에이전트</button>
     <button type="button" data-panel="history-panel" aria-controls="workspace-panel" aria-expanded="false">저장 결과</button>
     <button type="button" data-panel="setup-panel" aria-controls="workspace-panel" aria-expanded="false" class="primary">새 계산</button>
   </header>
@@ -261,17 +262,40 @@
         </div>
       </details>
 
-      <button id="open-agent" class="panel-footer" type="button" data-panel="agent-panel">Solar에 질문</button>
       <details id="agent-panel" open hidden>
-        <summary>Solar에게 결과 묻기</summary>
+        <summary>분석 에이전트</summary>
         <div class="details-body">
-          <p id="agent-status">현재 실행의 모의 수심과 타일 상태를 물어볼 수 있습니다.</p>
+          <dl id="agent-context" class="agent-context" aria-label="분석 대상">
+            <div><dt>실행</dt><dd id="context-run">—</dd></div>
+            <div><dt>지도 시각</dt><dd id="context-time">—</dd></div>
+            <div><dt>선택 지점</dt><dd id="context-point">없음</dd></div>
+          </dl>
           <form id="agent-form">
-            <label for="question">질문</label>
-            <textarea id="question" maxlength="500" rows="2" placeholder="예: 최대 모의 수심은?" disabled></textarea>
-            <button id="ask" type="submit" disabled>질문하기</button>
+            <label for="question">분석 목표</label>
+            <textarea id="question" maxlength="500" rows="3" placeholder="예: 이번 호우에서 침수가 집중된 지역을 찾아 특성을 분석해줘" disabled></textarea>
+            <div class="actions">
+              <button id="ask" type="submit" class="primary" disabled>분석 실행</button>
+              <button id="cancel-analysis" type="button" hidden>중단</button>
+            </div>
           </form>
-          <p id="answer" role="status"></p>
+          <details class="agent-examples"><summary>분석 목표 예시</summary><div id="agent-examples"></div></details>
+          <p id="agent-status" role="status">분석 목표를 입력하거나 예시를 고르세요. 지도에서 지점을 고르면 "이 지역"으로 분석할 수 있습니다.</p>
+          <ol id="agent-steps" class="agent-steps" aria-label="실행한 분석 작업"></ol>
+          <section id="agent-result" aria-labelledby="agent-result-title" hidden>
+            <h3 id="agent-result-title">분석 결과</h3>
+            <p id="answer"></p>
+            <div id="agent-chart" class="chart"></div>
+            <div class="actions agent-view-actions">
+              <button id="apply-view" type="button" hidden>지도에 표시</button>
+              <button id="clear-highlight" type="button" hidden>강조 지우기</button>
+            </div>
+            <p id="agent-meta" class="chart-note"></p>
+          </section>
+          <section id="agent-proposal" class="agent-proposal" aria-labelledby="proposal-title" hidden>
+            <h3 id="proposal-title">추가 시뮬레이션 제안</h3>
+            <p id="proposal-text"></p>
+            <button id="approve-proposal" type="button" class="primary">승인하고 계산 시작</button>
+          </section>
         </div>
       </details>
     </aside>
