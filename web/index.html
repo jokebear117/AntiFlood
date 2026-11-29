@@ -33,12 +33,12 @@
               <p id="reference-empty" class="map-message">Reference 결과 대기</p>
             </div>
           </section>
-          <section class="map-panel" aria-labelledby="streaming-title">
+          <section class="map-panel" aria-labelledby="optimized-title">
             <div class="map-shell">
-              <div id="map" aria-label="Streaming 수심 지도"></div>
-              <span class="map-badge" id="streaming-title">Streaming <small>지역별 계산</small></span>
+              <div id="map" aria-label="Optimized 수심 지도"></div>
+              <span class="map-badge" id="optimized-title">Optimized <small>Zero-flow Block Skipping</small></span>
               <p id="map-loading" class="map-message" role="status">지형을 불러오는 중</p>
-              <p id="streaming-empty" class="map-message" hidden>Streaming 결과 대기</p>
+              <p id="optimized-empty" class="map-message" hidden>Optimized 결과 대기</p>
               <p id="map-error" class="map-message" role="alert" hidden></p>
               <div id="selection-guide" class="map-message selection-guide" hidden>
                 <p id="selection-hint" role="status"></p>
@@ -51,7 +51,7 @@
         <details class="float layer-panel map-tools"><summary>레이어</summary><div class="tool-options">
           <span class="float-title">결과</span>
           <button type="button" data-layer="depth" aria-pressed="true">수심</button>
-          <button type="button" data-layer="active" aria-pressed="false">계산 간격</button>
+          <button type="button" data-layer="blocks" aria-pressed="false">계산 Block</button>
           <button type="button" data-layer="difference" aria-pressed="false">수심 오차</button>
           <button type="button" data-layer="observed" aria-pressed="false">침수흔적도</button>
           <span class="float-title">입력</span>
@@ -119,11 +119,15 @@
       <section id="analysis-panel" class="panel-content" hidden>
         <label for="analysis-kind">분석 항목</label>
         <select id="analysis-kind"><option value="rain">강우와 수심</option><option value="performance">계산 성능과 오차</option></select>
-        <dl class="analysis-metrics" id="analysis-metrics" hidden>          <div><dt>계산 셀</dt><dd id="cells">—</dd></div>
-          <div><dt>계산 Tile</dt><dd id="tiles">—</dd></div>
-          <div><dt>갱신 지연</dt><dd id="latency">미측정</dd></div>
-          <div><dt>계산 속도 배율</dt><dd id="speedup">미측정</dd></div>
-          <div><dt>계산량 감소율</dt><dd id="reduction">미측정</dd></div>
+        <dl class="analysis-metrics" id="analysis-metrics" hidden>
+          <div><dt>유효 격자</dt><dd id="cells">—</dd></div>
+          <div><dt>활성 Block 비율</dt><dd id="blocks">—</dd><small id="block-detail" hidden></small></div>
+          <div><dt>유출 커널 호출</dt><dd id="kernel-calls">—</dd></div>
+          <div><dt>생략한 유출 계산</dt><dd id="skipped-calls">—</dd></div>
+          <div><dt>누적 계산 시간</dt><dd id="calculation-time">—</dd></div>
+          <div><dt>입력 구간 계산 지연</dt><dd id="latency">미측정</dd></div>
+          <div><dt>Reference 대비 시간 개선율</dt><dd id="speedup">미측정</dd></div>
+          <div><dt>유출 계산 감소율</dt><dd id="reduction">미측정</dd></div>
           <div><dt>수심 RMSE</dt><dd id="rmse">미측정</dd><small id="flood-rmse" hidden></small></div>
           <div><dt>침수 IoU</dt><dd id="iou">미측정</dd></div>
         </dl>
@@ -182,7 +186,7 @@
           <select id="mode">
             <option value="compare">두 모드 비교</option>
             <option value="reference">Reference</option>
-            <option value="streaming">Streaming</option>
+            <option value="optimized">Optimized</option>
           </select>
         </div>
 

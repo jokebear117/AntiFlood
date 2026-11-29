@@ -1,6 +1,5 @@
 """Match completed runs and compare their numerical depth arrays."""
 
-from dataclasses import asdict
 from hashlib import sha256
 import json
 import os
@@ -11,7 +10,7 @@ from contextlib import closing
 import numpy as np
 
 from .data import CELL_M, utc
-from .stream import RISK
+from .stream import DECAY_FACTOR, WINDOW_INTERVALS
 
 FLOOD_THRESHOLD_M = 0.05
 
@@ -45,7 +44,7 @@ def run_conditions(grid, gauge_map, scenario, threads, engine):
         "manning": 0.04,
         "max_step_seconds": 15,
         "threads": threads,
-        "risk": asdict(RISK),
+        "rain_history": {"decay_factor": DECAY_FACTOR, "window_intervals": WINDOW_INTERVALS},
         "environment": environment,
     }
 
@@ -67,28 +66,29 @@ def reusable_reference(root, conditions):
     return None
 
 
-def accuracy(reference, streaming, valid):
+def accuracy(reference, optimized, valid):
     ref = reference[valid]
-    stream = streaming[valid]
-    squared = np.square(stream - ref, dtype=np.float64)
+    opt = optimized[valid]
+    squared = np.square(opt - ref, dtype=np.float64)
     ref_flood = ref >= FLOOD_THRESHOLD_M
-    stream_flood = stream >= FLOOD_THRESHOLD_M
-    union = ref_flood | stream_flood
+    opt_flood = opt >= FLOOD_THRESHOLD_M
+    union = ref_flood | opt_flood
     return {
         "threshold_m": FLOOD_THRESHOLD_M,
         "rmse_m": float(np.sqrt(squared.mean())),
+        "max_abs_m": float(np.sqrt(squared.max())),
         "flood_rmse_m": float(np.sqrt(squared[union].mean())) if union.any() else None,
-        "iou": float((ref_flood & stream_flood).sum() / union.sum()) if union.any() else None,
+        "iou": float((ref_flood & opt_flood).sum() / union.sum()) if union.any() else None,
     }
 
 
-def performance(reference, streaming):
+def performance(reference, optimized):
     ref_seconds = reference["calculation_seconds"]
-    stream_seconds = streaming["calculation_seconds"]
+    opt_seconds = optimized["calculation_seconds"]
     ref_cells = reference["cumulative_cell_updates"]
-    stream_cells = streaming["cumulative_cell_updates"]
+    opt_cells = optimized["cumulative_cell_updates"]
     return {
-        "speedup": ref_seconds / stream_seconds if stream_seconds else None,
-        "time_reduction": 1 - stream_seconds / ref_seconds if ref_seconds else None,
-        "cell_reduction": 1 - stream_cells / ref_cells if ref_cells else None,
+        "speedup": ref_seconds / opt_seconds if opt_seconds else None,
+        "time_reduction": 1 - opt_seconds / ref_seconds if ref_seconds else None,
+        "cell_reduction": 1 - opt_cells / ref_cells if ref_cells else None,
     }

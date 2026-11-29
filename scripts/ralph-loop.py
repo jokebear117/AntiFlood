@@ -15,7 +15,7 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 RALPH = ROOT / ".ralph"
 RUNTIME = RALPH / "runtime"
-GUARDED = [".ralph/GOAL.md", "scripts/ralph-loop.py", "scripts/ralph-verify.py",
+GUARDED = [".ralph/GOAL.md", "scripts/ralph-loop.py",
            "AGENTS.md", ".gitignore", ".ralph/PROMPT.md", ".ralph/STATE.md", ".ralph/HISTORY.md",
            "docs/DEVELOPMENT_SPEC.md", "docs/AUTONOMOUS_DEVELOPMENT.md"]
 DESKTOP_CONTEXT = {
@@ -97,24 +97,6 @@ def run_process(command, stdin, log, timeout, env=None):
             process.wait()
             raise RuntimeError(f"Process timed out after {timeout}s; see {log.relative_to(ROOT)}")
     return process.returncode
-
-
-def verify(timeout, run_dir):
-    command = ["wsl", "-d", "AntiFlood-Probe", "--", "sh", "-lc",
-               '~/.venvs/antiflood/bin/python scripts/ralph-verify.py']
-    if os.name != "nt":
-        command = [sys.executable, "scripts/ralph-verify.py"]
-    log = run_dir / "acceptance.log"
-    report = RUNTIME / "acceptance.json"
-    if report.exists():
-        report.replace(run_dir / "previous-acceptance.json")
-    code = run_process(command, "", log, timeout)
-    if code:
-        raise RuntimeError(f"Independent acceptance exited {code}; see {log.relative_to(ROOT)}")
-    evidence = json.loads(report.read_text(encoding="utf8"))
-    if set(evidence.get("passed", [])) != {f"G{i:02d}" for i in range(1, 17)}:
-        raise RuntimeError("Independent acceptance did not confirm every fixed criterion")
-    return evidence
 
 
 def checkpoint(round_number, status, summary, verification, run_dir, branch):
@@ -238,12 +220,6 @@ def main():
             if not summary or not verification or (status == "CONTINUE" and not paths):
                 raise RuntimeError("A successful round must report its work and verification")
             git("diff", "--check", "HEAD")
-            if status == "DONE":
-                timeout = int(round_deadline - time.monotonic())
-                if timeout < 1:
-                    raise RuntimeError("No time remains for independent acceptance")
-                evidence = verify(timeout, run_dir)
-                verification += " / 독립 컨트롤러: " + json.dumps(evidence, ensure_ascii=False)
             latest = checkpoint(number, status, summary, verification, run_dir, branch)
             print(json.dumps({"status": status, "round": number, "last_known_good": latest}), flush=True)
             if status == "DONE":

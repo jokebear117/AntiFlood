@@ -15,9 +15,10 @@ from rasterio.warp import transform
 
 from . import comparison, history, observed
 from .data import SEOUL_CRS, utc
-from .simulation import SimulationSession
+from .simulation import BLOCK_CELLS, SimulationSession
 
 LOG = logging.getLogger("antiflood.replay")
+CALCULATION = {"reference": "full_grid", "optimized": "zero_flow_block_skipping"}
 
 
 def gauge_list(gauges):
@@ -75,7 +76,7 @@ class Replay:
                 "latest_frame_id": latest.get("id"),
                 "latest_frame": latest,
                 "frame_count": len(self.frames),
-                "active_tile_count": latest.get("active_tile_count", 0),
+                "active_block_ratio": latest.get("active_block_ratio"),
                 "max_depth_m": latest.get("max_depth_m"),
                 "frame_source": "computed" if latest else None,
                 "error": self.error,
@@ -147,9 +148,9 @@ class Replay:
                         return
                     reference = directory
                 directory = self.output / run_id
-            elif self.mode == "streaming":
+            elif self.mode == "optimized":
                 reference = comparison.reusable_reference(self.output, conditions)
-            mode = "reference" if self.mode == "reference" else "streaming"
+            mode = "reference" if self.mode == "reference" else "optimized"
             if self._calculate(scenario, directory, mode, conditions, reference):
                 with self.condition:
                     self.status = "completed"
@@ -183,7 +184,8 @@ class Replay:
             "settings": self.settings,
             "status": "running",
             "mode": mode,
-            "calculation_policy": session.calculation_policy,
+            "calculation": CALCULATION[mode],
+            "block_cells": BLOCK_CELLS,
             "conditions": conditions,
             "reference_id": reference.name if reference else None,
             "map": self.rasters.metadata(),
@@ -194,8 +196,8 @@ class Replay:
             "threads_requested": self.threads,
         }
         history.write_json(directory / "run.json", metadata)
-        if mode == "streaming":
-            np.save(directory / "tile_map.npy", self.tiles.by_cell.reshape(self.grid.valid.shape))
+        if mode == "optimized":
+            np.save(directory / "block_map.npy", session.blocks.map(self.grid.valid.shape))
         with self.condition:
             self.run_id = directory.name
             self.phase = mode
@@ -244,7 +246,10 @@ class Replay:
             status="completed", calculation_seconds=calculation,
             storage_seconds=storage + perf_counter() - started,
             comparison_seconds=comparison_seconds,
-            cumulative_cell_updates=int(session.cell_steps),
+            **{key: value for key, value in session.metrics().items()
+               if key in ("valid_cell_count", "block_count", "step_count",
+                          "cumulative_cell_updates", "skipped_outflow_calls")},
+            active_block_ratio=session.active_block_steps / (session.steps * session.blocks.count),
             maximum_depth_m=float(maximum.max()),
         )
         if reference:
@@ -278,19 +283,14 @@ class Replay:
         frame = {
             "id": frame_id,
             "mode": session.mode,
-            "calculation_policy": session.calculation_policy,
+            "calculation": CALCULATION[session.mode],
             "last_step_seconds": session.last_step_seconds,
-            "tile_step_min_seconds": float(session.tile_step_seconds.min()),
-            "tile_step_max_seconds": float(session.tile_step_seconds.max()),
             "time": utc(session.time),
             "rain_observed_at": utc(session.interval.observed_at),
             "rain_interval_mm": session.interval.gauge_mm.tolist(),
             "rain_max_mm": float(session.interval.gauge_mm.max()),
             "max_depth_m": float(session.depth.max()),
-            "active_tile_count": int(session.active_tiles.size),
-            "active_tile_ratio": float(session.active_tiles.size / len(self.tiles.ids)),
-            "active_cell_count": int(session.active_cell_count),
-            "cumulative_cell_updates": int(session.cell_steps),
+            **session.metrics(),
             "worker_count": session.worker_count,
             "rain_m3": float(session.rain_m3),
             "drain_m3": float(session.drain_m3),
@@ -300,18 +300,12 @@ class Replay:
             "calculation_seconds": calculation,
             "update_latency_seconds": latency,
             "frame_source": "computed",
+            "sliding_mm": session.history.hour_mm.tolist(),
+            "decaying_mm": session.history.decay_mm.tolist(),
         }
         depth = session.depth.reshape(self.grid.valid.shape).astype(np.float32)
-        extra = {}
-        if session.mode == "streaming":
-            frame["sliding_mm"] = session.history.hour_mm.tolist()
-            frame["decaying_mm"] = session.history.decay_mm.tolist()
-            extra = {
-                "tile_modes": session.tile_modes,
-                "tile_reasons": session.tile_reasons,
-                "last_update": session.last_update.astype(np.float32),
-                "tile_step_seconds": session.tile_step_seconds.astype(np.float32),
-            }
+        # Block state of the last physical step of this interval, the one ending at frame["time"].
+        extra = {"block_state": session.blocks.state.copy()} if session.mode == "optimized" else {}
         compared = 0.0
         if reference:
             started = perf_counter()
@@ -353,7 +347,6 @@ class Replay:
             gauge_indices = [self.gauge_map[row, col]]
         return {
             "tile_id": tile_id,
-            "active": history.tile_active(directory, stem, meta, index, tile_id),
             "time": meta["time"],
             "depth_m": float(depth[row, col]) if row is not None else None,
             "min_tile_depth_m": float(values.min()),

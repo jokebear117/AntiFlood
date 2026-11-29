@@ -1,0 +1,94 @@
+<!doctype html>
+<!-- Source of architecture.png. Render: msedge --headless --screenshot=architecture.png --window-size=2000,720 architecture.html -->
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<style>
+@font-face { font-family: Dream; src: url("../../web/fonts/SCDream4.otf"); font-weight: 400; }
+@font-face { font-family: Dream; src: url("../../web/fonts/SCDream6.otf"); font-weight: 700; }
+:root { --ink: #16283a; --muted: #4f6273; --blue: #1b64b5; --line: #b9cde0; --panel: #f3f8fc; --opt: #e8f2fb; }
+* { box-sizing: border-box; margin: 0; }
+body { width: 2000px; height: 720px; word-break: keep-all; background: #fff; font-family: Dream, sans-serif; color: var(--ink); padding: 44px 48px; }
+h1 { font-size: 38px; font-weight: 700; color: var(--blue); margin-bottom: 34px; }
+.flow { display: grid; grid-template-columns: 250px 44px 300px 44px 640px 44px 280px 44px 260px; align-items: center; }
+.box { background: var(--panel); border: 2px solid var(--line); border-radius: 16px; padding: 26px 24px; height: 450px; }
+.box h2 { font-size: 27px; font-weight: 700; margin-bottom: 8px; }
+.box .tech { font-size: 19px; color: var(--blue); margin-bottom: 22px; }
+.box ul { list-style: none; padding: 0; }
+.box li { font-size: 21px; line-height: 1.45; margin-bottom: 14px; color: var(--muted); }
+.box li b { color: var(--ink); font-weight: 700; display: block; }
+.arrow { text-align: center; font-size: 34px; color: var(--blue); }
+.engine { background: #fff; border-color: var(--blue); padding: 24px; }
+.modes { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-bottom: 18px; }
+.mode { border: 2px solid var(--line); border-radius: 12px; padding: 18px; height: 226px; background: var(--panel); }
+.mode.opt { background: var(--opt); border-color: var(--blue); }
+.mode h3 { font-size: 25px; font-weight: 700; margin-bottom: 12px; }
+.mode p { font-size: 20px; line-height: 1.45; color: var(--muted); }
+.mode p b { color: var(--blue); font-weight: 700; }
+.shared { border-top: 2px dashed var(--line); padding-top: 16px; font-size: 20px; line-height: 1.5; color: var(--muted); }
+.shared b { color: var(--ink); }
+.note { margin-top: 26px; font-size: 20px; color: var(--muted); }
+</style>
+</head>
+<body>
+<h1>AntiFlood 시스템 아키텍처</h1>
+<div class="flow">
+  <section class="box">
+    <h2>입력 데이터</h2>
+    <p class="tech">원본 보존</p>
+    <ul>
+      <li><b>FABDEM 지형</b>30m 물리 격자</li>
+      <li><b>서울시 강우</b>47개 관측소, 10분 단위</li>
+      <li><b>배수능력</b>시설 제원 기반 추정값</li>
+    </ul>
+  </section>
+  <div class="arrow">→</div>
+  <section class="box">
+    <h2>스트림 처리</h2>
+    <p class="tech">Python</p>
+    <ul>
+      <li><b>순차 읽기</b>10분 입력 하나씩 전달하고 처리 후 해제</li>
+      <li><b>Sliding Window</b>최근 60분 강우 합계</li>
+      <li><b>Decaying Window</b>최근 강우 요약, 계수 0.8</li>
+    </ul>
+  </section>
+  <div class="arrow">→</div>
+  <section class="box engine">
+    <h2>WCA2D 계산 엔진</h2>
+    <p class="tech">C++, OpenMP</p>
+    <div class="modes">
+      <div class="mode">
+        <h3>Reference</h3>
+        <p>모든 유효 격자에서 매 단계 유출량을 계산하고 반영</p>
+      </div>
+      <div class="mode opt">
+        <h3>Optimized</h3>
+        <p><b>Zero-flow Block Skipping</b><br>16×16 격자 Block의 수심이 모두 1mm 미만이면 유출 계산을 생략</p>
+      </div>
+    </div>
+    <p class="shared"><b>공통:</b> 같은 입력과 WCA2D 물리 모델, 전체 격자의 공통 CFL 시간 간격, 모든 유효 격자의 강우와 배수 반영</p>
+  </section>
+  <div class="arrow">→</div>
+  <section class="box">
+    <h2>결과 저장과 비교</h2>
+    <p class="tech">로컬 파일</p>
+    <ul>
+      <li><b>수심 스냅샷</b>10분마다 전체 격자</li>
+      <li><b>실행 기록</b>계산 시간, 유출 계산 횟수</li>
+      <li><b>비교</b>Reference 대비 RMSE, IoU</li>
+    </ul>
+  </section>
+  <div class="arrow">→</div>
+  <section class="box">
+    <h2>대시보드</h2>
+    <p class="tech">FastAPI, MapLibre</p>
+    <ul>
+      <li><b>실행 제어</b>시작, 일시정지, 초기화</li>
+      <li><b>지도</b>수심, Block 상태, 수심 오차</li>
+      <li><b>시계열</b>강우, 수심, 계산 지연</li>
+    </ul>
+  </section>
+</div>
+<p class="note">모든 계산은 한 대의 컴퓨터에서 실행합니다. Upstage Solar는 저장된 결과를 설명하는 선택 기능입니다.</p>
+</body>
+</html>

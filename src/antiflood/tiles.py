@@ -1,9 +1,7 @@
-"""Map every valid cell to metric 100 m tiles without excluding flow regions."""
+"""Map every valid cell to metric 100 m display tiles and four-neighbour cell links."""
 
 import numpy as np
 from .data import CELL_M
-# Legacy modes remain readable in archived result files. New runs use FULL_GRID.
-DRY, LOW, HALO, HIGH, FULL_GRID = range(5)
 
 
 class TileGrid:
@@ -19,22 +17,13 @@ class TileGrid:
         self.lookup = {tile_id: index for index, tile_id in enumerate(self.ids)}
         self.by_cell = np.full(self.valid.size, -1, dtype=np.int32)
         self.by_cell[self.cells] = cell_tiles.ravel()
-        self.valid_tiles = self.by_cell[self.cells]
+        valid_tiles = self.by_cell[self.cells]
+        ordered_cells = self.cells[np.argsort(valid_tiles, kind="stable")]
+        starts = np.cumsum(np.bincount(valid_tiles))[:-1]
+        self.members = tuple(np.split(ordered_cells, starts))
 
         flat = np.arange(self.valid.size, dtype=np.int32).reshape(grid.valid.shape)
         padded = np.pad(np.where(grid.valid, flat, -1), 1, constant_values=-1)
         self.neighbours = np.ascontiguousarray(np.stack((
             padded[1:-1, 2:], padded[:-2, 1:-1], padded[1:-1, :-2], padded[2:, 1:-1],
         ), axis=-1).reshape(-1, 4), dtype=np.int32)
-        self.tile_neighbours = np.full((len(pairs), 4), -1, dtype=np.int32)
-        by_pair = {tuple(pair): index for index, pair in enumerate(pairs)}
-        for index, (tx, ty) in enumerate(pairs):
-            for k, offset in enumerate(((1, 0), (0, 1), (-1, 0), (0, -1))):
-                self.tile_neighbours[index, k] = by_pair.get((tx + offset[0], ty + offset[1]), -1)
-        self.ordered_cells = self.cells[np.argsort(self.valid_tiles, kind="stable")]
-        self.starts = np.r_[0, np.cumsum(np.bincount(self.valid_tiles))[:-1]]
-        self.members = tuple(np.split(self.ordered_cells, self.starts[1:]))
-        self.padded_tile_neighbours = np.where(self.tile_neighbours < 0, len(pairs), self.tile_neighbours)
-
-    def maximum(self, values):
-        return np.maximum.reduceat(values[self.ordered_cells], self.starts)
