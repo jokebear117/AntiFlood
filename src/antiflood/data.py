@@ -59,6 +59,7 @@ class GridData:
     drain_mm_h: np.ndarray | None = None
     drain_class: np.ndarray | None = None
     drainage_summary: dict | None = None
+    drainage_scale: float = 1.0
 
 
 @dataclass(frozen=True)
@@ -154,7 +155,8 @@ def seoul_domain(shape, affine):
     return inside
 
 
-def load_grid(dataset, *, bounds=None, drain_mm_h=None, boundary=None, use_drain_raster=True, drainage=None):
+def load_grid(dataset, *, bounds=None, drain_mm_h=None, boundary=None, use_drain_raster=True, drainage=None,
+              drainage_scale=None):
     bounds_setting = os.getenv("ANTIFLOOD_BOUNDS")
     if bounds is None:
         bounds = tuple(map(float, bounds_setting.split(","))) if bounds_setting else DEFAULT_BOUNDS
@@ -230,6 +232,11 @@ def load_grid(dataset, *, bounds=None, drain_mm_h=None, boundary=None, use_drain
     drainage = drainage or os.getenv("ANTIFLOOD_DRAINAGE", "facility")
     if drainage not in ("facility", "uniform"):
         raise ValueError("배수 방식은 facility 또는 uniform으로 지정해 주세요.")
+    scale = float(drainage_scale if drainage_scale is not None else os.getenv("ANTIFLOOD_DRAINAGE_SCALE", "1"))
+    if not np.isfinite(scale) or not 0 < scale <= 1:
+        raise ValueError("배수능력 보정계수는 0보다 크고 1 이하여야 합니다.")
+    if scale != 1 and (rate_path or drainage != "facility"):
+        raise ValueError("배수능력 보정계수는 시설 제원 기반 배수(facility)에만 적용합니다. 균일 가정이나 외부 래스터에는 1을 쓰세요.")
     supplied = valid & np.isfinite(rates)
     if rate_path or drainage == "uniform":
         source_type = "assumed"
@@ -242,13 +249,17 @@ def load_grid(dataset, *, bounds=None, drain_mm_h=None, boundary=None, use_drain
     else:
         source_type = "facility"
         mm_h, classes = drainage_module.facility_rates(dataset, valid, affine, default_rate)
+        # Sensitivity factor on the facility estimate inside Seoul; the assumed rate outside Seoul is unchanged.
+        if scale != 1:
+            facility = valid & (classes != drainage_module.ASSUMED)
+            mm_h = np.where(facility, mm_h * np.float32(scale), mm_h).astype(mm_h.dtype)
         fallback = int((valid & (classes == drainage_module.ASSUMED)).sum())
     # The native engine takes float64; the raster stores float32.
     drain = np.ascontiguousarray(mm_h, dtype=np.float64) / 3_600_000
     return GridData(
         elevation, valid, affine, boundary_elevation, boundary_mode, drain, source_type, default_rate,
         raster_source if rate_path else None, fallback, bounds,
-        mm_h.astype(np.float32), classes, drainage_module.summary(mm_h, classes, valid),
+        mm_h.astype(np.float32), classes, drainage_module.summary(mm_h, classes, valid, scale), scale,
     )
 
 

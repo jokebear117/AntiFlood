@@ -140,7 +140,8 @@ def build_raster(dataset):
     """Write the Seoul-wide raster on the default 30 m DEM grid (EPSG:5181)."""
     from .data import DEFAULT_BOUNDS, SEOUL_CRS, load_grid, seoul_mask
 
-    grid = load_grid(dataset, bounds=DEFAULT_BOUNDS, drainage="uniform", use_drain_raster=False, boundary="open")
+    grid = load_grid(dataset, bounds=DEFAULT_BOUNDS, drainage="uniform", use_drain_raster=False, boundary="open",
+                     drainage_scale=1)
     seoul = seoul_mask(grid.valid.shape, grid.affine, all_touched=False)
     design, classes = design_rates(dataset, grid.valid, grid.affine, seoul)
     effective = design * EFFECTIVE_FACTOR
@@ -210,7 +211,7 @@ def explain(dataset, x, y, rate, source, fallback_mm_h=None):
     return f"서울 밖이라 시설 자료가 없어 가정값 {rate:g} mm/h를 적용."
 
 
-def summary(rates, classes, valid):
+def summary(rates, classes, valid, scale=1.0):
     counts = {name: int(np.count_nonzero(valid & (classes == code))) for code, name in enumerate(CLASS_NAMES)}
     values = rates[valid]
     return {
@@ -220,6 +221,9 @@ def summary(rates, classes, valid):
         "max_mm_h": float(values.max()) if values.size else None,
         "sewer_mm_h": SEWER_BRANCH_MM_H,
         "effective_factor": EFFECTIVE_FACTOR,
+        # Sensitivity scale applied to sewer and pump cells on top of the estimate; rates above are after scaling.
+        "drainage_scale": scale,
+        "rates_meaning": "applied rate = facility estimate x drainage_scale inside Seoul; assumed rate outside",
         "raster": RASTER_NAME,
         "sources": [SEWER_SOURCE, PUMP_SOURCE, PUMP_LOCATION_SOURCE],
     }

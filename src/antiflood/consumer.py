@@ -11,7 +11,6 @@ publishes the frame in the dashboard's saved-run format. Every timestamp of the 
 """
 
 import argparse
-from array import array
 from collections import deque
 from hashlib import sha256
 import json
@@ -34,11 +33,15 @@ from .data import (INTERVAL, KST, MAX_SUBSTITUTED_GAUGES, RainInterval, ROOT, da
 from .frames import MapRasters
 from .producer import SOCKET_BUFFER_BYTES
 from .replay import CALCULATION, gauge_list, publish_frame
-from .simulation import BLOCK_CELLS, MODES, NativeEngine, SimulationSession
-from .stream import FloodPersistence
+from .simulation import BLOCK_CELLS, BLOCK_SIZES, MODES, NativeEngine, SimulationSession
+from .stream import FloodPersistence, StreamStats
 from .tiles import TileGrid
 
 CHECKPOINT_EVERY = 36
+CHECKPOINT_VERSION = 2
+RECENT_SEGMENTS = 5
+# Settings a resumed stream must share with the stopped one.
+RESUME_SETTINGS = ("mode", "threads", "block_cells", "drainage_scale", "save_every")
 
 
 def rss_mb():
@@ -161,19 +164,11 @@ class Receiver(Thread):
             self.put({"type": "error", "message": str(exc)})
 
 
-def summarize(values):
-    data = np.asarray(values, dtype=np.float64)
-    if not data.size:
-        return None
-    return {"median": float(np.median(data)), "p95": float(np.quantile(data, 0.95)), "max": float(data.max()),
-            "mean": float(data.mean())}
-
-
 class StreamConsumer:
     def __init__(self, args):
         self.args = args
         self.dataset = dataset_dir()
-        self.grid = load_grid(self.dataset)
+        self.grid = load_grid(self.dataset, drainage_scale=args.drainage_scale)
         self.gauges, self.gauge_map = load_gauges(self.dataset, self.grid)
         self.codes = [gauge[0] for gauge in self.gauges]
         self.order = nearest_gauge_order(self.gauges)
@@ -184,13 +179,14 @@ class StreamConsumer:
         self.frame_root = output / "frames"
         self.stream_root = output / "streams"
         self.stop = Event()
-        # Only the last few interval records stay in memory; summaries keep 8-byte values per interval.
+        # Bounded working memory: the last six interval records, fixed-size running statistics, the open segment
+        # and a few closed ones. Every interval record and closed segment is appended to disk instead.
         self.recent_records = deque(maxlen=6)
-        self.tally = {name: array("d") for name in ("calculation", "storage", "e2e_scheduled", "e2e_received",
-                                                    "queue_wait", "persistence", "lateness")}
-        self.counts = {"received": 0, "computed": 0, "queue_max": 0, "substituted": 0}
-        self.span = {}
-        self.segments = []
+        self.stats = StreamStats()
+        self.segment = None
+        self.recent_segments = deque(maxlen=RECENT_SEGMENTS)
+        self.segment_count = 0
+        self.receiver_counts_before = {}
         self.session = self.directory = None
         self.frame_index = 0
         self.digest = sha256()
@@ -211,11 +207,16 @@ class StreamConsumer:
         history.write_json(self.out / "stream.json", {
             "id": self.out.name, "status": status, "mode": self.args.mode, "queue_capacity": self.args.queue,
             "save_every": self.args.save_every, "threads": self.args.threads, "hello": self.hello,
+            "block_cells": self.args.block_cells, "drainage_scale": self.args.drainage_scale,
             "missing_policy": {"rule": "nearest reporting gauge", "max_substituted_gauges": MAX_SUBSTITUTED_GAUGES,
                                "beyond": "gap: end segment, next usable interval starts a new segment at zero depth"},
-            "segments": self.segments, "processed_intervals": self.counts["received"],
+            "segments": self.segments_in_memory(), "segment_count": self.segment_count,
+            "segments_file": "segments.ndjson", "processed_intervals": self.stats.counts["received"],
             "latest": self.recent_records[-1] if self.recent_records else None, "recent": self.recent(), "updated_at": time.time(), **extra,
         })
+
+    def segments_in_memory(self):
+        return list(self.recent_segments) + ([self.segment] if self.segment else [])
 
     def recent(self, count=6):
         done = [r for r in list(self.recent_records)[-count:] if not r["gap"]]
@@ -228,8 +229,7 @@ class StreamConsumer:
                 "end_to_end_seconds_max": max(r["published_at"] - r["scheduled_at"] for r in done)}
 
     def open_segment(self, start):
-        self.session = SimulationSession(self.grid, self.tiles, self.engine, self.gauge_map, len(self.gauges),
-                                         start, self.args.threads, self.args.mode)
+        self.session = self.new_session(start)
         self.frame_index = 0
         self.directory = None
         self.persistence = FloodPersistence(self.grid.valid.size, len(self.gauges))
@@ -240,17 +240,22 @@ class StreamConsumer:
             np.save(self.directory / "gauge_map.npy", self.gauge_map)
             if self.grid.drain_mm_h is not None:
                 np.savez_compressed(self.directory / "drainage.npz", rate=self.grid.drain_mm_h,
-                                    source=self.grid.drain_class)
+                                    source=self.grid.drain_class, scale=np.float32(self.grid.drainage_scale))
             if self.args.mode == "optimized":
                 np.save(self.directory / "block_map.npy", self.session.blocks.map(self.grid.valid.shape))
-        self.segments.append({"start": utc(start), "end": None, "intervals": 0, "frames": 0,
-                              "run_id": self.directory.name if self.directory else None, "end_reason": None})
+        self.segment_count += 1
+        self.segment = {"index": self.segment_count - 1, "start": utc(start), "end": None, "intervals": 0, "frames": 0,
+                        "run_id": self.directory.name if self.directory else None, "end_reason": None}
         self.write_run("streaming")
+
+    def new_session(self, start):
+        return SimulationSession(self.grid, self.tiles, self.engine, self.gauge_map, len(self.gauges), start,
+                                 self.args.threads, self.args.mode, self.args.block_cells)
 
     def write_run(self, status):
         if not self.directory:
             return
-        segment = self.segments[-1]
+        segment = self.segment
         start = parse_utc(segment["start"])
         end = parse_utc(segment["end"]) if segment["end"] else start + INTERVAL * max(1, segment["intervals"])
         metadata = {
@@ -258,7 +263,8 @@ class StreamConsumer:
                          f"{end.astimezone(KST):%m.%d %H:%M} KST", "start": utc(start), "end": utc(end),
                          "interval_count": segment["frames"], "rainfall_source": "서울시 OA-1168 · 10분 우량 (Historical Stream Replay)"},
             "settings": None, "status": status, "mode": self.args.mode, "calculation": CALCULATION[self.args.mode],
-            "block_cells": BLOCK_CELLS, "reference_id": None, "stream_id": self.out.name,
+            "block_cells": self.args.block_cells, "drainage_scale": self.grid.drainage_scale,
+            "reference_id": None, "stream_id": self.out.name,
             "map": self.rasters.metadata(), "gauges": gauge_list(self.gauges),
             "rainfall_distribution": "nearest_station; constant_within_observed_interval; nearest reporting gauge for "
                                      f"at most {MAX_SUBSTITUTED_GAUGES} missing gauges",
@@ -272,6 +278,10 @@ class StreamConsumer:
                             if key in ("valid_cell_count", "block_count", "step_count", "cumulative_cell_updates",
                                        "skipped_outflow_calls", "cumulative_flux_updates", "skipped_flux_updates")},
                             active_block_ratio=self.session.active_block_steps / max(1, self.session.steps * self.session.blocks.count),
+                            step_weighted_active_block_ratio=self.session.active_block_steps
+                            / max(1, self.session.steps * self.session.blocks.count),
+                            cumulative_active_block_steps=self.session.active_block_steps,
+                            cumulative_receiver_block_steps=self.session.receiver_block_steps,
                             maximum_depth_m=float(self.session.maximum_depth.max()))
             np.savez_compressed(self.directory / "maximum.npz",
                                 depth=self.session.maximum_depth.reshape(self.grid.valid.shape).astype(np.float32))
@@ -280,34 +290,63 @@ class StreamConsumer:
     def close_segment(self, reason):
         if self.session is None:
             return
-        self.segments[-1].update(end=utc(self.session.time), end_reason=reason)
+        self.segment.update(end=utc(self.session.time), end_reason=reason)
         if self.directory:
             np.savez_compressed(self.directory / "persistence.npz", **self.persistence.arrays(self.grid.valid.shape))
         self.write_run("completed")
+        # A closed segment leaves memory for an append-only file; only a few stay for the dashboard.
+        with open(self.out / "segments.ndjson", "a", encoding="utf-8") as handle:
+            handle.write(json.dumps(self.segment, ensure_ascii=False) + "\n")
+        self.recent_segments.append(self.segment)
+        self.segment = None
         self.session = None
+
+    def file_size(self, name):
+        path = self.out / name
+        return path.stat().st_size if path.exists() else 0
 
     def save_checkpoint(self):
         if self.session is None:
             return
+        # The arrays and the metadata carry the same next interval time; restore refuses a pair that disagrees.
         np.savez(self.out / "checkpoint.tmp.npz", **self.session.checkpoint(),
                  **{f"persistence_{k}": v for k, v in self.persistence.state().items()})
         os.replace(self.out / "checkpoint.tmp.npz", self.out / "checkpoint.npz")
         history.write_json(self.out / "checkpoint.json", {
+            "version": CHECKPOINT_VERSION, "settings": {key: getattr(self.args, key) for key in RESUME_SETTINGS},
             "next_interval_start": utc(self.session.time), "frame_index": self.frame_index,
-            "run_id": self.directory.name if self.directory else None, "segments": self.segments,
-            "calculation_seconds": self.calculation,
+            "run_id": self.directory.name if self.directory else None, "segment": self.segment,
+            "recent_segments": list(self.recent_segments), "segment_count": self.segment_count,
+            "calculation_seconds": self.calculation, "stats": self.stats.state(),
+            "receiver_counts": {k: self.receiver_counts_before.get(k, 0) + v for k, v in self.receiver.counts.items()},
+            # Lines written after this point are recomputed on resume, so the files are cut back to these sizes.
+            "metrics_bytes": self.file_size("metrics.ndjson"), "segments_bytes": self.file_size("segments.ndjson"),
         })
 
     def restore(self):
         state = json.loads((self.out / "checkpoint.json").read_text(encoding="utf-8"))
-        self.segments = state["segments"]
+        if state.get("version") != CHECKPOINT_VERSION:
+            raise StreamError(f"checkpoint 형식 {state.get('version', 1)}은 현재 형식 {CHECKPOINT_VERSION}과 달라 이어 계산할 수 "
+                              "없습니다. 처음부터 다시 계산해 주세요.")
+        different = {key: (value, getattr(self.args, key)) for key, value in state["settings"].items()
+                     if getattr(self.args, key) != value}
+        if different:
+            raise StreamError(f"재개 설정이 중단 전과 다릅니다: {different}")
         start = parse_utc(state["next_interval_start"])
-        self.session = SimulationSession(self.grid, self.tiles, self.engine, self.gauge_map, len(self.gauges),
-                                         start, self.args.threads, self.args.mode)
+        self.session = self.new_session(start)
         self.persistence = FloodPersistence(self.grid.valid.size, len(self.gauges))
         with np.load(self.out / "checkpoint.npz") as arrays:
+            if abs(float(arrays["time_unix"]) - start.timestamp()) > 1e-6:
+                raise StreamError("checkpoint 배열과 메타데이터의 저장 시각이 다릅니다. 저장 도중 중단된 것으로 보입니다.")
             self.session.restore(arrays)
             self.persistence.restore({k[12:]: arrays[k] for k in arrays.files if k.startswith("persistence_")})
+        self.segment, self.segment_count = state["segment"], state["segment_count"]
+        self.recent_segments.extend(state["recent_segments"])
+        self.stats = StreamStats(state["stats"])
+        self.receiver_counts_before = state["receiver_counts"]
+        for name, size in (("metrics.ndjson", state["metrics_bytes"]), ("segments.ndjson", state["segments_bytes"])):
+            if (self.out / name).exists():
+                os.truncate(self.out / name, size)
         self.frame_index = state["frame_index"]
         self.calculation = state["calculation_seconds"]
         self.directory = self.frame_root / state["run_id"] if state["run_id"] else None
@@ -347,7 +386,7 @@ class StreamConsumer:
         flooded, after_rain = self.persistence.add(session.depth, session.gauge_map, filled, session.history.hour_mm)
         counted = time.perf_counter() - counted
         computed = time.time()
-        segment = self.segments[-1]
+        segment = self.segment
         segment["intervals"] += 1
         stream = {"seq": item["seq"], "scheduled_at": item["scheduled_at"], "sent_at": item["sent_at"],
                   "received_at": item["received_at"], "queued_at": item["queued_at"], "dequeued_at": dequeued,
@@ -367,6 +406,9 @@ class StreamConsumer:
         record = {**stream, "interval_start": utc(item["start"]), "gap": False, "published_at": published,
                   "calculation_seconds": latency, "storage_seconds": storage, "missing": missing_codes,
                   "steps": session.interval_steps, "active_block_ratio": metrics["active_block_ratio"],
+                  "active_block_steps": metrics["interval_active_block_steps"],
+                  "receiver_block_steps": metrics["interval_receiver_block_steps"],
+                  "outflow_calls": int(session.outflow_calls), "flux_updates": int(session.flux_updates),
                   "rain_max_mm": float(filled.max()), "max_depth_m": float(session.depth.max()), "rss_mb": rss_mb(),
                   "flooded_km2": flooded * 900 / 1e6, "flooded_after_rain_km2": after_rain * 900 / 1e6,
                   "persistence_update_seconds": counted}
@@ -380,57 +422,48 @@ class StreamConsumer:
 
     def remember(self, record):
         self.recent_records.append(record)
-        self.counts["received"] += 1
-        self.tally["lateness"].append(record["sent_at"] - record["scheduled_at"])
-        self.span.setdefault("first_received", record["received_at"])
-        self.span["last_received"] = record["received_at"]
-        if record["gap"]:
-            return
-        self.counts["computed"] += 1
-        self.counts["queue_max"] = max(self.counts["queue_max"], record["queue_length_after_put"])
-        self.counts["substituted"] += len(record["missing"])
-        for name, value in (("calculation", record["calculation_seconds"]), ("storage", record["storage_seconds"]),
-                            ("e2e_scheduled", record["published_at"] - record["scheduled_at"]),
-                            ("e2e_received", record["published_at"] - record["received_at"]),
-                            ("queue_wait", record["dequeued_at"] - record["queued_at"]),
-                            ("persistence", record["persistence_update_seconds"])):
-            self.tally[name].append(value)
-        self.span.setdefault("first_dequeued", record["dequeued_at"])
-        self.span["last_published"] = record["published_at"]
-        self.span.setdefault("rss_first", record["rss_mb"])
-        self.span["rss_last"] = record["rss_mb"]
+        self.stats.add(record, (self.hello or {}).get("period_seconds"))
 
     def summary(self, end_message):
+        """Live summary from the fixed-size statistics. Quantiles are approximate (see stream.LogHistogram); exact
+        offline values come from metrics.ndjson (stream.exact_summary)."""
         period = (self.hello or {}).get("period_seconds") or 0
-        received, computed, span, tally = self.counts["received"], self.counts["computed"], self.span, self.tally
+        counts, span, measures = self.stats.counts, self.stats.span, self.stats.measures
+        received, computed = counts["received"], counts["computed"]
         duration = span.get("last_received", 0) - span.get("first_received", 0)
         busy = span.get("last_published", 0) - span.get("first_dequeued", 0)
         result = {
             "intervals_received": received, "intervals_computed": computed,
-            "gap_intervals": received - computed, "segments": len(self.segments),
+            "gap_intervals": received - computed, "segments": self.segment_count,
             "arrival_rate_per_s": 1 / period if period else None,
             "actual_input_rate_per_s": (received - 1) / duration if duration > 0 else None,
             "throughput_per_s": computed / busy if busy > 0 else None,
-            "processing_latency_s": summarize(tally["calculation"]),
-            "storage_s": summarize(tally["storage"]),
-            "end_to_end_from_scheduled_s": summarize(tally["e2e_scheduled"]),
-            "end_to_end_from_received_s": summarize(tally["e2e_received"]),
-            "queue_wait_s": summarize(tally["queue_wait"]),
-            "queue_length_max": self.counts["queue_max"],
-            "producer_lateness_s": summarize(tally["lateness"]),
+            "statistics": "running summary: exact count, mean, min, max; median and P95 from a fixed log histogram",
+            "processing_latency_s": measures["calculation"].summary(),
+            "storage_s": measures["storage"].summary(),
+            "end_to_end_from_scheduled_s": measures["e2e_scheduled"].summary(),
+            "end_to_end_from_received_s": measures["e2e_received"].summary(),
+            "queue_wait_s": measures["queue_wait"].summary(),
+            "queue_length_max": counts["queue_max"],
+            "producer_lateness_s": measures["lateness"].summary(),
             "deadline_seconds": period or None,
-            "deadline_miss_rate": float(np.mean(np.asarray(tally["e2e_scheduled"]) > period)) if period and computed else None,
+            "deadline_misses": counts["deadline_misses"] if period else None,
+            "deadline_miss_rate": counts["deadline_misses"] / computed if period and computed else None,
+            "rss_mb": measures["rss_mb"].summary(),
             "backpressure_blocked_seconds": (end_message or {}).get("blocked_seconds"),
             "producer_max_lateness_seconds": (end_message or {}).get("max_lateness_seconds"),
             "peak_rss_mb": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024,
             "rss_mb_first_last": [span["rss_first"], span["rss_last"]] if computed else None,
-            "substituted_gauge_intervals": self.counts["substituted"],
+            "substituted_gauge_intervals": counts["substituted"],
             "dropped_intervals": 0,
-            "calculation_seconds": float(sum(tally["calculation"])),
-            "persistence_update_s": summarize(tally["persistence"]),
+            "calculation_seconds": measures["calculation"].total,
+            "persistence_update_s": measures["persistence"].summary(),
+            "segments_in_memory": len(self.segments_in_memory()),
+            "summary_state_bytes": len(json.dumps(self.stats.state())),
+            "block_cells": self.args.block_cells, "drainage_scale": self.grid.drainage_scale,
             "wall_seconds": time.time() - self.began,
         }
-        result.update(self.receiver.counts)
+        result.update({k: self.receiver_counts_before.get(k, 0) + v for k, v in self.receiver.counts.items()})
         return result
 
     def run(self):
@@ -508,6 +541,10 @@ def main(argv=None):
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--resume", help="재개할 스트림 ID (outputs/streams/<ID>)")
+    parser.add_argument("--block-cells", type=int, choices=BLOCK_SIZES, default=BLOCK_CELLS,
+                        help="Zero-flow Block Skipping의 Block 한 변 격자 수 (Reference 계산에는 영향 없음)")
+    parser.add_argument("--drainage-scale", type=float, default=float(os.getenv("ANTIFLOOD_DRAINAGE_SCALE", "1")),
+                        help="서울 내부 시설 기반 배수능력에 곱할 민감도 보정계수 (0 초과 1 이하)")
     args = parser.parse_args(argv)
     if args.queue < 1 or args.save_every < 0:
         parser.error("--queue는 1 이상, --save-every는 0 이상이어야 합니다.")

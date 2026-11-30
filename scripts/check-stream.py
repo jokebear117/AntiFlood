@@ -4,7 +4,8 @@ Run from the repository root in the prepared WSL environment:
     python scripts/check-stream.py
 1. Depths received through producer -> TCP -> bounded queue -> consumer equal a direct SimulationSession fed by
    iter_rain_intervals with the same nearest-gauge policy, bit for bit.
-2. Stopping the consumer mid-stream and resuming from its checkpoint gives the same depths.
+2. Stopping the consumer mid-stream and resuming from its checkpoint gives the same depths, and the running
+   statistics and interval records count every interval exactly once.
 3. An interval with more missing gauges than the policy allows ends the segment instead of being filled.
 4. Duplicate messages are dropped and counted; a sequence gap and an invalid reading are reported.
 """
@@ -130,7 +131,12 @@ def main():
         assert stopped["intervals_computed"] < len(expected) and resumed["status"] == "completed"
         assert len(received) == len(expected) and all(np.array_equal(a, b) for a, b in zip(received, expected)), \
             "resumed depth differs"
-        results["stop_resume_bitwise"] = {"stopped_after": stopped["intervals_computed"], "resumed_from": resume_kst}
+        lines = [json.loads(line) for line in (output / "streams" / stream_id / "metrics.ndjson").read_text().splitlines()]
+        assert resumed["intervals_computed"] == len(expected) == len(lines), (resumed["intervals_computed"], len(lines))
+        assert len({line["interval_start"] for line in lines}) == len(lines) and resumed["segments"] == 1
+        assert abs(resumed["calculation_seconds"] - sum(line["calculation_seconds"] for line in lines)) < 1e-6
+        results["stop_resume_bitwise"] = {"stopped_after": stopped["intervals_computed"], "resumed_from": resume_kst,
+                                          "statistics_counted_once": resumed["intervals_computed"]}
 
         assert len(codes) > 4, "the check needs more gauges than the substitution limit"
         full = [[code, "2022-08-08T18:09:00+09:00", "0.5"] for code in codes]
@@ -141,6 +147,8 @@ def main():
                        {"type": "end", "seq": 3}])
         gap = finish(process)
         assert gap["status"] == "completed" and gap["gap_intervals"] == 1 and gap["segments"] == 2, gap
+        closed = (output / "streams" / gap["stream_id"] / "segments.ndjson").read_text().splitlines()
+        assert len(closed) == 2 and [json.loads(line)["end_reason"] for line in closed] == ["gap", "end"], closed
         results["gap_splits_segments"] = {"gap_intervals": gap["gap_intervals"], "segments": gap["segments"]}
 
         process = consumer(output, 8805, "--save-every", "0")

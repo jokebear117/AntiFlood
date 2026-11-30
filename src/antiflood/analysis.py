@@ -19,7 +19,7 @@ from rasterio.warp import transform
 
 from . import comparison, drainage, history, regions
 from .data import CELL_M, read_elevation
-from .simulation import BLOCK_CELLS
+from .simulation import BLOCK_CELLS, block_ids
 
 KST = timezone(timedelta(hours=9))
 CELL_AREA_M2 = CELL_M ** 2
@@ -123,11 +123,9 @@ def _elevation(dataset, grid_transform, shape, crs):
 
 
 @lru_cache(maxsize=4)
-def _blocks(valid_bytes, shape):
+def _blocks(valid_bytes, shape, size):
     valid = np.frombuffer(valid_bytes, dtype=bool).reshape(shape)
-    rows, cols = np.nonzero(valid)
-    block_cols = -(-shape[1] // BLOCK_CELLS)
-    raw = (rows // BLOCK_CELLS) * block_cols + cols // BLOCK_CELLS
+    rows, cols, raw, block_cols = block_ids(valid, size)
     ids, index = np.unique(raw, return_inverse=True)
     cell_block = np.full(shape, -1, dtype=np.int32)
     cell_block[rows, cols] = index.ravel()
@@ -251,8 +249,13 @@ class RunData:
                     "source": "저장 프레임을 한 번씩 읽은 집계" + ("" if every == 1 else f"({every}구간마다 저장한 표본)")}
         return self.cached("persistence", load)
 
+    @property
+    def block_size(self):
+        # Runs saved before the block size became a setting used 16x16 blocks.
+        return int(self.info.get("block_cells") or BLOCK_CELLS)
+
     def blocks(self):
-        return _blocks(self.valid.tobytes(), self.valid.shape)
+        return _blocks(self.valid.tobytes(), self.valid.shape, self.block_size)
 
     def lonlat(self, cell):
         x, y = self.affine * (cell[1], cell[0])
@@ -273,8 +276,9 @@ class RunData:
     def block_geometry(self, index):
         ids, _, block_cols = self.blocks()
         block_row, block_col = divmod(int(ids[index]), block_cols)
-        corners = [(block_row * BLOCK_CELLS + r, block_col * BLOCK_CELLS + c)
-                   for r, c in ((0, 0), (0, BLOCK_CELLS), (BLOCK_CELLS, BLOCK_CELLS), (BLOCK_CELLS, 0), (0, 0))]
+        size = self.block_size
+        corners = [(block_row * size + r, block_col * size + c)
+                   for r, c in ((0, 0), (0, size), (size, size), (size, 0), (0, 0))]
         xs, ys = zip(*(self.affine * (c, r) for r, c in corners))
         lons, lats = transform(self.crs, "EPSG:4326", list(xs), list(ys))
         return {"type": "Polygon", "coordinates": [[[round(a, 6), round(b, 6)] for a, b in zip(lons, lats)]]}
@@ -722,7 +726,7 @@ def describe_dataset(session, args):
                    "last": kst(run.times[-1]) if run.times else None,
                    "current": session.time_label(session.frame_index) if session.frame_index is not None else None,
                    "meaning": "각 프레임은 10분 입력 구간의 종료 시각 수심 스냅샷이며 강우는 그 구간의 누적값입니다."},
-        "grid": {"cell_m": CELL_M, "valid_cells": int(run.valid.sum()), "block_cells": f"{BLOCK_CELLS}x{BLOCK_CELLS}",
+        "grid": {"cell_m": CELL_M, "valid_cells": int(run.valid.sum()), "block_cells": f"{run.block_size}x{run.block_size}",
                  "block_count": int(run.blocks()[0].size), "tile_m": 100, "crs": run.crs},
         "event_maximum_available": (run.directory / "maximum.npz").is_file(),
         "reference": reference,
