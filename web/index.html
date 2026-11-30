@@ -6,8 +6,8 @@
   <title>AntiFlood | 서울 침수 모의 분석</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/assets/vendor/maplibre-gl.css">
-  <link rel="stylesheet" href="/assets/style.css?v=workspace-1">
-  <script type="module" src="/assets/app.js?v=workspace-1"></script>
+  <link rel="stylesheet" href="/assets/style.css?v=stream-3">
+  <script type="module" src="/assets/app.js?v=stream-3"></script>
 </head>
 <body>
   <header class="top">
@@ -259,6 +259,13 @@
           <progress id="progress" max="1" value="0"></progress>
           <div class="clock-line"><span>계산한 시각 (KST)</span><time id="computed-time">—</time></div>
         </div>
+        <section id="stream-panel" class="section-divider" aria-labelledby="stream-title" hidden>
+          <h3 id="stream-title" class="section-title">강우 스트림 수신</h3>
+          <p id="stream-status" role="status"></p>
+          <dl id="stream-metrics" class="input-stats"></dl>
+          <div class="actions"><button id="stream-open" type="button" hidden>지도에서 열기</button></div>
+          <p class="chart-note">2022년 관측을 별도 송신기가 원래 순서대로 다시 보내는 Historical Stream Replay입니다. 실시간 관측이 아닙니다.</p>
+        </section>
       </section>
 
       <section id="inputs-panel" class="panel-content section-divider" hidden>

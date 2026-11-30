@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Source of architecture.png. Render: msedge --headless --screenshot=architecture.png --window-size=2000,1120 architecture.html -->
+<!-- Source of architecture.png. Render: msedge --headless --screenshot=architecture.png --window-size=2000,1150 architecture.html -->
 <html lang="ko">
 <head>
 <meta charset="utf-8">
@@ -8,15 +8,16 @@
 @font-face { font-family: Dream; src: url("../../web/fonts/SCDream6.otf"); font-weight: 700; }
 :root { --ink: #16283a; --muted: #4f6273; --blue: #1b64b5; --line: #b9cde0; --panel: #f3f8fc; --opt: #e8f2fb; }
 * { box-sizing: border-box; margin: 0; }
-body { width: 2000px; height: 1120px; word-break: keep-all; background: #fff; font-family: Dream, sans-serif; color: var(--ink); padding: 44px 48px; }
+body { width: 2000px; height: 1150px; word-break: keep-all; background: #fff; font-family: Dream, sans-serif; color: var(--ink); padding: 44px 48px; }
 h1 { font-size: 38px; font-weight: 700; color: var(--blue); margin-bottom: 34px; }
 .flow { display: grid; grid-template-columns: 250px 44px 300px 44px 640px 44px 280px 44px 260px; align-items: center; }
-.box { background: var(--panel); border: 2px solid var(--line); border-radius: 16px; padding: 26px 24px; height: 455px; }
+.box { background: var(--panel); border: 2px solid var(--line); border-radius: 16px; padding: 26px 24px; height: 485px; }
 .box h2 { font-size: 27px; font-weight: 700; margin-bottom: 8px; }
 .box .tech { font-size: 19px; color: var(--blue); margin-bottom: 22px; }
 .box ul { list-style: none; padding: 0; }
 .box li { font-size: 21px; line-height: 1.45; margin-bottom: 14px; color: var(--muted); }
 .box li b { color: var(--ink); font-weight: 700; display: block; }
+.box ul.dense li { font-size: 19px; line-height: 1.38; margin-bottom: 10px; }
 .arrow { text-align: center; font-size: 34px; color: var(--blue); }
 .engine { background: #fff; border-color: var(--blue); padding: 24px; }
 .modes { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-bottom: 18px; }
@@ -54,12 +55,13 @@ h1 { font-size: 38px; font-weight: 700; color: var(--blue); margin-bottom: 34px;
   </section>
   <div class="arrow">→</div>
   <section class="box">
-    <h2>스트림 처리</h2>
-    <p class="tech">Python</p>
-    <ul>
-      <li><b>순차 읽기</b>10분 입력 하나씩 전달하고 처리 후 해제</li>
-      <li><b>Sliding Window</b>최근 60분 강우 합계</li>
-      <li><b>Decaying Window</b>최근 강우 요약, 계수 0.8</li>
+    <h2>스트림 송수신</h2>
+    <p class="tech">Python, TCP NDJSON</p>
+    <ul class="dense">
+      <li><b>독립 송신기</b>2022년 기록을 재생 시계로 10분 구간씩 전송</li>
+      <li><b>제한 Queue</b>4구간까지 대기, 가득 차면 송신이 기다림</li>
+      <li><b>결측 정책</b>가까운 관측소 값으로 3곳까지 대체, 넘으면 계산 구간 분리</li>
+      <li><b>Window</b>60분 합계, 감쇠 계수 0.8</li>
     </ul>
   </section>
   <div class="arrow">→</div>
@@ -84,7 +86,7 @@ h1 { font-size: 38px; font-weight: 700; color: var(--blue); margin-bottom: 34px;
     <p class="tech">로컬 파일</p>
     <ul>
       <li><b>수심 스냅샷</b>10분마다 전체 격자</li>
-      <li><b>실행 기록</b>계산 시간, 유출 계산 횟수</li>
+      <li><b>실행 기록</b>계산 시간, 유출 계산 횟수, 구간별 지연과 Queue</li>
       <li><b>비교</b>Reference 대비 RMSE, IoU</li>
     </ul>
   </section>
@@ -93,7 +95,7 @@ h1 { font-size: 38px; font-weight: 700; color: var(--blue); margin-bottom: 34px;
     <h2>지도 작업 공간</h2>
     <p class="tech">FastAPI, MapLibre</p>
     <ul>
-      <li><b>지도와 시간축</b>수심, Block, 오차, 구와 동</li>
+      <li><b>지도와 시간축</b>수심, Block, 오차, 구와 동, 스트림 상태</li>
       <li><b>행정구역 통계</b>구별, 동별 순위와 시계열</li>
       <li><b>내보내기</b>CSV, GeoTIFF, PNG, GeoJSON</li>
     </ul>

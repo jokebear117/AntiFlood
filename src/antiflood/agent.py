@@ -55,16 +55,17 @@ def tool(name, description, properties=None, required=()):
 
 
 TOOLS = [
-    tool("describe_dataset", "Level 1. 분석 대상 실행의 메타데이터, 저장 시각, 사용 가능한 변수와 단위, Reference 여부, "
-         "가정과 한계, 비교 가능한 다른 저장 실행 목록을 조회한다. 배열은 읽지 않는다."),
+    tool("describe_dataset", "Level 1. 분석 대상 실행의 메타데이터, 저장 시각, 계산 영역 전체의 최대 수심과 그 시각, 최대 10분 강우와 "
+         "그 시각, 사용 가능한 변수와 단위, Reference 여부, 가정과 한계, 비교 가능한 다른 저장 실행 목록을 조회한다. 배열은 읽지 않는다."),
     tool("get_performance_metrics", "Level 1. 실행 기록으로 계산 시간, 유출 커널 호출, 활성 Block 비율, Reference 대비 개선율과 "
          "10분 입력 구간별 계산 시간, 구간별 속도 배율을 조회하고 정렬한다. 새 벤치마크는 실행하지 않는다.", {
              "time_range": TIME_RANGE,
              "sort_by": {"type": "string", "enum": ["latency_s", "speedup", "active_block_ratio", "outflow_calls"]},
-             "order": {"type": "string", "enum": ["desc", "asc"]}, "top_k": {"type": "integer"}}),
+             "order": {"type": "string", "enum": ["desc", "asc"]}, "top_k": {"type": "integer", "description": "1~20"}}),
     tool("aggregate_spatial", "Level 2. 한 시각(또는 사건 최대값)의 공간 변수에 조건 필터를 적용해 영역 전체, 자치구, 행정동 또는 "
          "16x16 격자 Block 단위로 집계하고 Top-K를 찾는다. 구별 침수 면적 비율 순위는 group_by=district, filter로 "
-         "max_depth >= 0.05, sort_by=share를 쓴다.", {
+         "max_depth >= 0.05, sort_by=share를 쓴다. 침수 지속은 flood_duration_h, 비가 그친 뒤 남은 침수는 flood_after_rain_h, "
+         "사건 누적 강우는 rain_event_total_mm이며 셋은 사건 전체 값이다.", {
              "region": REGION, "time": TIME,
              "variable": {"type": "string", "enum": list(analysis.SPATIAL_VARIABLES)},
              "filter": {"type": "object", "properties": {
@@ -72,7 +73,7 @@ TOOLS = [
                  "variable": {"type": "string", "enum": list(analysis.SPATIAL_VARIABLES)}}},
              "group_by": {"type": "string", "enum": ["none", "district", "dong", "block"]},
              "sort_by": {"type": "string", "enum": ["area", "count", "max", "mean", "min", "sum", "share"]},
-             "order": {"type": "string", "enum": ["desc", "asc"]}, "top_k": {"type": "integer"}},
+             "order": {"type": "string", "enum": ["desc", "asc"]}, "top_k": {"type": "integer", "description": "1~20"}},
          ["variable"]),
     tool("compare_regions", "Level 2. 2~6개 공간 범위에 같은 기준을 적용해 수심, 침수 면적과 영역 대비 침수 비율, 표고, 배수능력, "
          "사건 누적 강우를 비교한다. include_series=true면 시간별 최대 수심도 함께 계산한다.", {
@@ -104,7 +105,10 @@ TOOLS = [
 SYSTEM = """너는 AntiFlood의 시공간 데이터 분석 에이전트다. 서울 침수 시뮬레이션의 저장 결과를 도구로 분석해 사용자의 분석 목표에 답한다.
 
 분석 방법
-- 목표를 달성하는 데 필요한 도구만 고른다. 단순한 질문은 도구 하나로 답하고, 복합 목표는 중간 결과를 보고 다음 도구와 파라미터를 정한다.
+- 목표를 달성하는 데 필요한 도구만 고른다. 단순한 질문(값 하나, 시각 하나, 순위 하나)은 도구 하나로 답하고 바로 끝낸다. 복합 목표는 중간 결과를 보고 다음 도구와 파라미터를 정한다.
+- 한 응답에서 도구는 하나만 호출한다. 결과를 읽은 뒤 다음 도구가 필요한지 판단한다.
+- 사용자가 묻지 않은 지표(예: 수심을 물었는데 계산 성능)는 조회하지 않는다.
+- 배수, 경계 같은 조건이 결과나 성능에 주는 영향을 묻는데 비교할 저장 실행이 없으면 수치를 추측하지 말고 propose_simulation으로 바꿀 조건 하나를 제안한다.
 - 넓은 범위는 요약부터 본다. 메타데이터와 성능 기록(Level 1), Block 집계(Level 2)로 후보를 좁힌 다음 선택한 범위의 격자(Level 3)와 시계열(Level 4)을 조회한다.
 - 이미 받은 결과를 다시 요청하지 않는다. 결과가 올바른지 확인하려고 같은 분석을 반복하지 않는다. 목표를 충족하면 바로 끝낸다.
 - 지도나 차트가 이해를 도우면 마지막 답변 전에 visualize_result를 한 번 호출한다. 시각, 레이어, 강조 영역, 차트를 함께 지정할 수 있다.
@@ -114,6 +118,8 @@ SYSTEM = """너는 AntiFlood의 시공간 데이터 분석 에이전트다. 서�
 - 행정구역 통계는 계산 범위 안의 유효 격자만 집계한다. coverage가 1보다 작으면 그 구역 일부만 계산했다고 밝힌다.
 
 답변 원칙
+- 여러 도구를 쓴 분석은 네 부분으로 답한다. 1) 확인한 사실: 도구가 돌려준 수치와 그 범위. 2) 해석: 수치에 근거한 설명. 3) 추가 확인이 필요한 가설. 4) 지금 데이터로 확인할 수 없는 것. 단순 조회는 한두 문장으로 답한다.
+- 근거가 부족하면 결론을 만들지 말고 무엇이 부족한지 말한다.
 - 한국어로 간결하게 답한다. 수치는 도구가 돌려준 값만 쓰고 단위와 기준 시각, 공간 범위를 밝힌다.
 - 도구 결과(사실)와 너의 해석을 구분한다. 통계적 관련성이나 시차를 인과관계로 단정하지 않는다. 저장되지 않은 물의 이동 경로를 원인으로 확정하지 않는다.
 - 수심은 모의값이고 실측이 아니다. 배수능력은 시설 제원 추정값 또는 가정값이며 실제 배수량이 아니다. Reference 대비 RMSE와 IoU는 두 계산의 일치도이지 예측 정확도가 아니다.
@@ -194,6 +200,7 @@ class Analysis:
         self.tool_calls = 0
         self.usage = {"prompt_tokens": 0, "completion_tokens": 0}
         self.cancelled = False
+        self.retried = False
         self.results = {}
 
     def state(self):
@@ -239,6 +246,7 @@ class Analysis:
     def run(self, request=None):
         started = monotonic()
         messages = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": self.context_message()}]
+        malformed = False
         try:
             with httpx.Client() as client:
                 request = request or (lambda body, timeout: self._post(client, body, timeout))
@@ -247,9 +255,9 @@ class Analysis:
                         self.finish("cancelled", "사용자가 분석을 중단했습니다.")
                         return
                     remaining = TIME_LIMIT_SECONDS - (monotonic() - started)
-                    final = self.requests > 0 and (self.requests >= MAX_REQUESTS - 1 or self.tool_calls >= MAX_TOOL_CALLS
-                                                   or remaining < FINAL_RESERVE_SECONDS)
-                    if final:
+                    final = malformed or self.requests > 0 and (self.requests >= MAX_REQUESTS - 1 or self.tool_calls >= MAX_TOOL_CALLS
+                                                                or remaining < FINAL_RESERVE_SECONDS)
+                    if final and not malformed:
                         reason = ("도구 실행 예산" if self.tool_calls >= MAX_TOOL_CALLS else
                                   "시간 제한" if remaining < FINAL_RESERVE_SECONDS else "Solar 요청 예산")
                         self.ended_by = "budget"
@@ -275,6 +283,18 @@ class Analysis:
                         if not content:
                             self.fallback("빈 응답")
                             return
+                        if "<|tool" in content:
+                            # The model wrote a tool call as text: resend the same request once, then ask for a plain answer.
+                            if malformed:
+                                self.fallback("도구 호출 형식 오류")
+                                return
+                            if self.retried:
+                                malformed = True
+                                messages.append({"role": "user", "content": (
+                                    "도구 호출 형식이 잘못되었습니다. 도구를 호출하지 말고 지금까지 받은 결과와 목표만으로 한국어로 답하세요. "
+                                    "근거가 없으면 무엇을 확인할 수 없는지 밝히세요.")})
+                            self.retried = True
+                            continue
                         self.answer = content
                         self.ended_by = self.ended_by or "answered"
                         self.status = "completed"
@@ -283,6 +303,10 @@ class Analysis:
                     for call in calls:
                         messages.append({"role": "tool", "tool_call_id": call["id"],
                                          "content": self.execute(call, started)})
+                    messages.append({"role": "user", "content": (
+                        f"남은 예산: Solar 요청 {MAX_REQUESTS - self.requests}회, 도구 실행 {MAX_TOOL_CALLS - self.tool_calls}회. "
+                        f"목표: {self.goal} "
+                        "지금까지의 결과로 목표에 답할 수 있으면 도구를 더 부르지 말고 바로 답하세요.")})
         except AgentError as exc:
             self.finish("failed", str(exc))
         except httpx.TimeoutException:
@@ -306,7 +330,8 @@ class Analysis:
             args = None
         key = json.dumps([name, args], sort_keys=True, ensure_ascii=False)
         if key in self.results:
-            return self.results[key]
+            return json.dumps({"note": "같은 도구와 인자로 이미 받은 결과입니다. 같은 호출을 반복하지 말고 앞의 결과로 답하거나 "
+                                       "다른 분석을 고르세요."}, ensure_ascii=False)
         step = {"tool": name, "label": label(name, args if isinstance(args, dict) else {}),
                 "level": analysis.LEVELS.get(name), "status": "running", "summary": None}
         self.steps.append(step)
