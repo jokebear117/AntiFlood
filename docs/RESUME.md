@@ -14,6 +14,7 @@
 ## 중단된 것
 
 - Block 크기 실험: 1회차 8개 실행과 2회차 일부(총 11개)를 마쳤다. 기록은 `docs/results/block-size/runs.partial.jsonl`. 반복 순서가 끊겼으므로 처음부터 다시 실행한다.
+- 12월 1일 02:11에 Block 실험을 처음부터 다시 시작했으나 극한 Reference 1회차(147.97초) 하나만 마치고 사용자 요청으로 다시 멈췄다. 이 한 줄과 프레임은 worktree의 `docs/results/block-size/runs.jsonl`과 `outputs/frames`에 남아 있으니, 재개할 때 지우고 Block 실험을 처음부터 실행한다.
 - 배수 민감도 실험, 연간 메모리 검증, Solar 최종 평가, clean checkout 검증, README와 EXPERIMENTS 최종 정리는 시작하지 않았다.
 
 ## 다시 시작하는 방법
