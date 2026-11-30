@@ -101,10 +101,35 @@ def environment():
 PROVENANCE = {}
 
 
+def on_ac_power():
+    """True on mains power or when the host has no battery. Battery runs are throttled by charge level on this laptop,
+    which made repeated measurements differ by up to 40%, so timing runs wait for mains power."""
+    command = ["powershell.exe", "-NoProfile", "-Command", "(Get-CimInstance Win32_Battery).BatteryStatus"]
+    try:
+        status = subprocess.run(command, capture_output=True, text=True, timeout=60).stdout.strip()
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    # Win32_Battery.BatteryStatus 2 means mains power; no battery prints nothing.
+    return status in ("", "2")
+
+
+def wait_for_ac():
+    if os.getenv("ANTIFLOOD_ALLOW_BATTERY") == "1":
+        return
+    announced = False
+    while on_ac_power() is False:
+        if not announced:
+            print("waiting for mains power before the next timing run", flush=True)
+            announced = True
+        time.sleep(60)
+
+
 def stream_run(start, end, mode, speed, save_every, port=8770, queue=4, threads=THREADS, block_cells=16,
                drainage_scale=1.0):
     if not PROVENANCE:
         PROVENANCE.update(environment())
+    wait_for_ac()
+    ac_before = on_ac_power()
     env = {**os.environ, "ANTIFLOOD_OUTPUT": str(OUTPUT)}
     began = time.time()
     consumer = subprocess.Popen([PYTHON, "-m", "antiflood.consumer", "--mode", mode, "--queue", str(queue),
@@ -126,7 +151,8 @@ def stream_run(start, end, mode, speed, save_every, port=8770, queue=4, threads=
                if segments.exists() else [s["run_id"] for s in status["segments"]])
     return {"start": start, "end": end, "mode": mode, "speed": speed, "save_every": save_every, "queue": queue,
             "threads": threads, "block_cells": block_cells, "drainage_scale": drainage_scale,
-            "producer_exit": producer.returncode, "run_ids": run_ids, "run_started_at": began, **summary}
+            "producer_exit": producer.returncode, "run_ids": run_ids, "run_started_at": began,
+            "ac_power_before": ac_before, "ac_power_after": on_ac_power(), **summary}
 
 
 def record(name, row, folder=RESULTS):
@@ -426,8 +452,23 @@ def memory():
 
 
 def load_rows(folder, name="runs"):
+    """Recorded runs minus the ones listed in excluded.jsonl, each with the reason the measurement failed."""
     path = folder / f"{name}.jsonl"
-    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()] if path.exists() else []
+    rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()] if path.exists() else []
+    excluded = folder / "excluded.jsonl"
+    skip = {json.loads(line)["stream_id"] for line in excluded.read_text(encoding="utf-8").splitlines()}         if excluded.exists() else set()
+    # A run that started or ended on battery power is not comparable with the mains-powered runs.
+    return [row for row in rows if row["stream_id"] not in skip
+            and row.get("ac_power_before") is not False and row.get("ac_power_after") is not False]
+
+
+def threads_rerun():
+    """Repeat one thread-count condition whose recorded run failed (see excluded.jsonl):
+    python scripts/stream-experiment.py threads-rerun <threads> <mode> <repeat>"""
+    count, mode, repeat = int(sys.argv[2]), sys.argv[3], int(sys.argv[4])
+    row = stream_run(*RATE_WINDOW, mode, THREAD_SPEED, 1, threads=count)
+    record("runs", {**row, "repeat": repeat, "window": list(RATE_WINDOW), "rerun": True}, FOLDERS["threads"])
+    print("threads rerun", count, mode, repeat, round(row["calculation_seconds"], 2), row["deadline_miss_rate"], flush=True)
 
 
 def exact_run(row):
@@ -436,7 +477,13 @@ def exact_run(row):
     series = [s for s in intervals(row["stream_id"]) if not s["gap"]]
     period = 600 / row["speed"] if row["speed"] else None
     e2e = [s["published_at"] - s["scheduled_at"] for s in series]
+    # Wall time between dequeue and publish that calculation and storage do not explain, e.g. a host suspend.
+    unexplained = max((s["published_at"] - s["dequeued_at"] - s["calculation_seconds"] - s["storage_seconds"]
+                       - s.get("persistence_update_seconds", 0) for s in series), default=0)
+    if unexplained > 10:
+        print(f"WARNING run {row['stream_id']} has {unexplained:.0f} s of unexplained wall time in one interval", flush=True)
     return {
+        "unexplained_wall_seconds_max": unexplained,
         "intervals": len(series),
         "calculation_seconds": float(sum(s["calculation_seconds"] for s in series)),
         "interval_calculation_s": exact_summary([s["calculation_seconds"] for s in series]),
@@ -836,4 +883,4 @@ def report_memory(plt):
 
 if __name__ == "__main__":
     {"events": events, "rates": rates, "year": year, "report": report, "threads": threads, "blocks": blocks,
-     "drainage": drainage, "memory": memory}[sys.argv[1]]()
+     "drainage": drainage, "memory": memory, "threads-rerun": threads_rerun}[sys.argv[1]]()
