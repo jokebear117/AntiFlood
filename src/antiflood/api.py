@@ -390,6 +390,23 @@ def frame_point(
     return point
 
 
+@app.get("/api/stream/state")
+def stream_state():
+    """Status the newest stream consumer wrote in the last six hours, or null."""
+    root = app.state.frame_root.parent / "streams"
+    newest = max(root.glob("*/stream.json"), key=lambda p: p.stat().st_mtime, default=None)
+    if newest is None or datetime.now().timestamp() - newest.stat().st_mtime > 6 * 3600:
+        return None
+    try:
+        data = json.loads(newest.read_text(encoding="utf8"))
+    except (OSError, ValueError):
+        return None
+    keep = ("id", "status", "mode", "queue_capacity", "save_every", "hello", "processed_intervals", "latest",
+            "recent", "summary", "error", "missing_policy")
+    segments = data.get("segments") or []
+    return {**{key: data.get(key) for key in keep}, "segments": segments[-3:], "segment_count": len(segments)}
+
+
 @app.get("/api/runs")
 def runs():
     result = []

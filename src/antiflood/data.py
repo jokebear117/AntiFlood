@@ -7,6 +7,7 @@ from io import TextIOWrapper
 from functools import partial
 from itertools import groupby
 import os
+import re
 from pathlib import Path
 from zipfile import ZipFile
 
@@ -34,6 +35,12 @@ MAX_CELLS = 1_650_000
 SEOUL_PADDING_CELLS = 25
 RAIN_START = datetime(2022, 8, 8, tzinfo=KST)
 RAIN_END = datetime(2022, 8, 10, tzinfo=KST)
+YEAR_START = datetime(2022, 1, 1, tzinfo=KST)
+YEAR_END = datetime(2023, 1, 1, tzinfo=KST)
+RAIN_ARCHIVE = "raw/rainfall/rainfall_2022.zip"
+# Explicit missing-reading policy: a gauge without a regular reading takes the reading of the nearest gauge
+# that reported in the same interval, for at most this many gauges; beyond it the interval is a gap.
+MAX_SUBSTITUTED_GAUGES = 3
 
 
 @dataclass(frozen=True)
@@ -60,6 +67,7 @@ class RainInterval:
     end: datetime
     observed_at: datetime
     gauge_mm: np.ndarray
+    substituted: tuple[int, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -88,6 +96,16 @@ class Scenario:
 
 def utc(value):
     return value.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+def parse_kst(text):
+    """ISO time; a value without an offset is read as KST."""
+    value = datetime.fromisoformat(text)
+    return value.replace(tzinfo=KST) if value.tzinfo is None else value.astimezone(KST)
+
+
+def parse_utc(text):
+    return datetime.fromisoformat(text.replace("Z", "+00:00"))
 
 
 def dataset_dir():
@@ -234,7 +252,8 @@ def load_grid(dataset, *, bounds=None, drain_mm_h=None, boundary=None, use_drain
     )
 
 
-def load_gauges(dataset, grid):
+def read_gauge_points(dataset):
+    """(code, x, y, name) in EPSG:5181 for every gauge with a published location, sorted by code."""
     path = dataset / "raw/rainfall/stations_epsg5181.zip"
     with ZipFile(path) as archive:
         with shapefile.Reader(
@@ -246,6 +265,11 @@ def load_gauges(dataset, grid):
             )
     if not gauges or len({gauge[0] for gauge in gauges}) != len(gauges):
         raise ValueError("관측소 좌표 파일에 관측소가 없거나 관측소 코드가 중복됩니다.")
+    return gauges
+
+
+def load_gauges(dataset, grid):
+    gauges = read_gauge_points(dataset)
     rows, cols = np.indices(grid.valid.shape)
     x = grid.affine.c + (cols + 0.5) * CELL_M
     y = grid.affine.f - (rows + 0.5) * CELL_M
@@ -264,24 +288,74 @@ def load_gauges(dataset, grid):
     return tuple(gauges[index] for index in used), nearest
 
 
-def _rain_rows(source, gauge_index, start, end):
+def iter_rain_records(dataset, start=YEAR_START, end=YEAR_END):
+    """Yield (observed_at, gauge code, 10-minute text) in source order from every month file overlapping [start, end).
+
+    Rows stream from the ZIP one at a time, so a year of records is never held in memory.
+    """
+    path = dataset / RAIN_ARCHIVE
+    with ZipFile(path, metadata_encoding="cp949") as archive:
+        months = sorted((int(match[1]), name) for name in archive.namelist()
+                        if (match := re.search(r"(\d{2})월\.csv$", name)))
+        for month, name in months:
+            first = datetime(start.year, month, 1, tzinfo=KST)
+            following = datetime(first.year + month // 12, month % 12 + 1, 1, tzinfo=KST)
+            # A month file can hold the closing reading of the previous month's last interval.
+            if following + INTERVAL <= start or first >= end + INTERVAL:
+                continue
+            with TextIOWrapper(archive.open(name), encoding="cp949", newline="") as source:
+                for row in csv.DictReader(source):
+                    yield (datetime.fromisoformat(row["자료수집 시각"]).replace(tzinfo=KST),
+                           row["강우량계 코드"].strip(), row["10분우량"].strip())
+
+
+def regular_interval_start(observed_at):
+    """Start of the ten-minute interval a regular reading (minute ending in 9, zero seconds) closes, else None."""
+    if observed_at.minute % 10 != 9 or observed_at.second or observed_at.microsecond:
+        return None
+    return observed_at - timedelta(minutes=9)
+
+
+def _rain_rows(records, gauge_index, start, end):
     previous = None
-    for row in csv.DictReader(source):
-        index = gauge_index.get(row["강우량계 코드"].strip())
+    for observed_at, code, text in records:
+        index = gauge_index.get(code)
         if index is None:
             continue
-        observed_at = datetime.fromisoformat(row["자료수집 시각"]).replace(tzinfo=KST)
-        if observed_at.minute % 10 != 9 or observed_at.second:
+        time = regular_interval_start(observed_at)
+        if time is None:
             continue
-        time = observed_at - timedelta(minutes=9)
         if previous is not None and time < previous:
             raise ValueError("강우 입력이 시간순으로 정렬되어 있지 않습니다.")
         previous = time
-        if start <= time < end:
-            yield time, index, row["10분우량"].strip()
+        if time >= end:
+            return
+        if start <= time:
+            yield time, index, text
 
 
-def _rain_interval(gauge_count, group):
+def nearest_gauge_order(gauges):
+    """For each gauge, the other gauges from nearest to farthest (EPSG:5181 distance)."""
+    xy = np.array([(gauge[1], gauge[2]) for gauge in gauges], dtype=np.float64)
+    distance = np.hypot(*(xy[:, None, :] - xy[None, :, :]).transpose(2, 0, 1))
+    return np.argsort(distance, axis=1, kind="stable")[:, 1:]
+
+
+def fill_missing(amounts, order, max_missing=MAX_SUBSTITUTED_GAUGES):
+    """Return (filled, substituted gauge indices), or (None, missing) when the interval must be a gap."""
+    missing = np.flatnonzero(np.isnan(amounts))
+    if not missing.size:
+        return amounts, ()
+    if missing.size > max_missing or missing.size == amounts.size:
+        return None, tuple(int(i) for i in missing)
+    filled = amounts.copy()
+    for index in missing:
+        source = next(j for j in order[index] if not np.isnan(amounts[j]))
+        filled[index] = amounts[source]
+    return filled, tuple(int(i) for i in missing)
+
+
+def _rain_interval(gauge_count, order, group):
     time, rows = group
     amounts = np.full(gauge_count, np.nan)
     for _, index, text in rows:
@@ -293,25 +367,31 @@ def _rain_interval(gauge_count, group):
         if not np.isnan(amounts[index]) and amounts[index] != amount:
             raise ValueError(f"같은 시각의 강우량이 서로 다릅니다. {time} / gauge {index}")
         amounts[index] = amount
+    substituted = ()
+    if order is not None:
+        amounts, substituted = fill_missing(amounts, order)
+        if amounts is None:
+            return None
     if np.isfinite(amounts).all():
-        return RainInterval(time, time + INTERVAL, time + timedelta(minutes=9), amounts)
+        return RainInterval(time, time + INTERVAL, time + timedelta(minutes=9), amounts, substituted)
     return None
 
 
-def iter_rain_intervals(dataset, gauge_codes, start=RAIN_START, end=RAIN_END):
+def iter_rain_intervals(dataset, gauge_codes, start=RAIN_START, end=RAIN_END, order=None):
     """Read one complete bin at a time; no yielded rainfall array is retained.
 
-    The source CSV must be chronological. Missing gauges split scenarios rather
-    than being filled with zero. Reopening gives Reference an independent pass.
+    The source CSV must be chronological. Missing gauges are never filled with zero: without `order`
+    they split scenarios, with `order` (from nearest_gauge_order) up to MAX_SUBSTITUTED_GAUGES take the
+    nearest reporting gauge. Reopening gives Reference an independent pass.
     """
     gauge_index = {code: index for index, code in enumerate(gauge_codes)}
-    path = dataset / "raw/rainfall/rainfall_2022.zip"
-    with ZipFile(path, metadata_encoding="cp949") as archive:
-        name = next(name for name in archive.namelist() if name.endswith("08월.csv"))
-        with TextIOWrapper(archive.open(name), encoding="cp949", newline="") as source:
-            groups = groupby(_rain_rows(source, gauge_index, start, end), key=lambda row: row[0])
-            # map/filter keep no reference to their previously returned array.
-            yield from filter(None, map(partial(_rain_interval, len(gauge_codes)), groups))
+    rows = _rain_rows(iter_rain_records(dataset, start, end), gauge_index, start, end)
+    try:
+        groups = groupby(rows, key=lambda row: row[0])
+        # map/filter keep no reference to their previously returned array.
+        yield from filter(None, map(partial(_rain_interval, len(gauge_codes), order), groups))
+    finally:
+        rows.close()
 
 
 def load_scenarios(dataset, gauges):

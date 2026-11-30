@@ -47,7 +47,11 @@ SPATIAL_VARIABLES = {
     "rain_decaying_mm": ("mm", "Decaying Window 강우 점수(계수 0.8)"),
     "depth_difference": ("m", "Optimized 수심 - Reference 수심"),
     "block_state": ("0 Skipped, 1 Receiver, 2 Active", "선택 시각 직전 물리 단계의 Block 상태"),
+    "flood_duration_h": ("h", "사건 동안 수심 5cm 이상이었던 시간(10분 구간 수 x 구간 길이, 시각 무관)"),
+    "flood_after_rain_h": ("h", "관측소의 최근 60분 강우가 0인데 수심 5cm 이상이었던 시간(비가 그친 뒤 남은 침수, 시각 무관)"),
+    "rain_event_total_mm": ("mm", "사건 누적 강우(최근접 관측소, 시각 무관)"),
 }
+EVENT_VARIABLES = ("max_depth", "flood_duration_h", "flood_after_rain_h", "rain_event_total_mm")
 TEMPORAL_VARIABLES = {
     "max_depth": ("m", "영역 최대 수심", "region"),
     "mean_depth": ("m", "영역 평균 수심", "region"),
@@ -213,6 +217,39 @@ class RunData:
 
     def gauge_map(self):
         return self.cached("gauge_map", lambda: np.load(self.directory / "gauge_map.npy"))
+
+    def persistence(self):
+        """Per-cell flood duration counts: the stream consumer's exact counters if saved, else one pass over frames."""
+        def load():
+            path = self.directory / "persistence.npz"
+            if path.is_file():
+                with np.load(path) as arrays:
+                    return {"wet": arrays["wet_intervals"].astype(np.float64),
+                            "after_rain": arrays["after_rain_intervals"].astype(np.float64),
+                            "gauge_rain_mm": arrays["gauge_rain_mm"], "intervals": int(arrays["intervals"]),
+                            "hours_per_count": float(arrays["interval_seconds"]) / 3600,
+                            "source": "스트림 수신기의 증분 카운터(모든 계산 구간)"}
+            every = int(self.info.get("save_every") or 1)
+            gauges = self.gauge_map()
+            known = gauges >= 0
+            wet = np.zeros(self.valid.shape)
+            after = np.zeros(self.valid.shape)
+            rain = np.zeros(len(self.info["gauges"]))
+            for i, frame in enumerate(self.frames):
+                depth = np.asarray(self.depth(i))
+                self._cache.pop(("depth", i), None)
+                if "sliding_mm" not in frame:
+                    raise AnalysisError("이 실행에는 Sliding Window 강우가 저장되지 않아 강우 종료 후 침수를 셀 수 없습니다.")
+                flooded = depth >= FLOOD_M
+                dry = np.zeros_like(flooded)
+                dry[known] = np.asarray(frame["sliding_mm"])[gauges[known]] == 0
+                wet += flooded
+                after += flooded & dry
+                rain += frame["rain_interval_mm"]
+            return {"wet": wet, "after_rain": after, "gauge_rain_mm": rain if every == 1 else None,
+                    "intervals": len(self.frames), "hours_per_count": 600 * every / 3600,
+                    "source": "저장 프레임을 한 번씩 읽은 집계" + ("" if every == 1 else f"({every}구간마다 저장한 표본)")}
+        return self.cached("persistence", load)
 
     def blocks(self):
         return _blocks(self.valid.tobytes(), self.valid.shape)
@@ -407,6 +444,16 @@ class Session:
             return run.elevation()
         if variable == "drainage_mm_h":
             return run.drainage()[0]
+        if variable in ("flood_duration_h", "flood_after_rain_h"):
+            counts = run.persistence()
+            values = counts["wet" if variable == "flood_duration_h" else "after_rain"] * counts["hours_per_count"]
+            return np.where(run.valid, values, np.nan)
+        if variable == "rain_event_total_mm":
+            totals = run.persistence()["gauge_rain_mm"]
+            if totals is None:
+                raise AnalysisError("저장 간격이 10분보다 길어 사건 누적 강우를 프레임으로 계산할 수 없습니다.")
+            gauges = run.gauge_map()
+            return np.where(gauges >= 0, totals[np.maximum(gauges, 0)], np.nan)
         index = when if when != "event_maximum" else len(run.frames) - 1
         if variable == "water_depth":
             return run.depth(index)
@@ -695,11 +742,22 @@ def describe_dataset(session, args):
         ],
         "other_runs": saved_runs(run.root, exclude=run.id),
     }
+    if run.frames:
+        deepest = max(range(len(run.frames)), key=lambda i: run.frames[i]["max_depth_m"])
+        wettest = max(range(len(run.frames)), key=lambda i: run.frames[i]["rain_max_mm"])
+        result["peaks"] = {
+            "max_depth_m": number(run.frames[deepest]["max_depth_m"]), "max_depth_time": kst(run.frames[deepest]["time"]),
+            "max_depth_frame": deepest, "rain_max_10min_mm": number(run.frames[wettest]["rain_max_mm"]),
+            "rain_max_time": kst(run.frames[wettest]["time"]),
+            "note": "저장 시각(10분 간격) 기준 계산 영역 전체의 최대 수심과 관측소 최대 10분 강우입니다."}
     if info.get("status") == "completed":
         result["totals"] = {"maximum_depth_m": number(info.get("maximum_depth_m")),
                             "calculation_seconds": number(info.get("calculation_seconds")),
                             "observed_overlap_ratio": number((info.get("observed_overlap") or {}).get("observed_coverage"))}
     result["summary"] = f"{run.label()}, 저장 시각 {len(run.frames)}개, 유효 격자 {int(run.valid.sum()):,}개"
+    if "peaks" in result:
+        result["summary"] += (f", 최대 수심 {result['peaks']['max_depth_m']} m ({result['peaks']['max_depth_time']}), "
+                              f"최대 10분 강우 {result['peaks']['rain_max_10min_mm']} mm ({result['peaks']['rain_max_time']})")
     return result
 
 
@@ -791,7 +849,7 @@ def aggregate_spatial(session, args):
     run = session.run
     region = session.region(args.get("region"))
     variable = choice(args.get("variable", "max_depth"), tuple(SPATIAL_VARIABLES), "variable")
-    when = session.frame(args.get("time", {"type": "event_maximum"} if variable == "max_depth" else None))
+    when = session.frame(args.get("time", {"type": "event_maximum"} if variable in EVENT_VARIABLES else None))
     values = session.values(variable, when)
     mask = region.mask & np.isfinite(values)
     condition = args.get("filter")
@@ -817,6 +875,11 @@ def aggregate_spatial(session, args):
     }
     if when == "event_maximum" and variable == "max_depth":
         result["note"] = "사건 최대 수심 기준 면적은 한 번이라도 조건을 충족한 셀의 면적이며 동시 침수 면적이 아닙니다."
+    if variable in ("flood_duration_h", "flood_after_rain_h", "rain_event_total_mm"):
+        counts = run.persistence()
+        result["time"] = "사건 전체"
+        result["basis"] = {"source": counts["source"], "counted_intervals": counts["intervals"],
+                           "flood_depth_m": FLOOD_M, "rain_window": "관측소별 최근 60분 Sliding Window"}
     if group in regions.LEVELS:
         result.update(rank_admin(session, region, group, values, selected, unit, variable, when, filter_text, args))
         return result

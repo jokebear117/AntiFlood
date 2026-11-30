@@ -149,7 +149,7 @@ function areaName(bounds) {
   return key ? names[key] : `북위 ${((bounds[1]+bounds[3])/2).toFixed(3)}°, 동경 ${((bounds[0]+bounds[2])/2).toFixed(3)}° 중심`;
 }
 const runTitle = (run) => `${areaName(run.map.bounds)} / ${run.reference_id ? modeName(run.mode) + " 비교" : modeName(run.mode)} (${run.id.slice(0,6)})`;
-const runStatusNames = {completed:"완료",stopped:"중단",interrupted:"서버 종료로 중단",running:"계산 중",paused:"일시 정지",error:"오류",archived:"이전 기록"};
+const runStatusNames = {completed:"완료",stopped:"중단",interrupted:"서버 종료로 중단",running:"계산 중",streaming:"스트림 수신 중",paused:"일시 정지",error:"오류",archived:"이전 기록"};
 
 async function refreshHistory() {
   historyRuns = await api("/api/runs");
@@ -1240,6 +1240,8 @@ async function init() {
       }
       window.setInterval(poll, 700);
     }
+    void pollStream();
+    window.setInterval(pollStream, 2000);
     if (savedUi.mode && modeInfo[savedUi.mode] && window.innerWidth > 900) openPanel(savedUi.mode, false);
   } catch (error) {
     el("map-loading").hidden = true;
@@ -2309,3 +2311,84 @@ function restoreUiState() {
 
 new ResizeObserver(resizeMaps).observe(document.querySelector(".map-area"));
 void init();
+
+
+let streamRunId = null;
+let streamPolling = false;
+const streamStatusNames = {waiting:"송신 대기", running:"수신하며 계산 중", completed:"수신 완료", stopped:"중단 (재개 가능)", error:"오류"};
+
+function streamSeconds(value, digits = 2) {
+  return value == null || !Number.isFinite(value) ? "—" : `${value.toFixed(digits)}초`;
+}
+
+function renderStream(stream) {
+  const panel = el("stream-panel");
+  panel.hidden = !stream;
+  if (!stream) return;
+  const hello = stream.hello || {};
+  const latest = stream.latest || {};
+  const summary = stream.summary || {};
+  const segment = stream.segments?.at(-1);
+  streamRunId = segment?.run_id || null;
+  const speed = hello.speed ? `${hello.speed}배속 (구간당 ${streamSeconds(hello.period_seconds, 1)})` : "대기 없이 전송";
+  el("stream-status").textContent = `${streamStatusNames[stream.status] || stream.status}, ${stream.mode === "optimized" ? "Optimized" : "Reference"}, ${speed}`
+    + (stream.error ? `. ${stream.error}` : "");
+  // With no send schedule (speed 0) every input is "due" at the start, so latency is measured from arrival.
+  const paced = Boolean(hello.period_seconds);
+  const e2e = latest.published_at ? latest.published_at - (paced ? latest.scheduled_at : latest.received_at) : null;
+  const rows = [
+    ["받아 계산한 구간", `${stream.processed_intervals ?? 0} / ${hello.interval_count ?? "—"}`],
+    ["최근 입력 시각 (KST)", latest.interval_start ? formatTime(latest.interval_start) : "—"],
+    ["대기 중인 입력 (Queue)", latest.queue_length_after_put != null ? `${latest.queue_length_after_put} / ${stream.queue_capacity}` : "—"],
+    ["최근 구간 계산 시간", streamSeconds(latest.calculation_seconds, 3)],
+    [paced ? "예정 도착부터 결과 공개까지" : "수신부터 결과 공개까지", streamSeconds(e2e)],
+    ["송신 지연 (Backpressure)", paced ? streamSeconds(latest.sent_at - latest.scheduled_at) : "해당 없음 (대기 없이 전송)"],
+    ["최근 입력 속도 / 처리 속도", stream.recent ? `${stream.recent.input_rate_per_s.toFixed(2)} / ${stream.recent.throughput_per_s.toFixed(2)} 구간/초` : "—"],
+    ["침수 면적 (수심 5cm 이상)", latest.flooded_km2 != null ? `${latest.flooded_km2.toFixed(2)} km²` : "—"],
+    ["그중 최근 60분 비가 없던 곳", latest.flooded_after_rain_km2 != null ? `${latest.flooded_after_rain_km2.toFixed(2)} km²` : "—"],
+    ["결측 관측소 대체", latest.substituted?.length ? latest.substituted.join(", ") : "없음"],
+    ["계산 구간 분할 (결측 한도 초과)", `${Math.max(0, (stream.segment_count || 1) - 1)}회`],
+  ];
+  if (summary.deadline_miss_rate != null) rows.push(["처리 기한 초과 비율", `${(summary.deadline_miss_rate * 100).toFixed(1)}%`]);
+  el("stream-metrics").replaceChildren(...rows.map(([name, value]) => {
+    const row = document.createElement("div");
+    const term = document.createElement("dt");
+    const detail = document.createElement("dd");
+    term.textContent = name;
+    detail.textContent = value;
+    row.append(term, detail);
+    return row;
+  }));
+  el("stream-open").hidden = !streamRunId;
+}
+
+async function pollStream() {
+  if (streamPolling) return;
+  streamPolling = true;
+  try {
+    const stream = await api("/api/stream/state");
+    renderStream(stream);
+    // Append frames of a stream run that is open on the map while it is still being received.
+    if (stream && archivedRun && archivedRun.id === streamRunId && stream.status === "running") {
+      const run = await api(`/api/runs/${streamRunId}`);
+      if (archivedRun?.id === run.id && run.frames.length > frames.length) {
+        const atEnd = frameIndex === frames.length - 1;
+        frames.push(...run.frames.slice(frames.length));
+        renderCharts();
+        updateTimeline();
+        if (atEnd) await selectFrame(frames.length - 1);
+      }
+    }
+  } catch {
+    el("stream-panel").hidden = true;
+  } finally {
+    streamPolling = false;
+  }
+}
+
+el("stream-open").addEventListener("click", async () => {
+  if (!streamRunId) return;
+  await refreshHistory();
+  chooseHistory(streamRunId);
+  await openHistory();
+});

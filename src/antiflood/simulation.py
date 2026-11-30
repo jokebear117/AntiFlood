@@ -1,7 +1,7 @@
 """Keep one continuous depth grid and advance it with the native WCA2D kernel."""
 
 import ctypes
-from datetime import timedelta
+from datetime import datetime, timedelta
 import os
 from pathlib import Path
 import shutil
@@ -189,6 +189,38 @@ class SimulationSession:
             "cumulative_flux_updates": int(self.flux_updates),
             "skipped_flux_updates": int(possible - self.flux_updates),
         }
+
+    COUNTERS = ("rain_m3", "drain_m3", "boundary_outflow_m3", "steps", "outflow_calls", "flux_updates",
+                "active_block_steps", "worker_count", "last_step_seconds")
+
+    def checkpoint(self):
+        """Arrays that fully determine the next interval; outflow is rewritten before it is read each step."""
+        if self.remaining:
+            raise ValueError("강우 구간 도중에는 상태를 저장할 수 없습니다.")
+        window = np.array(self.history.window) if self.history.window else np.zeros((0, self.history.hour_mm.size))
+        return {
+            "depth": self.depth, "maximum_depth": self.maximum_depth, "budget": self.budget,
+            "block_state": self.blocks.state, "block_active": self.blocks.active,
+            "window": window, "hour_mm": self.history.hour_mm, "decay_mm": self.history.decay_mm,
+            "counters": np.array([float(getattr(self, name)) for name in self.COUNTERS]),
+            "time_unix": np.array(self.time.timestamp()), "mode": np.array(self.mode),
+        }
+
+    def restore(self, arrays):
+        if str(arrays["mode"]) != self.mode or arrays["depth"].shape != self.depth.shape:
+            raise ValueError("저장된 상태의 계산 모드 또는 격자가 현재 설정과 다릅니다.")
+        for name in ("depth", "maximum_depth", "budget"):
+            getattr(self, name)[:] = arrays[name]
+        self.blocks.state[:] = arrays["block_state"]
+        self.blocks.active[:] = arrays["block_active"]
+        self.history.window.clear()
+        self.history.window.extend(row.copy() for row in arrays["window"])
+        self.history.hour_mm[:] = arrays["hour_mm"]
+        self.history.decay_mm[:] = arrays["decay_mm"]
+        for name, value in zip(self.COUNTERS, arrays["counters"]):
+            setattr(self, name, value if name in ("rain_m3", "drain_m3", "boundary_outflow_m3", "last_step_seconds") else int(value))
+        self.time = datetime.fromtimestamp(float(arrays["time_unix"]), self.time.tzinfo)
+        self.remaining = 0.0
 
     def verify(self):
         total = self.depth.sum() * CELL_M ** 2

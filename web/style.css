@@ -135,6 +135,8 @@ summary { cursor: pointer; }
 .panel-content { padding: 20px; }
 .section-divider { border-top: 1px solid var(--line); }
 .section-title { font-size: 16px; margin-bottom: 12px; }
+#stream-panel { margin-top: 20px; padding-top: 18px; }
+#stream-status { margin-bottom: 12px; font-size: 14px; }
 .field + .field { margin-top: 24px; }
 .rail p { color: var(--muted); font-size: 14px; line-height: 1.7; margin-top: 8px; word-break: keep-all; overflow-wrap: anywhere; }
 .region-tools { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; align-items: center; }

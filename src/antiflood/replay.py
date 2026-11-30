@@ -284,54 +284,60 @@ class Replay:
         pending.replace(metadata)
 
     def _publish(self, directory: Path, session, index, latency, calculation, reference, elapsed):
-        water, error = session.verify()
-        stem = f"{index:05d}"
-        frame_id = f"{directory.name}_{stem}"
-        frame = {
-            "id": frame_id,
-            "mode": session.mode,
-            "calculation": CALCULATION[session.mode],
-            "last_step_seconds": session.last_step_seconds,
-            "time": utc(session.time),
-            "rain_observed_at": utc(session.interval.observed_at),
-            "rain_interval_mm": session.interval.gauge_mm.tolist(),
-            "rain_max_mm": float(session.interval.gauge_mm.max()),
-            "max_depth_m": float(session.depth.max()),
-            **session.metrics(),
-            "worker_count": session.worker_count,
-            "rain_m3": float(session.rain_m3),
-            "drain_m3": float(session.drain_m3),
-            "boundary_outflow_m3": float(session.boundary_outflow_m3),
-            "water_m3": water,
-            "mass_error_m3": error,
-            "calculation_seconds": calculation,
-            "update_latency_seconds": latency,
-            "elapsed_seconds": elapsed,
-            "frame_source": "computed",
-            "sliding_mm": session.history.hour_mm.tolist(),
-            "decaying_mm": session.history.decay_mm.tolist(),
-        }
-        depth = session.depth.reshape(self.grid.valid.shape).astype(np.float32)
-        # Block state of the last physical step of this interval, the one ending at frame["time"].
-        extra = {"block_state": session.blocks.state.copy()} if session.mode == "optimized" else {}
-        compared = 0.0
-        if reference:
-            started = perf_counter()
-            match = json.loads((reference / f"{stem}.json").read_text(encoding="utf-8"))
-            if match["time"] != frame["time"]:
-                raise ValueError("비교하려는 두 수심 배열의 계산 시각이 다릅니다.")
-            if match["worker_count"] != frame["worker_count"]:
-                raise ValueError("두 계산 모드에서 실제로 사용한 OpenMP 스레드 수가 다릅니다.")
-            frame["reference_frame_id"] = match["id"]
-            frame["comparison"] = {
-                **comparison.accuracy(history.load_depth(reference, stem), depth, self.grid.valid),
-                **comparison.performance(match, frame),
-                "reference_seconds": match["calculation_seconds"],
-                "reference_cell_updates": match["cumulative_cell_updates"],
-                "reference_flux_updates": match.get("cumulative_flux_updates"),
-            }
-            compared = perf_counter() - started
+        return publish_frame(directory, self.grid.valid, session, index, latency, calculation, reference, elapsed)
+
+
+def publish_frame(directory: Path, valid, session, index, latency, calculation, reference, elapsed, extra_fields=None):
+    """Write one completed interval as {stem}.npz and {stem}.json; returns (frame, storage s, comparison s)."""
+    water, error = session.verify()
+    stem = f"{index:05d}"
+    frame_id = f"{directory.name}_{stem}"
+    frame = {
+        "id": frame_id,
+        "mode": session.mode,
+        "calculation": CALCULATION[session.mode],
+        "last_step_seconds": session.last_step_seconds,
+        "time": utc(session.time),
+        "rain_observed_at": utc(session.interval.observed_at),
+        "rain_interval_mm": session.interval.gauge_mm.tolist(),
+        "rain_max_mm": float(session.interval.gauge_mm.max()),
+        "max_depth_m": float(session.depth.max()),
+        **session.metrics(),
+        "worker_count": session.worker_count,
+        "rain_m3": float(session.rain_m3),
+        "drain_m3": float(session.drain_m3),
+        "boundary_outflow_m3": float(session.boundary_outflow_m3),
+        "water_m3": water,
+        "mass_error_m3": error,
+        "calculation_seconds": calculation,
+        "update_latency_seconds": latency,
+        "elapsed_seconds": elapsed,
+        "frame_source": "computed",
+        "sliding_mm": session.history.hour_mm.tolist(),
+        "decaying_mm": session.history.decay_mm.tolist(),
+        **(extra_fields or {}),
+    }
+    depth = session.depth.reshape(valid.shape).astype(np.float32)
+    # Block state of the last physical step of this interval, the one ending at frame["time"].
+    extra = {"block_state": session.blocks.state.copy()} if session.mode == "optimized" else {}
+    compared = 0.0
+    if reference:
         started = perf_counter()
-        np.savez_compressed(directory / f"{stem}.npz", depth=depth, **extra)
-        history.write_json(directory / f"{stem}.json", frame)
-        return frame, perf_counter() - started, compared
+        match = json.loads((reference / f"{stem}.json").read_text(encoding="utf-8"))
+        if match["time"] != frame["time"]:
+            raise ValueError("비교하려는 두 수심 배열의 계산 시각이 다릅니다.")
+        if match["worker_count"] != frame["worker_count"]:
+            raise ValueError("두 계산 모드에서 실제로 사용한 OpenMP 스레드 수가 다릅니다.")
+        frame["reference_frame_id"] = match["id"]
+        frame["comparison"] = {
+            **comparison.accuracy(history.load_depth(reference, stem), depth, valid),
+            **comparison.performance(match, frame),
+            "reference_seconds": match["calculation_seconds"],
+            "reference_cell_updates": match["cumulative_cell_updates"],
+            "reference_flux_updates": match.get("cumulative_flux_updates"),
+        }
+        compared = perf_counter() - started
+    started = perf_counter()
+    np.savez_compressed(directory / f"{stem}.npz", depth=depth, **extra)
+    history.write_json(directory / f"{stem}.json", frame)
+    return frame, perf_counter() - started, compared

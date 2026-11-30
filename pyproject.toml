@@ -21,6 +21,8 @@ dependencies = [
 [project.optional-dependencies]
 # Only needed to rebuild Dataset/processed/seoul_admin_regions_20220701.geojson.
 regions = ["shapely>=2,<3"]
+# Only needed to draw the figures in docs/results/ (scripts/eda-rainfall.py, scripts/stream-experiment.py report).
+report = ["matplotlib>=3.8,<4"]
 
 [project.scripts]
 antiflood = "antiflood.api:main"
