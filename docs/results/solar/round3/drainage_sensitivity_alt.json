@@ -1,0 +1,114 @@
+{
+  "case": "drainage_sensitivity_alt",
+  "goal": "빗물 배수 시설이 추정치의 절반만 작동했다면 계산 속도 개선 효과는 어떻게 달라져?",
+  "run_id": "00068f3409834941b21e6d1b39ba826e",
+  "model": "solar-mini4",
+  "status": "completed",
+  "ended_by": "answered",
+  "error": null,
+  "wall_seconds": 18.81,
+  "requests": 3,
+  "tool_calls": 2,
+  "usage": {
+    "prompt_tokens": 17662,
+    "completion_tokens": 443
+  },
+  "budget": {
+    "requests": 8,
+    "tool_calls": 12
+  },
+  "steps": [
+    {
+      "tool": "describe_dataset",
+      "label": "분석 대상 실행과 사용 가능한 자료 확인",
+      "level": 1,
+      "status": "done",
+      "summary": "서울 전역 / Optimized (00068f), 저장 시각 198개, 유효 격자 837,154개, 최대 수심 9.603 m (08-08 21:30 KST), 최대 10분 강우 28.5 mm (08-08 20:40 KST)"
+    },
+    {
+      "tool": "compare_runs",
+      "label": "두 저장 실행 비교",
+      "level": 2,
+      "status": "done",
+      "summary": "00068f vs caf597: 최대 RMSE 0.0 m, 최소 IoU 1.0"
+    }
+  ],
+  "solar_requests": [
+    {
+      "seconds": 1.95,
+      "tools_offered": true,
+      "tool_calls": [
+        {
+          "name": "describe_dataset",
+          "arguments": "{}"
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 4098,
+        "completion_tokens": 7,
+        "total_tokens": 4105,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "audio_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "audio_tokens": 0,
+          "accepted_prediction_tokens": 0,
+          "rejected_prediction_tokens": 0
+        }
+      }
+    },
+    {
+      "seconds": 2.74,
+      "tools_offered": true,
+      "tool_calls": [
+        {
+          "name": "compare_runs",
+          "arguments": "{\"run_a\": \"00068f3409834941b21e6d1b39ba826e\", \"run_b\": \"caf597bbe15848aca79a74ae7383fdc0\"}"
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 6437,
+        "completion_tokens": 74,
+        "total_tokens": 6511,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "audio_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "audio_tokens": 0,
+          "accepted_prediction_tokens": 0,
+          "rejected_prediction_tokens": 0
+        }
+      }
+    },
+    {
+      "seconds": 12.09,
+      "tools_offered": true,
+      "tool_calls": [],
+      "usage": {
+        "prompt_tokens": 7127,
+        "completion_tokens": 362,
+        "total_tokens": 7489,
+        "prompt_tokens_details": {
+          "cached_tokens": 3200,
+          "audio_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "audio_tokens": 0,
+          "accepted_prediction_tokens": 0,
+          "rejected_prediction_tokens": 0
+        }
+      }
+    }
+  ],
+  "answer": "대시보드 맥락과 `describe_dataset` 결과에서 이미 답이 나와 있습니다.\n\n**확인한 사실**\n- 서울 전역 / Optimized (00068f): 계산 시간 **102.8초**, 활성 Block 비율 **0.374**\n- 서울 전역 / Reference (caf597): 계산 시간 **153.4초**, 활성 Block 비율 **1.0**\n- 두 실행은 같은 격자·같은 시나리오·같은 영역이며, `time_reduction_of_a_vs_b = 0.33` → **33% 단축**\n\n**해석**\n배수 시설 배수능력이 추정치의 절반(`drainage_scale=0.5`)으로 작동했다면, 같은 조건의 Reference와 비교한 계산 속도 개선 효과는 **약 33% 단축**으로 이미 고정되어 있습니다. 다만 `drainage_scale`이 0.5일 때 활성 Block 비율은 0.627로, 기준 1.0보다 낮아져 계산 시간이 168.4초로 늘어납니다. 즉 배수 능력이 절반이면 계산 속도 개선 효과는 **기준 대비 약 33% 단축**으로 유지되지만, 실제 침수 모의 결과는 더 깊어질 수 있습니다.\n\n**추가 확인이 필요한 가설**\n- 배수 능력 절반(`drainage_scale=0.5`)에서 계산 시간 168.4초, 활성 Block 비율 0.627, 최대 수심 11.33 m로 확인됩니다.\n- 배수 능력 절반일 때 계산 속도 개선 효과가 기준 대비 어떻게 달라지는지 확인하려면 `drainage_scale=0.5` 조건의 Reference와 비교해야 합니다.\n\n**지금 데이터로 확인할 수 없는 것**\n- 배수 능력 절반일 때의 Reference 실행 결과가 저장되어 있지 않아, 해당 조건에서의 계산 속도 개선 효과를 직접 비교할 수 없습니다.",
+  "visualization": null,
+  "proposal": null,
+  "answer_numbers_checked": 17,
+  "answer_numbers_not_in_tool_results": [],
+  "recorded_at": "2026-12-01T05:15:58+0900"
+}
