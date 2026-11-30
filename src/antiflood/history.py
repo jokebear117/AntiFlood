@@ -3,6 +3,7 @@
 import json
 import os
 import re
+from uuid import uuid4
 
 import numpy as np
 from rasterio import Affine
@@ -109,3 +110,44 @@ def saved_point(directory, stem, longitude, latitude):
         "tile_id": tile_id, "depth_m": float(depth[row, col]), "time": frame["time"],
         "rain": rain, **detail,
     }
+
+
+def analysis_root(frame_root):
+    return frame_root.parent / "analyses"
+
+
+def save_analysis(frame_root, record):
+    directory = analysis_root(frame_root)
+    directory.mkdir(parents=True, exist_ok=True)
+    analysis_id = uuid4().hex
+    write_json(directory / f"{analysis_id}.json", {**record, "id": analysis_id})
+    return analysis_id
+
+
+def analysis_path(frame_root, analysis_id):
+    if not RUN_ID.fullmatch(analysis_id):
+        raise FileNotFoundError("분석 기록 ID가 올바르지 않습니다.")
+    path = analysis_root(frame_root) / f"{analysis_id}.json"
+    if not path.is_file():
+        raise FileNotFoundError("저장된 분석 기록을 찾을 수 없습니다.")
+    return path
+
+
+def read_analysis(frame_root, analysis_id):
+    return json.loads(analysis_path(frame_root, analysis_id).read_text(encoding="utf-8"))
+
+
+def list_analyses(frame_root):
+    items = []
+    for path in sorted(analysis_root(frame_root).glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True):
+        try:
+            record = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        items.append({key: record.get(key) for key in ("id", "goal", "created_at", "run_id", "run_label", "frame", "region")}
+                     | {"run_available": (frame_root / str(record.get("run_id")) / "run.json").is_file()})
+    return items
+
+
+def delete_analysis(frame_root, analysis_id):
+    analysis_path(frame_root, analysis_id).unlink()

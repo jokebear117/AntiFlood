@@ -18,5 +18,9 @@ dependencies = [
   "uvicorn>=0.30,<1",
 ]
 
+[project.optional-dependencies]
+# Only needed to rebuild Dataset/processed/seoul_admin_regions_20220701.geojson.
+regions = ["shapely>=2,<3"]
+
 [project.scripts]
 antiflood = "antiflood.api:main"

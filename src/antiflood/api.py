@@ -1,6 +1,8 @@
 """Run the local API and serve the static MapLibre dashboard."""
 
+from collections import OrderedDict
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 from functools import lru_cache
 import json
 import logging
@@ -26,7 +28,7 @@ from starlette.middleware.gzip import GZipMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 import uvicorn
 
-from . import agent, analysis, drainage, history, observed
+from . import agent, analysis, drainage, exports, history, observed, regions
 from .data import ROOT, SEOUL_CRS, dataset_dir, load_gauges, load_grid, load_scenarios, DEFAULT_BOUNDS, MAX_CELLS, dem_paths
 from .frames import MapRasters, array_png
 from .replay import Replay, ReplayConflict, gauge_list
@@ -121,6 +123,7 @@ def health():
         "replay_ready": state.replay is not None,
         "map_ready": (WEB / "vendor/maplibre-gl.mjs").is_file(),
         "agent_ready": bool(agent.solar_key()),
+        "regions_ready": regions.PROCESSED_PATH.is_file(),
         "error": state.startup_error,
     }
 
@@ -396,7 +399,8 @@ def runs():
             result.append({"id":path.parent.name, "scenario":info["scenario"], "settings":info.get("settings"),
                            "map":info["map"], "status":info.get("status", "archived"),
                            "frame_count":history.frame_count(path.parent),
-                           "mode":info.get("mode"), "reference_id":info.get("reference_id")})
+                           "mode":info.get("mode"), "reference_id":info.get("reference_id"),
+                           "updated_at":datetime.fromtimestamp(path.stat().st_mtime, timezone.utc).isoformat()})
         except (ValueError, OSError, KeyError):
             continue
     return result
@@ -461,6 +465,17 @@ class AnalysisContext(BaseModel):
     view_bounds: tuple[Coordinate, Coordinate, Coordinate, Coordinate] | None = None
     layer: Literal["depth", "blocks", "difference", "observed", "drainage"] | None = None
     view: Literal["single", "compare"] | None = None
+    region: "SelectedRegion | None" = None
+    selection_bounds: tuple[Coordinate, Coordinate, Coordinate, Coordinate] | None = None
+
+
+class SelectedRegion(BaseModel):
+    level: Literal["district", "dong"]
+    code: str = Field(pattern=r"^[0-9]{5,10}$")
+    label: str = Field(default="", max_length=60)
+
+
+AnalysisContext.model_rebuild()
 
 
 class AnalysisRequest(BaseModel):
@@ -514,6 +529,288 @@ def cancel_analysis(analysis_id: str):
     job = analysis_job(analysis_id)
     job.cancelled = True
     return {"id": analysis_id, **job.state()}
+
+
+@app.post("/api/agent/analyses/{analysis_id}/save")
+def save_analysis(analysis_id: str):
+    job = analysis_job(analysis_id)
+    if job.status != "completed" or not job.answer:
+        raise HTTPException(409, "완료된 분석만 저장할 수 있습니다.")
+    if getattr(job, "saved_id", None):
+        return {"id": job.saved_id}
+    state = job.state()
+    session = job.session
+    run = session.run
+    record = {
+        "goal": job.goal, "created_at": datetime.now(timezone.utc).astimezone(analysis.KST).isoformat(timespec="seconds"),
+        "run_id": run.id, "run_label": state["run_label"], "frame": state["frame"],
+        "frame_id": run.frames[session.frame_index]["id"] if session.frame_index is not None else None,
+        "frame_range": f"{analysis.kst(run.times[0])} ~ {analysis.kst(run.times[-1])} ({len(run.times)}개)" if run.times else None,
+        "region": session.context.get("region"), "selection_bounds": session.context.get("selection_bounds"),
+        "point": session.context.get("point"), "model": os.getenv("UPSTAGE_MODEL", "solar-mini4"),
+        "answer": job.answer, "ended_by": job.ended_by,
+        "steps": [{k: step.get(k) for k in ("tool", "label", "level", "status", "summary")} for step in job.steps],
+        "results": session.artifacts, "visualization": session.actions, "budget": state["budget"],
+    }
+    job.saved_id = history.save_analysis(app.state.frame_root, json.loads(json.dumps(record, default=str)))
+    return {"id": job.saved_id}
+
+
+@app.get("/api/analyses")
+def saved_analyses():
+    return history.list_analyses(app.state.frame_root)
+
+
+@app.get("/api/analyses/{analysis_id}")
+def saved_analysis(analysis_id: str):
+    try:
+        record = history.read_analysis(app.state.frame_root, analysis_id)
+    except (FileNotFoundError, ValueError) as exc:
+        raise HTTPException(404, "저장된 분석 기록을 찾을 수 없습니다.") from exc
+    record["run_available"] = (app.state.frame_root / record["run_id"] / "run.json").is_file()
+    return record
+
+
+@app.delete("/api/analyses/{analysis_id}")
+def delete_saved_analysis(analysis_id: str):
+    try:
+        history.delete_analysis(app.state.frame_root, analysis_id)
+    except FileNotFoundError as exc:
+        raise HTTPException(404, "저장된 분석 기록을 찾을 수 없습니다.") from exc
+    return {"deleted": analysis_id}
+
+
+@app.get("/api/analyses/{analysis_id}/export.md")
+def export_analysis(analysis_id: str):
+    record = saved_analysis(analysis_id)
+    return attachment(exports.analysis_markdown(record), f"antiflood_analysis_{analysis_id[:8]}.md", "text/markdown; charset=utf-8")
+
+
+# Administrative regions, shared statistics and exports ---------------------------------------
+
+@app.get("/api/regions")
+def region_catalog():
+    try:
+        return regions.catalog().summary()
+    except FileNotFoundError as exc:
+        raise HTTPException(503, str(exc)) from exc
+
+
+@app.get("/api/regions/boundaries")
+def region_boundaries():
+    try:
+        data = regions.collection()
+    except FileNotFoundError as exc:
+        raise HTTPException(503, str(exc)) from exc
+    return JSONResponse(data, headers={"Cache-Control": "public, max-age=86400"})
+
+
+_RUNS = OrderedDict()
+_RUNS_LOCK = Lock()
+
+
+def open_run(run_id):
+    """A RunData for statistics requests, reused while the run's saved frames do not change."""
+    try:
+        directory = history.run_directory(app.state.frame_root, run_id)
+        key = (run_id, history.frame_count(directory), (directory / "run.json").stat().st_mtime_ns)
+        with _RUNS_LOCK:
+            run = _RUNS.get(key)
+        if run is None:
+            run = analysis.RunData(app.state.frame_root, app.state.dataset, run_id)
+            with _RUNS_LOCK:
+                _RUNS[key] = run
+                while len(_RUNS) > 3:
+                    _RUNS.popitem(last=False)
+    except (FileNotFoundError, ValueError, KeyError) as exc:
+        raise HTTPException(404, "저장된 실행을 읽을 수 없습니다.") from exc
+    except analysis.AnalysisError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    if not run.frames:
+        raise HTTPException(409, "아직 저장된 시각이 없습니다.")
+    return run
+
+
+def release(run):
+    for key in [key for key in run._cache if isinstance(key, tuple) and key[0] in ("depth", "block_state")]:
+        run._cache.pop(key, None)
+
+
+def resolve_frame(run, frame):
+    if frame in (None, "", "last"):
+        return len(run.frames) - 1
+    if frame == "event_maximum":
+        if not (run.directory / "maximum.npz").is_file():
+            raise HTTPException(409, "사건 최대 수심은 모든 구간을 완료한 실행에만 있습니다. 저장 시각을 선택해 주세요.")
+        return "event_maximum"
+    index = next((i for i, item in enumerate(run.frames) if item["id"] == frame), None)
+    if index is None:
+        raise HTTPException(404, "이 실행에 해당 저장 시각이 없습니다.")
+    return index
+
+
+def parse_bbox(text):
+    try:
+        bounds = [float(v) for v in text.split(",")]
+    except ValueError as exc:
+        raise HTTPException(422, "bbox는 서경,남위,동경,북위 숫자 네 개입니다.") from exc
+    if len(bounds) != 4 or not (126.6 <= bounds[0] < bounds[2] <= 127.3 and 37.3 <= bounds[1] < bounds[3] <= 37.8):
+        raise HTTPException(422, "bbox는 서울 주변(126.6–127.3°E, 37.3–37.8°N)의 유효한 범위여야 합니다.")
+    return bounds
+
+
+def bbox_mask(run, bounds):
+    try:
+        mask = analysis.bbox_mask(run, bounds)
+    except analysis.AnalysisError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    if not mask.any():
+        raise HTTPException(409, "선택 영역에 이 실행의 유효 격자가 없습니다.")
+    return mask
+
+
+Level = Literal["district", "dong"]
+Threshold = Annotated[float, Query(ge=0.001, le=5)]
+RegionCode = Annotated[str | None, Query(pattern=r"^[0-9]{5,10}$")]
+
+
+def mask_row(run, mask, when, threshold, label):
+    depth = run.maximum() if when == "event_maximum" else run.depth(when)
+    values = np.asarray(depth)[mask]
+    cells = int(mask.sum())
+    flooded = int((values >= threshold).sum())
+    gauges = np.bincount(run.gauge_map()[mask], minlength=len(run.info["gauges"]))
+    rain = (np.sum([f["rain_interval_mm"] for f in run.frames], axis=0) if when == "event_maximum"
+            else np.asarray(run.frames[when]["rain_interval_mm"]))
+    rate, source = run.drainage()
+    return {"code": "", "name": label, "district_code": "", "district_name": "", "cells": cells, "coverage": None,
+            "max_depth_m": regions.value(values.max()), "mean_depth_m": regions.value(values.mean()),
+            "flooded_area_m2": flooded * analysis.CELL_AREA_M2, "flooded_share": regions.value(flooded / cells),
+            "rain_mm": regions.value(np.dot(gauges, rain) / cells), "drainage_mean_mm_h": regions.value(rate[mask].mean()),
+            "pump_limited_share": regions.value((source[mask] == drainage.PUMP).mean(), 3)}
+
+
+def stats_table(run, level, frame, threshold, district, bbox):
+    when = resolve_frame(run, frame)
+    try:
+        if bbox:
+            mask = bbox_mask(run, parse_bbox(bbox))
+            table = {"level": "bbox", "threshold_m": threshold, "basis": analysis.frame_basis(run, when),
+                     "rain_basis": "사건 누적 강우" if when == "event_maximum" else "10분 강우",
+                     "rows": [mask_row(run, mask, when, threshold, "선택 영역")]}
+        else:
+            table = analysis.region_table(run, level, when, threshold, district)
+    except FileNotFoundError as exc:
+        raise HTTPException(503, str(exc)) from exc
+    except analysis.AnalysisError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    finally:
+        release(run)
+    return when, table
+
+
+@app.get("/api/runs/{run_id}/region-stats")
+def region_stats(run_id: str, level: Level = "district", frame: str | None = None, threshold: Threshold = 0.05,
+                 district: RegionCode = None, bbox: str | None = None):
+    run = open_run(run_id)
+    _, table = stats_table(run, level, frame, threshold, district, bbox)
+    return {"run_id": run.id, "run_label": run.label(), "source": regions.SOURCE, **table,
+            "partial_run": not np.allclose(run.info["map"]["bounds"], analysis.PRESETS["seoul"][1], atol=1e-5),
+            "note": "행정구역 통계는 이 실행의 계산 범위 안 유효 격자만 집계합니다. 모의 수심이며 실측값이 아닙니다."}
+
+
+def series_payload(run, level, code, threshold, bbox):
+    if bbox:
+        values = analysis.mask_series(run, bbox_mask(run, parse_bbox(bbox)), threshold)
+        return {"label": "선택 영역", "code": "", "level": "bbox", "values": values, "threshold_m": threshold}
+    if not code:
+        raise HTTPException(422, "지역 코드(code) 또는 bbox가 필요합니다.")
+    try:
+        i, item = regions.catalog().get(level, code)
+    except KeyError as exc:
+        raise HTTPException(404, exc.args[0]) from exc
+    table = analysis.region_series(run, threshold)[level]
+    if not table["cells"][i]:
+        raise HTTPException(409, "이 행정구역은 이 실행의 계산 범위 밖입니다.")
+    label = item["name"] if level == "district" else f"{item['district_name']} {item['name']}"
+    values = {key: [regions.value(v) for v in table[key][:, i]]
+              for key in ("max_depth_m", "mean_depth_m", "flooded_area_m2", "flooded_share", "rain_mm")}
+    return {"label": label, "code": code, "level": level, "values": values, "threshold_m": threshold,
+            "cells": int(table["cells"][i]), "coverage": analysis.coverage(int(table["cells"][i]), item["area_m2"])}
+
+
+@app.get("/api/runs/{run_id}/region-series")
+def region_series(run_id: str, level: Level = "district", code: RegionCode = None, threshold: Threshold = 0.05,
+                  bbox: str | None = None):
+    run = open_run(run_id)
+    try:
+        series = series_payload(run, level, code, threshold, bbox)
+    except FileNotFoundError as exc:
+        raise HTTPException(503, str(exc)) from exc
+    except analysis.AnalysisError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    finally:
+        release(run)
+    return {"run_id": run.id, **series, "frame_ids": [f["id"] for f in run.frames], "times": run.times,
+            "units": {"max_depth_m": "m", "mean_depth_m": "m", "flooded_area_m2": "m2", "flooded_share": "ratio", "rain_mm": "mm"},
+            "note": "10분 저장 시각의 값이며 저장 시각 사이는 보간하지 않습니다."}
+
+
+def attachment(content, name, media_type):
+    return Response(content, media_type=media_type, headers={
+        "Content-Disposition": f'attachment; filename="{name}"', "Cache-Control": "no-store"})
+
+
+@app.get("/api/runs/{run_id}/export")
+def export_run(run_id: str, format: Literal["csv", "geotiff", "geojson", "png"],
+               kind: Literal["region-stats", "region-series", "depth"] = "region-stats",
+               level: Level = "district", frame: str | None = None, threshold: Threshold = 0.05,
+               code: RegionCode = None, district: RegionCode = None, bbox: str | None = None):
+    run = open_run(run_id)
+    try:
+        when = resolve_frame(run, frame)
+        tag = "event-max" if when == "event_maximum" else run.frames[when]["id"][-5:]
+        if format == "csv" and kind == "region-series":
+            series = series_payload(run, level, code, threshold, bbox)
+            return attachment(exports.series_csv(run, series), exports.filename(run, level, code or "bbox", "series", suffix="csv"),
+                              "text/csv; charset=utf-8")
+        if format == "csv":
+            _, table = stats_table(run, level, frame, threshold, district, bbox)
+            return attachment(exports.stats_csv(run, table), exports.filename(run, "bbox" if bbox else level, district, "stats", tag, suffix="csv"),
+                              "text/csv; charset=utf-8")
+        basis = analysis.frame_basis(run, when)
+        if format == "geojson":
+            _, table = stats_table(run, level, frame, threshold, None if code else district, bbox)
+            if bbox:
+                content = exports.bbox_geojson(run, parse_bbox(bbox), table["rows"][0], basis, threshold)
+            else:
+                row = next((r for r in table["rows"] if r["code"] == code), None)
+                if row is None:
+                    raise HTTPException(422, "내보낼 행정구역 코드(code)를 지정해 주세요.")
+                content = exports.region_geojson(run, level, row, basis, threshold)
+            return attachment(content, exports.filename(run, level if code else "bbox", code, tag, suffix="geojson"), "application/geo+json")
+        depth = run.maximum() if when == "event_maximum" else run.depth(when)
+        if format == "png":
+            title = f"{run.label()} 모의 수심"
+            return attachment(exports.depth_png(run, depth, basis, title), exports.filename(run, "depth", tag, suffix="png"), "image/png")
+        mask, label = None, "계산 영역 전체"
+        if code:
+            mask = regions.region_mask(run, level, code)
+            label = regions.catalog().get(level, code)[1]["name"]
+        elif bbox:
+            mask, label = bbox_mask(run, parse_bbox(bbox)), "선택 영역"
+        if mask is not None and not (mask & run.valid).any():
+            raise HTTPException(409, "선택한 지역은 이 실행의 계산 범위 밖입니다.")
+        return attachment(exports.geotiff(run, depth, basis, mask, label),
+                          exports.filename(run, "depth", code or ("bbox" if bbox else "all"), tag, suffix="tif"), "image/tiff")
+    except KeyError as exc:
+        raise HTTPException(404, str(exc.args[0])) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(503, str(exc)) from exc
+    except analysis.AnalysisError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    finally:
+        release(run)
 
 
 def main():

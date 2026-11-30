@@ -104,6 +104,16 @@ FABDEM은 건물과 수목 높이의 영향을 줄인 지표면 근사 자료다
 서울 열린데이터광장 다운로드 요청은 POST다. OA-2527은 `https://datafile.seoul.go.kr/bigfile/iot/inf/nio_download.do?&useCache=false`에 `infId=OA-2527&infSeq=3&seq=13&seqNo=`, OA-21179는 같은 주소에 `infId=OA-21179&infSeq=2&seq=1&seqNo=`를 보낸다. OA-15794의 CSV는 [Sheet 화면](https://data.seoul.go.kr/dataList/sheetView.do?infId=OA-15794&srvType=S)이 `https://datafile.seoul.go.kr/bigfile/iot/sheet/csv/download.do`에서 내보낸 파일이다.
 
 
+## 행정구역 경계
+
+| 상태 | 원본 파일 | 기준 시점과 검증 |
+| --- | --- | --- |
+| 확보 완료 | [HangJeongDong_ver20220701.geojson](raw/admin/HangJeongDong_ver20220701.geojson) · 34,872,077 B | 통계청 SGIS가 공개한 전국 행정동 경계를 시점별로 보존한 vuski/admdongkor의 2022-07-01 판본이다. 커밋 `7360288`의 파일을 받아 SHA-256 `f1b3c582…cef3ba`를 확인했다. EPSG:4326(CRS84) GeoJSON, UTF-8, 3,513개 행정동이며 속성은 `adm_cd2`(10자리 행정기관코드), `adm_cd8`(통계청 8자리 코드), `adm_nm`, `sgg`(시군구 코드), `sggnm`이다. 행정동 경계이며 법정동이 아니다. 원자료는 SGIS 공공누리 제1유형(출처표시), 가공물은 CC BY 4.0이다. [저장소](https://github.com/vuski/admdongkor/tree/master/ver20220701) · [SGIS 자료제공](https://sgis.mods.go.kr/view/pss/openDataIntrcn) |
+
+SGIS 포털의 공식 경계 파일은 로그인 후 자료 신청이 필요해 이 판본을 썼다. 2022년 8월 8일 호우 직전 시점이라 당시 행정동 체계와 맞는다. 저장소 설명은 일부 행정동 경계가 실제와 어긋날 수 있다고 적고 있으며, 정밀한 경계가 필요하면 도로명주소 구역도(TL_SCCO_GEMD)를 신청해 비교해야 한다.
+
+[`seoul_admin_regions_20220701.geojson`](processed/seoul_admin_regions_20220701.geojson)(680,181 B)은 위 원본에서 서울(`sido` 11) 행정동 426개를 골라 `adm_cd2` 순으로 정리하고, 시군구 코드로 합쳐 자치구 25개를 만든 파일이다. 피처마다 수준(district, dong), 코드, 이름, 상위 자치구, EPSG:5181 기준 면적(m²), 대표 지점을 담고 좌표는 소수 6자리로 반올림했다. `python -m antiflood.regions`로 다시 만들 수 있으며 shapely가 필요하다. 계산 격자에는 셀 중심이 속한 행정동을 배정하고, 기존 서울시 경계(2025년 SGIS) 밖 완충 영역은 어느 구에도 넣지 않는다. 서울 전역 실행에서 구별로 배정한 격자 면적은 이 파일의 면적과 0.1% 안에서 일치했다.
+
 ## 재현 범위와 다음 작업
 
 현재 자료로 KST 기준 10분 강우 스트리밍 입력을 만들고, 30 m급 지형에서 강남역 주변 저지대를 확인하며, 관측된 침수 폴리곤으로 모의 침수 범위를 비교할 수 있다. 강남·서초 수위 시계열은 센서와 관로의 연결을 확보한 뒤 수위 검증에 쓸 수 있다. 지하공간별 침수 시작 시각, 시간별 지표 침수심과 실제 배수량을 수치로 검증할 자료는 부족하다.

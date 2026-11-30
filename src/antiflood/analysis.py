@@ -4,18 +4,20 @@ Every number the agent reports comes from these functions. Tool results are comp
 series and map geometry stay on the server as artifacts that the dashboard draws.
 """
 
+from collections import OrderedDict
 from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 import json
 import math
 import re
+from threading import Lock
 
 import numpy as np
 from rasterio import Affine
 from rasterio.features import geometry_mask
 from rasterio.warp import transform
 
-from . import comparison, drainage, history
+from . import comparison, drainage, history, regions
 from .data import CELL_M, read_elevation
 from .simulation import BLOCK_CELLS
 
@@ -337,6 +339,16 @@ class Session:
             if not bounds:
                 raise AnalysisError("현재 지도 화면 범위가 전달되지 않았습니다.")
             return self.region({"type": "bbox", "bounds": bounds, "label": "현재 지도 화면"})
+        if kind == "current_region":
+            selected = self.context.get("region")
+            if selected:
+                return self.region({"type": selected["level"], "code": selected["code"]})
+            bounds = self.context.get("selection_bounds")
+            if bounds:
+                return self.region({"type": "bbox", "bounds": bounds, "label": "지도에서 선택한 영역"})
+            raise AnalysisError("지도에서 선택한 행정구역이나 영역이 없습니다. 탐색 패널에서 구, 동 또는 영역을 먼저 선택해야 합니다.")
+        if kind in regions.LEVELS:
+            return admin_region(run, kind, spec)
         if kind == "all":
             return Region(valid.copy(), "계산 영역 전체", "all")
         if kind == "preset":
@@ -352,16 +364,8 @@ class Session:
             if not (isinstance(bounds, (list, tuple)) and len(bounds) == 4):
                 raise AnalysisError("bbox는 [서경, 남위, 동경, 북위] 네 숫자입니다.")
             west, south, east, north = (bounded(v, -180, 180, "bbox 좌표") for v in bounds)
-            if not (126.6 <= west < east <= 127.3 and 37.3 <= south < north <= 37.8):
-                raise AnalysisError("bbox는 서울 주변(126.6–127.3°E, 37.3–37.8°N)의 유효한 범위여야 합니다.")
-            steps = np.linspace(0, 1, 21)
-            ring = ([(west + (east - west) * t, south) for t in steps] + [(east, south + (north - south) * t) for t in steps]
-                    + [(east - (east - west) * t, north) for t in steps] + [(west, north - (north - south) * t) for t in steps])
-            xs, ys = transform("EPSG:4326", run.crs, [p[0] for p in ring], [p[1] for p in ring])
-            inside = geometry_mask([{"type": "Polygon", "coordinates": [list(zip(xs, ys))]}], out_shape=valid.shape,
-                                   transform=run.affine, invert=True)
             label = spec.get("label") or f"범위 {west:.3f}–{east:.3f}°E, {south:.3f}–{north:.3f}°N"
-            return Region(inside & valid, label, "bbox", {"bounds": [west, south, east, north]})
+            return Region(bbox_mask(run, (west, south, east, north)), label, "bbox", {"bounds": [west, south, east, north]})
         if kind == "point":
             lon = bounded(spec.get("lon"), 126.6, 127.3, "경도")
             lat = bounded(spec.get("lat"), 37.3, 37.8, "위도")
@@ -388,7 +392,8 @@ class Session:
                 raise AnalysisError(f"Block id는 0~{count - 1} 정수 1~{MAX_BLOCK_IDS}개입니다.")
             label = spec.get("label") or ("Block " + ", ".join(map(str, ids[:5])) + (" 외" if len(ids) > 5 else ""))
             return Region(np.isin(cell_block, ids), label, "block", {"block_ids": ids})
-        raise AnalysisError("공간 범위 type은 all, preset, bbox, point, block, current_selection, current_view 중 하나입니다.")
+        raise AnalysisError("공간 범위 type은 all, preset, district, dong, bbox, point, block, current_selection, "
+                            "current_region, current_view 중 하나입니다.")
 
     # Variables -------------------------------------------------------------------------------
 
@@ -428,6 +433,172 @@ class Session:
     def region_gauges(self, region):
         gauges = self.run.gauge_map()[region.mask]
         return np.bincount(gauges, minlength=len(self.run.info["gauges"]))
+
+
+def bbox_mask(run, bounds):
+    """Valid cells whose centers lie in a WGS84 rectangle, with its edges densified for the projection."""
+    west, south, east, north = bounds
+    if not (126.6 <= west < east <= 127.3 and 37.3 <= south < north <= 37.8):
+        raise AnalysisError("bbox는 서울 주변(126.6–127.3°E, 37.3–37.8°N)의 유효한 범위여야 합니다.")
+    steps = np.linspace(0, 1, 21)
+    ring = ([(west + (east - west) * t, south) for t in steps] + [(east, south + (north - south) * t) for t in steps]
+            + [(east - (east - west) * t, north) for t in steps] + [(west, north - (north - south) * t) for t in steps])
+    xs, ys = transform("EPSG:4326", run.crs, [p[0] for p in ring], [p[1] for p in ring])
+    inside = geometry_mask([{"type": "Polygon", "coordinates": [list(zip(xs, ys))]}], out_shape=run.valid.shape,
+                           transform=run.affine, invert=True)
+    return inside & run.valid
+
+
+# Administrative regions --------------------------------------------------------------------------
+
+def admin_region(run, level, spec):
+    """Resolve a district or dong by code or Korean name against the server's boundary list."""
+    catalog = regions.catalog()
+    try:
+        if spec.get("code"):
+            _, item = catalog.get(level, spec["code"])
+        else:
+            level, item = catalog.find(spec.get("name"), level, spec.get("district"))
+    except KeyError as exc:
+        raise AnalysisError(exc.args[0]) from exc
+    mask = regions.region_mask(run, level, item["code"])
+    label = item["name"] if level == "district" else f"{item['district_name']} {item['name']}"
+    detail = {"level": level, "code": item["code"], "district_code": item["district_code"],
+              "coverage": coverage(int(mask.sum()), item["area_m2"])}
+    return Region(mask, label, level, detail)
+
+
+def coverage(cells, area_m2):
+    return number(min(1.0, cells * CELL_AREA_M2 / area_m2), 3) if area_m2 else None
+
+
+_GROUPINGS = OrderedDict()
+_SERIES = OrderedDict()
+_REGION_LOCK = Lock()
+
+
+def grouping(run, level):
+    key = (str(run.directory), level)
+    with _REGION_LOCK:
+        if key not in _GROUPINGS:
+            _GROUPINGS[key] = regions.Grouping(run, level)
+            while len(_GROUPINGS) > 6:
+                _GROUPINGS.popitem(last=False)
+        return _GROUPINGS[key]
+
+
+def frame_basis(run, when):
+    if when == "event_maximum":
+        return {"frame": "event_maximum", "frame_id": None, "time": None,
+                "label": "사건 기간 셀별 최대 수심",
+                "note": "사건 최대 수심 기준 면적은 한 번이라도 기준을 넘은 면적이며 동시에 침수된 면적이 아닙니다."}
+    frame = run.frames[when]
+    return {"frame": when, "frame_id": frame["id"], "time": frame["time"], "label": f"{kst(frame['time'])} 저장 시각",
+            "note": "선택한 10분 저장 시각의 수심입니다."}
+
+
+def region_table(run, level, when, threshold, district=None):
+    """Statistics of every district or dong for one stored time or the event maximum, in catalog order."""
+    group = grouping(run, level)
+    depth = run.maximum() if when == "event_maximum" else run.depth(when)
+    stats = group.depth(depth, threshold)
+    frames = run.frames
+    if when == "event_maximum":
+        rain = group.rain(np.sum([f["rain_interval_mm"] for f in frames], axis=0))
+        rain_label = "사건 누적 강우"
+    else:
+        rain = group.rain(frames[when]["rain_interval_mm"])
+        rain_label = "10분 강우"
+    try:
+        rate, source = run.drainage()
+        drain = group.mean(rate)
+        pump = group.mean(source == drainage.PUMP)
+    except AnalysisError:
+        drain = pump = np.full(group.size, np.nan)
+    rows = []
+    for i, item in enumerate(group.items):
+        if district and item["district_code"] != district:
+            continue
+        cells = int(group.cells[i])
+        rows.append({
+            "code": item["code"], "name": item["name"], "district_code": item["district_code"],
+            "district_name": item["district_name"], "cells": cells, "coverage": coverage(cells, item["area_m2"]),
+            "max_depth_m": regions.value(stats["max_depth_m"][i]), "mean_depth_m": regions.value(stats["mean_depth_m"][i]),
+            "flooded_area_m2": regions.value(stats["flooded_area_m2"][i]) if cells else None,
+            "flooded_share": regions.value(stats["flooded_share"][i]), "rain_mm": regions.value(rain[i]),
+            "drainage_mean_mm_h": regions.value(drain[i]), "pump_limited_share": regions.value(pump[i], 3),
+        })
+    return {"level": level, "threshold_m": threshold, "basis": frame_basis(run, when), "rain_basis": rain_label,
+            "units": {"max_depth_m": "m", "mean_depth_m": "m", "flooded_area_m2": "m2", "flooded_share": "ratio",
+                      "rain_mm": "mm", "drainage_mean_mm_h": "mm/h", "coverage": "ratio"},
+            "rows": rows}
+
+
+def region_series(run, threshold):
+    """One sequential pass over the frames; dong sums are combined into districts. Cached per run and threshold."""
+    key = (str(run.directory), len(run.frames), threshold)
+    with _REGION_LOCK:
+        if key in _SERIES:
+            return _SERIES[key]
+    dong = grouping(run, "dong")
+    n, size = len(run.frames), dong.size
+    peak = np.full((n, size), np.nan)
+    total = np.zeros((n, size))
+    flooded = np.zeros((n, size))
+    for i in range(n):
+        values = np.asarray(run.depth(i))[dong.inside]
+        run._cache.pop(("depth", i), None)
+        row = np.full(size, -np.inf)
+        np.maximum.at(row, dong.ids, values)
+        peak[i] = row
+        total[i] = np.bincount(dong.ids, weights=values, minlength=size)
+        flooded[i] = np.bincount(dong.ids, weights=values >= threshold, minlength=size)
+    rain_frames = np.array([f["rain_interval_mm"] for f in run.frames], dtype=np.float64)
+    parent = regions.catalog().dong_parent
+    district = grouping(run, "district")
+    result = {}
+    for level, group in (("district", district), ("dong", dong)):
+        if level == "dong":
+            level_peak, level_total, level_flooded = peak.copy(), total, flooded
+        else:
+            level_peak = np.stack([peak[:, parent == k].max(axis=1) for k in range(group.size)], axis=1)
+            level_total = np.stack([total[:, parent == k].sum(axis=1) for k in range(group.size)], axis=1)
+            level_flooded = np.stack([flooded[:, parent == k].sum(axis=1) for k in range(group.size)], axis=1)
+        cells = np.maximum(group.cells, 1)
+        empty = group.cells == 0
+        level_peak[:, empty] = np.nan
+        rain = (rain_frames @ group.gauge_counts.T) / cells if group.gauge_counts is not None else np.full_like(level_total, np.nan)
+        result[level] = {"max_depth_m": level_peak, "mean_depth_m": level_total / cells,
+                         "flooded_area_m2": level_flooded * CELL_AREA_M2, "flooded_share": level_flooded / cells,
+                         "rain_mm": rain, "cells": group.cells}
+    with _REGION_LOCK:
+        _SERIES[key] = result
+        while len(_SERIES) > 4:
+            _SERIES.popitem(last=False)
+    return result
+
+
+def mask_series(run, mask, threshold):
+    """Per-frame statistics of an arbitrary mask, such as a rectangle drawn on the map."""
+    cells = int(mask.sum())
+    if not cells:
+        raise AnalysisError("선택 영역에 계산 범위 안의 유효 격자가 없습니다.")
+    gauges = np.bincount(run.gauge_map()[mask], minlength=len(run.info["gauges"]))
+    out = {"max_depth_m": [], "mean_depth_m": [], "flooded_area_m2": [], "flooded_share": [], "rain_mm": []}
+    for i, frame in enumerate(run.frames):
+        values = np.asarray(run.depth(i))[mask]
+        run._cache.pop(("depth", i), None)
+        flooded = int((values >= threshold).sum())
+        out["max_depth_m"].append(float(values.max()))
+        out["mean_depth_m"].append(float(values.mean()))
+        out["flooded_area_m2"].append(flooded * CELL_AREA_M2)
+        out["flooded_share"].append(flooded / cells)
+        out["rain_mm"].append(float(np.dot(gauges, frame["rain_interval_mm"]) / cells))
+    return out
+
+
+def region_geometry(level, code):
+    return regions.catalog().geometry(level, code)
 
 
 # Statistics helpers ----------------------------------------------------------------------------
@@ -509,15 +680,18 @@ def describe_dataset(session, args):
         "event_maximum_available": (run.directory / "maximum.npz").is_file(),
         "reference": reference,
         "variables": variables,
-        "region_types": ["all", "preset(name: " + ", ".join(PRESETS) + ")", "bbox(bounds)", "point(lon, lat, radius_m)",
-                         "block(ids)", "current_selection(radius_m)", "current_view"],
+        "region_types": ["all", "preset(name: " + ", ".join(PRESETS) + ")", "district(code 또는 name)",
+                         "dong(code 또는 name, 이름이 겹치면 district)", "bbox(bounds)", "point(lon, lat, radius_m)",
+                         "block(ids)", "current_selection(radius_m)", "current_region", "current_view"],
+        "admin_regions": admin_summary(run, session),
         "flood_threshold_m": FLOOD_M,
         "assumptions": [
             "WCA2D 30m 격자 모의 수심이며 실측 수심이 아닙니다.",
             "각 셀에 가장 가까운 관측소의 10분 강우를 일정 강도로 적용합니다.",
             "배수능력은 시설 제원 추정값(서울 밖은 가정값)이며 실제 배수량이 아닙니다.",
             "하수관망, 도로, 지하공간과 실제 물 이동 경로 기록은 저장되지 않았습니다.",
-            "행정구역(구, 동) 경계 자료가 없어 구별 집계는 할 수 없습니다.",
+            "자치구와 행정동은 2022-07-01 SGIS 행정동 경계를 셀 중심 기준으로 격자에 배정합니다. "
+            "서울 밖 750m 완충 영역 셀은 어느 구에도 속하지 않습니다.",
         ],
         "other_runs": saved_runs(run.root, exclude=run.id),
     }
@@ -527,6 +701,22 @@ def describe_dataset(session, args):
                             "observed_overlap_ratio": number((info.get("observed_overlap") or {}).get("observed_coverage"))}
     result["summary"] = f"{run.label()}, 저장 시각 {len(run.frames)}개, 유효 격자 {int(run.valid.sum()):,}개"
     return result
+
+
+def admin_summary(run, session):
+    try:
+        group = grouping(run, "district")
+    except FileNotFoundError as exc:
+        return {"available": False, "reason": str(exc)}
+    catalog = regions.catalog()
+    districts = [{"code": item["code"], "name": item["name"], "cells": int(group.cells[i]),
+                  "coverage": coverage(int(group.cells[i]), item["area_m2"])}
+                 for i, item in enumerate(group.items) if group.cells[i]]
+    selected = session.context.get("region")
+    return {"available": True, "source": catalog.source["name"], "reference_date": catalog.source["reference_date"],
+            "districts": districts, "dong_count": len(catalog.items["dong"]),
+            "group_by": ["district", "dong"], "selected": selected,
+            "note": "행정동은 이름이나 10자리 코드로 지정합니다. 목록에 없는 지명에 좌표를 지어내지 않습니다."}
 
 
 def saved_runs(root, exclude=None, limit=10):
@@ -616,7 +806,7 @@ def aggregate_spatial(session, args):
         filter_values = values if target == variable else session.values(target, when)
         selected = mask & compare(np.nan_to_num(filter_values, nan=-np.inf), operator, threshold)
         filter_text = f"{target} {operator} {threshold:g}"
-    group = choice(args.get("group_by", "none"), ("none", "block"), "group_by")
+    group = choice(args.get("group_by", "none"), ("none", "block", "district", "dong"), "group_by")
     unit = SPATIAL_VARIABLES[variable][0]
     picked = values[selected]
     result = {
@@ -627,6 +817,9 @@ def aggregate_spatial(session, args):
     }
     if when == "event_maximum" and variable == "max_depth":
         result["note"] = "사건 최대 수심 기준 면적은 한 번이라도 조건을 충족한 셀의 면적이며 동시 침수 면적이 아닙니다."
+    if group in regions.LEVELS:
+        result.update(rank_admin(session, region, group, values, selected, unit, variable, when, filter_text, args))
+        return result
     if group == "block":
         ids, cell_block, _ = run.blocks()
         blocks = cell_block[selected]
@@ -675,6 +868,51 @@ def aggregate_spatial(session, args):
         result["summary"] = (f"{region.label} {variable}: 최대 {result['total']['max']}, 평균 {result['total']['mean']} {unit}"
                              + (f", 조건 충족 면적 {result['total']['area_m2']} m²" if filter_text else ""))
     return result
+
+
+def rank_admin(session, region, level, values, selected, unit, variable, when, filter_text, args):
+    """Top-K districts or dongs inside the region; share is the matched area over the region's valid cells."""
+    run = session.run
+    group = grouping(run, level)
+    ids = regions.run_index(run, level)
+    inside = region.mask & (ids >= 0)
+    base = np.bincount(ids[inside], minlength=group.size)
+    hit = selected & (ids >= 0)
+    count = np.bincount(ids[hit], minlength=group.size)
+    picked = values[hit]
+    peak = np.full(group.size, -np.inf)
+    np.maximum.at(peak, ids[hit], picked)
+    total = np.bincount(ids[hit], weights=picked, minlength=group.size)
+    metrics = {"area": count, "count": count, "max": peak, "sum": total,
+               "mean": np.divide(total, count, out=np.zeros(group.size), where=count > 0),
+               "share": np.divide(count, base, out=np.zeros(group.size), where=base > 0)}
+    sort_by = choice(args.get("sort_by", "share" if filter_text else "max"), ("area", "count", "max", "mean", "sum", "share"), "sort_by")
+    order = choice(args.get("order", "desc"), ("desc", "asc"), "order")
+    top_k = int(bounded(args.get("top_k"), 1, MAX_TOP_K, "top_k", 10))
+    present = np.flatnonzero(count if filter_text else base)
+    name = "자치구" if level == "district" else "행정동"
+    if not present.size:
+        return {"regions": [], "summary": f"{region.label}에서 조건({filter_text})을 충족하는 {name}이 없습니다."}
+    score = metrics[sort_by][present] * (1 if order == "desc" else -1)
+    ranked = present[np.argsort(-score, kind="stable")][:top_k]
+    rows = []
+    for rank, i in enumerate(ranked, 1):
+        item = group.items[i]
+        label = item["name"] if level == "district" else f"{item['district_name']} {item['name']}"
+        rows.append({"rank": rank, "level": level, "code": item["code"], "label": label,
+                     "cells": int(count[i]), "area_m2": number(count[i] * CELL_AREA_M2),
+                     "share_of_region": number(metrics["share"][i], 3),
+                     "max": number(peak[i]) if count[i] else None, "mean": number(metrics["mean"][i]) if count[i] else None,
+                     "coverage": coverage(int(group.cells[i]), item["area_m2"]), "center": item["center"]})
+    result_id = session.store("admin", {"title": f"{region.label} {name}별 {SPATIAL_VARIABLES[variable][1]}",
+                                        "unit": unit, "rows": rows, "level": level, "variable": variable, "frame": when})
+    lead = rows[0]
+    return {"regions": rows, "regions_with_matches": int(present.size), "sort_by": f"{sort_by} {order}",
+            "group_by": level, "result_id": result_id,
+            "note": "share_of_region은 조건을 충족한 면적을 그 행정구역의 계산 범위 안 유효 격자 면적으로 나눈 값입니다. "
+                    "coverage가 1보다 작으면 행정구역 일부만 계산 범위에 포함됩니다.",
+            "summary": (f"{region.label}에서 {filter_text or variable} 기준 {name} {present.size}곳, "
+                        f"1위 {lead['label']}(비율 {lead['share_of_region']}, 면적 {lead['area_m2']} m², 최대 {lead['max']} {unit})")}
 
 
 def _frame_pass(session, regions, start, end, threshold, need_depth, need_blocks):
@@ -1027,6 +1265,11 @@ def visualize_result(session, args):
             for spec in artifact["regions"]:
                 region = session.region(spec)
                 features.extend(region_features(session, region))
+        elif artifact["kind"] == "admin":
+            for row in artifact["rows"]:
+                features.append({"type": "Feature", "geometry": region_geometry(row["level"], row["code"]),
+                                 "properties": {"label": f"{row['rank']}. {row['label']}", "level": row["level"],
+                                                "code": row["code"]}})
         else:
             raise AnalysisError("시계열 결과는 지도 강조 대신 chart_result로 표시하세요.")
     regions = args.get("highlight_regions") or []
@@ -1045,7 +1288,7 @@ def visualize_result(session, args):
         actions.append({"type": "fit_bounds", "bounds": [min(lons), min(lats), max(lons), max(lats)],
                         "label": region.label})
     elif features:
-        coordinates = [p for f in features for ring in f["geometry"]["coordinates"] for p in ring]
+        coordinates = [p for f in features for p in flatten(f["geometry"]["coordinates"])]
         lons, lats = zip(*coordinates)
         actions.append({"type": "fit_bounds", "bounds": [min(lons), min(lats), max(lons), max(lats)], "label": "강조 영역"})
     chart = args.get("chart_result")
@@ -1059,12 +1302,16 @@ def visualize_result(session, args):
                 "frame_ids": [run.frames[artifact["frame_offset"] + i]["id"] for i in range(len(artifact["times"]))],
                 "times": artifact["times"], "series": artifact["series"]}})
         else:
+            share = artifact["kind"] in ("admin", "regions")
             actions.append({"type": "show_chart", "chart": {
                 "kind": "bars", "title": artifact["title"], "unit": artifact.get("unit", ""),
+                "value_unit": "ratio" if share else "m2",
+                "value_label": "침수 면적 비율" if share else "조건 충족 면적",
                 "rows": [{"label": row.get("label") or f"Block {row['block_id']}",
-                          "value": row.get("area_m2", row.get("flooded_share")),
+                          "value": row.get("share_of_region", row.get("flooded_share")) if share else row.get("area_m2"),
                           "detail": row.get("max", row.get("max_depth_m")),
-                          "center": row.get("center")} for row in artifact["rows"]]}})
+                          "center": row.get("center"), "level": row.get("level"), "code": row.get("code")}
+                         for row in artifact["rows"]]}})
     if not actions:
         raise AnalysisError("frame, layer, view, highlight_result, highlight_regions, focus_region, chart_result 중 하나 이상이 필요합니다.")
     session.actions = {"run_id": run.id, "actions": actions}
@@ -1072,8 +1319,19 @@ def visualize_result(session, args):
             "summary": "지도와 차트 표시: " + ", ".join(a.get("label", a["type"]) for a in actions)}
 
 
+def flatten(coordinates):
+    if coordinates and isinstance(coordinates[0], (int, float)):
+        yield coordinates
+        return
+    for item in coordinates:
+        yield from flatten(item)
+
+
 def region_features(session, region):
     run = session.run
+    if region.kind in regions.LEVELS:
+        return [{"type": "Feature", "geometry": region_geometry(region.kind, region.detail["code"]),
+                 "properties": {"label": region.label, "level": region.kind, "code": region.detail["code"]}}]
     if region.kind == "block":
         _, cell_block, _ = run.blocks()
         return [{"type": "Feature", "geometry": run.block_geometry(i), "properties": {"label": f"Block {i}"}}

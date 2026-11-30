@@ -19,11 +19,15 @@ MAX_RESULT_CHARS = 6000
 
 REGION = {
     "type": "object",
-    "description": "공간 범위. type: all | preset(name: seoul, gangnam, yeouido, mapo, songpa) | bbox(bounds: [서경, 남위, 동경, 북위]) "
-                   "| point(lon, lat, radius_m 0~3000) | block(ids: 정수 목록) | current_selection(radius_m) | current_view",
+    "description": "공간 범위. type: all | district(code 또는 name, 예: 강남구) | dong(code 또는 name, 예: 역삼1동, 이름이 겹치면 district) "
+                   "| preset(name: seoul, gangnam, yeouido, mapo, songpa) | bbox(bounds: [서경, 남위, 동경, 북위]) "
+                   "| point(lon, lat, radius_m 0~3000) | block(ids: 정수 목록) | current_selection(radius_m, 선택 지점) "
+                   "| current_region(지도에서 선택한 구, 동 또는 사각형 영역) | current_view",
     "properties": {
-        "type": {"type": "string", "enum": ["all", "preset", "bbox", "point", "block", "current_selection", "current_view"]},
-        "name": {"type": "string"}, "bounds": {"type": "array", "items": {"type": "number"}},
+        "type": {"type": "string", "enum": ["all", "district", "dong", "preset", "bbox", "point", "block",
+                                            "current_selection", "current_region", "current_view"]},
+        "name": {"type": "string"}, "code": {"type": "string"}, "district": {"type": "string"},
+        "bounds": {"type": "array", "items": {"type": "number"}},
         "lon": {"type": "number"}, "lat": {"type": "number"}, "radius_m": {"type": "number"},
         "ids": {"type": "array", "items": {"type": "integer"}},
     },
@@ -58,14 +62,15 @@ TOOLS = [
              "time_range": TIME_RANGE,
              "sort_by": {"type": "string", "enum": ["latency_s", "speedup", "active_block_ratio", "outflow_calls"]},
              "order": {"type": "string", "enum": ["desc", "asc"]}, "top_k": {"type": "integer"}}),
-    tool("aggregate_spatial", "Level 2. 한 시각(또는 사건 최대값)의 공간 변수에 조건 필터를 적용해 영역 전체 또는 16x16 격자 Block 단위로 "
-         "집계하고 Top-K를 찾는다. 침수 집중 지역 후보 탐색에 쓴다.", {
+    tool("aggregate_spatial", "Level 2. 한 시각(또는 사건 최대값)의 공간 변수에 조건 필터를 적용해 영역 전체, 자치구, 행정동 또는 "
+         "16x16 격자 Block 단위로 집계하고 Top-K를 찾는다. 구별 침수 면적 비율 순위는 group_by=district, filter로 "
+         "max_depth >= 0.05, sort_by=share를 쓴다.", {
              "region": REGION, "time": TIME,
              "variable": {"type": "string", "enum": list(analysis.SPATIAL_VARIABLES)},
              "filter": {"type": "object", "properties": {
                  "operator": {"type": "string", "enum": [">=", ">", "<=", "<", "=="]}, "value": {"type": "number"},
                  "variable": {"type": "string", "enum": list(analysis.SPATIAL_VARIABLES)}}},
-             "group_by": {"type": "string", "enum": ["none", "block"]},
+             "group_by": {"type": "string", "enum": ["none", "district", "dong", "block"]},
              "sort_by": {"type": "string", "enum": ["area", "count", "max", "mean", "min", "sum", "share"]},
              "order": {"type": "string", "enum": ["desc", "asc"]}, "top_k": {"type": "integer"}},
          ["variable"]),
@@ -104,7 +109,9 @@ SYSTEM = """너는 AntiFlood의 시공간 데이터 분석 에이전트다. 서�
 - 이미 받은 결과를 다시 요청하지 않는다. 결과가 올바른지 확인하려고 같은 분석을 반복하지 않는다. 목표를 충족하면 바로 끝낸다.
 - 지도나 차트가 이해를 도우면 마지막 답변 전에 visualize_result를 한 번 호출한다. 시각, 레이어, 강조 영역, 차트를 함께 지정할 수 있다.
 - "이 지역", "여기"는 current_selection(지도에서 고른 지점) 또는 current_view(현재 화면)이고 "지금 시각"은 time.type=current다. 선택 지점이 없다는 오류가 오면 사용자에게 지도에서 지점을 고르라고 안내한다.
-- 지명은 preset(seoul, gangnam, yeouido, mapo, songpa)으로만 해석한다. 그 밖의 지명에 좌표를 지어내지 말고 지도에서 지점을 골라 달라고 안내한다.
+- 서울 자치구와 행정동 이름은 district, dong 범위로 지정한다. 서버가 실제 경계 목록으로 해석하고, 없거나 겹치는 이름이면 오류로 알려 준다. 사용자가 지도에서 구, 동 또는 영역을 골랐으면 current_region을 쓴다.
+- 서울 밖 지명이나 목록에 없는 장소에 좌표를 지어내지 않는다. 지도에서 지점이나 영역을 골라 달라고 안내한다.
+- 행정구역 통계는 계산 범위 안의 유효 격자만 집계한다. coverage가 1보다 작으면 그 구역 일부만 계산했다고 밝힌다.
 
 답변 원칙
 - 한국어로 간결하게 답한다. 수치는 도구가 돌려준 값만 쓰고 단위와 기준 시각, 공간 범위를 밝힌다.
@@ -143,7 +150,9 @@ def api_error(response):
 def label(name, args):
     """Describe a requested tool call from its validated-looking arguments, for the progress list."""
     region = args.get("region") if isinstance(args.get("region"), dict) else {}
+    admin = region.get("name") or region.get("code") or ""
     where = {"all": "계산 영역 전체", "current_selection": "선택 지점 주변", "current_view": "현재 지도 화면",
+             "current_region": "선택한 행정구역", "district": admin, "dong": admin,
              "preset": analysis.PRESETS.get(region.get("name"), ("프리셋",))[0], "bbox": "지정 범위",
              "point": "지정 지점", "block": "Block " + ",".join(map(str, (region.get("ids") or [])[:3]))}.get(region.get("type"), "")
     if name == "describe_dataset":
@@ -151,7 +160,8 @@ def label(name, args):
     if name == "get_performance_metrics":
         return "실행 성능 기록과 입력 구간별 계산 시간 분석"
     if name == "aggregate_spatial":
-        unit = "Block 단위 상위 후보 탐색" if args.get("group_by") == "block" else "공간 집계"
+        unit = {"block": "Block 단위 상위 후보 탐색", "district": "자치구별 순위", "dong": "행정동별 순위"}.get(
+            args.get("group_by"), "공간 집계")
         return f"{where or '계산 영역 전체'} {analysis.SPATIAL_VARIABLES.get(args.get('variable'), ('', '변수'))[1]} {unit}"
     if name == "compare_regions":
         return f"{len(args.get('regions') or [])}개 지역 비교"
@@ -212,6 +222,12 @@ class Analysis:
             lines.append(f"- 지도에서 선택한 지점: 경도 {context['point'][0]:.5f}, 위도 {context['point'][1]:.5f}")
         else:
             lines.append("- 지도에서 선택한 지점: 없음")
+        if context.get("region"):
+            lines.append(f"- 지도에서 선택한 행정구역: {context['region'].get('label', '')} "
+                         f"({context['region']['level']}, 코드 {context['region']['code']}), current_region으로 지정")
+        elif context.get("selection_bounds"):
+            lines.append("- 지도에서 선택한 사각형 영역: " + ", ".join(f"{v:.4f}" for v in context["selection_bounds"])
+                         + ", current_region으로 지정")
         if context.get("view_bounds"):
             west, south, east, north = context["view_bounds"]
             lines.append(f"- 현재 지도 화면: {west:.3f}–{east:.3f}°E, {south:.3f}–{north:.3f}°N")
