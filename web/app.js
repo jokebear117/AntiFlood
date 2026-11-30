@@ -51,6 +51,27 @@ let regionReady = false;
 let regionVersion = 0;
 let stations = new Map();
 let showGauges = false;
+let activeMode;
+let historyRuns = [];
+let historyChoice = "";
+let selectionPurpose = "compute";
+let regionCatalog;
+let regionBoundaries;
+let regionLevel = "district";
+let regionBasis = "frame";
+let regionThreshold = 0.05;
+let regionParent;
+let regionTable;
+let regionSelection;
+let regionSeries;
+let regionTimer;
+let regionRequest;
+let regionKey;
+let seriesRequest;
+let choropleth = false;
+let overlayOpacity = 1;
+const UI_KEY = "antiflood.ui.v1";
+const savedUi = (() => { try { return JSON.parse(localStorage.getItem(UI_KEY)) || {}; } catch { return {}; } })();
 const drainageLabels = {facility: "서울 밖 가정 배수율 (mm/h)", uniform: "가정 배수율 (mm/h)"};
 const presets = {
   seoul: selectedBounds,
@@ -127,23 +148,60 @@ function areaName(bounds) {
   const key = presetKey(bounds);
   return key ? names[key] : `북위 ${((bounds[1]+bounds[3])/2).toFixed(3)}°, 동경 ${((bounds[0]+bounds[2])/2).toFixed(3)}° 중심`;
 }
+const runTitle = (run) => `${areaName(run.map.bounds)} / ${run.reference_id ? modeName(run.mode) + " 비교" : modeName(run.mode)} (${run.id.slice(0,6)})`;
+const runStatusNames = {completed:"완료",stopped:"중단",interrupted:"서버 종료로 중단",running:"계산 중",paused:"일시 정지",error:"오류",archived:"이전 기록"};
+
 async function refreshHistory() {
-  const previous = el("history").value;
-  const runs = await api("/api/runs");
-  el("history").replaceChildren(new Option(runs.length ? "기록 선택" : "저장된 실행 없음", ""), ...runs.map(run=>new Option(
-    `${areaName(run.map.bounds)} / ${run.reference_id ? modeName(run.mode) + " 비교" : modeName(run.mode)} (${run.id.slice(0,6)})`,run.id)));
-  el("history").value = previous;
-  el("open-run").disabled = !el("history").value;
-  el("reuse").disabled = !archivedRun || archivedRun.id !== el("history").value;
-  return runs;
+  historyRuns = await api("/api/runs");
+  renderHistory();
+  return historyRuns;
+}
+
+function renderHistory() {
+  const mode = el("history-mode").value;
+  const status = el("history-status").value;
+  const shown = historyRuns.filter(run => {
+    const kind = run.reference_id ? "compare" : legacyMode(run.mode) || !run.mode ? "legacy" : run.mode;
+    return (!mode || kind === mode) && (!status || (status === "completed") === (run.status === "completed"));
+  });
+  const list = el("history-list");
+  if (!shown.length) {
+    const item = document.createElement("li");
+    item.className = "chart-note";
+    item.textContent = historyRuns.length ? "조건에 맞는 실행이 없습니다." : "저장된 실행이 없습니다.";
+    list.replaceChildren(item);
+  } else list.replaceChildren(...shown.map(run => {
+    const item = document.createElement("li");
+    const button = document.createElement("button");
+    button.type = "button";
+    button.setAttribute("aria-pressed", String(run.id === historyChoice));
+    const meta = document.createElement("span");
+    meta.className = "meta";
+    const progress = run.frame_count === run.scenario.interval_count ? `${run.frame_count}개 시각` :
+      `${run.frame_count}/${run.scenario.interval_count}개 시각`;
+    meta.textContent = [run.scenario.title, drainageName(run), progress, runStatusNames[run.status] ?? run.status,
+      run.updated_at ? "저장 " + formatTime(run.updated_at) : null, run.id === shownRunId() ? "지도에 열림" : null].filter(Boolean).join(", ");
+    button.append(runTitle(run), meta);
+    button.addEventListener("click", () => chooseHistory(run.id));
+    button.addEventListener("dblclick", () => { chooseHistory(run.id); void openHistory(); });
+    item.append(button);
+    return item;
+  }));
+  el("open-run").disabled = !historyChoice;
+  el("reuse").disabled = !historyChoice;
+}
+
+function chooseHistory(id) {
+  historyChoice = id;
+  renderHistory();
 }
 function drainageName(run) {
   return run.map.drainage_source === "facility" ? "시설 기반 배수" :
     `배수율 ${run.settings?.drain_mm_h ?? run.map.default_drain_mm_h} mm/h`;
 }
-async function openHistory(focus = true) {
+async function openHistory(focus = true, frameId) {
   const version = ++historyVersion;
-  const id = el("history").value;
+  const id = historyChoice;
   if (!id) return;
   try {
     const run = await api(`/api/runs/${id}`);
@@ -158,15 +216,21 @@ async function openHistory(focus = true) {
     renderMapMetadata();
     updateDomain(metadata.bounds,true);
     renderState({...replayState});
-    await selectFrame(frames.length-1);
+    const restored = frameId ? frames.findIndex(frame => frame.id === frameId) : -1;
+    follow = restored < 0;
+    await selectFrame(restored >= 0 ? restored : frames.length-1);
     if (version !== historyVersion) return;
-    el("reuse").disabled=false;
     renderAgentContext();
-    const historyStatus = {completed:"완료",stopped:"중단",interrupted:"서버 종료로 중단",running:"계산 중",paused:"일시 정지",error:"오류",archived:"이전 기록"}[run.status] || run.status;
-    el("history-info").textContent = `저장된 시각 ${run.frames.length}개 (${historyStatus})`;
+    el("history-info").textContent = `${runTitle(run)}: 저장된 시각 ${run.frames.length}개 (${runStatusNames[run.status] || run.status})`;
     el("history-info").hidden = false;
-    if (focus) { closePanel(false); el("frame-label").focus(); }
-  } catch(error) { if (version === historyVersion) notice(error.message); }
+    renderHistory();
+    if (focus) el("frame-label").focus();
+  } catch(error) {
+    if (version === historyVersion) {
+      el("history-info").textContent = error.message;
+      el("history-info").hidden = false;
+    }
+  }
 }
 
 function formatTime(value) {
@@ -201,18 +265,21 @@ function mapMessage(message) {
   el("map-error").textContent = message || "";
 }
 
-function setAreaSelection(enabled, keepBounds = false) {
-  if (enabled) closePanel(false);
+function setAreaSelection(enabled, keepBounds = false, purpose = "compute") {
+  if (enabled) selectionPurpose = purpose;
+  const analysisArea = selectionPurpose === "analysis";
   selecting = enabled;
   firstCorner = undefined;
-  if (!enabled && !keepBounds) {
+  if (!enabled && !keepBounds && !analysisArea) {
     el("area").value = presetKey(selectedBounds) ?? "custom";
   }
   el("map").classList.toggle("map-selecting", enabled);
-  el("select-area").setAttribute("aria-expanded", enabled);
-  el("select-area").textContent = enabled ? "범위 지정 취소" : "지도에서 지정";
+  el("select-area").setAttribute("aria-expanded", enabled && !analysisArea);
+  el("select-area").textContent = enabled && !analysisArea ? "범위 지정 취소" : "지도에서 계산 범위 지정";
+  el("select-analysis-area").textContent = enabled && analysisArea ? "영역 선택 취소" : "사각형 영역 선택";
   el("selection-guide").hidden = !enabled;
-  el("selection-hint").textContent = enabled ? "계산 범위의 첫 꼭짓점을 선택하세요" : "";
+  el("selection-hint").textContent = !enabled ? "" : analysisArea
+    ? "분석할 영역의 첫 꼭짓점을 선택하세요 (새 계산은 시작하지 않습니다)" : "새 계산 범위의 첫 꼭짓점을 선택하세요";
   renderState(replayState);
 }
 
@@ -226,7 +293,6 @@ function renderState(state) {
   status.dataset.status = state.status;
   el("computed-time").textContent = formatTime(state.simulated_time_utc);
   const operation = {running: "pause", paused: "resume"}[state.status] || "start";
-  document.querySelector('[data-panel="setup-panel"]').textContent = active ? "실행 제어" : "새 계산";
   const primary = el("primary");
   primary.dataset.operation = operation;
   primary.textContent = actionLabels[operation];
@@ -268,6 +334,9 @@ function renderFrameDetails(frame) {
   el("timeline").setAttribute("aria-valuetext", formatTime(frame?.time));
   renderMetrics(frame);
   renderAgentContext();
+  renderRunChip();
+  if (regionBasis === "frame") scheduleRegionStats();
+  saveUiState();
 }
 
 function removeFrame() {
@@ -283,7 +352,7 @@ function removeFrame() {
   el("optimized-empty").hidden = false;
   renderFrameDetails(null);
   el("point").textContent = pointHint;
-  if (!el("point-panel").hidden) closePanel(false);
+  el("point-panel").hidden = true;
   renderCharts();
   updateGauges();
 }
@@ -294,12 +363,13 @@ function resetTimeline(id) {
   referenceFrames = [];
   currentRun = undefined;
   stopPlayback();
-  el("header-scenario").textContent = "서울 침수 계산 비교";
+  el("header-scenario").textContent = "";
   frameIndex = -1;
   follow = true;
   setHighlight([]);
   removeFrame();
   updateTimeline();
+  resetRegionStats();
 }
 
 function updateTimeline() {
@@ -312,9 +382,18 @@ function updateTimeline() {
   slider.value = Math.max(frameIndex, 0);
   slider.disabled = timeline.length < 2;
   el("play").disabled = timeline.length < 2;
-  el("latest").disabled = follow || !frames.length;
-  el("latest").textContent = archivedRun ? "마지막 저장 시각으로" : "최신 시각으로";
+  el("latest").disabled = frameIndex >= frames.length - 1 || !frames.length;
+  el("first").disabled = el("previous").disabled = frameIndex <= 0;
+  el("next").disabled = frameIndex >= timeline.length - 1;
+  el("latest").title = archivedRun ? "마지막 저장 시각" : "최신 시각 (계산 중이면 새 결과를 따라감)";
   el("live").hidden = !archivedRun;
+  const select = el("frame-select");
+  if (select.dataset.key !== `${runId}/${timeline.length}`) {
+    select.dataset.key = `${runId}/${timeline.length}`;
+    select.replaceChildren(...timeline.map((item, i) => new Option(formatTime(item.time), String(i))));
+  }
+  select.disabled = timeline.length < 2;
+  if (frameIndex >= 0) select.value = String(frameIndex);
   el("time-start").parentElement.hidden = timeline.length < 2;
   el("time-start").textContent = formatTime(timeline[0]?.time);
   el("time-end").textContent = formatTime(timeline.at(-1)?.time);
@@ -336,8 +415,10 @@ async function setRun(run) {
   if (run.id !== runId) return;
   currentRun = run;
   referenceFrames = reference || [];
-  el("header-scenario").textContent = run.scenario.title;
+  el("header-scenario").textContent = "강우 " + run.scenario.title;
   renderMetrics(shownFrame);
+  renderRunChip();
+  scheduleRegionStats();
 }
 
 function setOverlay(view, image) {
@@ -351,7 +432,7 @@ function setOverlay(view, image) {
   if (!view.getSource("depth")) {
     view.addSource("depth", {type:"image", coordinates:metadata.frame_coordinates});
     view.addLayer({id:"flood",type:"raster",source:"depth",
-      paint:{"raster-fade-duration":0,"raster-resampling":"nearest"}}, "domain-outline");
+      paint:{"raster-fade-duration":0,"raster-resampling":"nearest","raster-opacity":overlayOpacity}}, "domain-outline");
   }
   view.getSource("depth").updateImage({image, coordinates:metadata.frame_coordinates});
 }
@@ -371,7 +452,12 @@ function choosePoint(point, Marker) {
   referenceMarker ??= new Marker({color:"#1b64b5",scale:.65});
   marker.setLngLat(point).addTo(map);
   referenceMarker.setLngLat(point).addTo(referenceMap);
-  if (el("workspace-panel").hidden || el("agent-panel").hidden) openPanel("point-panel", false);
+  el("point-panel").hidden = false;
+  if (activeMode !== "analysis") {
+    openPanel("point-panel", false);
+    el("point-panel").scrollIntoView({block: "nearest"});
+  }
+  renderPointRegions(point);
   renderAgentContext();
   void showPoint(point);
 }
@@ -640,11 +726,20 @@ function togglePlayback() {
   }
   follow = false;
   if (frameIndex >= timelineFrames().length - 1) void selectFrame(0);
-  el("play").textContent = "재생 일시 정지";
+  el("play").textContent = "일시정지";
   playback = setInterval(() => {
     if (frameIndex >= timelineFrames().length - 1) stopPlayback();
     else void selectFrame(frameIndex + 1);
-  }, 850);
+  }, Number(el("speed").value));
+}
+
+function stepFrame(target) {
+  const last = timelineFrames().length - 1;
+  if (last < 0) return;
+  const index = Math.min(last, Math.max(0, target));
+  stopPlayback();
+  follow = index === frames.length - 1 && !archivedRun;
+  void selectFrame(index);
 }
 
 async function poll() {
@@ -968,6 +1063,9 @@ async function initMap() {
         draft: {type:"geojson",data:{type:"FeatureCollection",features:[]}},
         gauges: {type:"geojson",data:{type:"FeatureCollection",features:[]},attribution:"서울시 OA-1168 강우량"},
         analysis: {type:"geojson",data:{type:"FeatureCollection",features:[]}},
+        selection: {type:"geojson",data:{type:"FeatureCollection",features:[]}},
+        regions: {type:"geojson",data:regionBoundaries ?? {type:"FeatureCollection",features:[]},promoteId:"code",
+                  attribution:"통계청 SGIS 행정동 경계 2022-07-01 (공공누리 1유형), vuski/admdongkor (CC BY 4.0)"},
         pumps: {type:"geojson",data:"/api/map/pumps",attribution:"서울시 OA-21179 빗물펌프장"},
         city: {type:"geojson",data:"/api/map/seoul", attribution:"통계청 SGIS 시도 경계 (2025)"},
         domain: {type: "geojson", data: {
@@ -989,6 +1087,17 @@ async function initMap() {
             ["step", ["get", "rate_mm_h"], "#d64c34", 40, "#f0964a", 55, "#e0b23c", 70, "#3c8caf"]],
           "circle-stroke-color": "#fff", "circle-stroke-width": 1.5,
         }},
+        {id: "region-fill", type: "fill", source: "regions", filter: ["==", ["get", "level"], "district"], paint: {
+          "fill-color": ["step", ["coalesce", ["feature-state", "share"], -1], "rgba(0,0,0,0)", 0, "#f3f0e4", .01, "#f6d9a8",
+            .05, "#f0a868", .15, "#d9663a", .3, "#9e2f22"],
+          "fill-opacity": 0,
+        }},
+        {id: "region-dong-line", type: "line", source: "regions", minzoom: 11, filter: ["==", ["get", "level"], "dong"],
+          paint: {"line-color": "#46525c", "line-width": .6, "line-opacity": .45}},
+        {id: "region-line", type: "line", source: "regions", filter: ["==", ["get", "level"], "district"],
+          paint: {"line-color": "#46525c", "line-width": ["interpolate", ["linear"], ["zoom"], 9, .7, 13, 1.6], "line-opacity": .75}},
+        {id: "selection-fill", type: "fill", source: "selection", paint: {"fill-color": "#c2410c", "fill-opacity": .08}},
+        {id: "selection-line", type: "line", source: "selection", paint: {"line-color": "#c2410c", "line-width": 2.5}},
         {id: "analysis-fill", type: "fill", source: "analysis", paint: {"fill-color": "#e0662b", "fill-opacity": .16}},
         {id: "analysis-line", type: "line", source: "analysis", paint: {"line-color": "#c2410c", "line-width": 2.5}},
         {id: "gauges", type: "circle", source: "gauges", paint: {
@@ -1016,6 +1125,7 @@ async function initMap() {
   referenceMap.on("load", () => {
     referenceReady = true;
     referenceMap.getSource("analysis").setData(highlight);
+    applyMapStyleState(referenceMap);
     updateDomain(mapBounds);
     updateGauges();
     if (frameIndex >= 0 || layer !== "depth") void selectFrame(frameIndex, true);
@@ -1038,10 +1148,13 @@ async function initMap() {
   map.on("load", () => {
     mapReady = true;
     map.getSource("analysis").setData(highlight);
+    applyMapStyleState(map);
+    for (const view of [map, referenceMap]) view.getContainer().querySelector(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show");
     el("map-loading").hidden = true;
     updateDomain(mapBounds, true);
     map.jumpTo({pitch: 0});
-    for (const id of ["fit", "seoul", "pitch", "streets", "split", "gauges"]) el(id).disabled = false;
+    for (const id of ["fit", "seoul", "pitch", "streets", "split", "gauges", "select-analysis-area"]) el(id).disabled = false;
+    for (const id of ["region-lines", "region-choropleth"]) el(id).disabled = !regionBoundaries;
     updateGauges();
     renderState(replayState);
     if (west < 127.027539 && east > 127.027539 && south < 37.497958 && north > 37.497958) {
@@ -1070,11 +1183,18 @@ async function initMap() {
     for (const view of readyMaps()) view.setLayoutProperty("streets", "visibility", enabled ? "visible" : "none");
     if (!enabled) mapMessage("");
   });
+  map.on("moveend", saveUiState);
   map.on("click", (event) => {
     if (selecting) {
       if (!firstCorner) {
         firstCorner = event.lngLat;
         el("selection-hint").textContent = "대각선 반대편 꼭짓점을 선택하세요";
+      } else if (selectionPurpose === "analysis") {
+        const bounds = [Math.min(firstCorner.lng,event.lngLat.lng),Math.min(firstCorner.lat,event.lngLat.lat),
+                        Math.max(firstCorner.lng,event.lngLat.lng),Math.max(firstCorner.lat,event.lngLat.lat)];
+        setAreaSelection(false, true);
+        selectRegion({level: "bbox", code: "", bounds, label: "선택 영역"});
+        el("select-analysis-area").focus();
       } else {
         selectedBounds = [Math.min(firstCorner.lng,event.lngLat.lng),Math.min(firstCorner.lat,event.lngLat.lat),
                           Math.max(firstCorner.lng,event.lngLat.lng),Math.max(firstCorner.lat,event.lngLat.lat)];
@@ -1095,8 +1215,15 @@ async function init() {
     [health, catalog] = await Promise.all([api("/api/health"), api("/api/scenarios")]);
     el("scenario").replaceChildren(...catalog.map(scenarioOption));
     el("question").disabled = el("ask").disabled = !health.agent_ready;
-    if (!health.agent_ready) el("agent-status").textContent = "분석 에이전트를 쓰려면 서버의 .env에 UPSTAGE_API_KEY를 설정하고 서버를 다시 실행하세요.";
+    el("agent-availability").hidden = health.agent_ready;
+    el("agent-availability").textContent = "Solar API가 설정되지 않았습니다. 서버의 .env에 UPSTAGE_API_KEY를 넣고 서버를 다시 실행하면 분석 에이전트를 쓸 수 있습니다. 지도, 행정구역 통계, 계산과 내보내기는 그대로 사용할 수 있습니다.";
     renderState({status: health.replay_ready ? "ready" : "error", error: health.error});
+    if (health.regions_ready) {
+      [regionCatalog, regionBoundaries] = await Promise.all([api("/api/regions"), api("/api/regions/boundaries")]).catch(() => []);
+      if (regionCatalog) el("region-source").textContent = `행정구역: ${regionCatalog.source.name}. 셀 중심이 속한 행정동에 격자를 배정하며, 서울 밖 750 m 완충 영역은 어느 구에도 넣지 않습니다. 출처 ${regionCatalog.source.license}.`;
+    }
+    if (!regionBoundaries) el("region-status").textContent = "행정구역 경계 파일이 없어 구, 동 통계를 쓸 수 없습니다. 데이터 준비 명령(python -m antiflood.prepare)을 확인하세요.";
+    restoreUiState();
     await initMap();
     await previewRegion(false);
     const runs = await refreshHistory();
@@ -1105,12 +1232,15 @@ async function init() {
       const demo = runs.find(run => run.reference_id && run.mode === "optimized" && run.status === "completed" &&
         run.map.drainage_source === "facility" && run.frame_count === run.scenario.interval_count &&
         presetKey(run.map.bounds) === "seoul");
-      if (!replayState.run_id && demo) {
-        el("history").value = demo.id;
-        await openHistory(false);
+      const remembered = runs.find(run => run.id === savedUi.runId);
+      if (!replayState.run_id && (remembered || demo)) {
+        chooseHistory((remembered || demo).id);
+        await openHistory(false, remembered ? savedUi.frameId : undefined);
+        if (remembered && savedUi.center && mapReady) map.jumpTo({center: savedUi.center, zoom: savedUi.zoom});
       }
       window.setInterval(poll, 700);
     }
+    if (savedUi.mode && modeInfo[savedUi.mode] && window.innerWidth > 900) openPanel(savedUi.mode, false);
   } catch (error) {
     el("map-loading").hidden = true;
     mapMessage(health ? error.message : "로컬 서버에 연결할 수 없습니다. 서버를 실행한 뒤 페이지를 새로고침하세요.");
@@ -1146,8 +1276,9 @@ let highlight = emptyHighlight;
 let analysisId;
 let analysisResult;
 const agentExamples = [
+  "서울 전역에서 침수 면적 비율이 높은 5개 구를 찾아 강우와 배수 조건을 비교해줘.",
+  "선택한 지역에서 침수 면적 비율이 높은 행정동을 찾고 시간별 변화를 분석해줘.",
   "이번 호우에서 침수가 집중된 지역을 찾아 특성을 분석해줘.",
-  "현재 선택한 지역의 강우와 수심 변화를 분석해줘.",
   "최대 침수 면적이 발생한 시점을 찾아 지도에 표시해줘.",
   "배수능력이 낮은 지역과 침수 집중 지역의 관계를 분석해줘.",
   "Reference와 Optimized의 성능 차이를 분석해줘.",
@@ -1161,6 +1292,7 @@ function renderAgentContext() {
   el("context-run").textContent = run ? `${areaName(run.map.bounds)} / ${modeName(run.mode)} (${run.id.slice(0, 6)})` +
     (archivedRun ? " · 저장 결과" : " · 현재 실행") : "열린 결과 없음";
   el("context-time").textContent = shownFrame ? formatTime(shownFrame.time) : "—";
+  el("context-region").textContent = regionSelection ? regionSelection.label : "없음 (탐색에서 구, 동, 영역 선택)";
   el("context-point").textContent = selectedPoint
     ? `${selectedPoint.lat.toFixed(4)}°N, ${selectedPoint.lng.toFixed(4)}°E` : "없음 (지도를 눌러 선택)";
 }
@@ -1173,6 +1305,9 @@ function analysisContext() {
     point: selectedPoint ? [selectedPoint.lng, selectedPoint.lat] : undefined,
     view_bounds: bounds ? [bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth()] : undefined,
     layer, view: el("split").getAttribute("aria-pressed") === "true" ? "compare" : "single",
+    region: regionSelection && !regionSelection.bounds
+      ? {level: regionSelection.level, code: regionSelection.code, label: regionSelection.label} : undefined,
+    selection_bounds: regionSelection?.bounds,
   };
 }
 
@@ -1190,7 +1325,8 @@ function renderAnalysis(state) {
   const ended = state.ended_by === "budget" ? " 분석 예산이 끝나 확보한 결과로 답했습니다." : "";
   el("agent-status").textContent = {
     running: "분석 중. 실제 실행한 작업만 아래에 표시합니다.",
-    completed: "분석을 마쳤습니다." + ended,
+    completed: state.saved ? `${formatTime(state.saved.created_at)}에 저장한 분석입니다. Solar를 다시 호출하지 않았습니다.` +
+      (state.saved.run_available ? "" : " 원본 실행 결과가 없어 지도에는 다시 표시할 수 없습니다.") : "분석을 마쳤습니다." + ended,
     failed: state.error, cancelled: "분석을 중단했습니다.",
   }[state.status] ?? "";
   el("agent-steps").replaceChildren(...state.steps.map(step => {
@@ -1214,8 +1350,10 @@ function renderAnalysis(state) {
   renderAgentChart(chart, state.visualization?.run_id);
   el("apply-view").hidden = !state.visualization;
   el("apply-view").textContent = state.visualization?.run_id === shownRunId() ? "지도에 다시 표시" : "분석한 실행 열고 표시";
+  el("save-analysis").hidden = state.status !== "completed" || !state.answer || Boolean(state.saved);
+  if (state.status === "running") { el("save-analysis").disabled = false; el("save-analysis").textContent = "분석 저장"; }
   const tokens = state.usage.prompt_tokens + state.usage.completion_tokens;
-  el("agent-meta").textContent = `${state.run_label} 기준, 저장 시각 ${state.frames_used}개` +
+  el("agent-meta").textContent = `${state.run_label} 기준, 저장 시각 ${state.frames_used}` + (typeof state.frames_used === "number" ? "개" : "") +
     (state.frame ? `, 기준 시각 ${state.frame}` : "") + `. Solar 요청 ${state.budget.requests[0]}/${state.budget.requests[1]}회, ` +
     `분석 도구 ${state.budget.tool_calls[0]}/${state.budget.tool_calls[1]}회` + (tokens ? `, 토큰 ${tokens.toLocaleString("ko-KR")}` : "") +
     ". 수치는 모의 결과를 분석한 값입니다.";
@@ -1254,9 +1392,8 @@ async function pollAnalysis(id) {
 
 async function applyVisualization(visualization) {
   if (visualization.run_id !== shownRunId()) {
-    el("history").value = visualization.run_id;
-    if (el("history").value !== visualization.run_id) await refreshHistory();
-    el("history").value = visualization.run_id;
+    if (!historyRuns.some(run => run.id === visualization.run_id)) await refreshHistory();
+    chooseHistory(visualization.run_id);
     await openHistory(false);
     if (visualization.run_id !== shownRunId()) return;
   }
@@ -1297,10 +1434,14 @@ function renderAgentChart(chart, chartRun) {
       const label = document.createElement("span");
       label.textContent = row.label;
       const value = document.createElement("span");
-      value.textContent = num(row.value, 3) + (row.detail == null ? "" : ` · 최대 ${num(row.detail, 3)}`);
+      value.textContent = (chart.value_unit === "ratio" ? pct(row.value) : chart.value_unit === "m2" ? area(row.value) : num(row.value, 3)) +
+        (row.detail == null ? "" : ` · 최대 ${metres(row.detail)}`);
       button.append(label, bar, value);
-      button.disabled = !row.center || !mapReady;
-      button.addEventListener("click", () => map.flyTo({center: row.center, zoom: Math.max(map.getZoom(), 14)}));
+      button.title = chart.value_label ?? "";
+      button.disabled = !(row.center || row.code);
+      button.addEventListener("click", () => !mapReady ? undefined : row.level && regionFeature(row.code)
+        ? selectRegion({level: row.level, code: row.code, label: row.label.replace(/^\d+\.\s*/, "")}, true)
+        : map.flyTo({center: row.center, zoom: Math.max(map.getZoom(), 14)}));
       target.append(button);
     }
     return;
@@ -1410,15 +1551,18 @@ el("select-area").addEventListener("click", () => {
   if (selecting) el("cancel-selection").focus();
 });
 el("cancel-selection").addEventListener("click", () => {
+  const analysisArea = selectionPurpose === "analysis";
   setAreaSelection(false);
-  openPanel("setup-panel", false);
-  el("select-area").focus();
+  openPanel(analysisArea ? "explore-panel" : "setup-panel", false);
+  el(analysisArea ? "select-analysis-area" : "select-area").focus();
+});
+el("select-analysis-area").addEventListener("click", () => {
+  const active = selecting && selectionPurpose === "analysis";
+  setAreaSelection(!active, false, "analysis");
+  if (!active) el("cancel-selection").focus();
 });
 el("seoul").addEventListener("click", () => map && fitRegion(presets.seoul));
-el("history").addEventListener("change", () => {
-  el("open-run").disabled = !el("history").value;
-  el("reuse").disabled = !archivedRun || archivedRun.id !== el("history").value;
-});
+for (const id of ["history-mode", "history-status"]) el(id).addEventListener("change", renderHistory);
 el("open-run").addEventListener("click", () => openHistory());
 el("live").addEventListener("click", async () => {
   historyVersion += 1;
@@ -1432,8 +1576,8 @@ el("live").addEventListener("click", async () => {
   if (!replayState.run_id) await previewRegion(false);
 });
 el("reuse").addEventListener("click", async () => {
-  if (!archivedRun) return;
-  const run = archivedRun;
+  const run = historyRuns.find(item => item.id === historyChoice);
+  if (!run) return;
   openPanel("setup-panel");
   const config = run.settings || {bounds:run.map.bounds,drain_mm_h:run.map.default_drain_mm_h,threads:run.threads_requested,boundary:run.map.boundary};
   selectedBounds=config.bounds;
@@ -1455,55 +1599,125 @@ for (const button of document.querySelectorAll("[data-layer]")) {
       option.setAttribute("aria-pressed", String(option === button));
     }
     void selectFrame(frameIndex, true);
+    saveUiState();
   });
 }
+// Work modes: the map and timeline stay; the Inspector on the right shows the sections of one mode.
 let panelTrigger;
-const panelNames = {"setup-panel":"새 계산", "history-panel":"저장 결과", "inputs-panel":"조건과 한계", "analysis-panel":"결과 분석", "point-panel":"선택 지점", "agent-panel":"분석 에이전트"};
+const modeInfo = {
+  explore: {title: "탐색", sections: ["explore-panel"]},
+  simulation: {title: "계산", sections: ["setup-panel", "inputs-panel"]},
+  comparison: {title: "비교", sections: ["analysis-panel"]},
+  analysis: {title: "분석", sections: ["agent-panel"]},
+  results: {title: "기록", sections: ["history-panel", "records-panel"]},
+};
+const sectionMode = {"point-panel": "explore"};
+for (const [mode, info] of Object.entries(modeInfo)) for (const id of info.sections) sectionMode[id] = mode;
+
 function resizeMaps() {
   map?.resize();
   referenceMap?.resize();
 }
 function openPanel(id, focus = true) {
+  const mode = modeInfo[id] ? id : sectionMode[id];
+  if (!mode) return;
   if (focus) panelTrigger = document.activeElement;
-  for (const key of Object.keys(panelNames)) {
-    el(key).hidden = key !== id;
-    if (el(key).tagName === "DETAILS") el(key).open = key === id;
-  }
-  el("panel-title").textContent = panelNames[id];
+  if (activeMode !== mode) el("workspace-panel").scrollTop = 0;
+  activeMode = mode;
+  for (const [key, info] of Object.entries(modeInfo)) for (const section of info.sections) el(section).hidden = key !== mode;
+  el("panel-title").textContent = modeInfo[mode].title;
   el("workspace-panel").hidden = false;
+  el("panel-resizer").hidden = false;
   document.body.classList.add("panel-open");
-  document.querySelectorAll("[data-panel]").forEach(button => button.setAttribute("aria-expanded", String(button.dataset.panel === id)));
+  document.querySelectorAll("[data-mode]").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.mode === mode)));
+  if (mode === "comparison" && el("split").getAttribute("aria-pressed") !== "true" && (currentRun?.reference_id || referenceFrames.length)) setCompare(true, false);
+  if (mode === "explore") scheduleRegionStats(0);
+  if (mode === "results") { void refreshHistory().catch(() => {}); void refreshRecords(); }
   resizeMaps();
+  if (!modeInfo[id] && id !== "point-panel" && id !== modeInfo[mode].sections[0]) el(id).scrollIntoView({block: "start"});
   if (focus) el("close-panel").focus();
+  saveUiState();
 }
 function closePanel(restoreFocus = true) {
+  activeMode = undefined;
   el("workspace-panel").hidden = true;
+  el("panel-resizer").hidden = true;
   document.body.classList.remove("panel-open");
-  document.querySelectorAll("[data-panel]").forEach(button => button.setAttribute("aria-expanded", "false"));
+  document.querySelectorAll("[data-mode]").forEach(button => button.setAttribute("aria-pressed", "false"));
   resizeMaps();
   if (restoreFocus && panelTrigger?.isConnected) panelTrigger.focus();
+  saveUiState();
 }
 function setCompare(enabled, switchPanel = true) {
   el("split").setAttribute("aria-pressed", String(enabled));
   el("map-view").setAttribute("aria-pressed", String(!enabled));
   el("map-pair").classList.toggle("single", !enabled);
-  if (switchPanel && enabled) openPanel("analysis-panel");
-  else if (switchPanel) closePanel(false);
+  if (switchPanel && enabled) openPanel("comparison", false);
   resizeMaps();
   if (mapReady) fitRegion(mapBounds);
 }
 el("split").addEventListener("click", () => setCompare(true));
 el("map-view").addEventListener("click", () => setCompare(false));
-document.querySelectorAll("[data-panel]").forEach(button => button.addEventListener("click", () => {
-  if (!el("workspace-panel").hidden && !el(button.dataset.panel).hidden) closePanel();
-  else openPanel(button.dataset.panel);
+document.querySelectorAll("[data-mode]").forEach(button => button.addEventListener("click", () => {
+  if (activeMode === button.dataset.mode) closePanel();
+  else openPanel(button.dataset.mode);
 }));
+document.querySelectorAll("[data-panel]").forEach(button => button.addEventListener("click", () => openPanel(button.dataset.panel)));
 el("close-panel").addEventListener("click", () => closePanel());
+el("collapse-modes").addEventListener("click", () => {
+  const collapsed = document.body.classList.toggle("modes-collapsed");
+  el("collapse-modes").setAttribute("aria-expanded", String(!collapsed));
+  el("collapse-modes").title = el("collapse-modes").ariaLabel = collapsed ? "작업 모드 이름 펼치기" : "작업 모드 이름 접기";
+  resizeMaps();
+  saveUiState();
+});
+
+// Inspector width: drag the separator or use the arrow keys on it.
+function setPanelWidth(width) {
+  const value = Math.round(Math.min(680, Math.max(320, width)));
+  document.documentElement.style.setProperty("--panel-width", value + "px");
+  el("panel-resizer").setAttribute("aria-valuenow", String(value));
+  resizeMaps();
+  return value;
+}
+el("panel-resizer").addEventListener("pointerdown", (event) => {
+  const resizer = el("panel-resizer");
+  resizer.setPointerCapture(event.pointerId);
+  const move = (moveEvent) => setPanelWidth(window.innerWidth - moveEvent.clientX);
+  const stop = () => {
+    resizer.removeEventListener("pointermove", move);
+    resizer.removeEventListener("pointerup", stop);
+    saveUiState();
+  };
+  resizer.addEventListener("pointermove", move);
+  resizer.addEventListener("pointerup", stop);
+});
+el("panel-resizer").addEventListener("keydown", (event) => {
+  if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+  event.preventDefault();
+  const current = el("workspace-panel").getBoundingClientRect().width;
+  setPanelWidth(current + (event.key === "ArrowLeft" ? 24 : -24));
+  saveUiState();
+});
+
 document.addEventListener("keydown", event => {
   if (event.key === "Escape") {
-    if (selecting) { setAreaSelection(false); openPanel("setup-panel"); return; }
-    document.querySelectorAll(".map-tools").forEach(tool => tool.open = false);
+    if (selecting) {
+      const analysisArea = selectionPurpose === "analysis";
+      setAreaSelection(false);
+      openPanel(analysisArea ? "explore-panel" : "setup-panel");
+      return;
+    }
+    const tools = [...document.querySelectorAll(".map-tools")].filter(tool => tool.open);
+    if (tools.length) { tools.forEach(tool => tool.open = false); return; }
     if (!el("workspace-panel").hidden) closePanel();
+    return;
+  }
+  const typing = event.target.closest?.("input, select, textarea, [contenteditable]");
+  if (typing || event.altKey || event.ctrlKey || event.metaKey) return;
+  if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+    event.preventDefault();
+    stepFrame(frameIndex + (event.key === "ArrowLeft" ? -1 : 1));
   }
 });
 document.querySelectorAll(".map-tools").forEach(tool => tool.addEventListener("toggle", () => {
@@ -1516,5 +1730,582 @@ el("analysis-kind").addEventListener("change", () => {
   el("analysis-metrics").hidden = !performance;
 });
 el("retry-region").addEventListener("click", () => previewRegion(false));
+
+// Timeline controls.
+el("first").addEventListener("click", () => stepFrame(0));
+el("previous").addEventListener("click", () => stepFrame(frameIndex - 1));
+el("next").addEventListener("click", () => stepFrame(frameIndex + 1));
+el("frame-select").addEventListener("change", () => stepFrame(Number(el("frame-select").value)));
+el("speed").addEventListener("change", () => {
+  if (playback) { stopPlayback(); togglePlayback(); }
+});
+
+function renderRunChip() {
+  const run = archivedRun ?? currentRun;
+  el("run-chip").textContent = run ? `${run.reference_id ? modeName(run.mode) + " 비교" : modeName(run.mode)} ${run.id.slice(0, 6)}` : "열린 결과 없음";
+  el("run-chip").title = run ? `실행 ID ${run.id}` : "";
+}
+
+// Map style state shared by both maps: region outlines, choropleth, overlay opacity, selection.
+function applyMapStyleState(view) {
+  const lines = el("region-lines").getAttribute("aria-pressed") === "true";
+  setVisibility(view, "region-line", lines);
+  setVisibility(view, "region-dong-line", lines);
+  if (view.getLayer("flood")) view.setPaintProperty("flood", "raster-opacity", overlayOpacity);
+  view.getSource("selection")?.setData(selectionFeature() ?? emptyHighlight);
+  updateChoropleth([view]);
+}
+
+function regionFeature(code) {
+  return regionBoundaries?.features.find(feature => feature.properties.code === code);
+}
+
+function selectionFeature() {
+  if (!regionSelection) return undefined;
+  if (regionSelection.bounds) return {type: "FeatureCollection", features: [polygon(regionSelection.bounds)]};
+  const feature = regionFeature(regionSelection.code);
+  return feature ? {type: "FeatureCollection", features: [feature]} : undefined;
+}
+
+function geometryBounds(geometry) {
+  const bounds = [Infinity, Infinity, -Infinity, -Infinity];
+  const visit = (value) => {
+    if (typeof value[0] === "number") {
+      bounds[0] = Math.min(bounds[0], value[0]); bounds[1] = Math.min(bounds[1], value[1]);
+      bounds[2] = Math.max(bounds[2], value[0]); bounds[3] = Math.max(bounds[3], value[1]);
+    } else value.forEach(visit);
+  };
+  visit(geometry.coordinates);
+  return bounds;
+}
+
+function insideRing(point, ring) {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i], [xj, yj] = ring[j];
+    if ((yi > point[1]) !== (yj > point[1]) && point[0] < (xj - xi) * (point[1] - yi) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+function containsPoint(geometry, point) {
+  const polygons = geometry.type === "MultiPolygon" ? geometry.coordinates : [geometry.coordinates];
+  return polygons.some(([outer, ...holes]) => insideRing(point, outer) && !holes.some(hole => insideRing(point, hole)));
+}
+
+function dongAt(lngLat) {
+  const point = [lngLat.lng, lngLat.lat];
+  return regionBoundaries?.features.find(feature => feature.properties.level === "dong" && containsPoint(feature.geometry, point));
+}
+
+function renderPointRegions(point) {
+  const target = el("point-regions");
+  const dong = dongAt(point);
+  target.hidden = !dong;
+  if (!dong) { target.replaceChildren(); return; }
+  const {code, name, district_code: districtCode, district_name: districtName} = dong.properties;
+  const make = (text, selection) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = text;
+    button.addEventListener("click", () => selectRegion(selection, true));
+    return button;
+  };
+  target.replaceChildren(make(`${districtName} 통계 보기`, {level: "district", code: districtCode, label: districtName}),
+    make(`${name} 통계 보기`, {level: "dong", code, label: `${districtName} ${name}`}));
+}
+
+const pct = (value, digits = 1) => value == null ? "자료 없음" : num(value * 100, digits) + "%";
+const metres = (value) => value == null ? "자료 없음" : value < 1 ? num(value * 100, 1) + " cm" : num(value, 2) + " m";
+const area = (value) => value == null ? "자료 없음" : value >= 1e6 ? num(value / 1e6, 2) + " km²" : num(value, 0) + " m²";
+const regionName = (row, level) => level === "dong" && row.district_name ? `${row.district_name} ${row.name}` : row.name;
+const sortFormats = {
+  flooded_share: (row) => pct(row.flooded_share), flooded_area_m2: (row) => area(row.flooded_area_m2),
+  max_depth_m: (row) => metres(row.max_depth_m), mean_depth_m: (row) => metres(row.mean_depth_m),
+  rain_mm: (row) => row.rain_mm == null ? "자료 없음" : num(row.rain_mm) + " mm",
+  drainage_mean_mm_h: (row) => row.drainage_mean_mm_h == null ? "자료 없음" : num(row.drainage_mean_mm_h) + " mm/h",
+  code: (row) => pct(row.flooded_share),
+};
+
+function regionFrameParam() {
+  if (regionBasis === "event_maximum") return "event_maximum";
+  const run = shownRunId();
+  const frame = frames[frameIndex];
+  return frame?.id?.startsWith(run) ? frame.id : undefined;
+}
+
+function resetRegionStats() {
+  regionRequest?.abort();
+  seriesRequest?.abort();
+  regionTable = regionSeries = regionKey = undefined;
+  el("region-detail").dataset.key = el("region-series").dataset.key = "";
+  renderRegionList();
+  renderRegionDetail();
+  updateChoropleth();
+}
+
+function scheduleRegionStats(delay = 250) {
+  if (!regionBoundaries || (activeMode !== "explore" && !choropleth)) return;
+  clearTimeout(regionTimer);
+  regionTimer = setTimeout(() => { void loadRegionStats(); void loadSelection(); }, playback ? Math.max(delay, 600) : delay);
+}
+
+async function loadRegionStats() {
+  const run = shownRunId();
+  const frame = regionFrameParam();
+  if (!run || !frame) {
+    el("region-status").textContent = run ? "저장된 시각이 생기면 행정구역 통계를 표시합니다." : "저장 결과를 열거나 계산을 시작하면 행정구역별 통계를 표시합니다.";
+    return;
+  }
+  const key = [run, frame, regionLevel, regionThreshold].join("/");
+  if (key === regionKey) return;
+  regionKey = key;
+  regionRequest?.abort();
+  const controller = regionRequest = new AbortController();
+  el("region-list").classList.add("is-loading");
+  el("region-status").textContent = "행정구역별로 집계하는 중";
+  try {
+    const query = new URLSearchParams({level: regionLevel, frame, threshold: regionThreshold});
+    const data = await api(`/api/runs/${run}/region-stats?${query}`, {signal: controller.signal});
+    if (controller !== regionRequest) return;
+    regionTable = data;
+    const covered = data.rows.filter(row => row.cells > 0).length;
+    el("region-status").textContent = `${data.basis.label} 기준, 수심 ${num(regionThreshold * 100)} cm 이상을 침수로 집계. ` +
+      `${regionLevel === "district" ? "자치구" : "행정동"} ${covered}곳이 계산 범위에 포함됩니다.` +
+      (data.partial_run ? " 일부 지역만 계산한 실행이라 계산 범위 안 격자만 집계합니다." : "") +
+      (frame === "event_maximum" ? " 사건 최대 기준 면적은 한 번이라도 기준을 넘은 면적입니다." : "");
+  } catch (error) {
+    if (error.name === "AbortError" || controller !== regionRequest) return;
+    regionTable = undefined;
+    regionKey = undefined;
+    el("region-status").textContent = error.message;
+  } finally {
+    if (controller === regionRequest) el("region-list").classList.remove("is-loading");
+  }
+  renderRegionList();
+  updateChoropleth();
+}
+
+function renderRegionList() {
+  const list = el("region-list");
+  const rows = regionTable?.rows ?? [];
+  const search = el("region-search").value.trim().replace(/\s/g, "");
+  const sort = el("region-sort").value;
+  const parentName = regionParent && regionCatalog?.districts.find(item => item.code === regionParent)?.name;
+  el("region-list-title").textContent = regionLevel === "district" ? "자치구" : parentName ? `${parentName} 행정동` : "행정동";
+  el("region-up").hidden = !(regionLevel === "dong" && regionParent);
+  const shown = rows.filter(row => (regionLevel !== "dong" || !regionParent || row.district_code === regionParent) &&
+    (!search || (row.district_name + row.name).includes(search) || row.code.startsWith(search)));
+  shown.sort((a, b) => sort === "code" ? a.code.localeCompare(b.code) :
+    (b[sort] ?? -Infinity) - (a[sort] ?? -Infinity) || a.code.localeCompare(b.code));
+  const maximum = Math.max(1e-9, ...shown.map(row => row.flooded_share ?? 0));
+  if (!shown.length) {
+    const item = document.createElement("li");
+    item.className = "chart-note";
+    item.textContent = rows.length ? "검색 조건에 맞는 행정구역이 없습니다." : "";
+    list.replaceChildren(item);
+    return;
+  }
+  list.replaceChildren(...shown.map((row, i) => {
+    const item = document.createElement("li");
+    const button = document.createElement("button");
+    button.type = "button";
+    button.setAttribute("aria-pressed", String(regionSelection?.code === row.code));
+    const rank = document.createElement("span");
+    rank.className = "rank";
+    rank.textContent = sort === "code" ? "" : String(i + 1);
+    const name = document.createElement("span");
+    name.className = "name";
+    name.textContent = row.name;
+    const detail = [regionLevel === "dong" && !regionParent ? row.district_name : null,
+      row.cells === 0 ? "계산 범위 밖" : row.coverage != null && row.coverage < .98 ? `범위 ${pct(row.coverage, 0)} 포함` : null].filter(Boolean);
+    if (detail.length) {
+      const small = document.createElement("small");
+      small.textContent = detail.join(", ");
+      name.append(small);
+    }
+    const bar = document.createElement("span");
+    bar.className = "bar";
+    bar.title = "침수 면적 비율 " + pct(row.flooded_share);
+    const fill = document.createElement("i");
+    fill.style.width = `${100 * (row.flooded_share ?? 0) / maximum}%`;
+    bar.append(fill);
+    const value = document.createElement("span");
+    value.className = "value" + (row.cells ? "" : " none");
+    value.textContent = row.cells ? sortFormats[sort](row) : "—";
+    button.append(rank, name, bar, value);
+    button.setAttribute("aria-label", `${regionName(row, regionLevel)}, 침수 면적 비율 ${pct(row.flooded_share)}, 최대 수심 ${metres(row.max_depth_m)}`);
+    button.addEventListener("click", () => selectRegion({level: regionLevel, code: row.code, label: regionName(row, regionLevel)}, true));
+    item.append(button);
+    return item;
+  }));
+}
+
+function selectRegion(selection, fit = false) {
+  regionSelection = selection;
+  for (const view of readyMaps()) view.getSource("selection")?.setData(selectionFeature() ?? emptyHighlight);
+  if (selection && fit && mapReady) {
+    const bounds = selection.bounds ?? (regionFeature(selection.code) && geometryBounds(regionFeature(selection.code).geometry));
+    if (bounds) map.fitBounds([[bounds[0], bounds[1]], [bounds[2], bounds[3]]], {padding: 60, maxZoom: 14, duration: 500});
+  }
+  if (selection && activeMode !== "explore" && activeMode !== "analysis") openPanel("explore", false);
+  el("region-detail").dataset.key = el("region-series").dataset.key = "";
+  renderRegionList();
+  renderRegionDetail();
+  if (selection && activeMode === "explore") el("region-detail").scrollIntoView({block: "nearest"});
+  renderAgentContext();
+  void loadSelection();
+  saveUiState();
+}
+
+async function loadSelection() {
+  const run = shownRunId();
+  const frame = regionFrameParam();
+  if (!regionSelection || !run || !frame) { renderRegionDetail(); return; }
+  const target = el("region-detail");
+  const place = regionSelection.bounds ? {bbox: regionSelection.bounds.map(v => v.toFixed(5)).join(",")} :
+    {level: regionSelection.level, code: regionSelection.code};
+  const key = JSON.stringify([run, frame, regionThreshold, place]);
+  if (target.dataset.key !== key) {
+    target.dataset.key = key;
+    target.classList.add("is-loading");
+    try {
+      const query = new URLSearchParams({frame, threshold: regionThreshold, ...place.bbox ? {bbox: place.bbox} :
+        {level: place.level, district: regionSelection.level === "dong" ? regionSelection.code.slice(0, 5) : ""}});
+      if (!query.get("district")) query.delete("district");
+      const data = await api(`/api/runs/${run}/region-stats?${query}`);
+      if (target.dataset.key !== key) return;
+      const row = place.bbox ? data.rows[0] : data.rows.find(item => item.code === place.code);
+      target.stats = {row, basis: data.basis, rain: data.rain_basis};
+    } catch (error) {
+      if (target.dataset.key === key) target.stats = {error: error.message};
+    } finally {
+      if (target.dataset.key === key) target.classList.remove("is-loading");
+    }
+    renderRegionDetail();
+  }
+  await loadRegionSeries(run, place);
+}
+
+function renderRegionDetail() {
+  const target = el("region-detail");
+  target.hidden = !regionSelection;
+  el("show-dongs").hidden = regionSelection?.level !== "district";
+  if (!regionSelection) return;
+  const selection = regionSelection;
+  const levelName = {district: "자치구", dong: "행정동", bbox: "사각형 영역"}[selection.level];
+  el("region-name").textContent = selection.label;
+  el("region-parent").textContent = selection.bounds
+    ? `${levelName}, ${selection.bounds.map(v => v.toFixed(3)).join(", ")}` : `${levelName}, 코드 ${selection.code}`;
+  const stats = target.stats ?? {};
+  const grid = el("region-stats");
+  grid.replaceChildren();
+  const row = stats.row;
+  if (!row) {
+    el("region-coverage").textContent = stats.error ?? (shownRunId() ? "통계를 불러오는 중" : "저장 결과를 열면 이 지역의 통계를 표시합니다.");
+    return;
+  }
+  for (const [label, value] of [
+    ["최대 모의 수심", metres(row.max_depth_m)], ["평균 모의 수심", metres(row.mean_depth_m)],
+    [`침수 면적 (${num(regionThreshold * 100)} cm 이상)`, area(row.flooded_area_m2)], ["침수 면적 비율", pct(row.flooded_share)],
+    [stats.rain === "사건 누적 강우" ? "사건 누적 강우 (면적 가중)" : "10분 강우 (면적 가중)", row.rain_mm == null ? "자료 없음" : num(row.rain_mm) + " mm"],
+    ["평균 배수능력 (추정)", row.drainage_mean_mm_h == null ? "자료 없음" : num(row.drainage_mean_mm_h) + " mm/h"],
+    ["펌프 용량 제한 셀", pct(row.pump_limited_share)], ["집계한 30 m 격자", num(row.cells, 0) + "개"],
+  ]) {
+    const item = document.createElement("div");
+    const dt = document.createElement("dt");
+    const dd = document.createElement("dd");
+    dt.textContent = label;
+    dd.textContent = row.cells ? value : "—";
+    item.append(dt, dd);
+    grid.append(item);
+  }
+  el("region-coverage").textContent = !row.cells ? "이 지역은 현재 실행의 계산 범위 밖입니다." :
+    `${stats.basis.label} 기준.` + (row.coverage != null && row.coverage < .98
+      ? ` 이 지역 면적의 ${pct(row.coverage, 0)}만 계산 범위에 포함되어 그 부분만 집계했습니다.` : "") +
+    " 강우는 셀마다 가장 가까운 관측소 값을 면적으로 가중했으며, 배수능력은 시설 제원 추정값 또는 가정값입니다.";
+}
+
+async function loadRegionSeries(run, place) {
+  const target = el("region-series");
+  const key = JSON.stringify([run, regionThreshold, place, frames.length]);
+  if (target.dataset.key === key) { renderRegionSeries(); return; }
+  target.dataset.key = key;
+  seriesRequest?.abort();
+  const controller = seriesRequest = new AbortController();
+  el("region-series-note").textContent = "저장 시각을 차례로 읽어 시계열을 집계하는 중입니다. 실행마다 처음 한 번은 몇 초 걸립니다.";
+  target.classList.add("is-loading");
+  try {
+    const query = new URLSearchParams({threshold: regionThreshold, ...place});
+    regionSeries = await api(`/api/runs/${run}/region-series?${query}`, {signal: controller.signal});
+    if (controller !== seriesRequest) return;
+  } catch (error) {
+    if (error.name === "AbortError" || controller !== seriesRequest) return;
+    regionSeries = undefined;
+    target.dataset.key = "";
+    target.replaceChildren();
+    el("region-series-note").textContent = error.message;
+    return;
+  } finally {
+    if (controller === seriesRequest) target.classList.remove("is-loading");
+  }
+  renderRegionSeries();
+}
+
+function renderRegionSeries() {
+  const target = el("region-series");
+  target.replaceChildren();
+  const data = regionSeries;
+  if (!data || data.run_id !== shownRunId()) return;
+  const n = data.times.length;
+  const left = 38, right = 362, top = 8, bottom = 88, rainTop = 100, rainBottom = 134;
+  const x = (i) => left + (right - left) * (i + .5) / n;
+  const depth = data.values.max_depth_m.map(v => v ?? 0);
+  const share = data.values.flooded_share.map(v => v ?? 0);
+  const rain = data.values.rain_mm.map(v => v ?? 0);
+  const depthMax = Math.max(.05, ...depth);
+  const shareMax = Math.max(.01, ...share);
+  const rainMax = Math.max(1, ...rain);
+  const svg = chartFrame(`${data.label} 시계열. 최대 수심 최고 ${num(depthMax, 2)} m, 침수 면적 비율 최고 ${pct(shareMax)}, 10분 강우 최고 ${num(rainMax)} mm`, 156);
+  for (const v of [0, depthMax / 2, depthMax]) {
+    const y = bottom - (bottom - top) * v / depthMax;
+    svgElement(svg, "line", {x1: left, x2: right, y1: y, y2: y, stroke: "#e3ecf3"});
+    svgElement(svg, "text", {x: left - 4, y: y + 4, fill: "#1b64b5", "font-size": 12, "text-anchor": "end"}, num(v, 2));
+  }
+  svgElement(svg, "text", {x: right + 4, y: top + 8, fill: "#c2410c", "font-size": 12}, pct(shareMax, 0));
+  const width = Math.max(.6, (right - left) / n - .4);
+  rain.forEach((v, i) => {
+    const h = (rainBottom - rainTop) * v / rainMax;
+    svgElement(svg, "rect", {x: x(i) - width / 2, y: rainBottom - h, width, height: h, fill: "#2a8fa8"});
+  });
+  svgElement(svg, "text", {x: left - 4, y: rainTop + 8, fill: "#2a8fa8", "font-size": 12, "text-anchor": "end"}, num(rainMax));
+  const shareArea = [`${x(0)},${bottom}`, ...share.map((v, i) => `${x(i)},${bottom - (bottom - top) * v / shareMax}`), `${x(n - 1)},${bottom}`];
+  svgElement(svg, "polygon", {points: shareArea.join(" "), fill: "#c2410c", "fill-opacity": .14, stroke: "#c2410c", "stroke-width": 1});
+  svgElement(svg, "polyline", {points: depth.map((v, i) => `${x(i)},${bottom - (bottom - top) * v / depthMax}`).join(" "),
+    fill: "none", stroke: "#1b64b5", "stroke-width": 1.8});
+  const current = data.frame_ids.indexOf(frames[frameIndex]?.id);
+  if (current >= 0) svgElement(svg, "line", {x1: x(current), x2: x(current), y1: top - 4, y2: rainBottom, stroke: "#163a60", "stroke-width": 1.2});
+  svgElement(svg, "text", {x: left, y: 152, fill: "#526672", "font-size": 12}, formatTime(data.times[0]));
+  svgElement(svg, "text", {x: right, y: 152, fill: "#526672", "font-size": 12, "text-anchor": "end"}, formatTime(data.times.at(-1)));
+  const hit = svgElement(svg, "rect", {x: left, y: top - 4, width: right - left, height: rainBottom - top + 4, fill: "transparent", class: "series-hit"});
+  hit.addEventListener("click", (event) => {
+    const box = svg.getBoundingClientRect();
+    const i = Math.min(n - 1, Math.max(0, Math.floor(((event.clientX - box.left) / box.width * 400 - left) / (right - left) * n)));
+    const index = frames.findIndex(frame => frame.id === data.frame_ids[i]);
+    if (index >= 0) stepFrame(index);
+  });
+  target.append(svg, chartKey([["최대 모의 수심 (m, 왼쪽 축)", "#1b64b5"], [`침수 면적 비율 (${num(regionThreshold * 100)} cm 이상)`, "#c2410c"],
+    ["면적 가중 10분 강우 (mm, 아래)", "#2a8fa8"]]));
+  const peak = depth.indexOf(Math.max(...depth));
+  el("region-series-note").textContent = `최대 수심이 가장 깊었던 저장 시각은 ${formatTime(data.times[peak])}입니다. ` +
+    "10분 저장 시각의 값이며 사이 시각은 보간하지 않습니다. 차트를 누르면 그 시각으로 이동합니다.";
+}
+
+function updateChoropleth(views = readyMaps()) {
+  const rows = regionTable?.rows ?? [];
+  for (const view of views) {
+    if (!view.getLayer("region-fill")) continue;
+    view.setFilter("region-fill", ["==", ["get", "level"], regionLevel]);
+    view.setPaintProperty("region-fill", "fill-opacity", choropleth ? .6 : 0);
+    view.removeFeatureState({source: "regions"});
+    if (choropleth) for (const row of rows) {
+      if (row.cells) view.setFeatureState({source: "regions", id: row.code}, {share: row.flooded_share ?? 0});
+    }
+  }
+  const key = el("choropleth-key");
+  key.hidden = !choropleth;
+  key.replaceChildren();
+  if (choropleth) {
+    for (const [label, color] of [["1% 미만", "#f3f0e4"], ["1–5%", "#f6d9a8"], ["5–15%", "#f0a868"], ["15–30%", "#d9663a"], ["30% 이상", "#9e2f22"]]) addKey(key, label, color);
+    const note = document.createElement("span");
+    note.textContent = regionTable ? `${regionLevel === "district" ? "자치구" : "행정동"} 침수 면적 비율, ${regionTable.basis.label}` : "통계를 불러오는 중";
+    key.append(note);
+  }
+}
+
+el("region-lines").addEventListener("click", () => {
+  const enabled = el("region-lines").getAttribute("aria-pressed") !== "true";
+  el("region-lines").setAttribute("aria-pressed", String(enabled));
+  for (const view of readyMaps()) applyMapStyleState(view);
+  saveUiState();
+});
+el("region-choropleth").addEventListener("click", () => {
+  choropleth = el("region-choropleth").getAttribute("aria-pressed") !== "true";
+  el("region-choropleth").setAttribute("aria-pressed", String(choropleth));
+  updateChoropleth();
+  scheduleRegionStats(0);
+  saveUiState();
+});
+el("overlay-opacity").addEventListener("input", () => {
+  overlayOpacity = Number(el("overlay-opacity").value) / 100;
+  for (const view of readyMaps()) if (view.getLayer("flood")) view.setPaintProperty("flood", "raster-opacity", overlayOpacity);
+  saveUiState();
+});
+document.querySelectorAll("[data-level]").forEach(button => button.addEventListener("click", () => setRegionLevel(button.dataset.level)));
+function setRegionLevel(level, parent) {
+  regionLevel = level;
+  regionParent = level === "dong" ? parent : undefined;
+  document.querySelectorAll("[data-level]").forEach(item => item.setAttribute("aria-pressed", String(item.dataset.level === level)));
+  regionKey = undefined;
+  regionTable = undefined;
+  renderRegionList();
+  updateChoropleth();
+  scheduleRegionStats(0);
+  saveUiState();
+}
+el("show-dongs").addEventListener("click", () => setRegionLevel("dong", regionSelection.code));
+el("region-up").addEventListener("click", () => { regionParent = undefined; renderRegionList(); });
+el("clear-region").addEventListener("click", () => { selectRegion(undefined); if (mapReady) fitRegion(mapBounds); });
+el("region-basis").addEventListener("change", () => { regionBasis = el("region-basis").value; scheduleRegionStats(0); saveUiState(); });
+el("region-threshold").addEventListener("change", () => { regionThreshold = Number(el("region-threshold").value); scheduleRegionStats(0); saveUiState(); });
+el("region-sort").addEventListener("change", renderRegionList);
+el("region-search").addEventListener("input", renderRegionList);
+
+// Exports read stored arrays on the server; errors are shown instead of saving an error page.
+async function download(url, status) {
+  status.hidden = false;
+  try {
+    status.textContent = "파일을 만드는 중";
+    const response = await fetch(url);
+    if (!response.ok) {
+      const body = await response.json().catch(() => ({}));
+      throw new Error(typeof body.detail === "string" ? body.detail : `내보내지 못했습니다 (HTTP ${response.status}).`);
+    }
+    const name = /filename="([^"]+)"/.exec(response.headers.get("Content-Disposition") ?? "")?.[1] ?? "antiflood_export";
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(await response.blob());
+    link.download = name;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+    status.textContent = `${name} 파일을 내려받았습니다.`;
+  } catch (error) {
+    status.textContent = error.message;
+  }
+}
+
+document.querySelectorAll("[data-export]").forEach(button => button.addEventListener("click", () => {
+  const run = shownRunId();
+  const frame = regionFrameParam();
+  const kind = button.dataset.export;
+  const status = kind.startsWith("series") || kind.startsWith("region") ? el("region-export-status") : el("export-status");
+  if (!run || !frame) { status.textContent = "내보낼 저장 결과가 없습니다."; return; }
+  const query = new URLSearchParams({frame, threshold: regionThreshold});
+  const place = regionSelection?.bounds ? {bbox: regionSelection.bounds.map(v => v.toFixed(5)).join(",")} :
+    regionSelection ? {level: regionSelection.level, code: regionSelection.code} : {};
+  const params = {
+    "stats-csv": {format: "csv", kind: "region-stats", level: regionLevel, ...(regionLevel === "dong" && regionParent ? {district: regionParent} : {})},
+    "all-tif": {format: "geotiff"}, "png": {format: "png"},
+    "series-csv": {format: "csv", kind: "region-series", ...place},
+    "region-tif": {format: "geotiff", ...place}, "region-geojson": {format: "geojson", ...place},
+  }[kind];
+  for (const [name, value] of Object.entries(params)) query.set(name, value);
+  void download(`/api/runs/${run}/export?${query}`, status);
+}));
+
+// Saved Solar analyses: reopened from the local record without calling the API again.
+async function refreshRecords() {
+  const list = el("record-list");
+  try {
+    const records = await api("/api/analyses");
+    list.replaceChildren(...records.map(record => {
+      const item = document.createElement("li");
+      const open = document.createElement("button");
+      open.type = "button";
+      const meta = document.createElement("span");
+      meta.className = "meta";
+      meta.textContent = [formatTime(record.created_at), record.run_label, record.region?.label,
+        record.run_available ? null : "원본 실행 없음"].filter(Boolean).join(", ");
+      open.append(record.goal, meta);
+      open.addEventListener("click", () => openRecord(record.id));
+      const markdown = document.createElement("button");
+      markdown.type = "button";
+      markdown.className = "row-action";
+      markdown.textContent = "MD";
+      markdown.title = markdown.ariaLabel = "Markdown으로 내보내기";
+      markdown.addEventListener("click", () => download(`/api/analyses/${record.id}/export.md`, el("record-status")));
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "row-action";
+      remove.textContent = "삭제";
+      remove.ariaLabel = `${record.goal} 분석 기록 삭제`;
+      remove.addEventListener("click", async () => {
+        if (!window.confirm("이 분석 기록을 삭제할까요? 삭제한 기록은 되돌릴 수 없습니다. 실행 결과는 지워지지 않습니다.")) return;
+        try { await api(`/api/analyses/${record.id}`, {method: "DELETE"}); } catch (error) { el("record-status").textContent = error.message; }
+        void refreshRecords();
+      });
+      item.append(open, markdown, remove);
+      return item;
+    }));
+    if (!records.length) el("record-status").textContent = "저장한 분석이 없습니다. 분석 패널에서 완료한 분석을 저장하면 여기에서 다시 열 수 있습니다.";
+  } catch (error) {
+    el("record-status").textContent = error.message;
+  }
+}
+
+async function openRecord(id) {
+  try {
+    const record = await api(`/api/analyses/${id}`);
+    analysisId = undefined;
+    openPanel("analysis", false);
+    renderAnalysis({
+      status: "completed", goal: record.goal, steps: record.steps, answer: record.answer, ended_by: record.ended_by,
+      visualization: record.run_available ? record.visualization : null, proposal: null, budget: record.budget,
+      usage: {prompt_tokens: 0, completion_tokens: 0}, run_label: record.run_label, frame: record.frame,
+      frames_used: record.frame_range, saved: record,
+    });
+    el("question").value = record.goal;
+  } catch (error) {
+    el("record-status").textContent = error.message;
+  }
+}
+
+el("save-analysis").addEventListener("click", async () => {
+  if (!analysisId) return;
+  el("save-analysis").disabled = true;
+  try {
+    await post(`/api/agent/analyses/${analysisId}/save`);
+    el("save-analysis").textContent = "저장됨";
+    void refreshRecords();
+  } catch (error) {
+    el("agent-status").textContent = error.message;
+    el("save-analysis").disabled = false;
+  }
+});
+
+// Non-sensitive view settings survive a reload; missing runs or frames fall back to the defaults.
+let uiTimer;
+function saveUiState() {
+  clearTimeout(uiTimer);
+  uiTimer = setTimeout(() => {
+    const state = {
+      runId: archivedRun?.id, frameId: archivedRun ? frames[frameIndex]?.id : undefined, layer,
+      mode: activeMode, panelWidth: parseInt(getComputedStyle(document.documentElement).getPropertyValue("--panel-width")) || undefined,
+      modesCollapsed: document.body.classList.contains("modes-collapsed"), regionLevel, regionBasis, regionThreshold,
+      regionLines: el("region-lines").getAttribute("aria-pressed") === "true", choropleth, overlayOpacity,
+      ...(mapReady ? {center: map.getCenter().toArray(), zoom: map.getZoom()} : {}),
+    };
+    try { localStorage.setItem(UI_KEY, JSON.stringify(state)); } catch { /* storage may be unavailable */ }
+  }, 300);
+}
+
+function restoreUiState() {
+  if (savedUi.panelWidth) setPanelWidth(savedUi.panelWidth);
+  if (savedUi.modesCollapsed) el("collapse-modes").click();
+  if (["district", "dong"].includes(savedUi.regionLevel)) setRegionLevel(savedUi.regionLevel);
+  if (["frame", "event_maximum"].includes(savedUi.regionBasis)) el("region-basis").value = regionBasis = savedUi.regionBasis;
+  if ([.01, .05, .1, .3].includes(savedUi.regionThreshold)) {
+    regionThreshold = savedUi.regionThreshold;
+    el("region-threshold").value = String(regionThreshold);
+  }
+  if (savedUi.regionLines === false) el("region-lines").setAttribute("aria-pressed", "false");
+  choropleth = savedUi.choropleth === true;
+  el("region-choropleth").setAttribute("aria-pressed", String(choropleth));
+  if (savedUi.overlayOpacity >= .2 && savedUi.overlayOpacity <= 1) {
+    overlayOpacity = savedUi.overlayOpacity;
+    el("overlay-opacity").value = String(Math.round(overlayOpacity * 100));
+  }
+  if (savedUi.layer && savedUi.layer !== "depth") document.querySelector(`[data-layer="${savedUi.layer}"]`)?.click();
+}
+
 new ResizeObserver(resizeMaps).observe(document.querySelector(".map-area"));
 void init();

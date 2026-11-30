@@ -47,8 +47,9 @@ h1 { font-size: 38px; font-weight: 700; color: var(--blue); margin-bottom: 34px;
     <p class="tech">원본 보존</p>
     <ul>
       <li><b>FABDEM 지형</b>30m 물리 격자</li>
-      <li><b>서울시 강우</b>47개 관측소, 10분 단위</li>
-      <li><b>배수능력</b>시설 제원 기반 추정값</li>
+      <li><b>서울시 강우</b>47개 관측소, 10분</li>
+      <li><b>배수능력</b>시설 제원 추정값</li>
+      <li><b>행정구역</b>2022 SGIS 구, 동</li>
     </ul>
   </section>
   <div class="arrow">→</div>
@@ -89,27 +90,27 @@ h1 { font-size: 38px; font-weight: 700; color: var(--blue); margin-bottom: 34px;
   </section>
   <div class="arrow">→</div>
   <section class="box">
-    <h2>대시보드</h2>
+    <h2>지도 작업 공간</h2>
     <p class="tech">FastAPI, MapLibre</p>
     <ul>
-      <li><b>실행 제어</b>시작, 일시정지, 초기화</li>
-      <li><b>지도</b>수심, Block 상태, 수심 오차</li>
-      <li><b>시계열</b>강우, 수심, 계산 지연</li>
+      <li><b>지도와 시간축</b>수심, Block, 오차, 구와 동</li>
+      <li><b>행정구역 통계</b>구별, 동별 순위와 시계열</li>
+      <li><b>내보내기</b>CSV, GeoTIFF, PNG, GeoJSON</li>
     </ul>
   </section>
 </div>
 <div class="links">
   <span></span><span></span><span></span><span></span><span></span><span></span>
-  <span>↓ 필요한 범위만 조회</span><span></span><span>↑ 지도와 차트에 연결</span>
+  <span>↓ 필요한 범위만 조회</span><span></span><span>↑ 통계와 지도에 연결</span>
 </div>
 <div class="layer">
-  <p class="lead"><b>분석 계층</b><br>완료되었거나 저장 중인 결과만 읽습니다. Solar는 물리 계산 단계에서 호출하지 않으며 수심이나 성능 수치를 만들지 않습니다.</p>
+  <p class="lead"><b>분석 계층</b><br>완료되었거나 저장 중인 결과만 읽습니다. Solar는 물리 계산 단계에서 호출하지 않으며 수심이나 성능 수치를 만들지 않습니다. 저장한 분석은 Solar를 다시 호출하지 않고 엽니다.</p>
   <div></div>
   <section class="box agent">
     <h2>Solar Agent Loop</h2>
     <p class="tech">Upstage Solar Function Calling</p>
     <ul>
-      <li><b>입력</b>분석 목표, 대시보드의 실행과 시각, 선택 지점</li>
+      <li><b>입력</b>분석 목표, 실행과 시각, 선택한 지점이나 구와 동</li>
       <li><b>결정</b>도구와 범위, 파라미터, 후속 분석, 종료 시점</li>
       <li><b>예산</b>Solar 요청 8회, 도구 실행 12회, 90초</li>
     </ul>
@@ -120,7 +121,7 @@ h1 { font-size: 38px; font-weight: 700; color: var(--blue); margin-bottom: 34px;
     <p class="tech">Python, NumPy</p>
     <div class="cols"><ul>
       <li><b>Level 1</b>실행 메타데이터, 성능 기록</li>
-      <li><b>Level 2</b>Block 집계와 Top-K, 지역과 실행 비교</li>
+      <li><b>Level 2</b>Block, 구, 동별 순위, 지역과 실행 비교</li>
     </ul><ul>
       <li><b>Level 3</b>선택 범위의 30m 격자</li>
       <li><b>Level 4</b>선택 범위의 시계열</li>

@@ -2,7 +2,7 @@
 
 작업을 시작하기 전에 [최종 개발 명세](docs/DEVELOPMENT_SPEC.md)를 읽는다. 이 명세가 이전의 선택적 영역 계산과 지역별 Adaptive Time Stepping 지침보다 우선한다. 최종 계산 방식은 전체 격자 공통 CFL 시간 간격과 Zero-flow Block Skipping이며, Reference 계산 방식은 비교 기준으로 보존한다. [개발 및 자율 실행 지침](docs/AUTONOMOUS_DEVELOPMENT.md)은 이전 목표를 위한 기록이며, 최종 명세와 충돌하지 않는 운영 원칙만 참고한다.
 
-분석 에이전트의 도구는 `src/antiflood/analysis.py`, Solar 반복은 `src/antiflood/agent.py`에 있다. 도구를 바꾼 뒤에는 저장 결과에 도구를 직접 호출해 확인하고, 실제 Solar 확인은 대표 분석 한두 개로 끝낸다. 평가용 질문 세트나 반복 성공률 측정은 하지 않는다.
+분석 에이전트의 도구는 `src/antiflood/analysis.py`, Solar 반복은 `src/antiflood/agent.py`에 있다. 자치구와 행정동 경계와 격자 배정은 `src/antiflood/regions.py`, 파일 내보내기는 `src/antiflood/exports.py`에 있으며, 지도 패널과 Solar는 `analysis.py`의 같은 행정구역 집계 함수를 쓴다. 프론트엔드에서 수심을 다시 집계하지 않는다. 도구를 바꾼 뒤에는 저장 결과에 도구를 직접 호출해 확인하고, 실제 Solar 확인은 대표 분석 한두 개로 끝낸다. 평가용 질문 세트나 반복 성공률 측정은 하지 않는다.
 
 Optimized 엔진을 수정한 뒤에는 WSL에서 `python scripts/check-blocks.py`로 Reference와 수심이 같은지 확인한다.
 

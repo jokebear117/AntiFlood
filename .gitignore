@@ -18,6 +18,7 @@ __pycache__/
 !/Dataset/processed/seoul_boundary_2025.geojson
 !/Dataset/processed/seoul_pump_capacity_by_district.csv
 !/Dataset/processed/seoul_drainage_capacity_30m.tif
+!/Dataset/processed/seoul_admin_regions_20220701.geojson
 
 # Track the output directories without tracking generated files.
 /outputs/*

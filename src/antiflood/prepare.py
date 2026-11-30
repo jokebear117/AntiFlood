@@ -17,6 +17,7 @@ from remotezip import RemoteZip
 
 from .data import ROOT, dataset_dir
 from .observed import OBSERVED_ARCHIVE
+from . import regions
 
 SEOUL_DOWNLOAD = "https://datafile.seoul.go.kr/bigfile/iot/inf/nio_download.do?&useCache=false"
 BRISTOL_ARCHIVE = (
@@ -106,12 +107,24 @@ def prepare_observed(dataset):
         print(f"침수흔적도를 준비할 수 없습니다. {error}", file=sys.stderr, flush=True)
 
 
+def prepare_regions(dataset):
+    def checksum(path):
+        from hashlib import sha256
+        if sha256(path.read_bytes()).hexdigest() != regions.RAW_SHA256:
+            raise ValueError("Administrative boundary file differs from the pinned 2022-07-01 edition.")
+
+    save_if_missing(dataset / regions.RAW_PATH, lambda: urlopen(regions.RAW_URL, timeout=60), checksum)
+    if not regions.PROCESSED_PATH.is_file():
+        print(regions.build(dataset), flush=True)
+
+
 def main():
     load_dotenv(ROOT / ".env")
     dataset = dataset_dir()
     prepare_inputs(dataset)
     prepare_maplibre()
     prepare_observed(dataset)
+    prepare_regions(dataset)
 
 
 if __name__ == "__main__":
