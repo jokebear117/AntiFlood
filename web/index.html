@@ -6,8 +6,8 @@
   <title>AntiFlood | 서울 침수 모의 분석</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/assets/vendor/maplibre-gl.css">
-  <link rel="stylesheet" href="/assets/style.css?v=stream-3">
-  <script type="module" src="/assets/app.js?v=stream-3"></script>
+  <link rel="stylesheet" href="/assets/style.css?v=design-2">
+  <script type="module" src="/assets/app.js?v=design-2"></script>
 </head>
 <body>
   <header class="top">
@@ -25,12 +25,12 @@
   <div id="workspace-alert" class="workspace-alert" role="alert" hidden><span id="workspace-error"></span><button id="retry-region" type="button">다시 확인</button></div>
   <main class="workspace">
     <nav class="modes" aria-label="작업 모드">
-      <button type="button" data-mode="explore" aria-pressed="false" title="지도 레이어, 행정구역 통계, 선택 지점"><span class="mode-mark" aria-hidden="true">탐</span><span class="mode-label">탐색</span></button>
-      <button type="button" data-mode="simulation" aria-pressed="false" title="새 계산 설정과 진행 상태, 조건과 한계"><span class="mode-mark" aria-hidden="true">계</span><span class="mode-label">계산</span></button>
-      <button type="button" data-mode="comparison" aria-pressed="false" title="Reference와 Optimized의 오차와 성능"><span class="mode-mark" aria-hidden="true">비</span><span class="mode-label">비교</span></button>
-      <button type="button" data-mode="analysis" aria-pressed="false" title="Solar 분석 에이전트"><span class="mode-mark" aria-hidden="true">분</span><span class="mode-label">분석</span></button>
-      <button type="button" data-mode="results" aria-pressed="false" title="저장 실행, 분석 기록, 내보내기"><span class="mode-mark" aria-hidden="true">기</span><span class="mode-label">기록</span></button>
-      <button id="collapse-modes" type="button" class="collapse" aria-expanded="true" aria-label="작업 모드 이름 접기" title="작업 모드 이름 접기">‹</button>
+      <button type="button" data-mode="explore" aria-pressed="false" title="지도 레이어, 행정구역 통계, 선택 지점"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M2.5 5.2 7.5 3l5 2.2 5-2.2v11.8l-5 2.2-5-2.2-5 2.2z"/><path d="M7.5 3v11.8M12.5 5.2V17"/></svg><span class="mode-label">탐색</span></button>
+      <button type="button" data-mode="simulation" aria-pressed="false" title="새 계산 설정과 진행 상태, 조건과 한계"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><rect x="4.5" y="4.5" width="11" height="11" rx="1"/><rect x="7.5" y="7.5" width="5" height="5"/><path d="M8 2v2.5M12 2v2.5M8 15.5V18M12 15.5V18M2 8h2.5M2 12h2.5M15.5 8H18M15.5 12H18"/></svg><span class="mode-label">계산</span></button>
+      <button type="button" data-mode="comparison" aria-pressed="false" title="Reference와 Optimized의 오차와 성능"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="13" rx="1"/><path d="M10 3.5v13"/></svg><span class="mode-label">비교</span></button>
+      <button type="button" data-mode="analysis" aria-pressed="false" title="Solar 분석 에이전트"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5"/><path d="m12.2 12.2 5 5M6 10l1.6-2 1.6 1.2L11 6.8"/></svg><span class="mode-label">분석</span></button>
+      <button type="button" data-mode="results" aria-pressed="false" title="저장 실행, 분석 기록, 내보내기"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="4" rx="1"/><path d="M3.8 7.5v8a1 1 0 0 0 1 1h10.4a1 1 0 0 0 1-1v-8M8 10.5h4"/></svg><span class="mode-label">기록</span></button>
+      <button id="collapse-modes" type="button" class="collapse" aria-expanded="true" aria-label="작업 모드 이름 접기" title="작업 모드 이름 접기"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M12 5 7 10l5 5"/></svg></button>
     </nav>
     <section class="stage" aria-label="침수 지도와 시간축">
       <div class="map-area">
@@ -57,6 +57,7 @@
           </section>
         </div>
 
+        <div class="map-toolbar">
         <details class="float layer-panel map-tools"><summary>레이어</summary><div class="tool-options">
           <span class="float-title">결과</span>
           <button type="button" data-layer="depth" aria-pressed="true">수심</button>
@@ -78,6 +79,7 @@
           <button id="pitch" type="button" aria-pressed="false" disabled>3D 지형</button>
           <button id="streets" type="button" aria-pressed="false" disabled>도로 지도</button>
         </div></details>
+        </div>
 
         <div class="float legend" hidden>
           <div class="depth-key">
@@ -97,25 +99,25 @@
             <span class="terrain-boundary">지형 자료 범위</span>
             <span id="draft-key" class="draft-boundary" hidden>새 계산 범위</span>
           </div>
+          <div class="map-context"><span>모의 결과, 실측값 아님</span><button type="button" data-panel="inputs-panel">조건과 한계</button></div>
         </div>
 
-        <div class="map-context"><span>모의 결과, 실측값 아님</span><button type="button" data-panel="inputs-panel">조건과 한계</button></div>
       </div>
 
       <section class="dock" aria-label="시간축">
         <div class="timeline">
           <div class="time-readout">
-            <h3 id="frame-label" tabindex="-1">지도 시각 <span>(KST, 10분 저장)</span></h3>
+            <h3 id="frame-label" tabindex="-1">지도 시각 <span>KST, 10분 저장</span></h3>
             <strong id="frame-time">저장된 결과 없음</strong>
             <span id="frame-source" class="frame-source" hidden></span>
             <span id="header-scenario" class="frame-source"></span>
           </div>
           <div class="time-actions">
-            <button id="first" type="button" disabled aria-label="첫 저장 시각" title="첫 저장 시각">|◀</button>
-            <button id="previous" type="button" disabled aria-label="이전 저장 시각" title="이전 저장 시각 (←)">◀</button>
+            <button id="first" type="button" disabled aria-label="첫 저장 시각" title="첫 저장 시각"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 4.5v11M15 4.5 8.5 10l6.5 5.5z"/></svg></button>
+            <button id="previous" type="button" disabled aria-label="이전 저장 시각" title="이전 저장 시각 (←)"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="m12 4.5-5.5 5.5 5.5 5.5"/></svg></button>
             <button id="play" type="button" disabled>재생</button>
-            <button id="next" type="button" disabled aria-label="다음 저장 시각" title="다음 저장 시각 (→)">▶</button>
-            <button id="latest" type="button" disabled aria-label="마지막 저장 시각" title="마지막 저장 시각">▶|</button>
+            <button id="next" type="button" disabled aria-label="다음 저장 시각" title="다음 저장 시각 (→)"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="m8 4.5 5.5 5.5L8 15.5"/></svg></button>
+            <button id="latest" type="button" disabled aria-label="마지막 저장 시각" title="마지막 저장 시각"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M15 4.5v11M5 4.5l6.5 5.5L5 15.5z"/></svg></button>
             <label class="inline-select"><span class="visually-hidden">재생 속도</span><select id="speed" aria-label="재생 속도">
               <option value="1700">0.5배</option><option value="850" selected>1배</option><option value="425">2배</option><option value="210">4배</option>
             </select></label>
@@ -126,15 +128,15 @@
           <div class="time-endpoints" hidden><span id="time-start"></span><span id="time-end"></span></div>
         </div>
         <dl class="kpis" aria-label="선택 시각의 결과">
-          <div class="kpi-main"><dt>최대 모의 수심</dt><dd id="depth">—</dd></div>
-          <div><dt>최대 10분 강우</dt><dd id="rain">—</dd></div>
+          <div class="kpi-main"><dt>최대 모의 수심</dt><dd id="depth">없음</dd></div>
+          <div><dt>최대 10분 강우</dt><dd id="rain">없음</dd></div>
         </dl>
       </section>
     </section>
 
     <div id="panel-resizer" class="resizer" role="separator" aria-orientation="vertical" aria-label="Inspector 폭 조절" tabindex="0" hidden></div>
     <aside id="workspace-panel" class="rail" aria-labelledby="panel-title" hidden>
-      <div class="panel-heading"><h2 id="panel-title">탐색</h2><button id="close-panel" type="button" aria-label="Inspector 닫기" title="Inspector 닫기 (Esc)">닫기</button></div>
+      <div class="panel-heading"><h2 id="panel-title">탐색</h2><button id="close-panel" type="button" aria-label="Inspector 닫기" title="Inspector 닫기 (Esc)"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg></button></div>
 
       <section id="explore-panel" class="panel-content" hidden>
         <div class="field">
@@ -257,7 +259,7 @@
         <div class="run-progress" hidden>
           <div class="progress-heading"><label for="progress">현재 실행 진행률</label><span id="progress-label">0%</span></div>
           <progress id="progress" max="1" value="0"></progress>
-          <div class="clock-line"><span>계산한 시각 (KST)</span><time id="computed-time">—</time></div>
+          <div class="clock-line"><span>계산한 시각 (KST)</span><time id="computed-time">없음</time></div>
         </div>
         <section id="stream-panel" class="section-divider" aria-labelledby="stream-title" hidden>
           <h3 id="stream-title" class="section-title">강우 스트림 수신</h3>
@@ -273,8 +275,8 @@
         <dl id="drainage-summary" class="input-stats"></dl>
         <p id="assumptions">지형과 배수 조건을 확인하는 중</p>
         <dl class="summary">
-          <div><dt>강우 관측 시각 (KST)</dt><dd id="observed">—</dd></div>
-          <div><dt>사용한 CPU 스레드</dt><dd id="workers">—</dd></div>
+          <div><dt>강우 관측 시각 (KST)</dt><dd id="observed">없음</dd></div>
+          <div><dt>사용한 CPU 스레드</dt><dd id="workers">없음</dd></div>
         </dl>
         <p id="scope" class="coordinates"></p>
         <p id="region-source" class="chart-note"></p>
@@ -297,18 +299,18 @@
             <div><dt>수평 유량 반영 감소</dt><dd id="flux-reduction">미측정</dd></div>
           </dl>
           <dl class="analysis-metrics">
-            <div><dt>유효 격자</dt><dd id="cells">—</dd></div>
-            <div><dt>활성 Block 비율</dt><dd id="blocks">—</dd><small id="block-detail" hidden></small></div>
-            <div><dt>유출 커널 호출</dt><dd id="kernel-calls">—</dd><small id="skipped-calls" hidden></small></div>
-            <div><dt>수평 유량 반영</dt><dd id="flux-calls">—</dd><small id="skipped-flux" hidden></small></div>
+            <div><dt>유효 격자</dt><dd id="cells">없음</dd></div>
+            <div><dt>활성 Block 비율</dt><dd id="blocks">없음</dd><small id="block-detail" hidden></small></div>
+            <div><dt>유출 커널 호출</dt><dd id="kernel-calls">없음</dd><small id="skipped-calls" hidden></small></div>
+            <div><dt>수평 유량 반영</dt><dd id="flux-calls">없음</dd><small id="skipped-flux" hidden></small></div>
             <div><dt>입력 구간 계산 지연</dt><dd id="latency">미측정</dd></div>
           </dl>
           <h3 class="breakdown-title">처리 시간 구성</h3>
           <dl class="time-breakdown">
-            <div><dt>계산</dt><dd id="time-calculation">—</dd></div>
-            <div><dt>결과 저장</dt><dd id="time-storage">—</dd></div>
-            <div><dt>결과 비교</dt><dd id="time-comparison">—</dd></div>
-            <div><dt>모드 실행 경과</dt><dd id="time-elapsed">—</dd></div>
+            <div><dt>계산</dt><dd id="time-calculation">없음</dd></div>
+            <div><dt>결과 저장</dt><dd id="time-storage">없음</dd></div>
+            <div><dt>결과 비교</dt><dd id="time-comparison">없음</dd></div>
+            <div><dt>모드 실행 경과</dt><dd id="time-elapsed">없음</dd></div>
           </dl>
           <p id="elapsed-note" class="chart-note"></p>
         </div>
@@ -331,8 +333,8 @@
       <section id="agent-panel" class="panel-content" hidden>
         <p id="agent-availability" class="agent-availability" hidden></p>
         <dl id="agent-context" class="agent-context" aria-label="분석 대상">
-          <div><dt>실행</dt><dd id="context-run">—</dd></div>
-          <div><dt>지도 시각</dt><dd id="context-time">—</dd></div>
+          <div><dt>실행</dt><dd id="context-run">없음</dd></div>
+          <div><dt>지도 시각</dt><dd id="context-time">없음</dd></div>
           <div><dt>선택 지역</dt><dd id="context-region">없음</dd></div>
           <div><dt>선택 지점</dt><dd id="context-point">없음</dd></div>
         </dl>

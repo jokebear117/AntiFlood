@@ -1,4 +1,28 @@
 const el = (id) => document.getElementById(id);
+// Interface colors come from the stylesheet when it defines them; data ramps stay server-defined.
+const rootStyle = getComputedStyle(document.documentElement);
+const token = (name, fallback) => rootStyle.getPropertyValue(name).trim() || fallback;
+const tone = {
+  depth: token("--chart-depth", "#1b64b5"),
+  background: token("--map-background", "#eef1f1"),
+  hillShadow: token("--map-hillshade-shadow", "#315b57"),
+  hillHighlight: token("--map-hillshade-highlight", "#fffef7"),
+  coverage: token("--map-coverage-line", "#52735f"),
+  domain: token("--map-domain-line", "#244f61"),
+  city: token("--map-city-line", "#683b80"),
+  draft: token("--map-draft-line", "#9c4c21"),
+  region: token("--map-region-line", "#46525c"),
+  select: token("--map-select", "#c2410c"),
+  analysis: token("--map-analysis", "#e0662b"),
+  axis: token("--chart-axis", "#526672"),
+  grid: token("--chart-grid", "#e3ecf3"),
+  cursor: token("--chart-cursor", "#163a60"),
+  reference: token("--chart-reference", "#6a6788"),
+  rain: token("--chart-rain", "#9fd3e0"),
+  rainMean: token("--chart-rain-mean", "#2a8fa8"),
+  extra: token("--chart-extra", "#a6602a"),
+  active: token("--chart-active", "#f6c24a"),
+};
 const statusLabels = {
   ready: "계산 대기", idle: "계산 대기", running: "계산 중", paused: "일시 정지",
   completed: "계산 완료", error: "실행 오류",
@@ -234,7 +258,7 @@ async function openHistory(focus = true, frameId) {
 }
 
 function formatTime(value) {
-  return value ? dateFormat.format(new Date(value)) : "—";
+  return value ? dateFormat.format(new Date(value)) : "없음";
 }
 
 async function api(path, settings) {
@@ -314,22 +338,22 @@ function renderFrameDetails(frame) {
   el("optimized-title").querySelector("small").textContent = legacyMode(frame?.mode)
     ? "이전 알고리즘 결과" : "Zero-flow Block Skipping";
   el("frame-time").textContent = frame ? formatTime(frame.time) : "저장된 결과 없음";
-  el("depth").textContent = frame ? `${frame.max_depth_m.toFixed(3)} m` : "—";
-  el("rain").textContent = frame ? `${frame.rain_max_mm.toFixed(1)} mm` : "—";
+  el("depth").textContent = frame ? `${frame.max_depth_m.toFixed(3)} m` : "없음";
+  el("rain").textContent = frame ? `${frame.rain_max_mm.toFixed(1)} mm` : "없음";
   const blockFrame = frame?.mode === "optimized" ? frame : undefined;
-  el("cells").textContent = frame?.valid_cell_count == null ? "—" : frame.valid_cell_count.toLocaleString("ko-KR") + "개";
-  el("blocks").textContent = blockFrame ? percent(blockFrame.active_block_ratio) : frame?.mode === "reference" ? "전체 계산" : "—";
+  el("cells").textContent = frame?.valid_cell_count == null ? "없음" : frame.valid_cell_count.toLocaleString("ko-KR") + "개";
+  el("blocks").textContent = blockFrame ? percent(blockFrame.active_block_ratio) : frame?.mode === "reference" ? "전체 계산" : "없음";
   el("block-detail").hidden = !blockFrame;
   el("block-detail").textContent = blockFrame ? "구간 평균. 마지막 단계 활성 " + num(blockFrame.active_block_count, 0) +
     ", Receiver " + num(blockFrame.receiver_block_count, 0) + " / 전체 " + num(blockFrame.block_count, 0) + " Block" : "";
   const compactCount = (value) => value == null ? "미측정" : Number(value).toLocaleString("ko-KR", {notation: "compact", maximumFractionDigits: 2}) + "회";
-  el("kernel-calls").textContent = frame ? compactCount(frame.cumulative_cell_updates) : "—";
+  el("kernel-calls").textContent = frame ? compactCount(frame.cumulative_cell_updates) : "없음";
   el("skipped-calls").hidden = frame?.skipped_outflow_calls == null;
   el("skipped-calls").textContent = "생략 " + compactCount(frame?.skipped_outflow_calls);
-  el("flux-calls").textContent = frame ? compactCount(frame.cumulative_flux_updates) : "—";
+  el("flux-calls").textContent = frame ? compactCount(frame.cumulative_flux_updates) : "없음";
   el("skipped-flux").hidden = frame?.skipped_flux_updates == null;
   el("skipped-flux").textContent = "생략 " + compactCount(frame?.skipped_flux_updates);
-  el("workers").textContent = frame ? frame.worker_count.toString() : "—";
+  el("workers").textContent = frame ? frame.worker_count.toString() : "없음";
   el("observed").textContent = formatTime(frame?.rain_observed_at);
   el("timeline").setAttribute("aria-valuetext", formatTime(frame?.time));
   renderMetrics(frame);
@@ -448,8 +472,8 @@ async function decodeImage(url) {
 function choosePoint(point, Marker) {
   selectedPoint = point;
   el("point-reading").textContent = "지점 정보를 확인하는 중";
-  marker ??= new Marker({color:"#1b64b5",scale:.65});
-  referenceMarker ??= new Marker({color:"#1b64b5",scale:.65});
+  marker ??= new Marker({color:tone.depth,scale:.65});
+  referenceMarker ??= new Marker({color:tone.depth,scale:.65});
   marker.setLngLat(point).addTo(map);
   referenceMarker.setLngLat(point).addTo(referenceMap);
   el("point-panel").hidden = false;
@@ -493,11 +517,11 @@ function renderMetrics(frame) {
 function renderTimeBreakdown(frame) {
   // Storage, comparison and wall time are totals written when a run completes.
   const run = currentRun?.status === "completed" && frame && currentRun.mode === frame.mode ? currentRun : null;
-  el("time-calculation").textContent = frame ? seconds(run?.calculation_seconds ?? frame.calculation_seconds) : "—";
-  el("time-storage").textContent = run ? seconds(run.storage_seconds) : frame ? "완료 후 표시" : "—";
-  el("time-comparison").textContent = !run ? (frame ? "완료 후 표시" : "—") :
+  el("time-calculation").textContent = frame ? seconds(run?.calculation_seconds ?? frame.calculation_seconds) : "없음";
+  el("time-storage").textContent = run ? seconds(run.storage_seconds) : frame ? "완료 후 표시" : "없음";
+  el("time-comparison").textContent = !run ? (frame ? "완료 후 표시" : "없음") :
     run.reference_id ? seconds(run.comparison_seconds) : "비교 없음";
-  el("time-elapsed").textContent = frame ? seconds(run ? run.elapsed_seconds : frame.elapsed_seconds) : "—";
+  el("time-elapsed").textContent = frame ? seconds(run ? run.elapsed_seconds : frame.elapsed_seconds) : "없음";
   const notes = ["모드 실행 경과는 해당 모드의 준비부터 저장 완료까지 실제로 흐른 시간이며 일시정지한 시간을 포함합니다."];
   if (run?.reference_reused === true) notes.push("Reference는 같은 조건의 저장 결과를 재사용해 이번 실행에서 계산하지 않았습니다.");
   else if (run?.reference_reused === false && run.reference?.elapsed_seconds != null)
@@ -633,8 +657,8 @@ function renderWindows(frame, indices) {
   if (!indices?.length) return;
   const source = frames.filter(item => item.sliding_mm);
   const series = [
-    ["rain_interval_mm","10분 강우","#087e94"],["sliding_mm","최근 60분","#3153ab"],
-    ["decaying_mm","감쇠 점수","#a6602a"],
+    ["rain_interval_mm","10분 강우",tone.rainMean],["sliding_mm","최근 60분",tone.depth],
+    ["decaying_mm","감쇠 점수",tone.extra],
   ].map(([key,label,color]) => ({
     label,color,values:source.map(item => Math.max(...indices.map(i => item[key][i]))),
   }));
@@ -652,13 +676,13 @@ function renderWindows(frame, indices) {
     svg.append(node);
   };
   for (const v of [0,maximum/2,maximum]) {
-    element("line",{x1:30,x2:355,y1:y(v),y2:y(v),stroke:"#d8e2e8"});
-    element("text",{x:0,y:y(v)+4,fill:"#526672","font-size":13},num(v));
+    element("line",{x1:30,x2:355,y1:y(v),y2:y(v),stroke:tone.grid});
+    element("text",{x:0,y:y(v)+4,fill:tone.axis,"font-size":13},num(v));
   }
-  element("text",{x:30,y:107,fill:"#526672","font-size":13},formatTime(source[0]?.time));
-  element("text",{x:355,y:107,fill:"#526672","font-size":13,"text-anchor":"end"},formatTime(source.at(-1)?.time));
+  element("text",{x:30,y:107,fill:tone.axis,"font-size":13},formatTime(source[0]?.time));
+  element("text",{x:355,y:107,fill:tone.axis,"font-size":13,"text-anchor":"end"},formatTime(source.at(-1)?.time));
   const i = source.findIndex(item => item.id === frame.id);
-  if (i >= 0) element("line",{x1:x(i),x2:x(i),y1:10,y2:91,stroke:"#82909e","stroke-dasharray":"3 3"});
+  if (i >= 0) element("line",{x1:x(i),x2:x(i),y1:10,y2:91,stroke:tone.cursor,"stroke-dasharray":"3 3"});
   const legend = document.createElement("div");
   legend.className = "chart-key";
   for (const {label,color,values} of series) {
@@ -681,20 +705,20 @@ async function showPoint(point, frame = shownFrame) {
     ({assumed: "가정값", sewer: "시설 제원 추정값", pump: "시설 제원 추정값"}[drainInfo.drain_source] ?? "") +
     "\n근거: " + drainInfo.basis : "";
   if (!frame) {
-    el("point-reading").textContent = drainInfo ? `배수능력 ${num(drainInfo.drain_mm_h)} mm/h · 계산 전` : drainError;
+    el("point-reading").textContent = drainInfo ? `배수능력 ${num(drainInfo.drain_mm_h)} mm/h (계산 전)` : drainError;
     el("point").textContent = drainInfo ? drain.trimStart() + "\n계산 결과를 저장하면 이 지점의 모의 수심도 표시합니다." : drainError;
     return;
   }
   try {
     const result = await api("/api/frames/" + frame.id + "/point?" + search);
     if (version !== pointVersion) return;
-    el("point-reading").textContent = `${modeName(frame.mode)} 모의 수심 ${num(result.depth_m*1000, 1)} mm` + (result.reference_depth_m == null ? "" : ` / Reference ${num(result.reference_depth_m*1000, 1)} mm`) + (drainInfo ? `\n배수능력 ${num(drainInfo.drain_mm_h)} mm/h (추정·가정값)` : "");
+    el("point-reading").textContent = `${modeName(frame.mode)} 모의 수심 ${num(result.depth_m*1000, 1)} mm` + (result.reference_depth_m == null ? "" : ` / Reference ${num(result.reference_depth_m*1000, 1)} mm`) + (drainInfo ? `\n배수능력 ${num(drainInfo.drain_mm_h)} mm/h (추정값 또는 가정값)` : "");
     const ref = result.reference_depth_m;
     const blockState = {active: "Active, 유출량 계산과 유량 반영", receiver: "Receiver, 경계 격자의 인접 유입량 반영",
       skipped: "Skipped, 수평 유동 연산 생략"}[result.block_state];
     el("point").textContent =
-      "Tile " + result.tile_id + " · " + modeName(frame.mode) +
-      (blockState ? "\nBlock " + result.block_id + " · " + blockState + " (" + formatTime(result.time) + " 직전 물리 계산 단계)" : "") +
+      "Tile " + result.tile_id + ", " + modeName(frame.mode) +
+      (blockState ? "\nBlock " + result.block_id + ", " + blockState + " (" + formatTime(result.time) + " 직전 물리 계산 단계)" : "") +
       (result.rain_interval_mm == null ? "" :
       "\n관측소 강우  10분 " + num(result.rain_interval_mm) + " mm / 60분 " + num(result.sliding_mm) +
       " mm / 감쇠 " + num(result.decaying_mm) + " mm") +
@@ -702,7 +726,7 @@ async function showPoint(point, frame = shownFrame) {
         "\nReference " + (ref == null ? "자료 없음" : num(ref*1000,2) + " mm") +
         " / " + modeName(frame.mode) + " " + num(result.depth_m*1000,2) + " mm" +
         (ref == null ? "" : " / 차이 " + num(result.difference_m*1000,2) + " mm")) +
-      (result.max_tile_depth_m == null ? "" : " · Tile 최대 " + num(result.max_tile_depth_m*1000,2) + " mm") + drain;
+      (result.max_tile_depth_m == null ? "" : ", Tile 최대 " + num(result.max_tile_depth_m*1000,2) + " mm") + drain;
     renderWindows(frame,result.gauge_indices);
   } catch (error) {
     if (version === pointVersion) {
@@ -944,7 +968,7 @@ function renderCharts() {
 }
 
 function cursor(svg, x, top, bottom) {
-  if (frameIndex >= 0) svgElement(svg, "line", {x1: x(frameIndex), x2: x(frameIndex), y1: top - 4, y2: bottom, stroke: "#163a60", "stroke-width": 1.2});
+  if (frameIndex >= 0) svgElement(svg, "line", {x1: x(frameIndex), x2: x(frameIndex), y1: top - 4, y2: bottom, stroke: tone.cursor, "stroke-width": 1.2});
 }
 
 // Rainfall input (bars) against the simulated maximum depth (lines) for every stored time.
@@ -965,26 +989,26 @@ function renderSeries() {
   const yDepth = (value) => bottom - (bottom - top) * value / depthMax;
   const svg = chartFrame(`시각별 최대 강우 ${num(rainMax)} mm, 최대 모의 수심 ${num(depthMax, 2)} m`, 116);
   for (const v of [0, rainMax / 2, rainMax]) {
-    svgElement(svg, "line", {x1: left, x2: right, y1: yRain(v), y2: yRain(v), stroke: "#e3ecf3"});
-    svgElement(svg, "text", {x: left - 4, y: yRain(v) + 3, fill: "#526672", "font-size": 14, "text-anchor": "end"}, num(v));
+    svgElement(svg, "line", {x1: left, x2: right, y1: yRain(v), y2: yRain(v), stroke: tone.grid});
+    svgElement(svg, "text", {x: left - 4, y: yRain(v) + 3, fill: tone.axis, "font-size": 14, "text-anchor": "end"}, num(v));
   }
   for (const v of [depthMax / 2, depthMax]) {
-    svgElement(svg, "text", {x: right + 4, y: yDepth(v) + 3, fill: "#1b64b5", "font-size": 14}, num(v, 2));
+    svgElement(svg, "text", {x: right + 4, y: yDepth(v) + 3, fill: tone.depth, "font-size": 14}, num(v, 2));
   }
   const width = Math.max(.6, (right - left) / n - .6);
   timeline.forEach((item, i) => {
     const mean = item.rain_interval_mm.reduce((a, b) => a + b, 0) / item.rain_interval_mm.length;
-    svgElement(svg, "rect", {x: x(i) - width / 2, y: yRain(item.rain_max_mm), width, height: bottom - yRain(item.rain_max_mm), fill: "#9fd3e0"});
-    svgElement(svg, "rect", {x: x(i) - width / 2, y: yRain(mean), width, height: bottom - yRain(mean), fill: "#2a8fa8"});
+    svgElement(svg, "rect", {x: x(i) - width / 2, y: yRain(item.rain_max_mm), width, height: bottom - yRain(item.rain_max_mm), fill: tone.rain});
+    svgElement(svg, "rect", {x: x(i) - width / 2, y: yRain(mean), width, height: bottom - yRain(mean), fill: tone.rainMean});
   });
-  for (const [series, color, dash] of [[reference, "#6a6788", "4 3"], [stream, "#1b64b5", ""]]) {
+  for (const [series, color, dash] of [[reference, tone.reference, "4 3"], [stream, tone.depth, ""]]) {
     const points = series.filter(item => index.has(item.time))
       .map(item => [x(index.get(item.time)), yDepth(item.max_depth_m)].join(",")).join(" ");
     if (points) svgElement(svg, "polyline", {points, fill: "none", stroke: color, "stroke-width": 1.8, "stroke-dasharray": dash});
   }
   cursor(svg, x, top, bottom);
-  svgElement(svg, "text", {x: left, y: 110, fill: "#526672", "font-size": 14}, formatTime(timeline[0].time));
-  svgElement(svg, "text", {x: right, y: 110, fill: "#526672", "font-size": 14, "text-anchor": "end"}, formatTime(timeline.at(-1).time));
+  svgElement(svg, "text", {x: left, y: 110, fill: tone.axis, "font-size": 14}, formatTime(timeline[0].time));
+  svgElement(svg, "text", {x: right, y: 110, fill: tone.axis, "font-size": 14, "text-anchor": "end"}, formatTime(timeline.at(-1).time));
   const hit = svgElement(svg, "rect", {x: left, y: top - 4, width: right - left, height: bottom - top + 4, fill: "transparent", class: "series-hit"});
   hit.addEventListener("click", (event) => {
     const box = svg.getBoundingClientRect();
@@ -995,8 +1019,8 @@ function renderSeries() {
     void selectFrame(i);
   });
   target.append(svg, chartKey([
-    ["관측소 최대 10분 강우 (mm)", "#9fd3e0"], ["관측소 평균 (mm)", "#2a8fa8"],
-    ["Optimized 최대 수심 (m)", "#1b64b5"], ["Reference 최대 수심 (m)", "#6a6788"],
+    ["관측소 최대 10분 강우 (mm)", tone.rain], ["관측소 평균 (mm)", tone.rainMean],
+    ["Optimized 최대 수심 (m)", tone.depth], ["Reference 최대 수심 (m)", tone.reference],
   ]));
 }
 
@@ -1018,22 +1042,22 @@ function renderLatency() {
   if (share.length) {
     const xs = share.map(item => x(index.get(item.time)));
     const points = share.map((item, i) => [xs[i], bottom - (bottom - top) * item.active_block_ratio].join(","));
-    svgElement(svg, "polygon", {points: [`${xs[0]},${bottom}`, ...points, `${xs.at(-1)},${bottom}`].join(" "), fill: "#f6c24a", "fill-opacity": .35});
-    svgElement(svg, "text", {x: right + 4, y: top + 3, fill: "#a6602a", "font-size": 14}, "100%");
+    svgElement(svg, "polygon", {points: [`${xs[0]},${bottom}`, ...points, `${xs.at(-1)},${bottom}`].join(" "), fill: tone.active, "fill-opacity": .35});
+    svgElement(svg, "text", {x: right + 4, y: top + 3, fill: tone.extra, "font-size": 14}, "100%");
   }
   for (const v of [0, maxSeconds / 2, maxSeconds]) {
-    svgElement(svg, "line", {x1: left, x2: right, y1: y(v), y2: y(v), stroke: "#e3ecf3"});
-    svgElement(svg, "text", {x: left - 4, y: y(v) + 3, fill: "#526672", "font-size": 14, "text-anchor": "end"}, num(v, 2));
+    svgElement(svg, "line", {x1: left, x2: right, y1: y(v), y2: y(v), stroke: tone.grid});
+    svgElement(svg, "text", {x: left - 4, y: y(v) + 3, fill: tone.axis, "font-size": 14, "text-anchor": "end"}, num(v, 2));
   }
-  for (const [series, color, dash] of [[reference, "#6a6788", "4 3"], [stream, "#1b64b5", ""]]) {
+  for (const [series, color, dash] of [[reference, tone.reference, "4 3"], [stream, tone.depth, ""]]) {
     const points = series.filter(item => index.has(item.time))
       .map(item => [x(index.get(item.time)), y(item.update_latency_seconds)].join(",")).join(" ");
     if (points) svgElement(svg, "polyline", {points, fill: "none", stroke: color, "stroke-width": 1.6, "stroke-dasharray": dash});
   }
   cursor(svg, x, top, bottom);
-  svgElement(svg, "text", {x: left, y: 94, fill: "#526672", "font-size": 14}, "10분 입력 하나를 반영하는 데 걸린 시간 (초)");
+  svgElement(svg, "text", {x: left, y: 94, fill: tone.axis, "font-size": 14}, "10분 입력 하나를 반영하는 데 걸린 시간 (초)");
   target.append(svg, chartKey([
-    ["Optimized", "#1b64b5"], ["Reference", "#6a6788"], ...(share.length ? [["활성 Block 비율", "#f6c24a"]] : []),
+    ["Optimized", tone.depth], ["Reference", tone.reference], ...(share.length ? [["활성 Block 비율", tone.active]] : []),
   ]));
 }
 
@@ -1056,7 +1080,7 @@ async function initMap() {
       version: 8,
       sources: {
         dem: {type: "raster-dem", tiles: [tileTemplate], tileSize: 256, maxzoom: 13, bounds: rasterBounds, encoding: "terrarium",
-              attribution: '<a href="https://doi.org/10.5523/bris.s5hqmjcdj8yo2ibzi9b4ew3sn">FABDEM V1-2 · Bristol/Fathom · CC BY-NC-SA 4.0</a>'},
+              attribution: '<a href="https://doi.org/10.5523/bris.s5hqmjcdj8yo2ibzi9b4ew3sn">FABDEM V1-2, Bristol/Fathom, CC BY-NC-SA 4.0</a>'},
         osm: {type: "raster", tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"], tileSize: 256,
               maxzoom: 19, attribution: '<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>'},
         coverage: {type:"geojson",data:{type:"FeatureCollection",features:coverage}},
@@ -1074,13 +1098,13 @@ async function initMap() {
         }},
       },
       layers: [
-        {id: "background", type: "background", paint: {"background-color": "#eef1f1"}},
+        {id: "background", type: "background", paint: {"background-color": tone.background}},
         {id: "streets", type: "raster", source: "osm", layout: {visibility: "none"}, paint: {"raster-opacity": .82, "raster-saturation": -.55}},
-        {id: "relief", type: "hillshade", source: "dem", paint: {"hillshade-shadow-color": "#315b57", "hillshade-highlight-color": "#fffef7", "hillshade-exaggeration": .12}},
-        {id:"coverage-outline",type:"line",source:"coverage",layout:{visibility:"none"},paint:{"line-color":"#52735f","line-width":1.5,"line-dasharray":[5,3]}},
-        {id: "domain-outline", type: "line", source: "domain", paint: {"line-color": "#244f61", "line-width": 2, "line-dasharray": [3, 2]}},
-        {id:"city-outline",type:"line",source:"city",paint:{"line-color":"#683b80","line-width":1.5}},
-        {id: "draft-outline", type: "line", source: "draft", paint: {"line-color": "#9c4c21", "line-width": 2, "line-dasharray": [3, 2]}},
+        {id: "relief", type: "hillshade", source: "dem", paint: {"hillshade-shadow-color": tone.hillShadow, "hillshade-highlight-color": tone.hillHighlight, "hillshade-exaggeration": .12}},
+        {id:"coverage-outline",type:"line",source:"coverage",layout:{visibility:"none"},paint:{"line-color":tone.coverage,"line-width":1.5,"line-dasharray":[5,3]}},
+        {id: "domain-outline", type: "line", source: "domain", paint: {"line-color": tone.domain, "line-width": 2, "line-dasharray": [3, 2]}},
+        {id:"city-outline",type:"line",source:"city",paint:{"line-color":tone.city,"line-width":1.5}},
+        {id: "draft-outline", type: "line", source: "draft", paint: {"line-color": tone.draft, "line-width": 2, "line-dasharray": [3, 2]}},
         {id: "pumps", type: "circle", source: "pumps", layout: {visibility: "none"}, paint: {
           "circle-radius": ["interpolate", ["linear"], ["zoom"], 9, 3, 14, 7],
           "circle-color": ["case", ["==", ["get", "rate_mm_h"], null], "#8a8a8a",
@@ -1093,18 +1117,18 @@ async function initMap() {
           "fill-opacity": 0,
         }},
         {id: "region-dong-line", type: "line", source: "regions", minzoom: 11, filter: ["==", ["get", "level"], "dong"],
-          paint: {"line-color": "#46525c", "line-width": .6, "line-opacity": .45}},
+          paint: {"line-color": tone.region, "line-width": .6, "line-opacity": .45}},
         {id: "region-line", type: "line", source: "regions", filter: ["==", ["get", "level"], "district"],
-          paint: {"line-color": "#46525c", "line-width": ["interpolate", ["linear"], ["zoom"], 9, .7, 13, 1.6], "line-opacity": .75}},
-        {id: "selection-fill", type: "fill", source: "selection", paint: {"fill-color": "#c2410c", "fill-opacity": .08}},
-        {id: "selection-line", type: "line", source: "selection", paint: {"line-color": "#c2410c", "line-width": 2.5}},
-        {id: "analysis-fill", type: "fill", source: "analysis", paint: {"fill-color": "#e0662b", "fill-opacity": .16}},
-        {id: "analysis-line", type: "line", source: "analysis", paint: {"line-color": "#c2410c", "line-width": 2.5}},
+          paint: {"line-color": tone.region, "line-width": ["interpolate", ["linear"], ["zoom"], 9, .7, 13, 1.6], "line-opacity": .75}},
+        {id: "selection-fill", type: "fill", source: "selection", paint: {"fill-color": tone.select, "fill-opacity": .08}},
+        {id: "selection-line", type: "line", source: "selection", paint: {"line-color": tone.select, "line-width": 2.5}},
+        {id: "analysis-fill", type: "fill", source: "analysis", paint: {"fill-color": tone.analysis, "fill-opacity": .16}},
+        {id: "analysis-line", type: "line", source: "analysis", paint: {"line-color": tone.select, "line-width": 2.5}},
         {id: "gauges", type: "circle", source: "gauges", paint: {
           "circle-radius": ["case", ["<", ["get", "mm"], 0], 4,
             ["interpolate", ["linear"], ["get", "mm"], 0, 4, 5, 7, 15, 11, 30, 16]],
           "circle-color": ["case", ["<", ["get", "mm"], 0], "#ffffff",
-            ["interpolate", ["linear"], ["get", "mm"], 0, "#e8f3f7", 5, "#7cc4d8", 15, "#2a8fa8", 30, "#0b4f6c"]],
+            ["interpolate", ["linear"], ["get", "mm"], 0, "#e8f3f7", 5, "#7cc4d8", 15, tone.rainMean, 30, "#0b4f6c"]],
           "circle-opacity": .9, "circle-stroke-color": "#0b4f6c", "circle-stroke-width": 1.2,
         }},
       ],
@@ -1292,8 +1316,8 @@ const stepStatus = {running: "진행 중", done: "완료", error: "오류", skip
 function renderAgentContext() {
   const run = archivedRun ?? currentRun;
   el("context-run").textContent = run ? `${areaName(run.map.bounds)} / ${modeName(run.mode)} (${run.id.slice(0, 6)})` +
-    (archivedRun ? " · 저장 결과" : " · 현재 실행") : "열린 결과 없음";
-  el("context-time").textContent = shownFrame ? formatTime(shownFrame.time) : "—";
+    (archivedRun ? ", 저장 결과" : ", 현재 실행") : "열린 결과 없음";
+  el("context-time").textContent = shownFrame ? formatTime(shownFrame.time) : "없음";
   el("context-region").textContent = regionSelection ? regionSelection.label : "없음 (탐색에서 구, 동, 영역 선택)";
   el("context-point").textContent = selectedPoint
     ? `${selectedPoint.lat.toFixed(4)}°N, ${selectedPoint.lng.toFixed(4)}°E` : "없음 (지도를 눌러 선택)";
@@ -1337,7 +1361,7 @@ function renderAnalysis(state) {
     const title = document.createElement("strong");
     title.textContent = step.label;
     const status = document.createElement("span");
-    status.textContent = (step.level ? `Level ${step.level} · ` : "") + stepStatus[step.status];
+    status.textContent = (step.level ? `Level ${step.level}, ` : "") + stepStatus[step.status];
     item.append(title, status);
     if (step.summary) {
       const summary = document.createElement("p");
@@ -1405,7 +1429,7 @@ async function applyVisualization(visualization) {
     else if (action.type === "highlight") setHighlight(action.features);
     else if (action.type === "fit_bounds" && mapReady) {
       const [w, s, e, n] = action.bounds;
-      map.fitBounds([[w, s], [e, n]], {padding: 60, maxZoom: 15, duration: 600});
+      map.fitBounds([[w, s], [e, n]], {padding: fitPadding(60), maxZoom: 15, duration: 600});
     }
   }
   const target = visualization.actions.find(action => action.type === "select_frame");
@@ -1437,7 +1461,7 @@ function renderAgentChart(chart, chartRun) {
       label.textContent = row.label;
       const value = document.createElement("span");
       value.textContent = (chart.value_unit === "ratio" ? pct(row.value) : chart.value_unit === "m2" ? area(row.value) : num(row.value, 3)) +
-        (row.detail == null ? "" : ` · 최대 ${metres(row.detail)}`);
+        (row.detail == null ? "" : `, 최대 ${metres(row.detail)}`);
       button.append(label, bar, value);
       button.title = chart.value_label ?? "";
       button.disabled = !(row.center || row.code);
@@ -1450,7 +1474,7 @@ function renderAgentChart(chart, chartRun) {
   }
   const groups = new Map();
   for (const series of chart.series) groups.set(series.unit, [...(groups.get(series.unit) ?? []), series]);
-  const colors = ["#1b64b5", "#a6602a", "#6a6788", "#087e94"];
+  const colors = [tone.depth, tone.extra, tone.reference, tone.rainMean];
   let colorIndex = 0;
   for (const [unit, members] of [...groups].slice(0, 3)) {
     const n = chart.times.length;
@@ -1461,8 +1485,8 @@ function renderAgentChart(chart, chartRun) {
     const y = (value) => bottom - (bottom - top) * value / maximum;
     const svg = chartFrame(`${members.map(series => series.label).join(", ")} 시계열, 최대 ${num(maximum, 3)} ${unit}`, 92);
     for (const v of [0, maximum]) {
-      svgElement(svg, "line", {x1: left, x2: right, y1: y(v), y2: y(v), stroke: "#e3ecf3"});
-      svgElement(svg, "text", {x: left - 4, y: y(v) + 4, fill: "#526672", "font-size": 13, "text-anchor": "end"}, num(v, 3));
+      svgElement(svg, "line", {x1: left, x2: right, y1: y(v), y2: y(v), stroke: tone.grid});
+      svgElement(svg, "text", {x: left - 4, y: y(v) + 4, fill: tone.axis, "font-size": 13, "text-anchor": "end"}, num(v, 3));
     }
     const keys = [];
     for (const series of members) {
@@ -1472,9 +1496,9 @@ function renderAgentChart(chart, chartRun) {
       keys.push([`${series.label} (${unit})`, color]);
     }
     const current = sameRun ? chart.frame_ids.indexOf(shownFrame?.id) : -1;
-    if (current >= 0) svgElement(svg, "line", {x1: x(current), x2: x(current), y1: top - 4, y2: bottom, stroke: "#163a60"});
-    svgElement(svg, "text", {x: left, y: 88, fill: "#526672", "font-size": 13}, formatTime(chart.times[0]));
-    svgElement(svg, "text", {x: right, y: 88, fill: "#526672", "font-size": 13, "text-anchor": "end"}, formatTime(chart.times.at(-1)));
+    if (current >= 0) svgElement(svg, "line", {x1: x(current), x2: x(current), y1: top - 4, y2: bottom, stroke: tone.cursor});
+    svgElement(svg, "text", {x: left, y: 88, fill: tone.axis, "font-size": 13}, formatTime(chart.times[0]));
+    svgElement(svg, "text", {x: right, y: 88, fill: tone.axis, "font-size": 13, "text-anchor": "end"}, formatTime(chart.times.at(-1)));
     if (sameRun) {
       const hit = svgElement(svg, "rect", {x: left, y: top - 4, width: right - left, height: bottom - top + 4, fill: "transparent", class: "series-hit"});
       hit.addEventListener("click", (event) => {
@@ -1934,7 +1958,7 @@ function renderRegionList() {
     bar.append(fill);
     const value = document.createElement("span");
     value.className = "value" + (row.cells ? "" : " none");
-    value.textContent = row.cells ? sortFormats[sort](row) : "—";
+    value.textContent = row.cells ? sortFormats[sort](row) : "없음";
     button.append(rank, name, bar, value);
     button.setAttribute("aria-label", `${regionName(row, regionLevel)}, 침수 면적 비율 ${pct(row.flooded_share)}, 최대 수심 ${metres(row.max_depth_m)}`);
     button.addEventListener("click", () => selectRegion({level: regionLevel, code: row.code, label: regionName(row, regionLevel)}, true));
@@ -1943,12 +1967,23 @@ function renderRegionList() {
   }));
 }
 
+function fitPadding(base) {
+  const frame = map.getContainer().getBoundingClientRect();
+  const padding = {top: base, right: base, bottom: base, left: base};
+  const legend = document.querySelector(".legend");
+  const box = legend && !legend.hidden ? legend.getBoundingClientRect() : null;
+  if (box?.height && box.right > frame.left && box.left < frame.right && box.top < frame.bottom) {
+    padding.bottom = Math.max(base, Math.min(frame.bottom - box.top + 16, frame.height * 0.6));
+  }
+  return padding;
+}
+
 function selectRegion(selection, fit = false) {
   regionSelection = selection;
   for (const view of readyMaps()) view.getSource("selection")?.setData(selectionFeature() ?? emptyHighlight);
   if (selection && fit && mapReady) {
     const bounds = selection.bounds ?? (regionFeature(selection.code) && geometryBounds(regionFeature(selection.code).geometry));
-    if (bounds) map.fitBounds([[bounds[0], bounds[1]], [bounds[2], bounds[3]]], {padding: 60, maxZoom: 14, duration: 500});
+    if (bounds) map.fitBounds([[bounds[0], bounds[1]], [bounds[2], bounds[3]]], {padding: fitPadding(60), maxZoom: 14, duration: 500});
   }
   if (selection && activeMode !== "explore" && activeMode !== "analysis") openPanel("explore", false);
   el("region-detail").dataset.key = el("region-series").dataset.key = "";
@@ -2018,7 +2053,7 @@ function renderRegionDetail() {
     const dt = document.createElement("dt");
     const dd = document.createElement("dd");
     dt.textContent = label;
-    dd.textContent = row.cells ? value : "—";
+    dd.textContent = row.cells ? value : "없음";
     item.append(dt, dd);
     grid.append(item);
   }
@@ -2071,24 +2106,24 @@ function renderRegionSeries() {
   const svg = chartFrame(`${data.label} 시계열. 최대 수심 최고 ${num(depthMax, 2)} m, 침수 면적 비율 최고 ${pct(shareMax)}, 10분 강우 최고 ${num(rainMax)} mm`, 156);
   for (const v of [0, depthMax / 2, depthMax]) {
     const y = bottom - (bottom - top) * v / depthMax;
-    svgElement(svg, "line", {x1: left, x2: right, y1: y, y2: y, stroke: "#e3ecf3"});
-    svgElement(svg, "text", {x: left - 4, y: y + 4, fill: "#1b64b5", "font-size": 12, "text-anchor": "end"}, num(v, 2));
+    svgElement(svg, "line", {x1: left, x2: right, y1: y, y2: y, stroke: tone.grid});
+    svgElement(svg, "text", {x: left - 4, y: y + 4, fill: tone.depth, "font-size": 12, "text-anchor": "end"}, num(v, 2));
   }
-  svgElement(svg, "text", {x: right + 4, y: top + 8, fill: "#c2410c", "font-size": 12}, pct(shareMax, 0));
+  svgElement(svg, "text", {x: right + 4, y: top + 8, fill: tone.select, "font-size": 12}, pct(shareMax, 0));
   const width = Math.max(.6, (right - left) / n - .4);
   rain.forEach((v, i) => {
     const h = (rainBottom - rainTop) * v / rainMax;
-    svgElement(svg, "rect", {x: x(i) - width / 2, y: rainBottom - h, width, height: h, fill: "#2a8fa8"});
+    svgElement(svg, "rect", {x: x(i) - width / 2, y: rainBottom - h, width, height: h, fill: tone.rainMean});
   });
-  svgElement(svg, "text", {x: left - 4, y: rainTop + 8, fill: "#2a8fa8", "font-size": 12, "text-anchor": "end"}, num(rainMax));
+  svgElement(svg, "text", {x: left - 4, y: rainTop + 8, fill: tone.rainMean, "font-size": 12, "text-anchor": "end"}, num(rainMax));
   const shareArea = [`${x(0)},${bottom}`, ...share.map((v, i) => `${x(i)},${bottom - (bottom - top) * v / shareMax}`), `${x(n - 1)},${bottom}`];
-  svgElement(svg, "polygon", {points: shareArea.join(" "), fill: "#c2410c", "fill-opacity": .14, stroke: "#c2410c", "stroke-width": 1});
+  svgElement(svg, "polyline", {points: shareArea.slice(1, -1).join(" "), fill: "none", stroke: tone.select, "stroke-width": 1.5});
   svgElement(svg, "polyline", {points: depth.map((v, i) => `${x(i)},${bottom - (bottom - top) * v / depthMax}`).join(" "),
-    fill: "none", stroke: "#1b64b5", "stroke-width": 1.8});
+    fill: "none", stroke: tone.depth, "stroke-width": 1.8});
   const current = data.frame_ids.indexOf(frames[frameIndex]?.id);
-  if (current >= 0) svgElement(svg, "line", {x1: x(current), x2: x(current), y1: top - 4, y2: rainBottom, stroke: "#163a60", "stroke-width": 1.2});
-  svgElement(svg, "text", {x: left, y: 152, fill: "#526672", "font-size": 12}, formatTime(data.times[0]));
-  svgElement(svg, "text", {x: right, y: 152, fill: "#526672", "font-size": 12, "text-anchor": "end"}, formatTime(data.times.at(-1)));
+  if (current >= 0) svgElement(svg, "line", {x1: x(current), x2: x(current), y1: top - 4, y2: rainBottom, stroke: tone.cursor, "stroke-width": 1.2});
+  svgElement(svg, "text", {x: left, y: 152, fill: tone.axis, "font-size": 12}, formatTime(data.times[0]));
+  svgElement(svg, "text", {x: right, y: 152, fill: tone.axis, "font-size": 12, "text-anchor": "end"}, formatTime(data.times.at(-1)));
   const hit = svgElement(svg, "rect", {x: left, y: top - 4, width: right - left, height: rainBottom - top + 4, fill: "transparent", class: "series-hit"});
   hit.addEventListener("click", (event) => {
     const box = svg.getBoundingClientRect();
@@ -2096,8 +2131,8 @@ function renderRegionSeries() {
     const index = frames.findIndex(frame => frame.id === data.frame_ids[i]);
     if (index >= 0) stepFrame(index);
   });
-  target.append(svg, chartKey([["최대 모의 수심 (m, 왼쪽 축)", "#1b64b5"], [`침수 면적 비율 (${num(regionThreshold * 100)} cm 이상)`, "#c2410c"],
-    ["면적 가중 10분 강우 (mm, 아래)", "#2a8fa8"]]));
+  target.append(svg, chartKey([["최대 모의 수심 (m, 왼쪽 축)", tone.depth], [`침수 면적 비율 (${num(regionThreshold * 100)} cm 이상)`, tone.select],
+    ["면적 가중 10분 강우 (mm, 아래)", tone.rainMean]]));
   const peak = depth.indexOf(Math.max(...depth));
   el("region-series-note").textContent = `최대 수심이 가장 깊었던 저장 시각은 ${formatTime(data.times[peak])}입니다. ` +
     "10분 저장 시각의 값이며 사이 시각은 보간하지 않습니다. 차트를 누르면 그 시각으로 이동합니다.";
@@ -2318,7 +2353,7 @@ let streamPolling = false;
 const streamStatusNames = {waiting:"송신 대기", running:"수신하며 계산 중", completed:"수신 완료", stopped:"중단 (재개 가능)", error:"오류"};
 
 function streamSeconds(value, digits = 2) {
-  return value == null || !Number.isFinite(value) ? "—" : `${value.toFixed(digits)}초`;
+  return value == null || !Number.isFinite(value) ? "없음" : `${value.toFixed(digits)}초`;
 }
 
 function renderStream(stream) {
@@ -2337,15 +2372,15 @@ function renderStream(stream) {
   const paced = Boolean(hello.period_seconds);
   const e2e = latest.published_at ? latest.published_at - (paced ? latest.scheduled_at : latest.received_at) : null;
   const rows = [
-    ["받아 계산한 구간", `${stream.processed_intervals ?? 0} / ${hello.interval_count ?? "—"}`],
-    ["최근 입력 시각 (KST)", latest.interval_start ? formatTime(latest.interval_start) : "—"],
-    ["대기 중인 입력 (Queue)", latest.queue_length_after_put != null ? `${latest.queue_length_after_put} / ${stream.queue_capacity}` : "—"],
+    ["받아 계산한 구간", `${stream.processed_intervals ?? 0} / ${hello.interval_count ?? "없음"}`],
+    ["최근 입력 시각 (KST)", latest.interval_start ? formatTime(latest.interval_start) : "없음"],
+    ["대기 중인 입력 (Queue)", latest.queue_length_after_put != null ? `${latest.queue_length_after_put} / ${stream.queue_capacity}` : "없음"],
     ["최근 구간 계산 시간", streamSeconds(latest.calculation_seconds, 3)],
     [paced ? "예정 도착부터 결과 공개까지" : "수신부터 결과 공개까지", streamSeconds(e2e)],
     ["송신 지연 (Backpressure)", paced ? streamSeconds(latest.sent_at - latest.scheduled_at) : "해당 없음 (대기 없이 전송)"],
-    ["최근 입력 속도 / 처리 속도", stream.recent ? `${stream.recent.input_rate_per_s.toFixed(2)} / ${stream.recent.throughput_per_s.toFixed(2)} 구간/초` : "—"],
-    ["침수 면적 (수심 5cm 이상)", latest.flooded_km2 != null ? `${latest.flooded_km2.toFixed(2)} km²` : "—"],
-    ["그중 최근 60분 비가 없던 곳", latest.flooded_after_rain_km2 != null ? `${latest.flooded_after_rain_km2.toFixed(2)} km²` : "—"],
+    ["최근 입력 속도 / 처리 속도", stream.recent ? `${stream.recent.input_rate_per_s.toFixed(2)} / ${stream.recent.throughput_per_s.toFixed(2)} 구간/초` : "없음"],
+    ["침수 면적 (수심 5cm 이상)", latest.flooded_km2 != null ? `${latest.flooded_km2.toFixed(2)} km²` : "없음"],
+    ["그중 최근 60분 비가 없던 곳", latest.flooded_after_rain_km2 != null ? `${latest.flooded_after_rain_km2.toFixed(2)} km²` : "없음"],
     ["결측 관측소 대체", latest.substituted?.length ? latest.substituted.join(", ") : "없음"],
     ["계산 구간 분할 (결측 한도 초과)", `${Math.max(0, (stream.segment_count || 1) - 1)}회`],
   ];
