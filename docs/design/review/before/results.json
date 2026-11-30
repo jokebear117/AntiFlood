@@ -1,0 +1,350 @@
+{
+  ".brand": {
+    "rect": [
+      20,
+      20,
+      78,
+      24
+    ],
+    "fontFamily": "\"S-Core Dream\", \"Malgun Gothic\", system-ui, sans-serif",
+    "fontSize": "17px",
+    "fontWeight": "600",
+    "lineHeight": "23.8px",
+    "letterSpacing": "normal",
+    "padding": "0px",
+    "gap": "normal",
+    "borderRadius": "0px",
+    "color": "rgb(37, 55, 70)",
+    "backgroundColor": "rgba(0, 0, 0, 0)",
+    "rendered": [
+      "S-Core Dream 6 Bold (S-CoreDream-6Bold) x9"
+    ]
+  },
+  "#map-title": {
+    "rect": [
+      131,
+      20,
+      70,
+      24
+    ],
+    "fontFamily": "\"S-Core Dream\", \"Malgun Gothic\", system-ui, sans-serif",
+    "fontSize": "17px",
+    "fontWeight": "600",
+    "lineHeight": "23.8px",
+    "letterSpacing": "normal",
+    "padding": "0px",
+    "gap": "normal",
+    "borderRadius": "0px",
+    "color": "rgb(37, 55, 70)",
+    "backgroundColor": "rgba(0, 0, 0, 0)",
+    "rendered": [
+      "S-Core Dream 6 Bold (S-CoreDream-6Bold) x5"
+    ]
+  },
+  "#run-chip": {
+    "rect": [
+      213,
+      18,
+      159,
+      29
+    ],
+    "fontFamily": "\"S-Core Dream\", \"Malgun Gothic\", system-ui, sans-serif",
+    "fontSize": "13px",
+    "fontWeight": "400",
+    "lineHeight": "20.8px",
+    "letterSpacing": "normal",
+    "padding": "3px 10px",
+    "gap": "normal",
+    "borderRadius": "999px",
+    "color": "rgb(37, 55, 70)",
+    "backgroundColor": "rgb(242, 248, 253)",
+    "rendered": [
+      "S-Core Dream 4 Regular (S-CoreDream-4Regular) x19"
+    ]
+  },
+  "#status": {
+    "rect": [
+      384,
+      21,
+      72,
+      22
+    ],
+    "fontFamily": "\"S-Core Dream\", \"Malgun Gothic\", system-ui, sans-serif",
+    "fontSize": "14px",
+    "fontWeight": "400",
+    "lineHeight": "22.4px",
+    "letterSpacing": "normal",
+    "padding": "0px",
+    "gap": "normal",
+    "borderRadius": "0px",
+    "color": "rgb(82, 101, 117)",
+    "backgroundColor": "rgba(0, 0, 0, 0)",
+    "rendered": [
+      "S-Core Dream 4 Regular (S-CoreDream-4Regular) x5"
+    ]
+  },
+  ".modes button[aria-pressed='true']": {
+    "rect": [
+      8,
+      368,
+      71,
+      69
+    ],
+    "fontFamily": "\"S-Core Dream\", \"Malgun Gothic\", system-ui, sans-serif",
+    "fontSize": "13px",
+    "fontWeight": "400",
+    "lineHeight": "20.8px",
+    "letterSpacing": "normal",
+    "padding": "8px 4px",
+    "gap": "2px",
+    "borderRadius": "8px",
+    "color": "rgb(18, 79, 148)",
+    "backgroundColor": "rgb(234, 242, 251)",
+    "rendered": [
+      "S-Core Dream 4 Regular (S-CoreDream-4Regular) x2"
+    ]
+  },
+  ".panel-heading h2": {
+    "rect": [
+      1061,
+      90,
+      35,
+      25
+    ],
+    "fontFamily": "\"S-Core Dream\", \"Malgun Gothic\", system-ui, sans-serif",
+    "fontSize": "18px",
+    "fontWeight": "600",
+    "lineHeight": "25.2px",
+    "letterSpacing": "normal",
+    "padding": "0px",
+    "gap": "normal",
+    "borderRadius": "0px",
+    "color": "rgb(37, 55, 70)",
+    "backgroundColor": "rgba(0, 0, 0, 0)",
+    "rendered": [
+      "S-Core Dream 6 Bold (S-CoreDream-6Bold) x2"
+    ]
+  },
+  ".region-list button": null,
+  ".rail label": {
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "fontFamily": "\"S-Core Dream\", \"Malgun Gothic\", system-ui, sans-serif",
+    "fontSize": "13px",
+    "fontWeight": "600",
+    "lineHeight": "20.8px",
+    "letterSpacing": "normal",
+    "padding": "0px",
+    "gap": "normal",
+    "borderRadius": "0px",
+    "color": "rgb(37, 55, 70)",
+    "backgroundColor": "rgba(0, 0, 0, 0)",
+    "rendered": []
+  },
+  "#frame-time": {
+    "rect": [
+      286,
+      753,
+      105,
+      26
+    ],
+    "fontFamily": "\"S-Core Dream\", \"Malgun Gothic\", system-ui, sans-serif",
+    "fontSize": "16px",
+    "fontWeight": "700",
+    "lineHeight": "25.6px",
+    "letterSpacing": "normal",
+    "padding": "0px",
+    "gap": "normal",
+    "borderRadius": "0px",
+    "color": "rgb(37, 55, 70)",
+    "backgroundColor": "rgba(0, 0, 0, 0)",
+    "rendered": [
+      "S-Core Dream 6 Bold (S-CoreDream-6Bold) x11"
+    ]
+  },
+  "#depth": {
+    "rect": [
+      822,
+      782,
+      82,
+      32
+    ],
+    "fontFamily": "\"S-Core Dream\", \"Malgun Gothic\", system-ui, sans-serif",
+    "fontSize": "20px",
+    "fontWeight": "400",
+    "lineHeight": "32px",
+    "letterSpacing": "normal",
+    "padding": "0px",
+    "gap": "normal",
+    "borderRadius": "0px",
+    "color": "rgb(37, 55, 70)",
+    "backgroundColor": "rgba(0, 0, 0, 0)",
+    "rendered": [
+      "S-Core Dream 4 Regular (S-CoreDream-4Regular) x7"
+    ]
+  },
+  ".kpis dt": {
+    "rect": [
+      822,
+      757,
+      82,
+      21
+    ],
+    "fontFamily": "\"S-Core Dream\", \"Malgun Gothic\", system-ui, sans-serif",
+    "fontSize": "13px",
+    "fontWeight": "400",
+    "lineHeight": "20.8px",
+    "letterSpacing": "normal",
+    "padding": "0px",
+    "gap": "normal",
+    "borderRadius": "0px",
+    "color": "rgb(82, 101, 117)",
+    "backgroundColor": "rgba(0, 0, 0, 0)",
+    "rendered": [
+      "S-Core Dream 4 Regular (S-CoreDream-4Regular) x8"
+    ]
+  },
+  ".legend": {
+    "rect": [
+      108,
+      565,
+      300,
+      117
+    ],
+    "fontFamily": "\"S-Core Dream\", \"Malgun Gothic\", system-ui, sans-serif",
+    "fontSize": "13px",
+    "fontWeight": "400",
+    "lineHeight": "20.8px",
+    "letterSpacing": "normal",
+    "padding": "12px 16px",
+    "gap": "normal",
+    "borderRadius": "8px",
+    "color": "rgb(37, 55, 70)",
+    "backgroundColor": "rgb(255, 255, 255)",
+    "rendered": []
+  },
+  ".map-tools summary": {
+    "rect": [
+      109,
+      86,
+      87,
+      44
+    ],
+    "fontFamily": "\"S-Core Dream\", \"Malgun Gothic\", system-ui, sans-serif",
+    "fontSize": "14px",
+    "fontWeight": "400",
+    "lineHeight": "22.4px",
+    "letterSpacing": "normal",
+    "padding": "10px 16px",
+    "gap": "normal",
+    "borderRadius": "0px",
+    "color": "rgb(37, 55, 70)",
+    "backgroundColor": "rgba(0, 0, 0, 0)",
+    "rendered": [
+      "S-Core Dream 4 Regular (S-CoreDream-4Regular) x5"
+    ]
+  },
+  ".time-actions button": {
+    "rect": [
+      108,
+      787,
+      44,
+      44
+    ],
+    "fontFamily": "\"S-Core Dream\", \"Malgun Gothic\", system-ui, sans-serif",
+    "fontSize": "14px",
+    "fontWeight": "400",
+    "lineHeight": "22.4px",
+    "letterSpacing": "normal",
+    "padding": "8px 12px",
+    "gap": "normal",
+    "borderRadius": "8px",
+    "color": "rgb(37, 55, 70)",
+    "backgroundColor": "rgb(255, 255, 255)",
+    "rendered": [
+      "S-Core Dream 4 Regular (S-CoreDream-4Regular) x2"
+    ]
+  },
+  "#play": {
+    "rect": [
+      208,
+      787,
+      53,
+      44
+    ],
+    "fontFamily": "\"S-Core Dream\", \"Malgun Gothic\", system-ui, sans-serif",
+    "fontSize": "14px",
+    "fontWeight": "400",
+    "lineHeight": "22.4px",
+    "letterSpacing": "normal",
+    "padding": "8px 12px",
+    "gap": "normal",
+    "borderRadius": "8px",
+    "color": "rgb(37, 55, 70)",
+    "backgroundColor": "rgb(255, 255, 255)",
+    "rendered": [
+      "S-Core Dream 4 Regular (S-CoreDream-4Regular) x2"
+    ]
+  },
+  ".rail p": {
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "fontFamily": "\"S-Core Dream\", \"Malgun Gothic\", system-ui, sans-serif",
+    "fontSize": "14px",
+    "fontWeight": "400",
+    "lineHeight": "23.8px",
+    "letterSpacing": "normal",
+    "padding": "0px",
+    "gap": "normal",
+    "borderRadius": "0px",
+    "color": "rgb(82, 101, 117)",
+    "backgroundColor": "rgba(0, 0, 0, 0)",
+    "rendered": []
+  },
+  ".settings-grid.compact select": {
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "fontFamily": "\"S-Core Dream\", \"Malgun Gothic\", system-ui, sans-serif",
+    "fontSize": "14px",
+    "fontWeight": "600",
+    "lineHeight": "normal",
+    "letterSpacing": "normal",
+    "padding": "6px 10px",
+    "gap": "normal",
+    "borderRadius": "8px",
+    "color": "rgb(37, 55, 70)",
+    "backgroundColor": "rgb(255, 255, 255)",
+    "rendered": []
+  },
+  "#region-name": {
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "fontFamily": "\"S-Core Dream\", \"Malgun Gothic\", system-ui, sans-serif",
+    "fontSize": "18px",
+    "fontWeight": "600",
+    "lineHeight": "25.2px",
+    "letterSpacing": "normal",
+    "padding": "0px",
+    "gap": "normal",
+    "borderRadius": "0px",
+    "color": "rgb(37, 55, 70)",
+    "backgroundColor": "rgba(0, 0, 0, 0)",
+    "rendered": []
+  }
+}

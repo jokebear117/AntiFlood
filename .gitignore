@@ -30,3 +30,8 @@ __pycache__/
 !/outputs/logs/.gitkeep
 /web/vendor/
 /.ralph/runtime/
+
+# Licensed fonts and third-party reference captures stay on the local machine.
+/web/fonts/local/
+/docs/design/references/*.png
+/docs/design/references/*.json
