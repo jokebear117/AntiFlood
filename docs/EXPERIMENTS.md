@@ -372,6 +372,8 @@ python scripts/solar-cases.py 00068f3409834941b21e6d1b39ba826e --out final
 
 측정 환경은 Intel Core Ultra X7 358H(논리 CPU 16개), Windows 11의 WSL2 Ubuntu 24.04.5, Python 3.12.3, NumPy 2.5.5, rasterio 1.5.2, g++ 13.3.0이다. 엔진 바이너리의 SHA-256은 `1cfe2763…`으로 시작한다. 실험은 커밋 `5e6c627` 위의 커밋하지 않은 변경에서 실행했고, 실행 기록마다 Python 소스와 엔진의 SHA-256(`source_sha256`)을 남겼다. 사건별 실험 30개와 입력 주기 실험 10개는 모두 같은 소스 해시 `f9e8f6ce0ed4…`에서 실행했다. 측정 중 사용자 대시보드 서버(`antiflood.api`)가 같은 WSL에서 켜져 있었다. 대기 상태로 CPU를 평균 5% 안팎 썼고 두 모드에 같은 조건이었다. 8~11번 보완 실험은 커밋 `a0dce18`을 꺼낸 별도 worktree에서 커밋하지 않은 변경 없이 실행했고, 실행마다 커밋, 소스와 엔진 해시, 데이터 해시, OS와 CPU, 라이브러리 버전, 명령을 실행 시작 전에 기록했다([D-64](DECISIONS.md#22-지표-정정-고정-크기-스트림-요약-실험-파라미터)). 60개 타이밍 실행 모두 시작과 끝에 전원이 연결되어 있었다.
 
+**새 체크아웃에서의 확인.** 2026년 12월 1일 커밋 `c787a00`을 새 worktree로 꺼내, 새 가상환경에 `pip install -e .[report]`로 의존성을 설치하고 엔진을 다시 빌드했다. 빌드한 엔진의 SHA-256은 실험에 쓴 엔진과 같았다(`1cfe2763…`). 데이터는 같은 기기의 `Dataset/`을 다시 썼고, 준비 명령 중 MapLibre 내려받기만 실행했다. `check-blocks.py`, `check-summary.py`, `check-stream.py`가 모두 통과했다. `stream-experiment.py report`로 다시 만든 `summary.json`, CSV, 그림은 줄 끝 문자를 빼면 커밋한 파일과 같았다. API 서버에서 저장된 극한 사건 실행을 대시보드로 열었고, 강남역 범위의 두 모드 비교(187개 시각)를 API로 계산해 모든 프레임과 사건 최대 수심이 비트 단위로 같음을 확인했다. `.env`가 없어 Solar는 이 확인에 포함하지 않았다.
+
 원본 강우 ZIP의 SHA-256은 `f324bb48680e539269768d576efdc6b5fffa170058153c29ff04305747ac8035`다. 원본 데이터와 수심 프레임은 Git에 넣지 않으며, 수치의 근거가 되는 JSON과 CSV만 `docs/results/`에 둔다. 사건별 1회차 실행 ID는 다음과 같다. 저장 결과를 대시보드의 **기록** 모드에서 열 수 있다.
 
 | 사건 | Reference 실행 | Optimized 실행 |
