@@ -356,7 +356,7 @@ class Analysis:
         except (analysis.AnalysisError, FileNotFoundError) as exc:
             result = {"error": str(exc)}
             step.update(status="error", summary=str(exc))
-        except (OSError, ValueError, KeyError, IndexError) as exc:
+        except (OSError, ValueError, KeyError, IndexError, TypeError, ArithmeticError) as exc:
             LOG.exception("Analysis tool %s failed", name)
             result = {"error": f"도구 실행 중 오류가 발생했습니다 ({type(exc).__name__})."}
             step.update(status="error", summary=result["error"])

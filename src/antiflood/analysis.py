@@ -478,7 +478,7 @@ class Session:
             return run.depth(index) - reference.depth(match)
         if variable == "block_state":
             _, cell_block, _ = run.blocks()
-            return np.where(cell_block >= 0, run.block_state(index)[np.maximum(cell_block, 0)], -1)
+            return np.where(cell_block >= 0, run.block_state(index).astype(np.int16)[np.maximum(cell_block, 0)], -1)
         raise AnalysisError("변수는 " + ", ".join(SPATIAL_VARIABLES) + " 중 하나입니다.")
 
     def region_gauges(self, region):
@@ -717,16 +717,15 @@ def run_settings(info):
     return settings
 
 
-def comparable_runs(run, limit=12):
-    """Completed runs of the same input window and area with any other settings, newest first, with the numbers that
-    answer 'what changes if a setting changes' without opening each run."""
+def comparable_runs(run, limit=16):
+    """Completed runs of the same input window and area, one per distinct setting (the newest), including this run.
+    Each Optimized row carries its reduction against the Reference of the same physical conditions, so a question
+    about a changed setting can be answered without opening each run."""
     scenario = run.info["scenario"]
-    rows = []
+    latest = {}
     for path in sorted(run.root.glob("*/run.json"), key=lambda p: p.stat().st_mtime, reverse=True):
-        if path.parent.name == run.id:
-            continue
         try:
-            info = json.loads(path.read_text(encoding="utf-8"))
+            info = run.info if path.parent.name == run.id else json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
         other = info.get("scenario") or {}
@@ -734,17 +733,26 @@ def comparable_runs(run, limit=12):
                 or (info.get("map") or {}).get("bounds") != run.info["map"]["bounds"]):
             continue
         settings = run_settings(info)
-        performance = info.get("performance") or {}
-        rows.append({"run_id": path.parent.name[:8], "mode": info.get("mode"),
-                     "drainage_scale": settings["drainage_scale"], "block_cells": settings["block_cells"],
-                     "threads": settings["threads"], "calculation_s": number(info.get("calculation_seconds")),
+        optimized = info.get("mode") == "optimized"
+        physics = (settings["drainage"], settings["drain_mm_h"], settings["drainage_scale"], settings["boundary"], settings["threads"])
+        key = (info.get("mode"), physics, settings["block_cells"] if optimized else None)
+        if key not in latest or path.parent.name == run.id:
+            latest[key] = (path.parent.name, info, settings, physics)
+    references = {physics: number(info.get("calculation_seconds"))
+                  for (mode, physics, _), (_, info, _, _) in latest.items() if mode == "reference"}
+    rows = []
+    for (mode, physics, block), (run_id, info, settings, _) in latest.items():
+        seconds = number(info.get("calculation_seconds"))
+        reference = references.get(physics) if mode == "optimized" else None
+        rows.append({"run_id": run_id[:8], "this_run": run_id == run.id, "mode": mode,
+                     "drainage_scale": settings["drainage_scale"], "block_cells": block, "threads": settings["threads"],
+                     "calculation_s": seconds,
                      "step_weighted_active_block_ratio": number(info.get("step_weighted_active_block_ratio",
                                                                          info.get("active_block_ratio")), 3),
-                     "time_reduction_vs_reference": number(performance.get("time_reduction"), 3),
+                     "time_reduction_vs_reference": number(1 - seconds / reference, 3) if reference and seconds else None,
                      "event_max_depth_m": number(info.get("maximum_depth_m"))})
-        if len(rows) >= limit:
-            break
-    return rows
+    rows.sort(key=lambda r: (-r["drainage_scale"], r["threads"] or 0, r["mode"] != "reference", r["block_cells"] or 0))
+    return rows[:limit]
 
 
 def describe_dataset(session, args):
@@ -783,8 +791,9 @@ def describe_dataset(session, args):
         "assumptions": "모의 수심이며 실측이 아님. 최근접 관측소 10분 강우를 일정 강도로 적용. 하수관망, 지하공간, 물 이동 경로는 저장되지 않음.",
         # Same input window and area with other settings: the stored evidence for 'what if a setting changed'.
         "comparable_runs": comparable_runs(run),
-        "comparable_runs_meaning": "같은 강우 구간과 영역에서 설정(drainage_scale, block_cells, threads 등)만 다른 완료 실행. "
-                                   "time_reduction_vs_reference는 그 실행과 같은 조건 Reference 대비 계산 시간 단축률(0~1).",
+        "comparable_runs_meaning": "같은 강우 구간과 영역의 완료 실행을 설정 조합마다 하나씩(this_run은 지금 실행). "
+                                   "time_reduction_vs_reference는 같은 배수, 외곽, 스레드 조건의 Reference 대비 계산 시간 단축률(0~1). "
+                                   "block_cells는 Optimized에만 의미가 있다. 값은 실행 하나의 측정이며 반복 측정의 중앙값이 아니다.",
     }
     if run.frames:
         deepest = max(range(len(run.frames)), key=lambda i: run.frames[i]["max_depth_m"])
