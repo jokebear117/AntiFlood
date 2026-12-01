@@ -135,18 +135,28 @@ def depth_png(run, depth, basis, title):
 
 
 def analysis_markdown(record):
+    budget = record.get("budget") or {}
+    calls = f"Solar 요청 {budget.get('requests', [0])[0]}회" + (
+        f", 도구 실행 {budget['tool_calls'][0]}회" if budget.get("tool_calls") else "")
+    result = record.get("result") or {}
     lines = [f"# AntiFlood 분석 기록: {record['goal']}", "",
              f"- 저장 시각: {record['created_at']}", f"- 대상 실행: {record['run_label']} (`{record['run_id']}`)",
              f"- 기준 시각: {record.get('frame') or '지정 없음'}", f"- 저장 시각 범위: {record.get('frame_range') or ''}",
              f"- 선택 지역: {(record.get('region') or {}).get('label') or '없음'}",
-             f"- 분석 모델: {record.get('model') or ''}, Solar 요청 {record['budget']['requests'][0]}회, "
-             f"도구 실행 {record['budget']['tool_calls'][0]}회", "", "## 답변", "", record.get("answer") or "(답변 없음)", "",
-             "## 실행한 분석 도구", ""]
+             f"- 분석 모델: {record.get('model') or ''}, {calls}", "", "## 답변", "", record.get("answer") or "(답변 없음)", "",
+             "## 실행한 단계", ""]
     for step in record.get("steps", []):
         lines.append(f"- {step['label']} ({step['status']}): {step.get('summary') or ''}")
-    lines += ["", "## 한계", "", f"- {DISCLAIMER}", "- 배수능력은 시설 제원 추정값 또는 가정값이며 실제 배수량이 아닙니다.",
-              "- 강우와 수심의 관계는 저장 시각의 통계적 관련성이며 인과관계가 아닙니다.",
-              "- 수치는 AntiFlood 분석 도구가 저장 결과에서 계산했고, Solar는 도구 선택과 설명을 맡았습니다.", ""]
+    if result.get("conditions"):
+        lines += ["", "## 분석 조건", ""] + [f"- {text}" for text in result["conditions"]]
+    if result.get("evidence"):
+        lines += ["", "## 근거", "", "| ID | 대상 | 지표 | 값 | 시각 |", "| --- | --- | --- | --- | --- |"]
+        lines += [f"| {e['id']} | {e['subject']} | {e['label']} | {e['display']} | {e.get('time') or ''} |" for e in result["evidence"]]
+    lines += ["", "## 한계", "", f"- {DISCLAIMER}"]
+    lines += [f"- {text}" for text in result.get("limitations", [])] or [
+        "- 배수능력은 시설 제원 추정값 또는 가정값이며 실제 배수량이 아닙니다.",
+        "- 강우와 수심의 관계는 저장 시각의 통계적 관련성이며 인과관계가 아닙니다."]
+    lines += ["- 수치는 AntiFlood 분석 코드가 저장 결과와 실험 기록에서 계산했고, Solar는 분석 계획과 설명을 맡았습니다.", ""]
     return "\n".join(lines).encode("utf-8")
 
 
