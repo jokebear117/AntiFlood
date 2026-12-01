@@ -64,22 +64,29 @@ PROPERTIES = {
         "purpose": {"type": "string"},
         "reason": {"type": "string", "description": "unsupported일 때 지금 데이터로 답할 수 없는 이유"},
         "assumptions": {"type": "array", "items": {"type": "string"}, "description": "질문 해석에 적용한 가정"},
+        "asks": {"type": "array", "maxItems": 6, "description": "질문이 요구한 분석 항목을 빠짐없이 나눈 목록. 항목마다 필요한 지표 ID와 종류",
+                 "items": {"type": "object", "properties": {
+                     "text": {"type": "string", "description": "요구 항목(20자 안팎). 예: 강우 종료 후 침수 지속 상위 5곳"},
+                     "metrics": {"type": "array", "items": {"type": "string"}},
+                     "kind": {"type": "string", "enum": ["value", "series", "relation"],
+                              "description": "value: 값이나 순위, series: 시간 변화, relation: 지표 사이 관계"}},
+                     "required": ["text", "kind"]}},
 }
 # One small tool per plan type: the tool name is the plan type, so each schema carries only the fields that type uses.
 TOOL_FIELDS = {
     "regional": ("plan_regional", "자치구 또는 행정동별, 또는 한 범위의 여러 지표를 한 표로 계산하고 조건, 묶음 비교, 정렬로 고른다",
-                 ("about", "explain", "group_by", "within", "region", "time", "metrics", "selection", "selection_condition", "selection_groups",
+                 ("about", "explain", "asks", "group_by", "within", "region", "time", "metrics", "selection", "selection_condition", "selection_groups",
                   "sort", "sort_limit", "correlate", "series_metric", "threshold_m"),
-                 ("about", "explain", "group_by", "metrics", "selection")),
+                 ("about", "explain", "asks", "group_by", "metrics", "selection")),
     "timeseries": ("plan_timeseries", "한 범위의 저장 시각별 변화와 최고값의 시각, 특정 시각이나 시간 범위의 값, 10분 구간 순위, "
                    "구간별 계산 성능과 Reference 대비 속도 배율",
-                   ("about", "explain", "region", "time_range", "metrics", "rank_intervals", "correlate", "threshold_m"),
-                   ("about", "explain", "metrics")),
+                   ("about", "explain", "asks", "region", "time_range", "metrics", "rank_intervals", "correlate", "threshold_m"),
+                   ("about", "explain", "asks", "metrics")),
     "experiment": ("plan_experiment", "기록된 연구 실험의 조건별 결과 비교",
-                   ("about", "explain", "experiment", "metrics", "where", "x", "baseline", "condition", "sort", "sort_limit"),
-                   ("about", "explain", "experiment", "metrics")),
+                   ("about", "explain", "asks", "experiment", "metrics", "where", "x", "baseline", "condition", "sort", "sort_limit"),
+                   ("about", "explain", "asks", "experiment", "metrics")),
     "run_summary": ("plan_run_summary", "지금 실행 전체 하나의 값(계산 시간, 속도 배율, 단축률, 활성 Block 비율, 사건 최대 수심, 침수흔적도 중첩). "
-                    "시각을 묻거나 특정 시각, 지역의 값에는 쓰지 않는다", ("about", "explain", "metrics"),
+                    "시각을 묻거나 특정 시각, 지역의 값에는 쓰지 않는다", ("about", "explain", "asks", "metrics"),
                     ("about", "explain", "metrics")),
     "run_comparison": ("plan_run_comparison", "지금 실행과 연결된 Reference(또는 다른 저장 실행)의 수심 일치도(RMSE, IoU)와 사건 결과 비교. "
                        "구간별 성능 원인은 plan_timeseries, 배수, Block, 스레드의 영향은 plan_experiment",
@@ -141,10 +148,29 @@ def from_tool(name, arguments):
     return {**plan, "type": TOOL_TYPES[name]}
 
 
-def validate(session, raw):
-    """Return the normalized plan, or raise PlanErrors."""
+def unasked_place(name, goal, session):
+    """A district or dong the planner narrowed to although neither the question nor the map selection names it."""
+    if not name or goal is None:
+        return False
+    selected = ((session.context.get("region") or {}).get("label") or "") if session else ""
+    stem = str(name).strip()
+    short = stem[:-1] if len(stem) > 2 and stem[-1] in "구동" else stem
+    return short not in goal and stem not in selected
+
+
+def validate(session, raw, goal=None):
+    """Return the normalized plan, or raise PlanErrors. With the question text, a narrowing to a place the question
+    does not name is dropped; planners copy such names from the prompt's examples."""
     if not isinstance(raw, dict):
         raise PlanErrors([error("SCHEMA", "분석 계획은 JSON 객체여야 합니다.")])
+    dropped = None
+    if raw.get("within") and unasked_place(raw["within"], goal, session):
+        dropped = raw["within"]
+        raw = {k: v for k, v in raw.items() if k != "within"}
+    where = raw.get("where") if isinstance(raw.get("where"), dict) else {}
+    if goal and "mode" in where and re.search(r"Reference|기존", goal, re.I) and re.search(r"Optimized|최적화", goal, re.I):
+        dropped = "한 계산 방식만 보는 조건"
+        raw = dict(raw, where={k: v for k, v in where.items() if k != "mode"})
     kind = raw.get("type")
     if kind not in TYPES:
         raise PlanErrors([error("UNKNOWN_TYPE", f"type은 {', '.join(TYPES)} 중 하나입니다.")])
@@ -161,12 +187,64 @@ def validate(session, raw):
     check = {"regional": regional, "timeseries": timeseries, "run_summary": run_summary, "experiment": experiment,
              "run_comparison": run_comparison, "simulation_proposal": simulation_proposal, "unsupported": unsupported}[kind]
     check(session, raw, plan, errors)
+    if dropped:
+        plan["notes"].append(f"질문에 없는 범위({dropped})는 적용하지 않았습니다.")
+    if not errors:
+        requirements(raw, plan)
     errors = list({e["message"]: e for e in errors}.values())
     if errors:
         retry = all(e["retry"] for e in errors)
         status = "invalid_plan" if retry else next((e.get("status") for e in errors if e.get("status")), "insufficient_data")
         raise PlanErrors(errors, status)
     return plan
+
+
+SCOPE = {"regional": "region", "timeseries": "series", "run_summary": "run", "experiment": "experiment"}
+SERIES_METRICS = ("max_depth_m", "mean_depth_m", "flooded_area_m2", "flooded_share")
+
+
+def requirements(raw, plan):
+    """Normalize the planner's list of what the question asks, and extend the plan so that every item it can compute
+    is computed: a named metric the plan left out is added, a requested time change adds the series, a requested
+    relation adds the correlation. Items this analysis cannot compute are kept with the reason."""
+    scope = SCOPE.get(plan["type"])
+    asks = []
+    for item in (raw.get("asks") or [])[:6]:
+        if not isinstance(item, dict) or not str(item.get("text") or "").strip():
+            continue
+        kind = item.get("kind") if item.get("kind") in ("value", "series", "relation") else "value"
+        names = [m for m in (item.get("metrics") or []) if isinstance(m, str)]
+        ask = {"text": str(item["text"]).strip()[:60], "kind": kind, "metrics": [], "unavailable": None}
+        if scope is None:
+            asks.append(ask)
+            continue
+        for name in names:
+            definition = metrics.get(name)
+            if definition is None or scope is None or scope not in definition.scopes or name in (plan.get("unavailable") or {}):
+                ask["unavailable"] = ask["unavailable"] or (f"{definition.label}은(는) 이 분석에서 계산할 수 없습니다." if definition
+                                                            else "정의된 지표로 표현할 수 없습니다.")
+                continue
+            if plan["type"] == "experiment" and name not in experiment_data.load(plan["experiment"]).metrics():
+                ask["unavailable"] = f"이 실험에는 {definition.label} 기록이 없습니다."
+                continue
+            if plan["type"] == "regional" and plan.get("when") == "event_maximum" and definition.time == "frame" and kind != "series":
+                ask["unavailable"] = f"{definition.label}은(는) 특정 시각의 값이라 사건 전체 분석에 넣지 않았습니다."
+                continue
+            ask["metrics"].append(name)
+            if name not in plan.get("metrics", []) and not (kind == "series" and plan["type"] == "regional"):
+                plan["metrics"].append(name)
+                plan["notes"].append(f"요청 항목 '{ask['text']}'에 필요한 {definition.label}을(를) 추가했습니다.")
+        if kind == "series" and plan["type"] == "regional":
+            if plan["group_by"] == "none":
+                ask["unavailable"] = "한 범위의 시간 변화는 시간 변화 분석으로 따로 물어봐야 합니다."
+            elif not plan.get("series_metric"):
+                plan["series_metric"] = next((m for m in ask["metrics"] if m in SERIES_METRICS), "max_depth_m")
+        if kind == "relation" and plan["type"] in ("regional", "timeseries") and not plan.get("correlate"):
+            pair = [m for m in ask["metrics"] if m in plan["metrics"]][:2]
+            if len(pair) == 2 and not (plan["type"] == "regional" and plan["group_by"] == "none"):
+                plan["correlate"] = pair
+        asks.append(ask)
+    plan["asks"] = asks
 
 
 def metric_list(raw, scope, errors, extra=(), maximum=MAX_METRICS, plan=None):

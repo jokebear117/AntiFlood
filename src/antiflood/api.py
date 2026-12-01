@@ -678,7 +678,7 @@ def parse_bbox(text):
     except ValueError as exc:
         raise HTTPException(422, "bbox는 서경,남위,동경,북위 숫자 네 개입니다.") from exc
     if len(bounds) != 4 or not (126.6 <= bounds[0] < bounds[2] <= 127.3 and 37.3 <= bounds[1] < bounds[3] <= 37.8):
-        raise HTTPException(422, "bbox는 서울 주변(126.6–127.3°E, 37.3–37.8°N)의 유효한 범위여야 합니다.")
+        raise HTTPException(422, "bbox는 서울 주변(126.6~127.3°E, 37.3~37.8°N)의 유효한 범위여야 합니다.")
     return bounds
 
 

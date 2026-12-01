@@ -4,6 +4,7 @@ Every number in the result is computed here from stored runs or recorded experim
 unrounded values; rounding happens only in the evidence and table output. The result is plain JSON.
 """
 
+import re
 from collections import OrderedDict
 from time import perf_counter
 
@@ -44,7 +45,16 @@ def display(value, unit):
         return f"{value:,.0f}"
     if unit == "min":
         return f"{value:.0f}분"
+    if unit == "h":
+        return f"{value:.1f}시간"
     return f"{number(value)} {unit}"
+
+
+def with_and(word):
+    """word + 와/과 by its last syllable."""
+    last = word.rstrip(")）")[-1:] if word else ""
+    has_final = "가" <= last <= "힣" and (ord(last) - 0xAC00) % 28 != 0
+    return word + ("과" if has_final else "와")
 
 
 def metric_label(metric_id):
@@ -115,10 +125,35 @@ def execute(session, plan, cancelled=lambda: False):
         result.data["status"] = "insufficient_data"
         result.data["message"] = str(exc)
         result.step("저장 결과 조회", str(exc), "error")
+    coverage(result)
+    result.data["view"] = "map" if result.data["map_actions"] and any(
+        a["type"] in ("highlight", "fit_bounds") for a in result.data["map_actions"]) else "report"
     result.data["timings"]["python_seconds"] = round(perf_counter() - began, 3)
     if len(result.data["evidence"]) > MAX_EVIDENCE:
         result.data["evidence_omitted"] = len(result.data["evidence"]) - MAX_EVIDENCE
     return result.data
+
+
+def coverage(result):
+    """For every item the question asked, whether the result answers it and, if not, why."""
+    data = result.data
+    computed = {m["id"] for m in data["metrics"]}
+    has_series = any(c["kind"] in ("series", "xy") for c in data["charts"])
+    has_relation = any(e["metric"] in ("pearson_r", "spearman_r") for e in data["evidence"]) or any(
+        c["kind"] in ("scatter", "xy") for c in data["charts"])
+    items = []
+    for ask in result.plan.get("asks") or []:
+        missing = [m for m in ask["metrics"] if m not in computed and not (ask["kind"] == "series" and has_series)]
+        reason = ask["unavailable"] or (data["missing"].get(missing[0]) if missing else None)
+        if not reason and missing:
+            reason = f"{metric_label(missing[0])}을(를) 계산하지 못했습니다."
+        if not reason and ask["kind"] == "series" and not has_series:
+            reason = "이 분석에서는 시간 변화를 만들지 못했습니다."
+        if not reason and ask["kind"] == "relation" and not has_relation and len(ask["metrics"]) < 2:
+            reason = "관계를 볼 두 지표를 정하지 못했습니다."
+        items.append({"text": ask["text"], "done": not reason and data["status"] not in ("insufficient_data", "unsupported"),
+                      "reason": reason})
+    data["coverage"] = items
 
 
 # Regional analysis -----------------------------------------------------------------------------------------------
@@ -206,7 +241,10 @@ def regional(session, plan, result, cancelled):
                    if level != "area" else groups.items[0]["label"])
     result.data["scope"] = {"region": scope_label, "group_by": level, "time": time_label, "threshold_m": plan["threshold"],
                             "within": plan.get("within")}
-    names = plan["metrics"]
+    names = list(plan["metrics"])
+    if "post_rain_flood_h" in names:
+        # Regions still flooded when the record ends share the same censored duration; what is left then tells them apart.
+        names += [n for n in ("rain_end_flooded_area_m2", "post_rain_remaining_share") if n not in names]
     needed = {c["metric"] for c in plan["filters"]} | {c["metric"] for g in plan["groups"] for c in g["filters"]}
     if plan.get("sort"):
         needed.add(plan["sort"]["metric"])
@@ -242,6 +280,10 @@ def regional(session, plan, result, cancelled):
         if "peak_simultaneous_frame" in rm.details:
             frame = int(rm.details["peak_simultaneous_frame"][i])
             row["peak_simultaneous_time"] = analysis.kst(run.times[frame])
+        post = rm.details.get("post_rain")
+        if post is not None and post["end"][i] >= 0:
+            row["rain_end_time"] = analysis.kst(run.times[int(post["end"][i])])
+            row["post_rain_censored"] = bool(post["censored"][i])
         return row
 
     def add_row_evidence(row, i, group=None):
@@ -251,10 +293,17 @@ def regional(session, plan, result, cancelled):
                       "aggregation": metrics.get(name).description}
             if name.startswith("peak_simultaneous") and row.get("peak_simultaneous_time"):
                 source["time"] = row["peak_simultaneous_time"]
+            if name == "post_rain_flood_h" and row.get("post_rain_censored"):
+                source["label"] = f"{metric_label(name)}(기록이 끝날 때까지 줄지 않음, 실제로는 이보다 김)"
+                source["censored"] = True
+            if name in ("post_rain_flood_h", "rain_end_flooded_area_m2", "post_rain_remaining_share") and row.get("rain_end_time"):
+                source["time"] = f"강우 종료 {row['rain_end_time']}"
             result.evidence(name, columns[name][i], subject, **source)
 
     sort = plan.get("sort")
     order_values = columns[sort["metric"]] if sort else None
+    if sort and sort["metric"] == "post_rain_flood_h" and "post_rain_remaining_share" in columns:
+        order_values = order_values + 1e-3 * np.nan_to_num(columns["post_rain_remaining_share"]) * (1 if sort["order"] == "desc" else -1)
     tables = []
     if plan["groups"]:
         all_members = []
@@ -320,10 +369,18 @@ def regional(session, plan, result, cancelled):
     if plan["groups"]:
         columns_meta.insert(0, {"key": "group", "label": "그룹"})
     columns_meta += [{"key": n, "label": metric_label(n), "unit": metric_unit(n)} for n in shown_names]
+    for column in columns_meta:
+        if column["key"] == "post_rain_flood_h":
+            column["censored_key"] = "post_rain_censored"
+    if any("rain_end_time" in row for row in tables):
+        columns_meta.insert(1 + bool(plan["groups"]), {"key": "rain_end_time", "label": "강우 종료"})
+        result.limit("강우 종료는 지역 누적 강우가 사건 총량의 95%에 이른 저장 시각입니다. 그 뒤에도 약한 비가 이어질 수 있습니다.")
+        if any(row.get("post_rain_censored") for row in tables):
+            result.limit(f"저장 기록이 {analysis.kst(run.times[-1])}에 끝나 그때까지 침수가 줄지 않은 지역의 지속 시간은 실제보다 짧게 잡힙니다.")
     if any("peak_simultaneous_time" in row for row in tables):
         columns_meta.append({"key": "peak_simultaneous_time", "label": "최대 동시 침수 시각"})
     result.data["table"] = {"columns": columns_meta, "rows": tables, "shown_rows": len(tables),
-                            "total_rows": matched if level != "area" else 1}
+                            "total_rows": matched if level != "area" else 1, "sort_key": sort["metric"] if sort else None}
     if matched == 0 and (plan["filters"] or plan["groups"]):
         result.data["status"] = "no_matches"
         result.limit("조건을 만족하는 지역이 없습니다. 조건을 자동으로 완화하지 않았습니다.")
@@ -336,7 +393,7 @@ def regional(session, plan, result, cancelled):
     charts_for_regions(session, plan, result, groups, base, columns, shown_names, tables, highlight, sort)
     if plan.get("within"):
         result.limit(f"{plan['within']['name']} 안의 행정동만 비교했습니다.")
-    result.limit("행정구역 통계는 계산 범위 안의 유효 격자만 집계합니다. coverage가 1보다 작으면 일부만 계산한 구역입니다.")
+    result.limit("행정구역 통계는 계산 범위 안의 유효 격자만 집계합니다. 계산 범위에 일부만 들어간 구역은 그 부분만 집계합니다.")
     result.limit("수심은 모의값이며 실측이 아닙니다.")
     if any(c["op"] in ("top_pct", "bottom_pct") for c in plan["filters"] + [c for g in plan["groups"] for c in g["filters"]]):
         result.limit("'많다', '적다' 같은 상대 표현은 분석 대상 전체의 상위 또는 하위 백분위로 정한 분석상의 선택이며 위험 등급이 아닙니다. "
@@ -351,7 +408,7 @@ def correlation(result, arrays, names, subject):
         return
     pearson = float(np.corrcoef(a[known], b[known])[0, 1])
     spearman = float(np.corrcoef(rank(a[known]), rank(b[known]))[0, 1])
-    label = f"{metric_label(names[0])}와 {metric_label(names[1])}"
+    label = f"{with_and(metric_label(names[0]))} {metric_label(names[1])}"
     result.evidence("pearson_r", pearson, subject, unit="", label=f"{label}의 피어슨 상관계수", n=int(known.sum()))
     result.evidence("spearman_r", spearman, subject, unit="", label=f"{label}의 스피어만 순위 상관계수", n=int(known.sum()))
     result.data["conditions"].append(f"{label}의 상관({int(known.sum())}개 값)")
@@ -384,16 +441,18 @@ def region_series_summary(session, plan, result, groups, indexes, cancelled):
         code = groups.items[i]["code"]
         peak = int(np.nanargmax(values))
         result.evidence(name, values[peak], label, code=code, time=analysis.kst(times[peak]), label=f"{metric_label(name)} 최고값")
-        wet = np.flatnonzero(rain > 0)
-        if wet.size:
-            last = int(wet[-1])
-            result.evidence(name, values[last], label, code=code, time=analysis.kst(times[last]),
-                            label=f"마지막 강우 구간 끝의 {metric_label(name)}")
+        cumulative = np.cumsum(np.nan_to_num(rain))
+        end = None
+        if cumulative[-1] > 0:
+            end = int(np.argmax(cumulative >= metrics.RAIN_END_SHARE * cumulative[-1]))
+            result.evidence(name, values[end], label, code=code, time=analysis.kst(times[end]),
+                            label=f"강우 종료(누적 95%) 시각의 {metric_label(name)}")
             result.evidence(name, values[-1], label, code=code, time=analysis.kst(times[-1]), label=f"마지막 저장 시각의 {metric_label(name)}")
-            result.evidence(name, values[-1] - values[last], label, code=code, kind="change",
-                            label=f"마지막 강우 이후 {metric_label(name)} 변화", time=f"{analysis.kst(times[last])} → {analysis.kst(times[-1])}")
-        series.append({"name": f"region_{code}", "label": label, "unit": metric_unit(name), "values": [number(v, 5) for v in values]})
-    result.data["charts"].append({"kind": "series", "title": f"상위 지역의 {metric_label(name)} 변화", "times": times,
+            result.evidence(name, values[-1] - values[end], label, code=code, kind="change",
+                            label=f"강우 종료 이후 {metric_label(name)} 변화", time=f"{analysis.kst(times[end])}부터 {analysis.kst(times[-1])}까지")
+        series.append({"name": f"region_{code}", "label": label, "unit": metric_unit(name), "values": [number(v, 5) for v in values],
+                       "code": code, "level": groups.level, "mark": end})
+    result.data["charts"].append({"kind": "series", "title": f"{metric_label(name)} 변화", "mark_label": "강우 종료", "times": times,
                                   "frame_ids": [f["id"] for f in run.frames], "series": series})
     result.step(f"상위 {len(indexes)}곳의 저장 시각별 {metric_label(name)} 분석", f"저장 시각 {len(times)}개")
 
@@ -420,7 +479,7 @@ def charts_for_regions(session, plan, result, groups, base, columns, names, tabl
                 item = groups.items[i]
                 points.append({"label": item["label"], "x": number(x), "y": number(y), "code": item["code"], "level": item.get("level"),
                                "group": marked.get(item["code"])})
-        result.data["charts"].append({"kind": "scatter", "title": f"{metric_label(pair[0])}와 {metric_label(pair[1])}",
+        result.data["charts"].append({"kind": "scatter", "title": f"{with_and(metric_label(pair[0]))} {metric_label(pair[1])}",
                                       "x": {"label": metric_label(pair[0]), "unit": metric_unit(pair[0])},
                                       "y": {"label": metric_label(pair[1]), "unit": metric_unit(pair[1])}, "points": points})
     features = []
@@ -819,7 +878,7 @@ def experiment(session, plan, result, cancelled):
         column_meta += [{"key": f"{c['key']}|change", "label": f"{c['label']} 변화", "unit": change_unit(c["unit"], 0)[0]}
                         for c in column_meta if "|" in c["key"] and any(f"{c['key']}|change" in r for r in table_rows)]
         result.data["conditions"].append(f"{data.conditions[x]} {plan['baseline']} 대비 변화")
-    result.data["table"] = {"columns": column_meta, "rows": table_rows, "shown_rows": len(table_rows), "total_rows": total}
+    result.data["table"] = {"columns": column_meta, "rows": table_rows, "shown_rows": len(table_rows), "total_rows": total, "x_key": x}
     result.data["counts"] = {"total": len(pivot), "matched": total}
     others = [k for k in keys if k != x]
     lines = OrderedDict()
@@ -865,47 +924,75 @@ def summary_text(result):
         table = result.get("table") or {"rows": [], "columns": []}
         metric_columns = [c for c in table["columns"] if c.get("unit") is not None]
         if "groups" in counts:
-            for name, count in counts["groups"].items():
-                members = [r for r in table["rows"] if r.get("group") == name]
-                lines.append(f"{name}: {scope.get('region')} 중 {count}곳" + (": " + ", ".join(
-                    row_text(r, metric_columns) for r in members[:5]) if members else ""))
+            lines.append(", ".join(f"{name} {count}곳" for name, count in counts["groups"].items()) + f"입니다({scope.get('region')} 기준).")
         elif scope.get("group_by") == "area":
             row = table["rows"][0] if table["rows"] else {}
-            lines.append(f"{scope.get('region')}({scope.get('time')}): " + ", ".join(
-                f"{c['label']} {display(row.get(c['key']), c['unit'])}" for c in metric_columns))
-        else:
-            head = f"{scope.get('region')} 중 " + (f"조건을 만족한 곳은 {counts.get('matched')}곳입니다." if result["conditions"] and
-                                                   counts.get("matched") != counts.get("total") else f"{counts.get('matched')}곳을 비교했습니다.")
-            lines.append(head)
-            lines += [f"{r.get('rank', '')}. {row_text(r, metric_columns)}" for r in table["rows"][:10]]
+            lines.append(f"{scope.get('region')}, {scope.get('time')}: " + ", ".join(
+                f"{c['label']} {display(row.get(c['key']), c['unit'])}" for c in metric_columns[:3]) + ".")
+        elif table["rows"]:
+            first = table["rows"][0]
+            sort_column = next((c for c in metric_columns if c["key"] == table.get("sort_key")), None)
+            filtered = result["conditions"] and counts.get("matched") != counts.get("total")
+            lines.append((f"{scope.get('region')} 중 {counts.get('matched')}곳이 조건을 만족합니다. " if filtered else "") +
+                         (f"1위는 {first['label']}" + (f"({sort_column['label']} {display(first.get(sort_column['key']), sort_column['unit'])}"
+                                                       f"{' 이상' if first.get(sort_column.get('censored_key', '')) else ''})"
+                                                      if sort_column else "") + "입니다."))
         if status == "no_matches":
-            lines.append("조건을 만족한 지역이 없습니다. 조건을 자동으로 완화하지 않았습니다.")
+            lines.append("조건을 만족한 지역이 없습니다. 조건은 완화하지 않았습니다.")
     elif kind == "timeseries":
         for e in result["evidence"]:
             if e["label"].endswith("최고값"):
                 lines.append(f"{e['subject']} {e['label']}: {e['display']} ({e.get('time')})")
-        table = result.get("table")
-        if table:
-            metric_columns = [c for c in table["columns"] if c.get("unit") is not None]
-            lines += [f"{r['rank']}. {r['time']}: " + ", ".join(f"{c['label']} {display(r.get(c['key']), c['unit'])}" for c in metric_columns)
-                      for r in table["rows"]]
     elif kind in ("run_summary", "run_comparison"):
         lines += [f"{e['subject']} {e['label']}: {e['display']}" for e in result["evidence"]]
         if kind == "run_summary":
-            lines.append("실행 전체의 값이며 특정 시각의 값이 아닙니다. 최고값의 시각은 시간 변화 분석으로 확인합니다.")
+            lines.append("실행 전체의 값이며 특정 시각의 값이 아닙니다.")
     elif kind == "experiment":
-        table = result.get("table") or {"rows": [], "columns": []}
-        keys = [c for c in table["columns"] if c.get("unit") is None]
-        metric_columns = [c for c in table["columns"] if c.get("unit") is not None]
-        for row in table["rows"]:
-            name = ", ".join(f"{c['label']} {row.get(c['key'])}" for c in keys if row.get(c["key"]) is not None)
-            lines.append(f"{name}: " + ", ".join(f"{c['label']} {display(row.get(c['key']), c['unit'])}" for c in metric_columns
-                                                if row.get(c["key"]) is not None))
-        if status == "no_matches":
-            lines.append("조건에 맞는 실험 기록이 없습니다.")
+        lines.append(experiment_direction(result) if status != "no_matches" else "조건에 맞는 실험 기록이 없습니다.")
     elif kind == "simulation_proposal":
         lines.append(result["steps"][-1]["summary"] if result["steps"] else "추가 시뮬레이션을 제안했습니다.")
-    return "\n".join(lines) or "표시할 결과가 없습니다."
+    return "\n".join(line for line in lines if line) or "표시할 결과가 없습니다."
+
+
+def josa(word, final, plain):
+    """word + the particle that follows its last spoken syllable; a trailing (note) is skipped."""
+    base = re.sub(r"\s*\([^)]*\)$", "", str(word)).strip()
+    last = base[-1:]
+    if "가" <= last <= "힣":
+        return word + (final if (ord(last) - 0xAC00) % 28 else plain)
+    return word + (final if last in "013678" else plain)
+
+
+def ro(text):
+    """text + 로/으로 by how its last character is read (digits and units included)."""
+    last = str(text).strip()[-1:]
+    if "가" <= last <= "힣":
+        final = (ord(last) - 0xAC00) % 28
+        return text + ("로" if final in (0, 8) else "으로")
+    return text + ("으로" if last in "036" else "로")
+
+
+def experiment_direction(result):
+    """How the first recorded metrics move from the first to the last value of the compared condition."""
+    table = result.get("table") or {}
+    rows, x = table.get("rows") or [], table.get("x_key")
+    x_column = next((c for c in table.get("columns", []) if c["key"] == x), None)
+    ordered = [r for r in rows if r.get(x) is not None]
+    if not x_column or len(ordered) < 2:
+        return f"{(result.get('scope') or {}).get('title', '실험')} 기록을 비교했습니다."
+    first, last = ordered[0], ordered[-1]
+    parts = []
+    for column in [c for c in table["columns"] if c.get("unit") is not None and not c["key"].endswith("|change")][:2]:
+        a, b = first.get(column["key"]), last.get(column["key"])
+        if a is None or b is None:
+            continue
+        verb = "줄었습니다" if b < a else "늘었습니다" if b > a else "같았습니다"
+        parts.append(f"{josa(column['label'], '은', '는')} {display(a, column['unit'])}에서 {ro(display(b, column['unit']))} {verb}" if a != b
+                     else f"{josa(column['label'], '은', '는')} {verb}")
+    if not parts:
+        return f"{x_column['label']}별 기록을 비교했습니다."
+    return f"{josa(x_column['label'], '을', '를')} {first[x]}에서 {ro(str(last[x]))} 바꾸면 " + ", ".join(parts[:-1]) + \
+        (", " if len(parts) > 1 else "") + parts[-1] + "."
 
 
 def row_text(row, columns):

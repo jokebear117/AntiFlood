@@ -35,13 +35,13 @@ const dateFormat = new Intl.DateTimeFormat("ko-KR", {
 });
 const clockFormat = new Intl.DateTimeFormat("ko-KR", {timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit", hourCycle: "h23"});
 const dayFormat = new Intl.DateTimeFormat("ko-KR", {timeZone: "Asia/Seoul", month: "long", day: "numeric"});
-// "8월 8일 00:00 – 23:10" for one day, both dates otherwise; the stored KST title is the fallback.
+// "8월 8일 00:00 ~ 23:10" for one day, both dates otherwise; the stored KST title is the fallback.
 function periodLabel(scenario) {
   if (!scenario?.start || !scenario?.end) return scenario?.title?.replace(/ KST$/, "") ?? "";
   const start = new Date(scenario.start), end = new Date(scenario.end);
   return (scenario.title?.startsWith("스트림") ? "스트림 " : "") + (dayFormat.format(start) === dayFormat.format(end)
-    ? `${dayFormat.format(start)} ${clockFormat.format(start)} – ${clockFormat.format(end)}`
-    : `${dateFormat.format(start)} – ${dateFormat.format(end)}`);
+    ? `${dayFormat.format(start)} ${clockFormat.format(start)} ~ ${clockFormat.format(end)}`
+    : `${dateFormat.format(start)} ~ ${dateFormat.format(end)}`);
 }
 const scenarioOption = (scenario) => new Option(periodLabel(scenario), scenario.id);
 
@@ -197,7 +197,7 @@ function areaName(bounds) {
   return key ? names[key] : "직접 지정한 범위";
 }
 const runKind = (run) => run.reference_id ? "두 방식 비교" : modeName(run.mode);
-const runTitle = (run) => `${areaName(run.map.bounds)} · ${runKind(run)}`;
+const runTitle = (run) => `${areaName(run.map.bounds)}, ${runKind(run)}`;
 const runStatusNames = {completed:"완료",stopped:"중단",interrupted:"서버 종료로 중단",running:"계산 중",streaming:"스트림 수신 중",paused:"일시 정지",error:"오류",archived:"이전 기록"};
 
 async function refreshHistory() {
@@ -226,7 +226,7 @@ function renderHistory() {
     const partial = run.frame_count === run.scenario.interval_count ? null : `${run.frame_count}/${run.scenario.interval_count}개 시각`;
     meta.textContent = [periodLabel(run.scenario), partial,
       run.map.drainage_source === "facility" ? null : drainageName(run),
-      run.status === "completed" ? null : runStatusNames[run.status] ?? run.status].filter(Boolean).join(" · ");
+      run.status === "completed" ? null : runStatusNames[run.status] ?? run.status].filter(Boolean).join(", ");
     const title = document.createElement("span");
     title.className = "run-title";
     title.append(runTitle(run));
@@ -378,22 +378,22 @@ function renderState(state) {
 function renderFrameDetails(frame) {
   el("optimized-title").textContent = legacyMode(frame?.mode) ? "이전 알고리즘" : "최적화 방식";
   el("frame-time").textContent = frame ? formatTime(frame.time) : "결과 없음";
-  el("depth").textContent = frame ? `${frame.max_depth_m.toFixed(2)} m` : "–";
-  el("rain").textContent = frame ? `${frame.rain_max_mm.toFixed(1)} mm` : "–";
+  el("depth").textContent = frame ? `${frame.max_depth_m.toFixed(2)} m` : "-";
+  el("rain").textContent = frame ? `${frame.rain_max_mm.toFixed(1)} mm` : "-";
   const blockFrame = frame?.mode === "optimized" ? frame : undefined;
-  el("cells").textContent = frame?.valid_cell_count == null ? "–" : frame.valid_cell_count.toLocaleString("ko-KR") + "개";
-  el("blocks").textContent = blockFrame ? percent(blockFrame.active_block_ratio) : frame?.mode === "reference" ? "전체 계산" : "–";
+  el("cells").textContent = frame?.valid_cell_count == null ? "-" : frame.valid_cell_count.toLocaleString("ko-KR") + "개";
+  el("blocks").textContent = blockFrame ? percent(blockFrame.active_block_ratio) : frame?.mode === "reference" ? "전체 계산" : "-";
   el("block-detail").hidden = !blockFrame;
   el("block-detail").textContent = blockFrame ? "구간 평균. 마지막 단계에서 계산 " + num(blockFrame.active_block_count, 0) +
     ", 경계 반영 " + num(blockFrame.receiver_block_count, 0) + " / 전체 " + num(blockFrame.block_count, 0) + "개 Block" : "";
-  const compactCount = (value) => value == null ? "–" : Number(value).toLocaleString("ko-KR", {notation: "compact", maximumFractionDigits: 2}) + "회";
-  el("kernel-calls").textContent = frame ? compactCount(frame.cumulative_cell_updates) : "–";
+  const compactCount = (value) => value == null ? "-" : Number(value).toLocaleString("ko-KR", {notation: "compact", maximumFractionDigits: 2}) + "회";
+  el("kernel-calls").textContent = frame ? compactCount(frame.cumulative_cell_updates) : "-";
   el("skipped-calls").hidden = frame?.skipped_outflow_calls == null;
   el("skipped-calls").textContent = "생략 " + compactCount(frame?.skipped_outflow_calls);
-  el("flux-calls").textContent = frame ? compactCount(frame.cumulative_flux_updates) : "–";
+  el("flux-calls").textContent = frame ? compactCount(frame.cumulative_flux_updates) : "-";
   el("skipped-flux").hidden = frame?.skipped_flux_updates == null;
   el("skipped-flux").textContent = "생략 " + compactCount(frame?.skipped_flux_updates);
-  el("workers").textContent = frame ? frame.worker_count.toString() + "개" : "–";
+  el("workers").textContent = frame ? frame.worker_count.toString() + "개" : "-";
   el("timeline").setAttribute("aria-valuetext", formatTime(frame?.time));
   renderMetrics(frame);
   renderAgentContext();
@@ -460,12 +460,12 @@ function updateTimeline() {
 
 
 const num = (value, digits = 1) => Number(value).toLocaleString("ko-KR", {maximumFractionDigits: digits});
-const percent = (value) => value == null ? "–" : num(value * 100) + "%";
+const percent = (value) => value == null ? "-" : num(value * 100) + "%";
 // Archived runs of the retired adaptive algorithm keep their own label and never read as the optimized method.
 const legacyMode = (mode) => mode != null && mode !== "reference" && mode !== "optimized";
 const modeName = (mode) => mode === "reference" ? "기존 방식" : mode === "optimized" ? "최적화 방식" :
   mode ? "이전 알고리즘" : "이전 기록";
-const change = (value, less, more) => value == null ? "–" : `${num(Math.abs(value) * 100)}% ${value >= 0 ? less : more}`;
+const change = (value, less, more) => value == null ? "-" : `${num(Math.abs(value) * 100)}% ${value >= 0 ? less : more}`;
 const readyMaps = () => [mapReady && map, referenceReady && referenceMap].filter(Boolean);
 const timelineFrames = () => referenceFrames.length > frames.length ? referenceFrames : frames;
 
@@ -521,7 +521,7 @@ function choosePoint(point, Marker) {
   void showPoint(point);
 }
 
-const seconds = (value, digits = 2) => value == null ? "–" : num(value, digits) + "초";
+const seconds = (value, digits = 2) => value == null ? "-" : num(value, digits) + "초";
 
 function renderMetrics(frame) {
   const data = frame?.comparison;
@@ -540,7 +540,7 @@ function renderMetrics(frame) {
   el("speedup-ratio").textContent = summary?.speedup == null ? "" : "기존 방식 대비 " + num(summary.speedup, 2) + "배 속도";
   el("reduction").textContent = change(summary?.cell_reduction, "감소", "증가");
   el("flux-reduction").textContent = change(summary?.flux_reduction, "감소", "증가");
-  const noRecord = total ? "기록 없음" : "–";
+  const noRecord = total ? "기록 없음" : "-";
   el("rmse").textContent = data ? (data.rmse_m * 1000).toFixed(2) + " mm" : noRecord;
   el("flood-rmse").hidden = data?.flood_rmse_m == null;
   el("flood-rmse").textContent = data?.flood_rmse_m == null ? "" :
@@ -548,7 +548,7 @@ function renderMetrics(frame) {
   el("iou").textContent = !data ? noRecord : data.iou == null ? "침수 없음" : percent(data.iou);
   el("max-diff-row").hidden = data?.max_abs_m == null;
   el("max-diff").textContent = data?.max_abs_m == null ? "" : num(data.max_abs_m * 1000, 3) + " mm";
-  el("latency").textContent = frame?.update_latency_seconds == null ? "–" : num(frame.update_latency_seconds, 2) + "초";
+  el("latency").textContent = frame?.update_latency_seconds == null ? "-" : num(frame.update_latency_seconds, 2) + "초";
   el("total-performance").textContent = data && run?.performance ? "모의 전체 기준으로는 계산 시간 " +
     change(run.performance.time_reduction, "단축", "늘어남") + " (" + num(run.performance.speedup, 2) + "배 속도), 물 흐름 계산 " +
     change(run.performance.cell_reduction, "감소", "증가") + ", 격자 간 유량 반영 " + change(run.performance.flux_reduction, "감소", "증가") + "입니다." : "";
@@ -558,11 +558,11 @@ function renderMetrics(frame) {
 function renderTimeBreakdown(frame) {
   // Storage, comparison and wall time are totals written when a run completes.
   const run = currentRun?.status === "completed" && frame && currentRun.mode === frame.mode ? currentRun : null;
-  el("time-calculation").textContent = frame ? seconds(run?.calculation_seconds ?? frame.calculation_seconds) : "–";
-  el("time-storage").textContent = run ? seconds(run.storage_seconds) : frame ? "완료 후 표시" : "–";
-  el("time-comparison").textContent = !run ? (frame ? "완료 후 표시" : "–") :
+  el("time-calculation").textContent = frame ? seconds(run?.calculation_seconds ?? frame.calculation_seconds) : "-";
+  el("time-storage").textContent = run ? seconds(run.storage_seconds) : frame ? "완료 후 표시" : "-";
+  el("time-comparison").textContent = !run ? (frame ? "완료 후 표시" : "-") :
     run.reference_id ? seconds(run.comparison_seconds) : "비교 없음";
-  el("time-elapsed").textContent = frame ? seconds(run ? run.elapsed_seconds : frame.elapsed_seconds) : "–";
+  el("time-elapsed").textContent = frame ? seconds(run ? run.elapsed_seconds : frame.elapsed_seconds) : "-";
   const notes = ["계산 시간은 강우 입력, Window 갱신, Block 분류, 물리 계산만 셉니다. 전체 경과는 준비부터 저장 완료까지 걸린 시간이며 일시 정지한 시간을 포함합니다."];
   if (run?.reference_reused === true) notes.push("기존 방식은 같은 조건으로 저장된 결과를 다시 써서 이번에는 계산하지 않았습니다.");
   else if (run?.reference_reused === false && run.reference?.elapsed_seconds != null)
@@ -586,7 +586,7 @@ function renderLayerLegend(frame = shownFrame) {
   const entries = {
     blocks: [["물 흐름 계산","#1e89d2"],["경계에서 들어오는 물만 반영","#f6c24a"],
       ["물 흐름 계산 생략","#8c9ba8"],["강우와 배수는 모든 영역에서 계산","transparent"]],
-    difference: [["5 cm 이상 낮음","#164fb1"],["1 mm – 5 cm 낮음","#55a4d5"],["1 mm – 5 cm 높음","#f49851"],["5 cm 이상 높음","#b83a1b"]],
+    difference: [["5 cm 이상 낮음","#164fb1"],["1 mm ~ 5 cm 낮음","#55a4d5"],["1 mm ~ 5 cm 높음","#f49851"],["5 cm 이상 높음","#b83a1b"]],
     observed: [["서울시 침수흔적도 (2022년 8월 8~9일)","#8e2366"]],
   }[layer] ?? [];
   for (const [name,color] of entries) addKey(key,name,color);
@@ -954,7 +954,7 @@ function renderScale() {
     segment.className = "legend-bin";
     swatch.style.backgroundColor = `rgb(${bin.rgb.join(",")})`;
     const label = value => drainage ? String(value) : num(value * 100, 1);
-    segment.append(swatch, next ? `${label(bin.min)}–${label(next.min)}` : `${label(bin.min)} 이상`);
+    segment.append(swatch, next ? `${label(bin.min)}~${label(next.min)}` : `${label(bin.min)} 이상`);
     el("legend").append(segment);
   });
 }
@@ -1293,7 +1293,7 @@ async function init() {
       [regionCatalog, regionBoundaries] = await Promise.all([api("/api/regions"), api("/api/regions/boundaries")]).catch(() => []);
       if (regionCatalog) el("region-source").textContent = `행정구역은 ${regionCatalog.source.name}입니다. 셀 중심이 속한 행정동에 격자를 배정하며, 서울 밖 750 m 완충 영역은 어느 구에도 넣지 않습니다. 출처 ${regionCatalog.source.license}.`;
     }
-    if (!regionBoundaries) el("region-status").textContent = "행정구역 경계 파일이 없어 구·동 통계를 볼 수 없습니다. 데이터 준비 명령(python -m antiflood.prepare)을 확인하세요.";
+    if (!regionBoundaries) el("region-status").textContent = "행정구역 경계 파일이 없어 행정구역 통계를 볼 수 없습니다. 데이터 준비 명령(python -m antiflood.prepare)을 확인하세요.";
     restoreUiState();
     await initMap();
     await previewRegion(false);
@@ -1354,15 +1354,19 @@ const agentExamples = [
   "최적화 방식이 기존 방식보다 크게 빨라지지 않은 10분 구간을 찾아줘.",
 ];
 const shownRunId = () => archivedRun?.id ?? currentRun?.id ?? runId;
-const stepStatus = {running: "진행 중", done: "완료", error: "오류", skipped: "건너뜀"};
-const stepStage = {solar: "질문 해석", validation: "계획 검증", analysis: "계산", verification: "답변 확인"};
 const resultStatus = {
-  no_matches: "조건을 만족한 결과가 없습니다. 조건은 자동으로 완화하지 않았습니다.",
+  no_matches: "조건을 만족한 결과가 없습니다. 조건은 완화하지 않았습니다.",
   insufficient_data: "필요한 저장 자료가 없어 분석을 끝내지 못했습니다.",
-  unsupported: "저장 자료로 답할 수 없는 질문입니다.",
-  invalid_plan: "질문을 실행 가능한 분석 계획으로 바꾸지 못했습니다.",
-  partial: "일부 지표는 계산하지 못했습니다.",
+  unsupported: "저장된 결과로는 답할 수 없는 질문입니다.",
+  invalid_plan: "질문을 분석으로 옮기지 못했습니다. 지표나 지역을 더 구체적으로 적어 주세요.",
 };
+// What the user sees while Solar and Python work: the kind of work, never the internal stage names.
+function workingLabel(step) {
+  if (!step) return "질문을 읽는 중";
+  if (step.stage === "solar") return step.label.includes("해석") ? "결과를 해석하는 중" : "질문을 분석으로 옮기는 중";
+  if (step.stage === "analysis") return "저장된 결과를 계산하는 중";
+  return "확인하는 중";
+}
 
 function formatValue(value, unit) {
   if (value == null || Number.isNaN(value)) return "값 없음";
@@ -1373,6 +1377,8 @@ function formatValue(value, unit) {
   if (unit === "m2") return area(value);
   if (unit === "x") return num(value, 2) + "배";
   if (unit === "count") return num(value, 0);
+  if (unit === "h") return num(value, 1) + "시간";
+  if (unit === "s") return num(value, value < 10 ? 2 : 1) + "초";
   return num(value, 3) + (unit ? " " + unit : "");
 }
 
@@ -1381,7 +1387,7 @@ function renderAgentContext() {
   const run = archivedRun ?? currentRun;
   const parts = run ? [areaName(run.map.bounds), shownFrame && formatTime(shownFrame.time),
     regionSelection?.label, selectedPoint && "선택한 지점"].filter(Boolean) : [];
-  el("agent-context").textContent = parts.length ? "기준: " + parts.join(" · ") : "결과를 열면 그 결과를 기준으로 답합니다";
+  el("agent-context").textContent = parts.length ? "기준: " + parts.join(", ") : "결과를 열면 그 결과를 기준으로 답합니다";
   el("agent-context").title = parts.length ? "질문을 보내면 이 기준이 고정됩니다" : "";
 }
 
@@ -1432,6 +1438,39 @@ function setHighlight(features) {
   el("clear-highlight").hidden = !features?.length;
 }
 
+// Old saved answers carried evidence IDs and list markers inside the text.
+const plainAnswer = (text) => String(text ?? "").replace(/\s*\[(E\d+(,\s*)?)+\]/g, "").replace(/^- /gm, "");
+
+function renderAnswer(state) {
+  const target = el("answer");
+  target.replaceChildren();
+  const parts = state.interpretation?.answer ? [
+    ["lead", state.interpretation.answer.text],
+    ...(state.interpretation.insights ?? []).map(item => ["insight", item.text]),
+    ...(state.interpretation.caveats ?? []).map(text => ["caveat", text]),
+  ] : plainAnswer(state.answer).split(/\n{2,}/).map((text, i) => [i ? "insight" : "lead", text]);
+  for (const [kind, text] of parts) {
+    if (!text?.trim()) continue;
+    const p = document.createElement("p");
+    p.className = kind;
+    p.textContent = text.trim();
+    target.append(p);
+  }
+}
+
+// A result whose meaning does not depend on the map opens in the wide view; a spatial one stays beside the map.
+let reportOpen = false;
+function placeResult(open) {
+  reportOpen = open;
+  const result = el("agent-result");
+  (open ? el("report-body") : el("agent-status").parentElement).insertBefore(result, open ? null : el("agent-proposal"));
+  el("report").hidden = !open;
+  el("toggle-report").textContent = open ? "지도 옆에 보기" : "넓게 보기";
+  result.classList.toggle("wide", open);
+  if (analysisResult?.result) renderAgentResult(analysisResult.result, analysisResult.visualization?.run_id ?? analysisResult.result.run_id, analysisResult);
+  if (!open) resizeMaps();
+}
+
 function renderAnalysis(state) {
   const previous = analysisResult?.status;
   analysisResult = state;
@@ -1440,61 +1479,40 @@ function renderAnalysis(state) {
   el("cancel-analysis").hidden = !running;
   el("agent-form").classList.toggle("ai-busy", running);
   el("agent-examples").hidden = running || Boolean(state.answer);
-  const step = state.steps.findLast?.(item => item.status === "running") ?? state.steps.at(-1);
   el("agent-status").classList.toggle("working", running);
   el("agent-status").textContent = {
-    running: step?.label ? `${step.label}…` : "분석하는 중…",
-    completed: state.saved ? `${formatTime(state.saved.created_at)}에 저장한 분석입니다.` +
-      (state.saved.run_available ? "" : " 원본 결과가 없어 지도에는 표시할 수 없습니다.") :
-      state.ended_by === "budget" ? "분석 한도에 도달해 그때까지 얻은 결과로 답했습니다." : resultStatus[state.result?.status] ?? "",
+    running: workingLabel(state.steps.findLast?.(item => item.status === "running") ?? state.steps.at(-1)),
+    completed: state.saved && !state.saved.run_available ? "원본 결과가 없어 지도에는 표시할 수 없습니다." :
+      resultStatus[state.result?.status] ?? "",
     failed: state.error, cancelled: "분석을 중단했습니다.",
   }[state.status] ?? "";
-  const trace = el("agent-trace");
-  trace.hidden = !state.steps.length;
-  const timings = state.timings ?? state.saved?.timings;
-  el("agent-trace-title").textContent = `진행 과정 (Solar 요청 ${state.budget.requests[0]}회` +
-    (state.budget.tool_calls ? `, 분석 도구 ${state.budget.tool_calls[0]}회` : "") +
-    (timings?.total_seconds ? `, ${num(timings.total_seconds, 1)}초)` : ")");
-  el("agent-steps").replaceChildren(...state.steps.map(step => {
-    const item = document.createElement("li");
-    item.dataset.status = step.status;
-    const title = document.createElement("strong");
-    title.textContent = step.label;
-    const status = document.createElement("span");
-    status.textContent = (stepStage[step.stage] ? `${stepStage[step.stage]}, ` : "") + stepStatus[step.status];
-    item.append(title, status);
-    if (step.summary) {
-      const summary = document.createElement("p");
-      summary.textContent = step.summary;
-      item.append(summary);
+  const done = !running && Boolean(state.answer);
+  el("agent-result").hidden = !done;
+  if (!done) {
+    if (reportOpen) placeResult(false);
+  } else {
+    el("result-question").textContent = state.goal;
+    renderAnswer(state);
+    const chartRun = state.visualization?.run_id ?? state.result?.run_id ?? state.run_id;
+    renderAgentResult(state.result, chartRun, state);
+    el("apply-view").hidden = !state.visualization;
+    el("apply-view").textContent = state.visualization?.run_id === shownRunId() ? "지도에서 보기" : "분석한 결과 열고 보기";
+    el("save-analysis").hidden = state.status !== "completed" || Boolean(state.saved);
+    if (previous === "running") {
+      el("save-analysis").disabled = false;
+      el("save-analysis").textContent = "저장";
+      placeResult(state.result?.view === "report");
+      requestAnimationFrame(() => aiTouch(el("answer")));
     }
-    return item;
-  }));
-  el("agent-result").hidden = !state.answer;
-  el("answer").textContent = state.answer ?? "";
-  if (previous === "running" && !running && state.answer) requestAnimationFrame(() => aiTouch(el("answer")));
-  const chartRun = state.visualization?.run_id ?? state.result?.run_id ?? state.run_id;
-  const legacy = state.visualization?.actions.find(action => action.type === "show_chart")?.chart;
-  renderAgentCharts(state.result?.charts ?? (legacy ? [legacy] : []), chartRun);
-  renderAgentResult(state.result, chartRun);
-  el("apply-view").hidden = !state.visualization;
-  el("apply-view").textContent = state.visualization?.run_id === shownRunId() ? "지도에서 보기" : "분석한 결과 열고 보기";
-  el("save-analysis").hidden = state.status !== "completed" || !state.answer || Boolean(state.saved);
-  if (state.status === "running") { el("save-analysis").disabled = false; el("save-analysis").textContent = "저장"; }
-  // The server label ends with a short run id for Solar and exports; the panel names the run as the history list does.
-  const analysedRun = historyRuns.find(run => run.id === (state.run_id ?? state.saved?.run_id));
-  const runLabel = analysedRun ? runTitle(analysedRun) : state.run_label.replace(/ \([0-9a-f]{6}\)$/, "");
-  el("agent-meta").textContent = runLabel + (state.frame ? `, ${state.frame} 기준` : "") +
-    ". 수치는 저장된 모의 결과에서 Python으로 계산한 값입니다.";
+  }
   const proposal = state.proposal;
-  el("agent-proposal").hidden = !proposal || state.status === "running";
+  el("agent-proposal").hidden = !proposal || running;
   if (proposal) {
-    const changed = Object.entries(proposal.changed).map(([key, [from, to]]) => `${key} ${from} → ${to}`).join(", ");
-    el("proposal-text").textContent = `목적: ${proposal.purpose}\n바꿀 조건: ${changed}\n그대로 둘 조건: 같은 지역과 강우 기간, ` +
-      `CPU 스레드 ${proposal.settings.threads}개, 최적화 방식\n계산 규모: 격자 ${proposal.cells.toLocaleString("ko-KR")}개, ` +
-      `10분 구간 ${proposal.intervals}개, 새 모의 1개` +
-      (proposal.compare_metrics.length ? `\n비교할 값: ${proposal.compare_metrics.join(", ")}` : "") +
-      "\n끝나면 두 결과를 비교해 달라고 AI에게 물어보세요. 결과는 근사 모델의 모의값입니다.";
+    const changed = Object.entries(proposal.changed).map(([key, [from, to]]) => `${key} ${from}에서 ${to}로`).join(", ");
+    el("proposal-text").textContent = `${proposal.purpose}
+바꿀 조건: ${changed}. 지역, 강우 기간, CPU 스레드 ${proposal.settings.threads}개는 그대로 둡니다.
+` +
+      `격자 ${proposal.cells.toLocaleString("ko-KR")}개, 10분 구간 ${proposal.intervals}개를 새로 계산합니다.`;
     el("approve-proposal").disabled = ["running", "paused"].includes(replayState.status);
   }
 }
@@ -1572,123 +1590,161 @@ const fixedConditionNames = {
   queue: (value) => `Queue 크기 ${value}`,
 };
 
-function renderAgentResult(result, resultRun) {
-  const scope = el("agent-scope");
+function selectFrameById(frameId) {
+  const index = frames.findIndex(frame => frame.id === frameId);
+  if (index < 0) return;
+  stopPlayback();
+  follow = false;
+  if (reportOpen) placeResult(false);
+  void selectFrame(index).then(() => analysisResult && renderAnalysis(analysisResult));
+}
+
+// A region named in a result: back to the map, select it and mark it as touched by the AI.
+function showResultRegion(row) {
+  if (!mapReady || !row.level || !regionFeature(row.code)) return;
+  if (reportOpen) placeResult(false);
+  selectRegion({level: row.level, code: row.code, label: row.label.replace(/^\d+\.\s*/, "")}, true);
+  requestAnimationFrame(() => aiTouch(document.querySelector(".map-area")));
+}
+
+// "08-08 18:40 KST" from the server, shown as the time player writes times.
+const kstText = (value) => String(value).replace(/(\d{2})-(\d{2}) (\d{2}:\d{2}) KST/g, (_, m, d, t) => `${+m}월 ${+d}일 ${t}`);
+
+function cellText(row, column) {
+  const value = row[column.key];
+  if (column.unit == null) return value == null ? "" : kstText(value);
+  return formatValue(value, column.unit) + (column.censored_key && row[column.censored_key] ? " 이상" : "");
+}
+
+function renderAgentResult(result, resultRun, state) {
   const table = el("agent-table");
-  const evidence = el("agent-evidence");
-  const evidenceList = el("agent-evidence-list");
-  scope.replaceChildren();
   table.replaceChildren();
+  el("agent-gaps").replaceChildren(...(result?.coverage ?? []).filter(item => !item.done).map(item => {
+    const li = document.createElement("li");
+    li.textContent = `${item.text}: ${item.reason ?? "계산하지 못했습니다."}`;
+    return li;
+  }));
+  renderAgentCharts(result?.charts ?? [], resultRun, Boolean(result?.table?.rows?.length));
+  el("toggle-report").hidden = !result?.table?.rows?.length && !result?.charts?.length;
+  renderBasis(result, state);
+  if (!result?.table?.rows?.length) return;
+  const sortKey = result.table.sort_key;
+  const sortValues = result.table.rows.map(row => row[sortKey]).filter(Number.isFinite);
+  const sortMax = Math.max(...sortValues, 1e-9);
+  const element = document.createElement("table");
+  const head = element.createTHead().insertRow();
+  // Beside the map only the name, the ranked value and the times fit; the wide view shows every column.
+  const columns = result.table.columns.filter(column => !column.key.endsWith("_censored") &&
+    (reportOpen || column.unit == null || column.key === sortKey || (!sortKey && column === result.table.columns.find(c => c.unit != null))));
+  if (result.table.rows.some(row => row.rank != null) && !columns.some(c => c.key === "group")) columns.unshift({key: "rank", label: ""});
+  for (const column of columns) {
+    const th = document.createElement("th");
+    th.scope = "col";
+    th.textContent = column.label;
+    if (column.unit != null || column.key === "rank") th.className = "number";
+    if (column.key === sortKey) th.classList.add("sorted");
+    head.append(th);
+  }
+  const body = element.createTBody();
+  for (const row of result.table.rows) {
+    const tr = body.insertRow();
+    for (const column of columns) {
+      const cell = tr.insertCell();
+      const text = column.key === "rank" ? String(row.rank) : cellText(row, column);
+      if (column.unit != null || column.key === "rank") cell.className = "number";
+      if (column.key === "rank") cell.classList.add("rank");
+      if (column.key === "label" && row.level && regionFeature(row.code)) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "link-button";
+        button.textContent = text;
+        button.title = "지도에서 이 지역 보기";
+        button.addEventListener("click", () => showResultRegion(row));
+        cell.append(button);
+      } else if (column.key === "time" && row.frame_id && resultRun === shownRunId()) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "link-button";
+        button.textContent = text;
+        button.title = "이 시각으로 이동";
+        button.addEventListener("click", () => selectFrameById(row.frame_id));
+        cell.append(button);
+      } else if (column.key === sortKey && Number.isFinite(row[sortKey]) && sortValues.length > 1) {
+        cell.classList.add("with-bar");
+        const bar = document.createElement("i");
+        bar.style.width = `${Math.max(2, 100 * Math.abs(row[sortKey]) / sortMax)}%`;
+        bar.setAttribute("aria-hidden", "true");
+        cell.append(bar, text);
+      } else {
+        cell.textContent = text;
+      }
+    }
+  }
+  table.append(element);
+  if (result.table.total_rows > result.table.shown_rows) {
+    const note = document.createElement("p");
+    note.className = "chart-note";
+    note.textContent = `${result.table.total_rows}곳 중 ${result.table.shown_rows}곳`;
+    table.append(note);
+  }
+}
+
+// What a reader needs to check the answer: what was analysed, how each number is defined, and what it cannot show.
+function renderBasis(result, state) {
+  const scope = el("agent-scope");
+  scope.replaceChildren();
   el("agent-limits").replaceChildren();
-  evidenceList.replaceChildren();
-  evidence.hidden = !result;
+  el("agent-evidence").hidden = !result;
   if (!result) return;
-  // Stored results carry the fixed experiment settings as raw keys; the panel shows them by name.
   const fixed = Object.entries(result.scope?.fixed_conditions ?? {})
     .filter(([key, value]) => fixedConditionNames[key] && value != null && typeof value !== "object")
     .map(([key, value]) => fixedConditionNames[key](value)).join(", ");
-  const conditions = (result.conditions ?? []).filter(text => !(fixed && text.startsWith("고정 조건:")));
-  if (fixed) conditions.push("고정 조건: " + fixed);
-  const entries = [["범위", result.scope?.region], ["시각", result.scope?.time], ...conditions.map(text => ["조건", text]),
-    ...(result.assumptions ?? []).map(text => ["가정", text]), ...(result.notes ?? []).map(text => ["보정", text]),
-    ...Object.entries(result.missing ?? {}).map(([metric, text]) => ["계산 못 함", `${metric}: ${text}`])];
+  const conditions = (result.conditions ?? []).filter(text => !text.startsWith("고정 조건:"));
+  const analysedRun = historyRuns.find(run => run.id === (state?.run_id ?? state?.saved?.run_id));
+  const runLabel = analysedRun ? runTitle(analysedRun) : state?.run_label?.replace(/ \([0-9a-f]{6}\)$/, "");
+  const entries = [
+    ["결과", result.experiment ? `실험 기록: ${result.experiment.title}` : runLabel],
+    ["범위", result.scope?.region], ["시각", result.scope?.time], ["조건", conditions.join(", ")], ["고정", fixed],
+    ...(result.metrics ?? []).map(metric => [metric.label, metric.description]),
+    ...(result.notes ?? []).map(text => ["보정", text]),
+  ];
   for (const [term, text] of entries) {
     if (!text) continue;
     const row = document.createElement("div");
     const dt = document.createElement("dt");
     dt.textContent = term;
     const dd = document.createElement("dd");
-    dd.textContent = text;
+    dd.textContent = kstText(text);
     row.append(dt, dd);
     scope.append(row);
   }
-  if (result.table?.rows?.length) {
-    const element = document.createElement("table");
-    const head = element.createTHead().insertRow();
-    for (const column of result.table.columns) {
-      const th = document.createElement("th");
-      th.scope = "col";
-      th.textContent = column.label;
-      if (column.unit != null) th.className = "number";
-      head.append(th);
-    }
-    const body = element.createTBody();
-    for (const row of result.table.rows) {
-      const tr = body.insertRow();
-      result.table.columns.forEach((column, i) => {
-        const cell = tr.insertCell();
-        const value = row[column.key];
-        const text = column.unit != null ? formatValue(value, column.unit) : value == null ? "" : String(value);
-        if (column.unit != null) cell.className = "number";
-        const level = row.level;
-        if (i === result.table.columns.findIndex(c => c.key === "label") && level && regionFeature(row.code)) {
-          const button = document.createElement("button");
-          button.type = "button";
-          button.className = "link-button";
-          button.textContent = text;
-          button.addEventListener("click", () => mapReady && selectRegion({level, code: row.code, label: row.label}, true));
-          cell.append(button);
-        } else if (column.key === "time" && row.frame_id && resultRun === shownRunId()) {
-          const button = document.createElement("button");
-          button.type = "button";
-          button.className = "link-button";
-          button.textContent = text;
-          button.addEventListener("click", () => {
-            const index = frames.findIndex(frame => frame.id === row.frame_id);
-            if (index < 0) return;
-            stopPlayback();
-            follow = false;
-            void selectFrame(index);
-          });
-          cell.append(button);
-        } else {
-          cell.textContent = text;
-        }
-      });
-    }
-    table.append(element);
-    if (result.table.total_rows > result.table.shown_rows) {
-      const note = document.createElement("p");
-      note.className = "chart-note";
-      note.textContent = `${result.table.total_rows}개 중 ${result.table.shown_rows}개를 표시했습니다.`;
-      table.append(note);
-    }
-  }
-  const items = result.evidence ?? [];
-  evidenceList.replaceChildren(...items.map(item => {
+  el("agent-limits").replaceChildren(...(result.limitations ?? []).map(text => {
     const li = document.createElement("li");
-    li.textContent = `${item.id} ${item.subject}: ${item.label} ${item.display}` + (item.time ? ` (${item.time})` : "");
-    return li;
-  }));
-  evidence.querySelector("summary").textContent = "분석 근거와 한계" + (!items.length ? "" : result.evidence_omitted
-    ? ` (근거 ${items.length}개 중 앞 ${items.length - result.evidence_omitted}개로 해석)` : ` (근거 ${items.length}개)`);
-  el("agent-limits").replaceChildren(...(result.limitations ?? []).slice(0, 6).map(text => {
-    const li = document.createElement("li");
-    li.textContent = text;
+    li.textContent = kstText(text);
     return li;
   }));
 }
 
-function renderAgentCharts(charts, chartRun) {
+function renderAgentCharts(charts, chartRun, hasTable) {
   el("agent-chart").replaceChildren();
-  for (const chart of charts) renderAgentChart(chart, chartRun);
+  // A bar chart of the sorted column repeats the table; the table draws that column as bars instead.
+  for (const chart of charts) if (!(hasTable && chart.kind === "bars")) renderAgentChart(chart, chartRun);
 }
+
+const seriesColors = () => [tone.depth, tone.select, tone.active, tone.rainMean, tone.extra, tone.reference];
 
 function renderAgentChart(chart, chartRun) {
   const target = el("agent-chart");
   if (!chart) return;
-  const heading = document.createElement("h4");
+  const figure = document.createElement("figure");
+  figure.className = "agent-chart";
+  const heading = document.createElement("figcaption");
   heading.textContent = chart.title;
-  target.append(heading);
+  figure.append(heading);
+  target.append(figure);
   const sameRun = chartRun === shownRunId();
-  if (chart.kind === "xy") {
-    renderXyChart(target, chart);
-    return;
-  }
-  if (chart.kind === "scatter") {
-    renderScatterChart(target, chart);
-    return;
-  }
+  if (chart.kind === "xy") return renderXyChart(figure, chart);
+  if (chart.kind === "scatter") return renderScatterChart(figure, chart);
   if (chart.kind === "bars") {
     const maximum = Math.max(...chart.rows.map(row => row.value ?? 0), 1e-9);
     for (const row of chart.rows) {
@@ -1700,64 +1756,62 @@ function renderAgentChart(chart, chartRun) {
       const label = document.createElement("span");
       label.textContent = row.label;
       const value = document.createElement("span");
-      value.textContent = (chart.unit != null ? formatValue(row.value, chart.unit) : chart.value_unit === "ratio" ? pct(row.value)
-        : chart.value_unit === "m2" ? area(row.value) : num(row.value, 3)) + (row.detail == null ? "" : `, 최대 ${metres(row.detail)}`);
+      value.textContent = formatValue(row.value, chart.unit);
       button.append(label, bar, value);
-      button.title = chart.value_label ?? "";
-      button.disabled = !(row.center || row.code);
-      button.addEventListener("click", () => !mapReady ? undefined : row.level && regionFeature(row.code)
-        ? selectRegion({level: row.level, code: row.code, label: row.label.replace(/^\d+\.\s*/, "")}, true)
-        : map.flyTo({center: row.center, zoom: Math.max(map.getZoom(), 14)}));
-      target.append(button);
+      button.disabled = !row.code;
+      button.addEventListener("click", () => showResultRegion(row));
+      figure.append(button);
     }
     return;
   }
   const groups = new Map();
   for (const series of chart.series) groups.set(series.unit, [...(groups.get(series.unit) ?? []), series]);
-  const colors = [tone.depth, tone.extra, tone.reference, tone.rainMean];
+  const colors = seriesColors();
   let colorIndex = 0;
   for (const [unit, members] of [...groups].slice(0, 3)) {
     const n = chart.times.length;
-    const left = 40, right = 366, top = 8, bottom = 72;
+    const left = 44, right = 392, top = 10, bottom = 104;
     const values = members.flatMap(series => series.values).filter(value => value != null);
     const maximum = Math.max(...values, 1e-9);
     const x = (i) => left + (right - left) * i / Math.max(1, n - 1);
     const y = (value) => bottom - (bottom - top) * value / maximum;
-    const svg = chartFrame(`${members.map(series => series.label).join(", ")} 시계열, 최대 ${num(maximum, 3)} ${unit}`, 92);
-    for (const v of [0, maximum]) {
+    const svg = chartFrame(`${members.map(series => series.label).join(", ")} 시간 변화, 최대 ${formatValue(maximum, unit)}`, 126);
+    for (const v of [0, maximum / 2, maximum]) {
       svgElement(svg, "line", {x1: left, x2: right, y1: y(v), y2: y(v), stroke: tone.grid});
-      svgElement(svg, "text", {x: left - 4, y: y(v) + 4, fill: tone.axis, "font-size": 14, "text-anchor": "end"}, num(v, 3));
+      svgElement(svg, "text", {x: left - 6, y: y(v) + 4, fill: tone.axis, "font-size": 11, "text-anchor": "end"}, formatValue(v, unit));
     }
     const keys = [];
+    const marks = new Set();
     for (const series of members) {
       const color = colors[colorIndex++ % colors.length];
       const points = series.values.map((v, i) => v == null ? null : `${x(i)},${y(v)}`).filter(Boolean).join(" ");
-      svgElement(svg, "polyline", {points, fill: "none", stroke: color, "stroke-width": 1.8});
-      keys.push([`${series.label} (${unit})`, color]);
+      svgElement(svg, "polyline", {points, fill: "none", stroke: color, "stroke-width": 1.6, "stroke-linejoin": "round"});
+      if (Number.isInteger(series.mark)) {
+        marks.add(series.mark);
+        svgElement(svg, "circle", {cx: x(series.mark), cy: y(series.values[series.mark] ?? 0), r: 3, fill: tone.background, stroke: color, "stroke-width": 1.5});
+      }
+      keys.push([members.length > 1 || groups.size > 1 ? series.label : `${series.label} (${unit})`, color]);
+    }
+    for (const mark of marks) svgElement(svg, "line", {x1: x(mark), x2: x(mark), y1: top, y2: bottom, stroke: tone.axis, "stroke-dasharray": "2 3"});
+    if (marks.size && chart.mark_label) {
+      svgElement(svg, "text", {x: x(Math.min(...marks)) - 4, y: top + 8, fill: tone.axis, "font-size": 11, "text-anchor": "end"}, chart.mark_label);
     }
     const current = sameRun ? chart.frame_ids.indexOf(shownFrame?.id) : -1;
     if (current >= 0) svgElement(svg, "line", {x1: x(current), x2: x(current), y1: top - 4, y2: bottom, stroke: tone.cursor});
-    svgElement(svg, "text", {x: left, y: 88, fill: tone.axis, "font-size": 14}, formatTime(chart.times[0]));
-    svgElement(svg, "text", {x: right, y: 88, fill: tone.axis, "font-size": 14, "text-anchor": "end"}, formatTime(chart.times.at(-1)));
+    svgElement(svg, "text", {x: left, y: 120, fill: tone.axis, "font-size": 11}, formatTime(chart.times[0]));
+    svgElement(svg, "text", {x: right, y: 120, fill: tone.axis, "font-size": 11, "text-anchor": "end"}, formatTime(chart.times.at(-1)));
     if (sameRun) {
       const hit = svgElement(svg, "rect", {x: left, y: top - 4, width: right - left, height: bottom - top + 4, fill: "transparent", class: "series-hit"});
+      const label = document.createElementNS("http://www.w3.org/2000/svg", "title");
+      label.textContent = "누르면 지도를 그 시각으로 옮깁니다";
+      hit.append(label);
       hit.addEventListener("click", (event) => {
         const box = svg.getBoundingClientRect();
         const i = Math.round(((event.clientX - box.left) / box.width * 400 - left) / (right - left) * (n - 1));
-        const index = frames.findIndex(frame => frame.id === chart.frame_ids[Math.min(n - 1, Math.max(0, i))]);
-        if (index < 0) return;
-        stopPlayback();
-        follow = false;
-        void selectFrame(index).then(() => analysisResult && renderAnalysis(analysisResult));
+        selectFrameById(chart.frame_ids[Math.min(n - 1, Math.max(0, i))]);
       });
     }
-    target.append(svg, chartKey(keys));
-  }
-  if (sameRun) {
-    const note = document.createElement("p");
-    note.className = "chart-note";
-    note.textContent = "차트를 누르면 그 시각으로 이동합니다.";
-    target.append(note);
+    figure.append(svg, chartKey(keys));
   }
 }
 
@@ -1765,10 +1819,10 @@ function renderXyChart(target, chart) {
   const labels = chart.x.values;
   const groups = new Map();
   for (const series of chart.series) groups.set(series.unit, [...(groups.get(series.unit) ?? []), series]);
-  const colors = [tone.depth, tone.extra, tone.reference, tone.rainMean, tone.active];
+  const colors = seriesColors();
   let colorIndex = 0;
   for (const [unit, members] of [...groups].slice(0, 3)) {
-    const left = 48, right = 380, top = 10, bottom = 74;
+    const left = 52, right = 388, top = 10, bottom = 74;
     const values = members.flatMap(series => series.values).filter(value => value != null);
     const low = Math.min(0, ...values), high = Math.max(...values, 1e-9);
     const x = (i) => labels.length < 2 ? (left + right) / 2 : left + (right - left) * i / (labels.length - 1);
@@ -1776,9 +1830,9 @@ function renderXyChart(target, chart) {
     const svg = chartFrame(`${chart.x.label}별 ${members.map(series => series.label).join(", ")}`, 96);
     for (const v of [low, high]) {
       svgElement(svg, "line", {x1: left, x2: right, y1: y(v), y2: y(v), stroke: tone.grid});
-      svgElement(svg, "text", {x: left - 4, y: y(v) + 4, fill: tone.axis, "font-size": 14, "text-anchor": "end"}, formatValue(v, unit));
+      svgElement(svg, "text", {x: left - 4, y: y(v) + 4, fill: tone.axis, "font-size": 11, "text-anchor": "end"}, formatValue(v, unit));
     }
-    labels.forEach((label, i) => svgElement(svg, "text", {x: x(i), y: 92, fill: tone.axis, "font-size": 14, "text-anchor": "middle"}, String(label)));
+    labels.forEach((label, i) => svgElement(svg, "text", {x: x(i), y: 92, fill: tone.axis, "font-size": 11, "text-anchor": "middle"}, String(label)));
     const keys = [];
     for (const series of members) {
       const color = colors[colorIndex++ % colors.length];
@@ -1791,14 +1845,14 @@ function renderXyChart(target, chart) {
   }
   const note = document.createElement("p");
   note.className = "chart-note";
-  note.textContent = `가로축: ${chart.x.label}`;
+  note.textContent = `가로축 ${chart.x.label}`;
   target.append(note);
 }
 
 function renderScatterChart(target, chart) {
   const points = chart.points;
   if (!points.length) return;
-  const left = 48, right = 380, top = 10, bottom = 150;
+  const left = 64, right = 388, top = 10, bottom = 150;
   const xs = points.map(p => p.x), ys = points.map(p => p.y);
   const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
   const x = (v) => left + (right - left) * (v - x0) / (x1 - x0 || 1);
@@ -1806,10 +1860,10 @@ function renderScatterChart(target, chart) {
   const svg = chartFrame(`${chart.x.label}와 ${chart.y.label}의 산점도, ${points.length}곳`, 176);
   svgElement(svg, "line", {x1: left, x2: right, y1: bottom, y2: bottom, stroke: tone.grid});
   svgElement(svg, "line", {x1: left, x2: left, y1: top, y2: bottom, stroke: tone.grid});
-  svgElement(svg, "text", {x: left, y: 170, fill: tone.axis, "font-size": 14}, formatValue(x0, chart.x.unit));
-  svgElement(svg, "text", {x: right, y: 170, fill: tone.axis, "font-size": 14, "text-anchor": "end"}, formatValue(x1, chart.x.unit));
-  svgElement(svg, "text", {x: left - 4, y: bottom, fill: tone.axis, "font-size": 14, "text-anchor": "end"}, formatValue(y0, chart.y.unit));
-  svgElement(svg, "text", {x: left - 4, y: top + 10, fill: tone.axis, "font-size": 14, "text-anchor": "end"}, formatValue(y1, chart.y.unit));
+  svgElement(svg, "text", {x: left, y: 170, fill: tone.axis, "font-size": 11}, formatValue(x0, chart.x.unit));
+  svgElement(svg, "text", {x: right, y: 170, fill: tone.axis, "font-size": 11, "text-anchor": "end"}, formatValue(x1, chart.x.unit));
+  svgElement(svg, "text", {x: left - 4, y: bottom, fill: tone.axis, "font-size": 11, "text-anchor": "end"}, formatValue(y0, chart.y.unit));
+  svgElement(svg, "text", {x: left - 4, y: top + 10, fill: tone.axis, "font-size": 11, "text-anchor": "end"}, formatValue(y1, chart.y.unit));
   const groupNames = [...new Set(points.map(p => p.group).filter(Boolean))];
   const colors = [tone.select, tone.depth, tone.extra, tone.active];
   for (const point of [...points].sort((a, b) => Boolean(a.group) - Boolean(b.group))) {
@@ -1820,11 +1874,11 @@ function renderScatterChart(target, chart) {
     dot.append(title);
     if (point.level && regionFeature(point.code)) {
       dot.style.cursor = "pointer";
-      dot.addEventListener("click", () => mapReady && selectRegion({level: point.level, code: point.code, label: point.label}, true));
+      dot.addEventListener("click", () => showResultRegion(point));
     }
   }
   target.append(svg, chartKey([[`가로 ${chart.x.label}, 세로 ${chart.y.label}`, tone.reference],
-    ...groupNames.map((name, i) => [name, colors[i % colors.length]])]));
+    ...groupNames.map((name, i) => [name === "조건 충족" ? "표의 지역" : name, colors[i % colors.length]])]));
 }
 
 el("agent-examples").replaceChildren(...agentExamples.map(text => {
@@ -1842,9 +1896,9 @@ el("agent-form").addEventListener("submit", async (event) => {
   const goal = el("question").value.trim();
   if (!goal || el("ask").disabled) return;
   el("ask").disabled = true;
-  el("agent-status").textContent = "분석을 시작하는 중";
-  el("agent-steps").replaceChildren();
+  el("agent-status").textContent = "질문을 읽는 중";
   el("agent-result").hidden = el("agent-proposal").hidden = true;
+  if (reportOpen) placeResult(false);
   try {
     const state = await post("/api/agent/analyses", {goal, context: analysisContext()});
     analysisId = state.id;
@@ -1862,6 +1916,7 @@ el("apply-view").addEventListener("click", () => {
   if (analysisResult?.visualization) void applyVisualization(analysisResult.visualization).then(() => renderAnalysis(analysisResult));
 });
 el("clear-highlight").addEventListener("click", () => setHighlight([]));
+el("toggle-report").addEventListener("click", () => placeResult(!reportOpen));
 el("approve-proposal").addEventListener("click", () => {
   const proposal = analysisResult?.proposal;
   if (!proposal) return;
@@ -2077,7 +2132,7 @@ el("speed").addEventListener("change", () => {
 
 function renderRunChip() {
   const run = archivedRun ?? currentRun;
-  el("run-chip").textContent = run ? [runKind(run), periodLabel(run.scenario)].filter(Boolean).join(" · ") : "열린 결과 없음";
+  el("run-chip").textContent = run ? [runKind(run), periodLabel(run.scenario)].filter(Boolean).join(", ") : "열린 결과 없음";
   el("run-chip").title = run ? `실행 ID ${run.id}` : "";
 }
 
@@ -2189,7 +2244,7 @@ async function loadRegionStats() {
   const run = shownRunId();
   const frame = regionFrameParam();
   if (!run || !frame) {
-    el("region-status").textContent = run ? "계산된 시각이 생기면 통계를 표시합니다." : "결과를 열면 구·동별 통계를 표시합니다.";
+    el("region-status").textContent = run ? "계산된 시각이 생기면 통계를 표시합니다." : "결과를 열면 행정구역 통계를 표시합니다.";
     return;
   }
   const key = [run, frame, regionLevel, regionThreshold].join("/");
@@ -2360,7 +2415,7 @@ function renderRegionDetail() {
   // The four values that answer "how badly did it flood here and why"; the rest stay in the CSV export.
   for (const [label, value, title] of [
     ["최대 모의 수심", metres(row.max_depth_m), `평균 ${metres(row.mean_depth_m)}`],
-    [`침수 면적 (${num(regionThreshold * 100)} cm 이상)`, `${area(row.flooded_area_m2)} · ${pct(row.flooded_share)}`, ""],
+    [`침수 면적 (${num(regionThreshold * 100)} cm 이상)`, `${area(row.flooded_area_m2)}, ${pct(row.flooded_share)}`, ""],
     [stats.rain === "사건 누적 강우" ? "누적 강우량" : "10분 강우량", row.rain_mm == null ? "자료 없음" : num(row.rain_mm) + " mm", "면적 가중 평균"],
     ["평균 배수능력", row.drainage_mean_mm_h == null ? "자료 없음" : num(row.drainage_mean_mm_h) + " mm/h",
       `시설 자료 추정값. 펌프 용량으로 제한한 셀 ${pct(row.pump_limited_share)}, 집계한 30 m 격자 ${num(row.cells, 0)}개`],
@@ -2468,7 +2523,7 @@ function updateChoropleth(views = readyMaps()) {
   key.hidden = !choropleth;
   key.replaceChildren();
   if (choropleth) {
-    for (const [label, color] of [["1% 미만", "#f3f0e4"], ["1–5%", "#f6d9a8"], ["5–15%", "#f0a868"], ["15–30%", "#d9663a"], ["30% 이상", "#9e2f22"]]) addKey(key, label, color);
+    for (const [label, color] of [["1% 미만", "#f3f0e4"], ["1~5%", "#f6d9a8"], ["5~15%", "#f0a868"], ["15~30%", "#d9663a"], ["30% 이상", "#9e2f22"]]) addKey(key, label, color);
     const note = document.createElement("span");
     note.textContent = regionTable ? `${regionLevel === "district" ? "자치구" : "행정동"}별 침수 비율, ${regionTable.basis.label}` : "통계를 불러오는 중";
     key.append(note);
@@ -2601,6 +2656,7 @@ async function openRecord(id) {
     openPanel("analysis", false);
     renderAnalysis({
       status: "completed", goal: record.goal, steps: record.steps, answer: record.answer, ended_by: record.ended_by,
+      interpretation: record.interpretation?.answer ? record.interpretation : null,
       result: record.result ?? null, timings: record.timings, run_id: record.run_id,
       visualization: record.run_available ? record.visualization : null, proposal: null, budget: record.budget,
       usage: record.usage ?? {prompt_tokens: 0, completion_tokens: 0}, run_label: record.run_label, frame: record.frame,
@@ -2668,7 +2724,7 @@ let streamPolling = false;
 const streamStatusNames = {waiting:"전송 대기", running:"받으며 계산 중", completed:"수신 완료", stopped:"중단 (이어서 받을 수 있음)", error:"오류"};
 
 function streamSeconds(value, digits = 2) {
-  return value == null || !Number.isFinite(value) ? "–" : `${value.toFixed(digits)}초`;
+  return value == null || !Number.isFinite(value) ? "-" : `${value.toFixed(digits)}초`;
 }
 
 function renderStream(stream) {
@@ -2687,15 +2743,15 @@ function renderStream(stream) {
   const e2e = latest.published_at ? latest.published_at - (paced ? latest.scheduled_at : latest.received_at) : null;
   const rows = [
     ["계산 방식과 전송 속도", `${modeName(stream.mode === "optimized" ? "optimized" : "reference")}, ${speed}`],
-    ["받아서 계산한 구간", `${stream.processed_intervals ?? 0} / ${hello.interval_count ?? "–"}`],
-    ["마지막으로 받은 강우 시각", latest.interval_start ? formatTime(latest.interval_start) : "–"],
-    ["대기 중인 입력 (Queue)", latest.queue_length_after_put != null ? `${latest.queue_length_after_put} / ${stream.queue_capacity}` : "–"],
+    ["받아서 계산한 구간", `${stream.processed_intervals ?? 0} / ${hello.interval_count ?? "-"}`],
+    ["마지막으로 받은 강우 시각", latest.interval_start ? formatTime(latest.interval_start) : "-"],
+    ["대기 중인 입력 (Queue)", latest.queue_length_after_put != null ? `${latest.queue_length_after_put} / ${stream.queue_capacity}` : "-"],
     ["최근 구간 계산 시간", streamSeconds(latest.calculation_seconds, 3)],
     [paced ? "예정 도착부터 결과 공개까지" : "수신부터 결과 공개까지", streamSeconds(e2e)],
     ["전송 지연 (Backpressure)", paced ? streamSeconds(latest.sent_at - latest.scheduled_at) : "해당 없음"],
-    ["입력 속도 / 처리 속도", stream.recent ? `${stream.recent.input_rate_per_s.toFixed(2)} / ${stream.recent.throughput_per_s.toFixed(2)} 구간/초` : "–"],
-    ["침수 면적 (5 cm 이상)", latest.flooded_km2 != null ? `${latest.flooded_km2.toFixed(2)} km²` : "–"],
-    ["그중 최근 60분 비가 없던 곳", latest.flooded_after_rain_km2 != null ? `${latest.flooded_after_rain_km2.toFixed(2)} km²` : "–"],
+    ["입력 속도 / 처리 속도", stream.recent ? `${stream.recent.input_rate_per_s.toFixed(2)} / ${stream.recent.throughput_per_s.toFixed(2)} 구간/초` : "-"],
+    ["침수 면적 (5 cm 이상)", latest.flooded_km2 != null ? `${latest.flooded_km2.toFixed(2)} km²` : "-"],
+    ["그중 최근 60분 비가 없던 곳", latest.flooded_after_rain_km2 != null ? `${latest.flooded_after_rain_km2.toFixed(2)} km²` : "-"],
     ["빠진 관측소를 대신한 곳", latest.substituted?.length ? latest.substituted.join(", ") : "없음"],
     ["관측 누락으로 나눈 횟수", `${Math.max(0, (stream.segment_count || 1) - 1)}회`],
   ];
