@@ -6,8 +6,8 @@
   <title>AntiFlood | 서울 침수 모의 분석</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/assets/vendor/maplibre-gl.css">
-  <link rel="stylesheet" href="/assets/style.css?v=design-2">
-  <script type="module" src="/assets/app.js?v=design-2"></script>
+  <link rel="stylesheet" href="/assets/style.css?v=design-6">
+  <script type="module" src="/assets/app.js?v=design-6"></script>
 </head>
 <body>
   <header class="top">
@@ -84,10 +84,11 @@
         <div class="float legend" hidden>
           <div class="depth-key">
             <div class="depth-key-label">
-              <strong id="legend-title">모의 수심 (m)</strong>
-              <span id="legend-note">1 mm 미만은 투명</span>
+              <strong id="legend-title">모의 수심 (cm)</strong>
+              <button type="button" class="legend-link" data-panel="inputs-panel" title="모의 결과이며 실측값이 아닙니다">조건과 한계</button>
             </div>
             <div id="legend"></div>
+            <span id="legend-note" class="legend-note">1 mm 미만은 투명</span>
           </div>
           <p id="layer-key" class="layer-key" hidden></p>
           <div id="choropleth-key" class="layer-key" hidden></div>
@@ -99,7 +100,6 @@
             <span class="terrain-boundary">지형 자료 범위</span>
             <span id="draft-key" class="draft-boundary" hidden>새 계산 범위</span>
           </div>
-          <div class="map-context"><span>모의 결과, 실측값 아님</span><button type="button" data-panel="inputs-panel">조건과 한계</button></div>
         </div>
 
       </div>
@@ -107,8 +107,8 @@
       <section class="dock" aria-label="시간축">
         <div class="timeline">
           <div class="time-readout">
-            <h3 id="frame-label" tabindex="-1">지도 시각 <span>KST, 10분 저장</span></h3>
-            <strong id="frame-time">저장된 결과 없음</strong>
+            <h3 id="frame-label" tabindex="-1">지도 시각 <span>KST</span></h3>
+            <label class="frame-picker"><strong id="frame-time">저장된 결과 없음</strong><span class="visually-hidden">시각 직접 선택</span><select id="frame-select" aria-label="시각 직접 선택" disabled></select></label>
             <span id="frame-source" class="frame-source" hidden></span>
             <span id="header-scenario" class="frame-source"></span>
           </div>
@@ -121,7 +121,6 @@
             <label class="inline-select"><span class="visually-hidden">재생 속도</span><select id="speed" aria-label="재생 속도">
               <option value="1700">0.5배</option><option value="850" selected>1배</option><option value="425">2배</option><option value="210">4배</option>
             </select></label>
-            <label class="inline-select"><span class="visually-hidden">시각 직접 선택</span><select id="frame-select" aria-label="시각 직접 선택" disabled></select></label>
             <button id="live" type="button" hidden>현재 실행으로</button>
           </div>
           <input id="timeline" type="range" min="0" max="0" value="0" aria-labelledby="frame-label" disabled>
@@ -156,7 +155,7 @@
             </select></label>
             <label>검색<input id="region-search" type="search" placeholder="구 또는 동 이름" autocomplete="off"></label>
           </div>
-          <p id="region-status" class="chart-note" role="status">저장 결과를 열면 행정구역별 통계를 표시합니다.</p>
+          <p id="region-status" class="chart-note" role="status"></p>
         </div>
 
         <section id="region-detail" class="region-detail" aria-labelledby="region-name" hidden>
@@ -169,27 +168,29 @@
           <h4>시간별 변화</h4>
           <div id="region-series" class="chart"></div>
           <p id="region-series-note" class="chart-note"></p>
-          <div class="actions export-actions" aria-label="선택 지역 내보내기">
-            <button type="button" data-export="series-csv">시계열 CSV</button>
-            <button type="button" data-export="region-tif">수심 GeoTIFF</button>
-            <button type="button" data-export="region-geojson">경계 GeoJSON</button>
+          <div class="detail-actions">
+            <button id="show-dongs" type="button" class="link-button" hidden>이 구의 행정동 보기</button>
+            <details class="export-menu"><summary>내보내기</summary><div class="menu-options" aria-label="선택 지역 내보내기">
+              <button type="button" data-export="series-csv">시계열 CSV</button>
+              <button type="button" data-export="region-tif">수심 GeoTIFF</button>
+              <button type="button" data-export="region-geojson">경계 GeoJSON</button>
+            </div></details>
           </div>
           <p id="region-export-status" class="chart-note" role="status" hidden></p>
-          <button id="show-dongs" type="button" class="link-button" hidden>이 구의 행정동 보기</button>
         </section>
 
-        <div class="list-heading"><h3 id="region-list-title">자치구</h3><button id="region-up" type="button" class="link-button" hidden>서울 전체로</button></div>
+        <div class="list-heading">
+          <h3 id="region-list-title">자치구</h3>
+          <button id="region-up" type="button" class="link-button" hidden>서울 전체로</button>
+          <button id="select-analysis-area" type="button" class="link-button" title="분석할 영역만 고릅니다. 새 계산은 시작하지 않습니다." disabled>사각형 영역 선택</button>
+          <details class="export-menu"><summary>내보내기</summary><div class="menu-options" aria-label="집계 내보내기">
+            <button type="button" data-export="stats-csv">목록 CSV</button>
+            <button type="button" data-export="all-tif">전체 수심 GeoTIFF</button>
+            <button type="button" data-export="png">지도 PNG</button>
+          </div></details>
+        </div>
         <ol id="region-list" class="region-list" aria-labelledby="region-list-title"></ol>
-        <div class="actions export-actions" aria-label="집계 내보내기">
-          <button type="button" data-export="stats-csv">목록 CSV</button>
-          <button type="button" data-export="all-tif">전체 수심 GeoTIFF</button>
-          <button type="button" data-export="png">지도 PNG</button>
-        </div>
         <p id="export-status" class="chart-note" role="status" hidden></p>
-        <div class="region-tools">
-          <button id="select-analysis-area" type="button" disabled>사각형 영역 선택</button>
-          <p class="chart-note">분석 대상 영역을 고릅니다. 새 계산은 시작하지 않습니다.</p>
-        </div>
 
         <section id="point-panel" class="point-section" aria-labelledby="point-title" hidden>
           <h3 id="point-title">선택 지점</h3>
@@ -261,13 +262,12 @@
           <progress id="progress" max="1" value="0"></progress>
           <div class="clock-line"><span>계산한 시각 (KST)</span><time id="computed-time">없음</time></div>
         </div>
-        <section id="stream-panel" class="section-divider" aria-labelledby="stream-title" hidden>
-          <h3 id="stream-title" class="section-title">강우 스트림 수신</h3>
-          <p id="stream-status" role="status"></p>
+        <details id="stream-panel" class="run-settings stream-panel" hidden>
+          <summary><span id="stream-title">강우 스트림 수신</span><span id="stream-status" class="summary-status" role="status"></span></summary>
           <dl id="stream-metrics" class="input-stats"></dl>
           <div class="actions"><button id="stream-open" type="button" hidden>지도에서 열기</button></div>
-          <p class="chart-note">2022년 관측을 별도 송신기가 원래 순서대로 다시 보내는 Historical Stream Replay입니다. 실시간 관측이 아닙니다.</p>
-        </section>
+          <p class="chart-note">2022년 관측을 별도 송신기가 원래 순서대로 다시 보내는 재생 입력이며 실시간 관측이 아닙니다.</p>
+        </details>
       </section>
 
       <section id="inputs-panel" class="panel-content section-divider" hidden>
@@ -332,13 +332,12 @@
 
       <section id="agent-panel" class="panel-content" hidden>
         <p id="agent-availability" class="agent-availability" hidden></p>
-        <dl id="agent-context" class="agent-context" aria-label="분석 대상">
+        <dl id="agent-context" class="agent-context" aria-label="분석 대상" title="분석을 시작하면 이 대상이 고정됩니다">
           <div><dt>실행</dt><dd id="context-run">없음</dd></div>
           <div><dt>지도 시각</dt><dd id="context-time">없음</dd></div>
           <div><dt>선택 지역</dt><dd id="context-region">없음</dd></div>
           <div><dt>선택 지점</dt><dd id="context-point">없음</dd></div>
         </dl>
-        <p class="chart-note">분석을 시작하면 이 대상이 고정됩니다. 도중에 지도를 옮겨도 분석 대상은 바뀌지 않습니다.</p>
         <form id="agent-form">
           <label for="question">분석 목표</label>
           <textarea id="question" maxlength="500" rows="3" placeholder="예: 침수 면적 비율이 높은 5개 구를 찾아 강우와 배수 조건을 비교해줘" disabled></textarea>
@@ -348,7 +347,7 @@
           </div>
         </form>
         <details class="agent-examples"><summary>분석 목표 예시</summary><div id="agent-examples"></div></details>
-        <p id="agent-status" role="status">분석 목표를 입력하거나 예시를 고르세요. 탐색에서 구, 동 또는 영역을 고르면 "선택한 지역"으로 분석합니다.</p>
+        <p id="agent-status" role="status"></p>
         <ol id="agent-steps" class="agent-steps" aria-label="실행한 분석 도구"></ol>
         <section id="agent-result" aria-labelledby="agent-result-title" hidden>
           <h3 id="agent-result-title">분석 결과</h3>
@@ -385,7 +384,7 @@
       <section id="records-panel" class="panel-content section-divider" hidden>
         <h3 class="section-title">저장한 분석</h3>
         <ol id="record-list" class="run-list" aria-label="저장한 분석 목록"></ol>
-        <p id="record-status" class="chart-note" role="status">분석 패널에서 완료한 분석을 저장하면 여기에서 다시 열 수 있습니다. 다시 열 때 Solar를 호출하지 않습니다.</p>
+        <p id="record-status" class="chart-note" role="status">저장한 분석이 없습니다.</p>
       </section>
     </aside>
   </main>
