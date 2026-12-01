@@ -116,6 +116,12 @@ def error(code, message, retry=True, **extra):
     return {"code": code, "message": message, "retry": retry, **extra}
 
 
+def doubt(code, message, text, reason):
+    """A plan that runs but may not answer part of the question. The first plan is sent back once; a final plan runs
+    and the doubt reaches the reader as an unanswered item (text, reason) in plain words."""
+    return error(code, message, advisory=True, gap={"text": text, "reason": reason})
+
+
 def finite(value):
     return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
 
@@ -158,9 +164,10 @@ def unasked_place(name, goal, session):
     return short not in goal and stem not in selected
 
 
-def validate(session, raw, goal=None):
+def validate(session, raw, goal=None, final=False):
     """Return the normalized plan, or raise PlanErrors. With the question text, a narrowing to a place the question
-    does not name is dropped; planners copy such names from the prompt's examples."""
+    does not name is dropped; planners copy such names from the prompt's examples. On the final attempt a plan whose
+    only problems are doubts about meaning runs, and the doubts become unanswered items."""
     if not isinstance(raw, dict):
         raise PlanErrors([error("SCHEMA", "분석 계획은 JSON 객체여야 합니다.")])
     if raw.get("type") == "experiment" and goal:
@@ -196,20 +203,34 @@ def validate(session, raw, goal=None):
     explain = raw.get("explain", True)
     plan = {"type": kind, "explain": explain if isinstance(explain, bool) else str(explain).lower() not in ("false", "0", "no"),
             "intent": str(raw.get("about") or raw.get("intent") or "")[:200], "notes": [],
-            "assumptions": [str(a)[:160] for a in (raw.get("assumptions") or [])[:4] if isinstance(a, str)]}
+            "assumptions": [str(a)[:160] for a in (raw.get("assumptions") or [])[:4] if isinstance(a, str)], "gaps": []}
     errors = []
     if goal and kind == "experiment" and not raw.get("x"):
-        errors.append(error("MISSING_AXIS", "비교할 조건 x를 지정하세요. 질문에서 바꾼 조건을 가로축으로 사용합니다."))
+        axis = axis_in_question(raw, goal)
+        if axis:
+            raw = dict(raw, x=axis[0])
+            plan["notes"].append(f"질문의 {axis[1]}을(를) 비교 축으로 정했습니다.")
+        else:
+            errors.append(error("MISSING_AXIS", "비교할 조건 x를 지정하세요. 질문에서 바꾼 조건을 가로축으로 사용합니다."))
     if goal and kind in ("run_summary", "run_comparison"):
-        if re.search(r"언제|몇\s*시(?!간)|시각|시간대|순간|\d+\s*시(?!간)|10분\s*구간", goal):
-            errors.append(error("TIME_SCOPE", "질문한 시각이나 구간별 변화는 실행 전체 값으로 답할 수 없습니다. 시간 변화 분석(plan_timeseries)을 사용하세요."))
+        if re.search(r"언제|몇\s*시(?!간)|시각(?!화)|시간대|순간|\d+\s*시(?!간)|10분\s*구간", goal):
+            errors.append(doubt("TIME_SCOPE", "질문한 시각이나 구간별 변화는 실행 전체 값으로 답할 수 없습니다. 시간 변화 분석(plan_timeseries)을 사용하세요.",
+                                "질문한 시각이나 시간 변화", "실행 전체 값으로 계산해 시각별로는 답하지 못했습니다."))
         if kind == "run_comparison" and not re.search(r"Reference|Optimized|기존\s*방식|최적화|두\s*(실행|계산|방식)|다른\s*실행", goal, re.I):
-            errors.append(error("COMPARISON_SCOPE", "질문은 두 실행의 비교가 아닙니다. 요청한 지표를 지역 또는 시간 변화 분석으로 계산하세요."))
+            errors.append(doubt("COMPARISON_SCOPE", "질문은 두 실행의 비교가 아닙니다. 요청한 지표를 지역 또는 시간 변화 분석으로 계산하세요.",
+                                "질문한 지표", "두 계산 방식의 일치도로 계산해 질문의 지표를 직접 구하지 못했습니다."))
     if goal and kind == "regional":
         if raw.get("selection") == "rank_all" and re.search(r"(많|적|높|낮|작|크|컸)[^?.]{0,20}(인데|는데|이면서|이거나)", goal):
-            errors.append(error("MISSING_CONDITION", "질문의 조건이 빠졌습니다. 조건을 selection_condition에 표현하고 selection=filters를 사용하세요."))
+            errors.append(doubt("MISSING_CONDITION", "질문의 조건이 빠졌습니다. 조건을 selection_condition에 표현하고 selection=filters를 사용하세요.",
+                                "질문의 조건", "조건을 적용하지 않고 전체 순위로 계산했습니다."))
         if raw.get("groups") and re.search(r"이거나|또는", goal) and not re.search(r"각각|묶음|그룹", goal):
-            errors.append(error("CONDITION_LOGIC", "또는 조건은 별도 그룹이 아니라 selection_condition에서 or로 이어 한 목록으로 계산하세요."))
+            errors.append(doubt("CONDITION_LOGIC", "또는 조건은 별도 그룹이 아니라 selection_condition에서 or로 이어 한 목록으로 계산하세요.",
+                                "또는 조건", "한 목록이 아니라 조건별 묶음으로 나눠 계산했습니다."))
+    if goal and kind in ("regional", "timeseries"):
+        place = unused_place(session, raw, goal)
+        if place:
+            errors.append(doubt("REGION_MISSING", f"질문은 {place} 범위를 묻는데 계획에 없습니다. region 또는 within에 넣으세요.",
+                                place, "이 범위를 계획에 넣지 못해 다른 범위로 계산했습니다."))
     extra = sorted(key for key in OPERATIONS - USES[kind] if raw.get(key) not in (None, "", [], {}))
     if extra:
         errors.append(error("FIELD_NOT_FOR_TYPE", f"type={kind}에서는 {', '.join(extra)}을(를) 쓰지 않습니다. "
@@ -222,14 +243,34 @@ def validate(session, raw, goal=None):
         plan["notes"].append(f"질문에 없는 범위({dropped})는 적용하지 않았습니다.")
     if mode_note:
         plan["notes"].append(mode_note)
+    if final and errors and all(e.get("advisory") for e in errors):
+        plan["gaps"] += [e["gap"] for e in errors]
+        errors = []
     if not errors:
         requirements(raw, plan)
+        if goal and kind in ("regional", "timeseries"):
+            named_concepts(plan, goal)
+            asked_count(plan, goal)
     errors = list({e["message"]: e for e in errors}.values())
     if errors:
         retry = all(e["retry"] for e in errors)
         status = "invalid_plan" if retry else next((e.get("status") for e in errors if e.get("status")), "insufficient_data")
         raise PlanErrors(errors, status)
     return plan
+
+
+def axis_in_question(raw, goal):
+    """The experiment condition the question names first (by the first word of its recorded label), as (key, label)."""
+    name = raw.get("experiment")
+    if name not in experiment_data.LOADERS:
+        return None
+    found = []
+    for key, label in experiment_data.load(name).conditions.items():
+        word = re.split(r"[\s(]", label)[0]
+        position = goal.find(word) if key != "mode" and len(word) >= 2 else -1
+        if position >= 0:
+            found.append((position, key, label.split("(")[0]))
+    return min(found)[1:] if found else None
 
 
 def requested_experiment_metrics(raw, goal):
@@ -242,6 +283,11 @@ def requested_experiment_metrics(raw, goal):
         "end_to_end_latency_p95_s": r"지연|latency|P95",
         "deadline_miss_ratio": r"기한|마감|deadline",
         "throughput_per_s": r"처리량|throughput",
+        "outflow_calls": r"커널|호출",
+        "physical_steps": r"물리\s*단계|단계\s*수",
+        "peak_rss_mb": r"메모리|RSS",
+        "block_count": r"(Block|블록)\s*(의\s*)?(개수|수)",
+        "boundary_cell_share": r"경계\s*셀",
     }
     asked = {name for name, pattern in mentions.items() if re.search(pattern, goal, re.I)}
     # Broad questions about performance still let the planner choose relevant measures.
@@ -256,6 +302,80 @@ def requested_experiment_metrics(raw, goal):
         if names or not item.get("metrics"):
             asks.append(dict(item, metrics=names))
     return dict(raw, metrics=[name for name in raw.get("metrics") or [] if keep(name)], asks=asks)
+
+
+# What a question names, mapped to the registry metrics that can answer it. These words only notice what the planner
+# left out: a named concept missing from the plan is added when the analysis can compute it and reported otherwise.
+# They never reject a plan, so a loose match costs at most one extra column.
+CONCEPTS = (
+    ("배수능력", r"배수\s*(능력|용량|량)", ("drainage_mean_mm_h",)),
+    ("표고", r"표고|해발|지대가?\s*(높|낮)", ("elevation_mean_m", "elevation_min_m")),
+    ("펌프 제한", r"펌프", ("pump_limited_share",)),
+    ("수심", r"수심", ("max_depth_m", "mean_depth_m")),
+    ("강우량", r"강우량|강수량|누적\s*강우|\d+\s*분\s*강우|비가?\s*(가장\s*)?(많|적)",
+     ("event_rain_mm", "rain_interval_mm", "rain_60min_mm", "peak_10min_rain_mm", "rain_decaying_mm")),
+    ("침수 면적", r"침수\s*(면적|범위|비율)", ("flooded_area_m2", "flooded_share", "event_flooded_area_m2", "event_flooded_share",
+                                          "peak_simultaneous_flooded_area_m2", "peak_simultaneous_flooded_share", "rain_end_flooded_area_m2")),
+    ("침수 지속 시간", r"지속|오래\s*(남|잠)|늦게\s*빠", ("post_rain_flood_h", "flood_duration_mean_h", "flood_duration_max_h",
+                                                 "after_rain_duration_mean_h", "after_rain_duration_max_h", "post_rain_remaining_share")),
+)
+
+
+def used_metrics(plan):
+    names = set(plan.get("metrics") or []) | set(plan.get("correlate") or [])
+    names |= {plan.get("series_metric"), (plan.get("sort") or {}).get("metric"), (plan.get("rank") or {}).get("metric")}
+    names |= {f["metric"] for f in plan.get("filters") or []} | {f["metric"] for g in plan.get("groups") or [] for f in g["filters"]}
+    return names
+
+
+def named_concepts(plan, goal):
+    scope = SCOPE[plan["type"]]
+    used = used_metrics(plan)
+    for label, pattern, family in CONCEPTS:
+        if not re.search(pattern, goal, re.I) or used & set(family):
+            continue
+        when = plan.get("when")
+        fits = [name for name in family if scope in metrics.get(name).scopes
+                and not (when == "event_maximum" and metrics.get(name).time == "frame")
+                and not (isinstance(when, int) and metrics.get(name).time == "event")]
+        if fits and len(plan["metrics"]) < MAX_METRICS + 2:
+            plan["metrics"].append(fits[0])
+            plan["notes"].append(f"질문의 {label}에 맞춰 {metrics.get(fits[0]).label}을(를) 추가했습니다.")
+        else:
+            plan["gaps"].append({"text": label, "reason": f"이 분석에서는 {label}을(를) 함께 계산할 수 없습니다."})
+
+
+def asked_count(plan, goal):
+    """'5곳', '3개 구' sets how many rows the answer lists."""
+    if plan["type"] != "regional" or plan["group_by"] == "none" or plan.get("groups"):
+        return
+    match = re.search(r"(\d+)\s*(곳|군데|개\s*(?:자치구|구|행정동|동|지역))", goal)
+    if match and plan["limit"] != min(MAX_LIMIT, int(match.group(1))):
+        plan["limit"] = max(1, min(MAX_LIMIT, int(match.group(1))))
+        plan["notes"].append(f"질문에 맞춰 {plan['limit']}곳을 보여 줍니다.")
+
+
+def unused_place(session, raw, goal):
+    """A Seoul district or dong the question names that the plan neither scopes to nor lists as rows."""
+    catalog = regions.catalog()
+    mentioned = []
+    for level in regions.LEVELS:
+        for item in catalog.items[level]:
+            if re.search(r"(?<![가-힣])" + re.escape(item["name"]), goal):
+                mentioned.append((level, item["name"]))
+    if not mentioned:
+        return None
+    selected = ((session.context.get("region") or {}).get("label") or "") if session else ""
+    used = " ".join(str(raw.get(key) or "") for key in ("region", "within", "condition", "groups"))
+    group_by = raw.get("group_by") or "district"
+    for level, name in sorted(mentioned, key=lambda item: -len(item[1])):
+        if name in used or name in selected or any(name != other and name in other for _, other in mentioned):
+            continue
+        # A ranking of every district already lists a named district, likewise for dongs.
+        if raw.get("type") == "regional" and group_by == level:
+            continue
+        return name
+    return None
 
 
 SCOPE = {"regional": "region", "timeseries": "series", "run_summary": "run", "experiment": "experiment"}

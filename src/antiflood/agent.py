@@ -228,7 +228,7 @@ class Analysis:
             step.update(status="done" if raw is not None else "error", summary=plan_label(raw))
             check = self.step("계획 검증", "validation")
             try:
-                plan = analysis_plan.validate(self.session, raw, self.goal)
+                plan = analysis_plan.validate(self.session, raw, self.goal, final=attempt == MAX_REPLANS)
                 check.update(status="done", summary="허용된 연산, 지표, 범위, 시각 확인" +
                              (f". 서버 보정: {' '.join(plan['notes'])}" if plan["notes"] else ""))
                 break
