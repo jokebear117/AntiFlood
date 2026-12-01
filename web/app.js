@@ -172,7 +172,7 @@ function areaName(bounds) {
   const key = presetKey(bounds);
   return key ? names[key] : `북위 ${((bounds[1]+bounds[3])/2).toFixed(3)}°, 동경 ${((bounds[0]+bounds[2])/2).toFixed(3)}° 중심`;
 }
-const runTitle = (run) => `${areaName(run.map.bounds)} / ${run.reference_id ? modeName(run.mode) + " 비교" : modeName(run.mode)} (${run.id.slice(0,6)})`;
+const runTitle = (run) => `${areaName(run.map.bounds)}, ${run.reference_id ? "두 모드 비교" : modeName(run.mode)}`;
 const runStatusNames = {completed:"완료",stopped:"중단",interrupted:"서버 종료로 중단",running:"계산 중",streaming:"스트림 수신 중",paused:"일시 정지",error:"오류",archived:"이전 기록"};
 
 async function refreshHistory() {
@@ -203,9 +203,19 @@ function renderHistory() {
     meta.className = "meta";
     const progress = run.frame_count === run.scenario.interval_count ? `${run.frame_count}개 시각` :
       `${run.frame_count}/${run.scenario.interval_count}개 시각`;
-    meta.textContent = [run.scenario.title, drainageName(run), progress, runStatusNames[run.status] ?? run.status,
-      run.updated_at ? "저장 " + formatTime(run.updated_at) : null, run.id === shownRunId() ? "지도에 열림" : null].filter(Boolean).join(", ");
-    button.append(runTitle(run), meta);
+    meta.textContent = [run.scenario.title.replace(/ KST$/, ""), progress,
+      run.map.drainage_source === "facility" ? null : drainageName(run),
+      run.status === "completed" ? null : runStatusNames[run.status] ?? run.status].filter(Boolean).join(", ");
+    const title = document.createElement("span");
+    title.className = "run-title";
+    title.append(runTitle(run));
+    if (run.id === shownRunId()) {
+      const open = document.createElement("small");
+      open.textContent = "열림";
+      title.append(open);
+    }
+    button.title = `실행 ID ${run.id}` + (run.updated_at ? `, 저장 ${formatTime(run.updated_at)}` : "");
+    button.append(title, meta);
     button.addEventListener("click", () => chooseHistory(run.id));
     button.addEventListener("dblclick", () => { chooseHistory(run.id); void openHistory(); });
     item.append(button);
@@ -245,8 +255,7 @@ async function openHistory(focus = true, frameId) {
     await selectFrame(restored >= 0 ? restored : frames.length-1);
     if (version !== historyVersion) return;
     renderAgentContext();
-    el("history-info").textContent = `${runTitle(run)}: 저장된 시각 ${run.frames.length}개 (${runStatusNames[run.status] || run.status})`;
-    el("history-info").hidden = false;
+    el("history-info").hidden = true;
     renderHistory();
     if (focus) el("frame-label").focus();
   } catch(error) {
@@ -315,6 +324,7 @@ function renderState(state) {
     (state.mode && active ? modeName(state.mode) + " " : "") + (statusLabels[state.status] || statusLabels.idle);
   if (status.textContent !== label) status.textContent = label;
   status.dataset.status = state.status;
+  el("live").hidden = !archivedRun || !state.run_id;
   el("computed-time").textContent = formatTime(state.simulated_time_utc);
   const operation = {running: "pause", paused: "resume"}[state.status] || "start";
   const primary = el("primary");
@@ -410,7 +420,7 @@ function updateTimeline() {
   el("first").disabled = el("previous").disabled = frameIndex <= 0;
   el("next").disabled = frameIndex >= timeline.length - 1;
   el("latest").title = archivedRun ? "마지막 저장 시각" : "최신 시각 (계산 중이면 새 결과를 따라감)";
-  el("live").hidden = !archivedRun;
+  el("live").hidden = !archivedRun || !replayState.run_id;
   const select = el("frame-select");
   if (select.dataset.key !== `${runId}/${timeline.length}`) {
     select.dataset.key = `${runId}/${timeline.length}`;
@@ -1181,12 +1191,6 @@ async function initMap() {
     for (const id of ["region-lines", "region-choropleth"]) el(id).disabled = !regionBoundaries;
     updateGauges();
     renderState(replayState);
-    if (west < 127.027539 && east > 127.027539 && south < 37.497958 && north > 37.497958) {
-      const label = document.createElement("span");
-      label.className = "map-name";
-      label.textContent = "강남역";
-      new Marker({element: label, anchor: "bottom"}).setLngLat([127.027539, 37.497958]).addTo(map);
-    }
     if (frameIndex >= 0 || layer !== "depth") void selectFrame(frameIndex, true);
   });
   el("gauges").addEventListener("click", () => {
@@ -1266,7 +1270,7 @@ async function init() {
     }
     void pollStream();
     window.setInterval(pollStream, 2000);
-    if (savedUi.mode && modeInfo[savedUi.mode] && window.innerWidth > 900) openPanel(savedUi.mode, false);
+    if (savedUi.mode && modeInfo[savedUi.mode]) openPanel(savedUi.mode, false);
   } catch (error) {
     el("map-loading").hidden = true;
     mapMessage(health ? error.message : "로컬 서버에 연결할 수 없습니다. 서버를 실행한 뒤 페이지를 새로고침하세요.");
@@ -1315,12 +1319,11 @@ const stepStatus = {running: "진행 중", done: "완료", error: "오류", skip
 
 function renderAgentContext() {
   const run = archivedRun ?? currentRun;
-  el("context-run").textContent = run ? `${areaName(run.map.bounds)} / ${modeName(run.mode)} (${run.id.slice(0, 6)})` +
-    (archivedRun ? ", 저장 결과" : ", 현재 실행") : "열린 결과 없음";
+  el("context-run").textContent = run ? `${areaName(run.map.bounds)}, ${run.reference_id ? "두 모드 비교" : modeName(run.mode)}` : "열린 결과 없음";
   el("context-time").textContent = shownFrame ? formatTime(shownFrame.time) : "없음";
-  el("context-region").textContent = regionSelection ? regionSelection.label : "없음 (탐색에서 구, 동, 영역 선택)";
+  el("context-region").textContent = regionSelection ? regionSelection.label : "탐색에서 선택";
   el("context-point").textContent = selectedPoint
-    ? `${selectedPoint.lat.toFixed(4)}°N, ${selectedPoint.lng.toFixed(4)}°E` : "없음 (지도를 눌러 선택)";
+    ? `${selectedPoint.lat.toFixed(4)}°N, ${selectedPoint.lng.toFixed(4)}°E` : "지도를 눌러 선택";
 }
 
 function analysisContext() {
@@ -1768,7 +1771,8 @@ el("speed").addEventListener("change", () => {
 
 function renderRunChip() {
   const run = archivedRun ?? currentRun;
-  el("run-chip").textContent = run ? `${run.reference_id ? modeName(run.mode) + " 비교" : modeName(run.mode)} ${run.id.slice(0, 6)}` : "열린 결과 없음";
+  el("run-chip").textContent = run ? (run.reference_id ? "Reference와 Optimized" : modeName(run.mode)) +
+    (run.scenario?.title ? ", " + run.scenario.title.replace(/ KST$/, "") : "") : "열린 결과 없음";
   el("run-chip").title = run ? `실행 ID ${run.id}` : "";
 }
 
@@ -1880,7 +1884,7 @@ async function loadRegionStats() {
   const run = shownRunId();
   const frame = regionFrameParam();
   if (!run || !frame) {
-    el("region-status").textContent = run ? "저장된 시각이 생기면 행정구역 통계를 표시합니다." : "저장 결과를 열거나 계산을 시작하면 행정구역별 통계를 표시합니다.";
+    el("region-status").textContent = run ? "저장된 시각이 생기면 통계를 표시합니다." : "결과를 열면 행정구역별 통계를 표시합니다.";
     return;
   }
   const key = [run, frame, regionLevel, regionThreshold].join("/");
@@ -1889,17 +1893,15 @@ async function loadRegionStats() {
   regionRequest?.abort();
   const controller = regionRequest = new AbortController();
   el("region-list").classList.add("is-loading");
-  el("region-status").textContent = "행정구역별로 집계하는 중";
+  el("region-status").textContent = "집계하는 중";
   try {
     const query = new URLSearchParams({level: regionLevel, frame, threshold: regionThreshold});
     const data = await api(`/api/runs/${run}/region-stats?${query}`, {signal: controller.signal});
     if (controller !== regionRequest) return;
     regionTable = data;
-    const covered = data.rows.filter(row => row.cells > 0).length;
-    el("region-status").textContent = `${data.basis.label} 기준, 수심 ${num(regionThreshold * 100)} cm 이상을 침수로 집계. ` +
-      `${regionLevel === "district" ? "자치구" : "행정동"} ${covered}곳이 계산 범위에 포함됩니다.` +
-      (data.partial_run ? " 일부 지역만 계산한 실행이라 계산 범위 안 격자만 집계합니다." : "") +
-      (frame === "event_maximum" ? " 사건 최대 기준 면적은 한 번이라도 기준을 넘은 면적입니다." : "");
+    el("region-status").textContent = [
+      data.partial_run ? "일부 지역만 계산한 실행이라 계산 범위 안 격자만 집계합니다." : "",
+      frame === "event_maximum" ? "사건 최대 기준 면적은 한 번이라도 기준을 넘은 면적입니다." : ""].filter(Boolean).join(" ");
   } catch (error) {
     if (error.name === "AbortError" || controller !== regionRequest) return;
     regionTable = undefined;
@@ -1918,7 +1920,14 @@ function renderRegionList() {
   const search = el("region-search").value.trim().replace(/\s/g, "");
   const sort = el("region-sort").value;
   const parentName = regionParent && regionCatalog?.districts.find(item => item.code === regionParent)?.name;
+  const covered = rows.filter(row => row.cells > 0).length;
   el("region-list-title").textContent = regionLevel === "district" ? "자치구" : parentName ? `${parentName} 행정동` : "행정동";
+  if (covered) {
+    const count = document.createElement("small");
+    count.textContent = String(covered);
+    count.title = `계산 범위에 포함된 ${regionLevel === "district" ? "자치구" : "행정동"} 수`;
+    el("region-list-title").append(count);
+  }
   el("region-up").hidden = !(regionLevel === "dong" && regionParent);
   const shown = rows.filter(row => (regionLevel !== "dong" || !regionParent || row.district_code === regionParent) &&
     (!search || (row.district_name + row.name).includes(search) || row.code.startsWith(search)));
@@ -2058,9 +2067,7 @@ function renderRegionDetail() {
     grid.append(item);
   }
   el("region-coverage").textContent = !row.cells ? "이 지역은 현재 실행의 계산 범위 밖입니다." :
-    `${stats.basis.label} 기준.` + (row.coverage != null && row.coverage < .98
-      ? ` 이 지역 면적의 ${pct(row.coverage, 0)}만 계산 범위에 포함되어 그 부분만 집계했습니다.` : "") +
-    " 강우는 셀마다 가장 가까운 관측소 값을 면적으로 가중했으며, 배수능력은 시설 제원 추정값 또는 가정값입니다.";
+    row.coverage != null && row.coverage < .98 ? `이 지역 면적의 ${pct(row.coverage, 0)}만 계산 범위에 포함되어 그 부분만 집계했습니다.` : "";
 }
 
 async function loadRegionSeries(run, place) {
@@ -2070,7 +2077,7 @@ async function loadRegionSeries(run, place) {
   target.dataset.key = key;
   seriesRequest?.abort();
   const controller = seriesRequest = new AbortController();
-  el("region-series-note").textContent = "저장 시각을 차례로 읽어 시계열을 집계하는 중입니다. 실행마다 처음 한 번은 몇 초 걸립니다.";
+  el("region-series-note").textContent = "시계열을 집계하는 중 (실행마다 처음 한 번은 몇 초 걸립니다)";
   target.classList.add("is-loading");
   try {
     const query = new URLSearchParams({threshold: regionThreshold, ...place});
@@ -2134,8 +2141,7 @@ function renderRegionSeries() {
   target.append(svg, chartKey([["최대 모의 수심 (m, 왼쪽 축)", tone.depth], [`침수 면적 비율 (${num(regionThreshold * 100)} cm 이상)`, tone.select],
     ["면적 가중 10분 강우 (mm, 아래)", tone.rainMean]]));
   const peak = depth.indexOf(Math.max(...depth));
-  el("region-series-note").textContent = `최대 수심이 가장 깊었던 저장 시각은 ${formatTime(data.times[peak])}입니다. ` +
-    "10분 저장 시각의 값이며 사이 시각은 보간하지 않습니다. 차트를 누르면 그 시각으로 이동합니다.";
+  el("region-series-note").textContent = `최대 수심 시각 ${formatTime(data.times[peak])}. 10분 저장값이며 차트를 누르면 그 시각으로 이동합니다.`;
 }
 
 function updateChoropleth(views = readyMaps()) {
@@ -2273,7 +2279,7 @@ async function refreshRecords() {
       item.append(open, markdown, remove);
       return item;
     }));
-    if (!records.length) el("record-status").textContent = "저장한 분석이 없습니다. 분석 패널에서 완료한 분석을 저장하면 여기에서 다시 열 수 있습니다.";
+    if (!records.length) el("record-status").textContent = "저장한 분석이 없습니다.";
   } catch (error) {
     el("record-status").textContent = error.message;
   }
@@ -2366,12 +2372,12 @@ function renderStream(stream) {
   const segment = stream.segments?.at(-1);
   streamRunId = segment?.run_id || null;
   const speed = hello.speed ? `${hello.speed}배속 (구간당 ${streamSeconds(hello.period_seconds, 1)})` : "대기 없이 전송";
-  el("stream-status").textContent = `${streamStatusNames[stream.status] || stream.status}, ${stream.mode === "optimized" ? "Optimized" : "Reference"}, ${speed}`
-    + (stream.error ? `. ${stream.error}` : "");
+  el("stream-status").textContent = (streamStatusNames[stream.status] || stream.status) + (stream.error ? `. ${stream.error}` : "");
   // With no send schedule (speed 0) every input is "due" at the start, so latency is measured from arrival.
   const paced = Boolean(hello.period_seconds);
   const e2e = latest.published_at ? latest.published_at - (paced ? latest.scheduled_at : latest.received_at) : null;
   const rows = [
+    ["계산 모드와 송신 속도", `${stream.mode === "optimized" ? "Optimized" : "Reference"}, ${speed}`],
     ["받아 계산한 구간", `${stream.processed_intervals ?? 0} / ${hello.interval_count ?? "없음"}`],
     ["최근 입력 시각 (KST)", latest.interval_start ? formatTime(latest.interval_start) : "없음"],
     ["대기 중인 입력 (Queue)", latest.queue_length_after_put != null ? `${latest.queue_length_after_put} / ${stream.queue_capacity}` : "없음"],
