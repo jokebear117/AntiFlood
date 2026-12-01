@@ -172,14 +172,24 @@ def validate(session, raw, goal=None):
         redundant_district = region.get("type") == "district" and not region.get("name") and raw.get("within")
         if empty_current or redundant_district:
             raw = {k: v for k, v in raw.items() if k != "region"}
+    region = raw.get("region") if isinstance(raw.get("region"), dict) else {}
+    if goal and region.get("type") in regions.LEVELS and not (region.get("name") or region.get("code")):
+        # The planner sometimes leaves the place name out; take it from the question, or stop when Seoul has no such place.
+        named = [item["name"] for level in (region["type"],) for item in regions.catalog().items[level] if item["name"] in goal]
+        if not named:
+            raise PlanErrors([error("UNKNOWN_REGION", "질문한 지역을 서울 행정구역에서 찾지 못했습니다. 서울 밖 지역은 계산 범위에 없습니다.",
+                                    retry=False, status="insufficient_data")], "insufficient_data")
+        raw = dict(raw, region=dict(region, name=max(named, key=len)))
     dropped = None
     if raw.get("within") and unasked_place(raw["within"], goal, session):
         dropped = raw["within"]
         raw = {k: v for k, v in raw.items() if k != "within"}
     where = raw.get("where") if isinstance(raw.get("where"), dict) else {}
     if goal and "mode" in where and re.search(r"Reference|기존", goal, re.I) and re.search(r"Optimized|최적화", goal, re.I):
-        dropped = "한 계산 방식만 보는 조건"
+        mode_note = "질문이 두 계산 방식을 모두 물어 한 방식만 고르는 조건은 적용하지 않았습니다."
         raw = dict(raw, where={k: v for k, v in where.items() if k != "mode"})
+    else:
+        mode_note = None
     kind = raw.get("type")
     if kind not in TYPES:
         raise PlanErrors([error("UNKNOWN_TYPE", f"type은 {', '.join(TYPES)} 중 하나입니다.")])
@@ -210,6 +220,8 @@ def validate(session, raw, goal=None):
     check(session, raw, plan, errors)
     if dropped:
         plan["notes"].append(f"질문에 없는 범위({dropped})는 적용하지 않았습니다.")
+    if mode_note:
+        plan["notes"].append(mode_note)
     if not errors:
         requirements(raw, plan)
     errors = list({e["message"]: e for e in errors}.values())

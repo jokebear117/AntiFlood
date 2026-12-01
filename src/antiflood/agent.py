@@ -241,8 +241,9 @@ class Analysis:
                                    "run_id": self.session.run.id, "errors": exc.errors, "evidence": [], "charts": [], "map_actions": [],
                                    "conditions": [], "limitations": [], "steps": [],
                                    "message": " ".join(e["message"] for e in exc.errors)}
+                    # Validator messages name plan fields; they stay in the result, the reader gets a plain sentence.
                     self.answer = self.result["message"] if status != "invalid_plan" else (
-                        "질문을 실행 가능한 분석 계획으로 바꾸지 못했습니다. " + self.result["message"])
+                        "질문을 분석으로 옮기지 못했습니다. 지역 이름, 지표, 시각을 더 구체적으로 적어 주세요.")
                     self.ended_by = status
                     self.status = "completed"
                     return
