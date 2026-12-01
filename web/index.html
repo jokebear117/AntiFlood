@@ -1,382 +1,417 @@
 <!doctype html>
-<html lang="ko">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>AntiFlood | 서울 침수 모의 분석</title>
+  <title>AntiFlood</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/assets/vendor/maplibre-gl.css">
-  <link rel="stylesheet" href="/assets/style.css?v=design-14">
-  <script type="module" src="/assets/app.js?v=design-14"></script>
+  <link rel="stylesheet" href="/assets/style.css?v=instrument-15">
+  <script type="module" src="/assets/app.js?v=instrument-15"></script>
 </head>
 <body>
-  <header class="top">
-    <h1 class="brand">AntiFlood</h1>
-    <div class="context" aria-label="지도에 열린 결과">
-      <h2 id="map-title" tabindex="-1">서울 침수 모의</h2>
-      <span id="run-chip" class="chip">열린 결과 없음</span>
+  <header class="appbar">
+    <h1 class="wordmark" aria-label="AntiFlood">ANTIFLOOD</h1>
+    <nav class="nav" role="tablist" aria-label="Views">
+      <button type="button" role="tab" data-mode="simulation" aria-selected="true">Simulation</button>
+      <button type="button" role="tab" data-mode="comparison" aria-selected="false">Compare</button>
+      <button type="button" role="tab" data-mode="explore" aria-selected="false">Regions</button>
+      <button type="button" role="tab" data-mode="analysis" aria-selected="false">Analysis</button>
+      <button type="button" role="tab" data-mode="results" aria-selected="false">History</button>
+    </nav>
+    <div class="context">
+      <span id="status" class="status" role="status"></span>
+      <button id="live" type="button" class="quiet" hidden>Show running simulation</button>
+      <span id="run-chip" class="run-chip">No result open</span>
     </div>
-    <span id="status" class="status" role="status"></span>
-    <button id="live" type="button" class="header-action" hidden>진행 중인 모의 보기</button>
   </header>
-  <div id="workspace-alert" class="workspace-alert" role="alert" hidden><span id="workspace-error"></span><button id="retry-region" type="button">다시 확인</button></div>
+  <div id="workspace-alert" class="alert" role="alert" hidden><span id="workspace-error"></span><button id="retry-region" type="button">Try again</button></div>
+
   <main class="workspace">
-    <section class="stage" aria-label="침수 지도">
+    <section class="stage" aria-label="Flood map">
       <div class="map-area">
         <div class="map-pair single" id="map-pair">
           <section class="map-panel" id="reference-panel" aria-labelledby="reference-title">
             <div class="map-shell">
-              <div id="reference-map" aria-label="기존 방식 수심 지도"></div>
-              <span class="map-badge" id="reference-title">기존 방식</span>
-              <p id="reference-empty" class="map-message">기존 방식 결과 없음</p>
+              <div id="reference-map" aria-label="Reference water depth map"></div>
+              <span class="map-badge" id="reference-title">Reference</span>
+              <p id="reference-empty" class="map-message">No Reference result</p>
             </div>
           </section>
           <section class="map-panel" aria-labelledby="optimized-title">
             <div class="map-shell">
-              <div id="map" aria-label="수심 지도"></div>
-              <span class="map-badge" id="optimized-title">최적화 방식</span>
-              <p id="map-loading" class="map-message" role="status">지형을 불러오는 중</p>
-              <p id="optimized-empty" class="map-message" hidden>최적화 방식 결과 없음</p>
-              <p id="map-error" class="map-message" role="alert" hidden></p>
+              <div id="map" aria-label="Water depth map"></div>
+              <span class="map-badge" id="optimized-title">Optimized</span>
+              <p id="map-loading" class="map-message" role="status">Loading terrain</p>
+              <p id="optimized-empty" class="map-message" hidden>No Optimized result</p>
+              <p id="map-error" class="map-message error" role="alert" hidden></p>
               <div id="selection-guide" class="map-message selection-guide" hidden>
                 <p id="selection-hint" role="status"></p>
-                <button id="cancel-selection" type="button">취소</button>
+                <button id="cancel-selection" type="button">Cancel</button>
               </div>
             </div>
           </section>
         </div>
 
-        <details class="float map-tools" id="map-tools">
-          <summary><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="m10 3 7.5 4-7.5 4-7.5-4z"/><path d="m2.5 10.5 7.5 4 7.5-4"/></svg>지도 표시</summary>
-          <div class="tool-options">
-            <span class="float-title">결과</span>
-            <button type="button" data-layer="depth" aria-pressed="true">수심</button>
-            <button type="button" data-layer="difference" aria-pressed="false">기존 방식과의 차이</button>
-            <button type="button" data-layer="blocks" aria-pressed="false">유출 계산이 필요한 영역</button>
-            <button type="button" data-layer="observed" aria-pressed="false">실제 침수 흔적 (2022)</button>
-            <button type="button" data-layer="drainage" aria-pressed="false">배수능력</button>
-            <span class="float-title">함께 표시</span>
-            <button id="gauges" type="button" class="toggle-option" aria-pressed="false" disabled>관측소 강우량</button>
-            <button id="region-lines" type="button" class="toggle-option" aria-pressed="true" disabled>행정구역 경계</button>
-            <button id="region-choropleth" type="button" class="toggle-option" aria-pressed="false" disabled>행정구역별 침수 비율</button>
-            <button id="streets" type="button" class="toggle-option" aria-pressed="false" disabled>도로 지도</button>
-            <button id="pitch" type="button" class="toggle-option" aria-pressed="false" disabled>3D 지형</button>
-            <label class="opacity">결과 불투명도<input id="overlay-opacity" type="range" min="20" max="100" step="5" value="100"></label>
-            <div class="view-buttons">
-              <button id="fit" type="button" disabled>계산 범위로</button>
-              <button id="seoul" type="button" disabled>서울 전체</button>
+        <div class="map-controls">
+          <details class="layers" id="map-tools">
+            <summary class="map-button" aria-label="Map layers" title="Map layers"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="m10 3 7.5 4-7.5 4-7.5-4z"/><path d="m2.5 10.5 7.5 4 7.5-4"/><path d="m2.5 13.5 7.5 4 7.5-4"/></svg></summary>
+            <div class="menu layers-menu">
+              <span class="menu-title">Show</span>
+              <button type="button" data-layer="depth" aria-pressed="true">Water depth</button>
+              <button type="button" data-layer="difference" aria-pressed="false">Difference from Reference</button>
+              <button type="button" data-layer="blocks" aria-pressed="false">Blocks requiring flow calculation</button>
+              <button type="button" data-layer="observed" aria-pressed="false">Observed flood traces, 2022</button>
+              <button type="button" data-layer="drainage" aria-pressed="false">Drainage capacity</button>
+              <span class="menu-title">Overlay</span>
+              <button id="region-lines" type="button" class="toggle-option" aria-pressed="true" disabled>District boundaries</button>
+              <button id="region-choropleth" type="button" class="toggle-option" aria-pressed="false" disabled>Flooded share by region</button>
+              <button id="gauges" type="button" class="toggle-option" aria-pressed="false" disabled>Rain gauges</button>
+              <button id="streets" type="button" class="toggle-option" aria-pressed="false" disabled>Street map</button>
             </div>
+          </details>
+          <div class="map-stack">
+            <button id="zoom-in" type="button" class="map-button" aria-label="Zoom in" title="Zoom in" disabled><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg></button>
+            <button id="zoom-out" type="button" class="map-button" aria-label="Zoom out" title="Zoom out" disabled><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12"/></svg></button>
           </div>
-        </details>
+          <button id="fit" type="button" class="map-button" aria-label="Reset view" title="Reset view" disabled><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 7.5v-4h4M16.5 7.5v-4h-4M3.5 12.5v4h4M16.5 12.5v4h-4"/></svg></button>
+        </div>
 
-        <div class="float legend" hidden>
+        <div class="legend" hidden>
           <div class="depth-key">
-            <div class="depth-key-label">
-              <strong id="legend-title">수심 (cm)</strong>
-              <button type="button" class="legend-link" data-panel="model-info" title="수심은 모의 결과이며 실측값이 아닙니다">모델 정보</button>
-            </div>
+            <span id="legend-title" class="legend-title">Simulated water depth (cm)</span>
             <div id="legend"></div>
-            <span id="legend-note" class="legend-note">1 mm 미만은 표시하지 않음</span>
+            <span id="legend-note" class="legend-note" hidden></span>
           </div>
-          <p id="layer-key" class="layer-key" hidden></p>
+          <div id="layer-key" class="layer-key" hidden></div>
           <div id="choropleth-key" class="layer-key" hidden></div>
-          <p id="observed-summary" hidden></p>
-          <div class="boundary-key" aria-label="지도에 표시한 경계">
-            <span class="result-boundary">계산 범위</span>
-            <span class="city-boundary">서울시 경계</span>
-            <span class="region-boundary">자치구</span>
-            <span id="draft-key" class="draft-boundary" hidden>새 계산 범위</span>
+          <p id="observed-summary" class="legend-note" hidden></p>
+          <div class="boundary-key" aria-label="Boundaries on the map">
+            <span class="result-boundary">Computed area</span>
+            <span class="city-boundary">Seoul</span>
+            <span id="draft-key" class="draft-boundary" hidden>New area</span>
           </div>
         </div>
-        <section id="report" class="report" aria-label="AI 분석 결과 넓게 보기" hidden>
+        <section id="report" class="report" aria-label="Analysis result, wide view" hidden>
           <div id="report-body" class="report-body"></div>
         </section>
       </div>
     </section>
 
-    <div id="panel-resizer" class="resizer" role="separator" aria-orientation="vertical" aria-label="패널 폭 조절" tabindex="0"></div>
-    <aside id="workspace-panel" class="rail" aria-label="작업 패널">
-      <nav class="tabs" role="tablist" aria-label="작업">
-        <button type="button" role="tab" data-mode="simulation" aria-selected="true">실행</button>
-        <button type="button" role="tab" data-mode="comparison" aria-selected="false">비교</button>
-        <button type="button" role="tab" data-mode="explore" aria-selected="false">지역</button>
-        <button type="button" role="tab" data-mode="analysis" aria-selected="false" class="ai-tab">AI 분석</button>
-        <button type="button" role="tab" data-mode="results" aria-selected="false">기록</button>
-      </nav>
-
-      <div id="rail-body" class="rail-body">
+    <aside id="workspace-panel" class="panel" aria-label="Panel">
+      <div id="rail-body" class="panel-body">
         <section id="setup-panel" class="panel-content" role="tabpanel">
-          <div class="field">
-            <label for="area">지역</label>
-            <select id="area">
-              <option value="seoul">서울 전역</option>
-              <option value="gangnam">강남역 주변</option>
-              <option value="yeouido">여의도 주변</option>
-              <option value="mapo">마포 주변</option>
-              <option value="songpa">송파 주변</option>
-              <option value="custom">지도에서 직접 지정</option>
-            </select>
-            <div class="region-tools">
-              <p id="region-info" role="status"></p>
-              <button id="select-area" type="button" class="link-button" aria-controls="selection-guide" aria-expanded="false" hidden>범위 다시 지정</button>
-            </div>
-          </div>
-          <div class="field">
-            <label for="scenario">강우 기간</label>
-            <select id="scenario" disabled></select>
-            <p id="scenario-fixed" class="fixed-value" hidden></p>
-          </div>
-          <details class="run-settings" id="advanced-settings">
-            <summary>고급 설정<span id="advanced-summary" class="summary-status"></span></summary>
-            <div class="advanced-body">
-              <label for="mode">계산 방식</label>
-              <select id="mode">
-                <option value="compare">두 방식 비교</option>
-                <option value="optimized">최적화 방식만</option>
-                <option value="reference">기존 방식만</option>
+          <h2 class="panel-title">Simulation</h2>
+          <section id="readouts" class="readouts" aria-labelledby="readout-title" hidden>
+            <h3 id="readout-title" class="section-title">Now</h3>
+            <dl>
+              <div><dt>Deepest water</dt><dd id="depth" class="metric">-</dd></div>
+              <div><dt>Highest gauge rainfall, 10 min</dt><dd id="rain" class="metric">-</dd></div>
+            </dl>
+          </section>
+
+          <details class="setup disclosure" id="setup-details" open>
+            <summary id="setup-title">New simulation</summary>
+            <div class="disclosure-body">
+            <div class="field">
+              <label for="area">Area</label>
+              <select id="area">
+                <option value="seoul">All of Seoul</option>
+                <option value="gangnam">Gangnam Station</option>
+                <option value="yeouido">Yeouido</option>
+                <option value="mapo">Mapo</option>
+                <option value="songpa">Songpa</option>
+                <option value="custom">Draw on the map</option>
               </select>
-              <label for="drainage">배수능력</label>
-              <select id="drainage">
-                <option value="facility">시설 자료 기반</option>
-                <option value="uniform">모든 지역 같은 값</option>
-              </select>
-              <div class="settings-grid">
-                <label><span id="drain-label">서울 밖 배수율 (mm/h)</span><input id="drain" type="number" min="0" max="500" step="0.5" value="5"></label>
-                <label>CPU 스레드<input id="threads" type="number" min="1" max="64" step="1" value="4"></label>
+              <div class="region-tools">
+                <p id="region-info" role="status"></p>
+                <button id="select-area" type="button" class="link-button" aria-controls="selection-guide" aria-expanded="false" hidden>Redraw area</button>
               </div>
-              <label for="boundary">계산 범위 바깥쪽</label>
-              <select id="boundary"><option value="open">물이 빠져나감</option><option value="closed">물이 빠져나가지 않음</option></select>
-              <p id="region-memory"></p>
+            </div>
+            <div class="field">
+              <label for="scenario">Rainfall event</label>
+              <select id="scenario" disabled></select>
+              <p id="scenario-fixed" class="fixed-value" hidden></p>
+            </div>
+            <div class="field">
+              <label for="mode">Method</label>
+              <select id="mode">
+                <option value="compare">Reference and Optimized</option>
+                <option value="optimized">Optimized only</option>
+                <option value="reference">Reference only</option>
+              </select>
+            </div>
+            <details class="disclosure" id="advanced-settings">
+              <summary>More settings</summary>
+              <div class="disclosure-body fields">
+                <div class="field">
+                  <label for="drainage">Drainage</label>
+                  <select id="drainage">
+                    <option value="facility">From facility data</option>
+                    <option value="uniform">Same rate everywhere</option>
+                  </select>
+                </div>
+                <div class="field-pair">
+                  <div class="field"><label for="drain" id="drain-label">Outside Seoul (mm/h)</label><input id="drain" type="number" min="0" max="500" step="0.5" value="5"></div>
+                  <div class="field"><label for="threads">CPU threads</label><input id="threads" type="number" min="1" max="64" step="1" value="4"></div>
+                </div>
+                <div class="field">
+                  <label for="boundary">Water at the area edge</label>
+                  <select id="boundary"><option value="open">Flows out</option><option value="closed">Stays in</option></select>
+                </div>
+                <p id="region-memory" class="secondary"></p>
+              </div>
+            </details>
+            <div class="run-progress" hidden>
+              <div class="progress-heading"><span id="progress-title">Running</span><span id="progress-label">0%</span></div>
+              <progress id="progress" max="1" value="0"></progress>
+              <p id="computed-time" class="secondary"></p>
+            </div>
+            <div class="actions run-actions">
+              <button id="primary" type="button" class="primary" disabled>Run simulation</button>
+              <button id="reset" type="button" hidden>Stop</button>
+            </div>
+            <p id="notice" class="notice" role="alert" hidden></p>
             </div>
           </details>
-          <div class="actions run-actions">
-            <button id="primary" type="button" class="primary" disabled>모의 시작</button>
-            <button id="reset" type="button" hidden>중지</button>
-          </div>
-          <p id="notice" class="notice" role="alert" hidden></p>
-          <div class="run-progress" hidden>
-            <div class="progress-heading"><span id="progress-title">계산 중</span><span id="progress-label">0%</span></div>
-            <progress id="progress" max="1" value="0"></progress>
-            <p id="computed-time" class="chart-note"></p>
-          </div>
-          <details id="stream-panel" class="run-settings" hidden>
-            <summary>강우 입력 수신<span id="stream-status" class="summary-status" role="status"></span></summary>
-            <p class="chart-note">2022년 관측을 별도 송신기가 원래 순서대로 다시 보내는 입력입니다. 실시간 관측이 아닙니다.</p>
-            <dl id="stream-metrics" class="input-stats"></dl>
-            <div class="actions"><button id="stream-open" type="button" hidden>지도에서 열기</button></div>
+
+          <details id="stream-panel" class="disclosure" hidden>
+            <summary>Rainfall input stream<span id="stream-status" class="summary-status" role="status"></span></summary>
+            <div class="disclosure-body">
+              <p class="secondary">The 2022 observations, resent in their original order by a separate sender. Not live data.</p>
+              <dl id="stream-metrics" class="stats"></dl>
+              <div class="actions"><button id="stream-open" type="button" hidden>Open on the map</button></div>
+            </div>
           </details>
-          <details id="model-info" class="run-settings">
-            <summary>모델 정보</summary>
-            <p id="assumptions">지형과 배수 조건을 확인하는 중</p>
-            <dl id="drainage-summary" class="input-stats"></dl>
-            <p id="region-source" class="chart-note"></p>
+          <details id="model-info" class="disclosure">
+            <summary>Model information</summary>
+            <div class="disclosure-body">
+              <p id="assumptions">Checking terrain and drainage</p>
+              <dl id="drainage-summary" class="stats"></dl>
+              <p id="region-source" class="secondary"></p>
+            </div>
           </details>
         </section>
 
         <section id="analysis-panel" class="panel-content" role="tabpanel" hidden>
-          <div class="panel-top">
-            <p id="metric-scope" class="metric-scope"></p>
-            <label class="check"><input id="split" type="checkbox" checked>두 지도 나란히</label>
+          <h2 class="panel-title">Compare</h2>
+          <div class="saving">
+            <strong id="speedup" class="primary-metric">-</strong>
+            <span class="metric-label">less computation time</span>
           </div>
-          <div class="perf-hero">
-            <span class="hero-label">계산 시간</span>
-            <strong id="speedup">-</strong>
+          <p id="metric-scope" class="secondary"></p>
+          <div class="method-bars">
+            <div class="method-bar reference"><span class="method-name">Reference</span><span id="reference-time" class="method-value">-</span><span class="bar"><i id="reference-bar"></i></span></div>
+            <div class="method-bar optimized"><span class="method-name">Optimized</span><span id="calculation-time" class="method-value">-</span><span class="bar"><i id="optimized-bar"></i></span></div>
           </div>
-          <dl class="input-stats">
-            <div><dt>기존 방식</dt><dd id="reference-time">-</dd></div>
-            <div><dt>최적화 방식</dt><dd id="calculation-time">-</dd></div>
-          </dl>
-
-          <section id="diff-section" aria-labelledby="diff-title">
-            <h3 id="diff-title" class="section-title">결과 차이</h3>
-            <dl id="diff-stats" class="input-stats">
-              <div><dt title="격자별 수심 차이의 제곱평균제곱근(RMSE)">두 방식의 수심 차이</dt><dd id="rmse">-</dd><small id="flood-rmse" hidden></small></div>
-              <div><dt title="5 cm 이상 잠긴 영역의 교집합을 합집합으로 나눈 값(IoU)">5 cm 이상 잠긴 영역이 겹치는 비율</dt><dd id="iou">-</dd></div>
-              <div id="max-diff-row" hidden><dt>격자별 최대 차이</dt><dd id="max-diff"></dd></div>
-            </dl>
-            <p id="diff-note" class="chart-note">두 계산 방식 사이의 차이입니다. 실제 침수와 비교한 정확도가 아닙니다.</p>
-          </section>
-
-          <div class="chart-heading">
-            <h3 class="section-title">시간별 변화</h3>
-            <select id="analysis-kind" aria-label="차트 항목"><option value="rain">강우량과 최대 수심</option><option value="performance">계산 시간</option></select>
+          <div class="match">
+            <span id="match-state" class="match-state">Comparison unavailable</span>
+            <span id="match-detail" class="secondary"></span>
           </div>
-          <section id="rain-analysis" aria-label="강우량과 물이 가장 깊게 쌓인 곳의 수심">
-            <div id="time-series" class="chart"></div>
-            <p id="series-note" class="chart-note">결과를 열면 시간별 강우량과 수심을 표시합니다.</p>
-          </section>
-          <section id="performance-analysis" aria-label="10분 강우별 계산 시간" hidden>
-            <div id="latency-series" class="chart"></div>
-          </section>
 
-          <details class="run-settings">
-            <summary>상세 계산량과 처리 시간</summary>
-            <dl class="input-stats">
-              <div><dt>계산 격자</dt><dd id="cells">-</dd></div>
-              <div><dt>유출 계산이 필요한 블록의 비율</dt><dd id="blocks">-</dd></div>
-              <div><dt>물 흐름 계산</dt><dd id="kernel-calls">-</dd><small id="reduction" hidden></small></div>
-              <div><dt>격자 사이로 물을 옮긴 계산</dt><dd id="flux-calls">-</dd><small id="flux-reduction" hidden></small></div>
-              <div><dt>10분 강우 입력 하나의 처리 시간</dt><dd id="latency">-</dd></div>
-              <div><dt>CPU 스레드</dt><dd id="workers">-</dd></div>
-            </dl>
-            <h4>처리 시간 구성</h4>
-            <dl class="input-stats">
-              <div><dt>계산</dt><dd id="time-calculation">-</dd></div>
-              <div><dt>결과 저장</dt><dd id="time-storage">-</dd></div>
-              <div><dt>결과 비교</dt><dd id="time-comparison">-</dd></div>
-              <div><dt>전체 경과</dt><dd id="time-elapsed">-</dd></div>
-            </dl>
-            <p id="elapsed-note" class="chart-note"></p>
-            <p id="total-performance" class="chart-note"></p>
+          <div class="view-control">
+            <span class="control-label" id="view-label">Map</span>
+            <div class="segmented" role="group" aria-labelledby="view-label">
+              <button type="button" data-view="optimized" aria-pressed="true">Optimized</button>
+              <button type="button" data-view="reference" aria-pressed="false">Reference</button>
+              <button type="button" data-view="split" aria-pressed="false">Side by side</button>
+            </div>
+          </div>
+
+          <details class="disclosure" id="result-details">
+            <summary>Result details</summary>
+            <div class="disclosure-body">
+              <dl id="diff-stats" class="stats">
+                <div><dt>Depth difference (RMSE)</dt><dd id="rmse">-</dd></div>
+                <div id="flood-rmse-row" hidden><dt>Within flooded cells</dt><dd id="flood-rmse"></dd></div>
+                <div><dt>Overlap of areas flooded 5 cm or more (IoU)</dt><dd id="iou">-</dd></div>
+                <div id="max-diff-row" hidden><dt>Largest difference at one cell</dt><dd id="max-diff"></dd></div>
+              </dl>
+              <p id="diff-note" class="secondary">This compares the two methods with each other. It is not flood prediction accuracy.</p>
+            </div>
+          </details>
+          <details class="disclosure" id="computation-details">
+            <summary>Computation details</summary>
+            <div class="disclosure-body">
+              <h3 class="sub-title">Computation time per 10 min input</h3>
+              <div id="latency-series" class="chart"></div>
+              <dl class="stats">
+                <div><dt>Grid cells</dt><dd id="cells">-</dd></div>
+                <div><dt>Blocks requiring flow calculation</dt><dd id="blocks">-</dd></div>
+                <div><dt>Flow calculations</dt><dd id="kernel-calls">-</dd><small id="reduction" hidden></small></div>
+                <div><dt>Water transfers between cells</dt><dd id="flux-calls">-</dd><small id="flux-reduction" hidden></small></div>
+                <div><dt>Time per 10 min input</dt><dd id="latency">-</dd></div>
+                <div><dt>CPU threads</dt><dd id="workers">-</dd></div>
+              </dl>
+              <h3 class="sub-title">Where the time went</h3>
+              <dl class="stats">
+                <div><dt>Computation</dt><dd id="time-calculation">-</dd></div>
+                <div><dt>Saving results</dt><dd id="time-storage">-</dd></div>
+                <div><dt>Comparing results</dt><dd id="time-comparison">-</dd></div>
+                <div><dt>Total elapsed</dt><dd id="time-elapsed">-</dd></div>
+              </dl>
+              <p id="elapsed-note" class="secondary"></p>
+              <p id="total-performance" class="secondary"></p>
+            </div>
           </details>
         </section>
 
         <section id="explore-panel" class="panel-content" role="tabpanel" hidden>
-          <section id="point-panel" class="point-section" aria-labelledby="point-title" hidden>
-            <div class="detail-heading">
-              <h3 id="point-title">선택한 지점</h3>
-              <button id="clear-point" type="button" class="link-button">지우기</button>
-            </div>
-            <p id="point-reading" role="status"></p>
-            <div id="point-regions" class="actions" hidden></div>
-            <details class="point-method"><summary>계산 근거</summary><p id="point"></p>
-              <section aria-labelledby="windows-title">
-                <h4 id="windows-title">이 지점의 강우</h4>
-                <div id="window-series" class="chart"></div>
-                <p id="window-note" class="chart-note">이 지점의 강우 기록이 없습니다.</p>
-              </section>
-            </details>
-          </section>
+          <h2 class="panel-title">Regions</h2>
+          <div class="segmented" role="group" aria-label="Region level">
+            <button type="button" data-level="district" aria-pressed="true">District</button>
+            <button type="button" data-level="dong" aria-pressed="false">Neighborhood</button>
+          </div>
+          <div class="field-pair">
+            <div class="field"><label for="region-basis">Time</label><select id="region-basis"><option value="frame">Current time</option><option value="event_maximum">Whole event</option></select></div>
+            <div class="field"><label for="region-threshold">Flooded at</label><select id="region-threshold"><option value="0.01">1 cm or more</option><option value="0.05" selected>5 cm or more</option><option value="0.1">10 cm or more</option><option value="0.3">30 cm or more</option></select></div>
+          </div>
+          <p id="region-status" class="secondary" role="status"></p>
 
-          <div class="segmented" role="group" aria-label="집계 단위">
-            <button type="button" data-level="district" aria-pressed="true">자치구</button>
-            <button type="button" data-level="dong" aria-pressed="false">행정동</button>
-          </div>
-          <div class="settings-grid compact">
-            <label>기준 시각<select id="region-basis"><option value="frame">현재 모의 시각</option><option value="event_maximum">전체 기간 최대</option></select></label>
-            <label>침수 기준<select id="region-threshold"><option value="0.01">1 cm 이상</option><option value="0.05" selected>5 cm 이상</option><option value="0.1">10 cm 이상</option><option value="0.3">30 cm 이상</option></select></label>
-          </div>
-          <p id="region-status" class="chart-note" role="status"></p>
+          <p id="region-empty" class="empty">Click the map to select a region, or open the full list below.</p>
 
           <section id="region-detail" class="region-detail" aria-labelledby="region-name" hidden>
             <div class="detail-heading">
               <h3 id="region-name" tabindex="-1"></h3>
-              <button id="clear-region" type="button" class="link-button">선택 해제</button>
+              <button id="clear-region" type="button" class="link-button">Clear</button>
             </div>
-            <dl id="region-stats" class="stat-grid"></dl>
-            <p id="region-coverage" class="chart-note"></p>
+            <dl id="region-stats" class="region-stats"></dl>
+            <p id="region-coverage" class="secondary"></p>
             <div id="region-series" class="chart"></div>
-            <p id="region-series-note" class="chart-note"></p>
+            <p id="region-series-note" class="secondary"></p>
             <div class="detail-actions">
-              <button id="show-dongs" type="button" class="link-button" hidden>이 구의 행정동 보기</button>
-              <details class="export-menu"><summary>내보내기</summary><div class="menu-options" aria-label="선택 지역 내보내기">
-                <button type="button" data-export="series-csv">시간별 통계 CSV</button>
-                <button type="button" data-export="region-tif">수심 GeoTIFF</button>
-                <button type="button" data-export="region-geojson">경계 GeoJSON</button>
+              <button id="show-dongs" type="button" class="link-button" hidden>Show neighborhoods</button>
+              <details class="export-menu"><summary>Export</summary><div class="menu" aria-label="Export the selected region">
+                <button type="button" data-export="series-csv">Values over time (CSV)</button>
+                <button type="button" data-export="region-tif">Water depth (GeoTIFF)</button>
+                <button type="button" data-export="region-geojson">Boundary (GeoJSON)</button>
               </div></details>
             </div>
-            <p id="region-export-status" class="chart-note" role="status" hidden></p>
+            <p id="region-export-status" class="secondary" role="status" hidden></p>
           </section>
 
-          <div class="list-heading">
-            <h3 id="region-list-title">자치구</h3>
-            <button id="region-up" type="button" class="link-button" hidden>전체 행정동</button>
-            <select id="region-sort" class="compact-select" aria-label="정렬 기준">
-              <option value="flooded_share">침수 비율순</option><option value="flooded_area_m2">침수 면적순</option>
-              <option value="max_depth_m">최대 수심순</option><option value="mean_depth_m">평균 수심순</option>
-              <option value="rain_mm">강우량순</option><option value="drainage_mean_mm_h">배수능력순</option><option value="code">코드순</option>
-            </select>
-            <details class="export-menu"><summary>내보내기</summary><div class="menu-options" aria-label="목록 내보내기">
-              <button type="button" data-export="stats-csv">목록 CSV</button>
-              <button type="button" data-export="all-tif">전체 수심 GeoTIFF</button>
-              <button type="button" data-export="png">지도 PNG</button>
-            </div></details>
-          </div>
-          <input id="region-search" type="search" placeholder="행정동 이름 검색" autocomplete="off" aria-label="행정동 이름 검색" hidden>
-          <ol id="region-list" class="region-list" aria-labelledby="region-list-title"></ol>
-          <p id="export-status" class="chart-note" role="status" hidden></p>
-          <button id="select-analysis-area" type="button" class="link-button area-link" disabled>지도에서 사각형 영역 선택</button>
+          <section id="point-panel" class="point-section" aria-labelledby="point-title" hidden>
+            <div class="detail-heading">
+              <h3 id="point-title">Selected point</h3>
+              <button id="clear-point" type="button" class="link-button">Clear</button>
+            </div>
+            <p id="point-reading" role="status"></p>
+            <div id="point-regions" class="actions" hidden></div>
+            <details class="disclosure"><summary>Point details</summary>
+              <div class="disclosure-body">
+                <p id="point"></p>
+                <h4 class="sub-title" id="windows-title">Rainfall at this point</h4>
+                <div id="window-series" class="chart"></div>
+                <p id="window-note" class="secondary">No rainfall record for this point.</p>
+              </div>
+            </details>
+          </section>
+
+          <details class="disclosure" id="region-ranking">
+            <summary><span id="region-list-title">All districts</span></summary>
+            <div class="disclosure-body">
+              <div class="list-heading">
+                <button id="region-up" type="button" class="link-button" hidden>All neighborhoods</button>
+                <select id="region-sort" class="compact-select" aria-label="Sort by">
+                  <option value="flooded_share">Flooded share</option><option value="flooded_area_m2">Flooded area</option>
+                  <option value="max_depth_m">Deepest water</option><option value="mean_depth_m">Mean depth</option>
+                  <option value="rain_mm">Rainfall</option><option value="drainage_mean_mm_h">Drainage capacity</option><option value="code">Code</option>
+                </select>
+                <details class="export-menu"><summary>Export</summary><div class="menu" aria-label="Export the list">
+                  <button type="button" data-export="stats-csv">List (CSV)</button>
+                  <button type="button" data-export="all-tif">All water depth (GeoTIFF)</button>
+                  <button type="button" data-export="png">Map image (PNG)</button>
+                </div></details>
+              </div>
+              <input id="region-search" type="search" placeholder="Search neighborhoods" autocomplete="off" aria-label="Search neighborhoods" hidden>
+              <ol id="region-list" class="region-list" aria-labelledby="region-list-title"></ol>
+              <p id="export-status" class="secondary" role="status" hidden></p>
+              <button id="select-analysis-area" type="button" class="link-button area-link" disabled>Draw an area on the map</button>
+            </div>
+          </details>
         </section>
 
         <section id="agent-panel" class="panel-content" role="tabpanel" hidden>
-          <p id="agent-availability" class="agent-availability" hidden></p>
-          <form id="agent-form" class="ai-box">
-            <textarea id="question" maxlength="500" rows="3" placeholder="침수 결과에 대해 물어보세요" aria-label="AI에게 질문" disabled></textarea>
-            <div class="ai-box-foot">
-              <span id="agent-context" class="ai-context"></span>
-              <button id="cancel-analysis" type="button" hidden>중단</button>
-              <button id="ask" type="submit" class="ai-send" aria-label="질문 보내기" title="질문 보내기" disabled><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 16V4M5 9l5-5 5 5"/></svg></button>
+          <h2 class="panel-title">Ask a question</h2>
+          <p id="agent-availability" class="notice warn" hidden></p>
+          <form id="agent-form" class="ask">
+            <textarea id="question" maxlength="500" rows="3" placeholder="Ask about the open result" aria-label="Question" disabled></textarea>
+            <div class="ask-foot">
+              <span id="agent-context" class="ask-context"></span>
+              <button id="cancel-analysis" type="button" hidden>Stop</button>
+              <button id="ask" type="submit" class="send" aria-label="Send question" title="Send question" disabled><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 16V4M5 9l5-5 5 5"/></svg></button>
             </div>
           </form>
-          <div id="agent-examples" class="ai-examples" aria-label="질문 예시"></div>
-          <p id="agent-status" class="ai-status" role="status"></p>
-          <section id="agent-result" class="agent-result" aria-label="AI 분석 결과" hidden>
+          <div id="agent-examples" class="examples" aria-label="Example questions"></div>
+          <p id="agent-status" class="ask-status" role="status"></p>
+          <section id="agent-result" class="agent-result" aria-label="Answer" hidden>
             <div class="result-head">
               <h3 id="result-question"></h3>
-              <button id="toggle-report" type="button" class="link-button">넓게 보기</button>
+              <button id="toggle-report" type="button" class="link-button">Wide view</button>
             </div>
             <div id="answer" class="answer"></div>
-            <ul id="agent-gaps" class="agent-gaps" aria-label="계산하지 못한 요청"></ul>
+            <ul id="agent-gaps" class="agent-gaps" aria-label="Parts that could not be calculated"></ul>
             <div class="result-grid">
               <div id="agent-table" class="agent-table"></div>
               <div id="agent-chart" class="agent-charts"></div>
             </div>
             <div class="actions agent-view-actions">
-              <button id="apply-view" type="button" class="ai-action" hidden>지도에서 보기</button>
-              <button id="clear-highlight" type="button" hidden>강조 지우기</button>
-              <button id="save-analysis" type="button" hidden>저장</button>
+              <button id="apply-view" type="button" hidden>Show on the map</button>
+              <button id="clear-highlight" type="button" hidden>Clear highlight</button>
+              <button id="save-analysis" type="button" hidden>Save</button>
             </div>
-            <details id="agent-evidence" class="agent-evidence"><summary>계산 기준과 한계</summary>
-              <dl id="agent-scope" class="agent-scope"></dl>
-              <ul id="agent-limits" class="agent-limits"></ul>
+            <details id="agent-evidence" class="disclosure"><summary>How this was calculated</summary>
+              <div class="disclosure-body">
+                <dl id="agent-scope" class="agent-scope"></dl>
+                <ul id="agent-limits" class="agent-limits"></ul>
+              </div>
             </details>
           </section>
-          <section id="agent-proposal" class="ai-proposal" aria-labelledby="proposal-title" hidden>
-            <h3 id="proposal-title">AI가 제안한 추가 모의</h3>
+          <section id="agent-proposal" class="proposal" aria-labelledby="proposal-title" hidden>
+            <h3 id="proposal-title" class="section-title">Suggested simulation</h3>
             <p id="proposal-text"></p>
-            <button id="approve-proposal" type="button" class="primary">제안대로 모의 시작</button>
+            <button id="approve-proposal" type="button" class="primary">Run suggested simulation</button>
           </section>
         </section>
 
         <section id="history-panel" class="panel-content" role="tabpanel" hidden>
-          <h3 class="section-title">저장된 모의</h3>
-          <ol id="history-list" class="run-list" aria-label="저장된 모의 목록"></ol>
-          <p id="history-info" class="history-info" role="status" hidden></p>
+          <h2 class="panel-title">History</h2>
+          <table class="history-table" aria-label="Saved simulations">
+            <thead><tr><th scope="col">Event</th><th scope="col">Method</th><th scope="col">Status</th></tr></thead>
+            <tbody id="history-list"></tbody>
+          </table>
+          <p id="history-info" class="secondary" role="status" hidden></p>
         </section>
         <section id="records-panel" class="panel-content" role="tabpanel" hidden>
-          <h3 class="section-title">저장한 AI 분석</h3>
-          <ol id="record-list" class="run-list" aria-label="저장한 AI 분석 목록"></ol>
-          <p id="record-status" class="chart-note" role="status">저장한 분석이 없습니다.</p>
+          <h3 class="section-title">Saved questions</h3>
+          <ol id="record-list" class="record-list" aria-label="Saved questions"></ol>
+          <p id="record-status" class="secondary" role="status">No saved questions.</p>
         </section>
       </div>
-
-      <section class="player" aria-label="시간 이동">
-        <div class="player-head">
-          <div class="time-readout">
-            <span id="frame-label" class="player-label" tabindex="-1">현재 모의 시각</span>
-            <label class="frame-picker"><strong id="frame-time">결과 없음</strong><select id="frame-select" aria-label="시각 직접 선택" disabled></select></label>
-          </div>
-          <dl class="readouts" aria-label="현재 시각의 결과">
-            <div><dt>가장 깊은 곳의 수심</dt><dd id="depth">-</dd></div>
-            <div><dt>가장 많이 온 10분 강우</dt><dd id="rain">-</dd></div>
-          </dl>
-        </div>
-        <input id="timeline" type="range" min="0" max="0" value="0" aria-labelledby="frame-label" disabled>
-        <div class="time-endpoints" hidden><span id="time-start"></span><span id="time-end"></span></div>
-        <div class="time-actions">
-          <div class="step-group">
-            <button id="first" type="button" disabled aria-label="처음으로" title="처음으로"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 4.5v11M15 4.5 8.5 10l6.5 5.5z"/></svg></button>
-            <button id="previous" type="button" disabled aria-label="이전 시각" title="이전 시각 (←)"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="m12 4.5-5.5 5.5 5.5 5.5"/></svg></button>
-            <button id="play" type="button" disabled>재생</button>
-            <button id="next" type="button" disabled aria-label="다음 시각" title="다음 시각 (→)"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="m8 4.5 5.5 5.5L8 15.5"/></svg></button>
-            <button id="latest" type="button" disabled aria-label="마지막으로" title="마지막으로"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M15 4.5v11M5 4.5l6.5 5.5L5 15.5z"/></svg></button>
-          </div>
-          <select id="speed" class="compact-select" aria-label="재생 속도">
-            <option value="1700">0.5배속</option><option value="850" selected>1배속</option><option value="425">2배속</option><option value="210">4배속</option>
-          </select>
-        </div>
-      </section>
     </aside>
   </main>
+
+  <footer class="timeline" aria-label="Time">
+    <div class="transport">
+      <div class="clock">
+        <span id="frame-date" class="clock-date">No simulation open</span>
+        <strong id="frame-time" class="clock-time" tabindex="-1">--:--</strong>
+      </div>
+      <div class="transport-buttons">
+        <button id="first" type="button" class="icon-button" disabled aria-label="First time" title="First time"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 4.5v11"/><path class="solid" d="M15 4.5 8 10l7 5.5z"/></svg></button>
+        <button id="previous" type="button" class="icon-button" disabled aria-label="Previous time" title="Previous time (Left arrow)"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="m12 4.5-5.5 5.5 5.5 5.5"/></svg></button>
+        <button id="play" type="button" class="icon-button play" disabled aria-label="Play" title="Play"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path class="solid play-shape" d="M6.5 4v12l10-6z"/><path class="solid pause-shape" d="M5.5 4h3v12h-3zM11.5 4h3v12h-3z"/></svg></button>
+        <button id="next" type="button" class="icon-button" disabled aria-label="Next time" title="Next time (Right arrow)"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="m8 4.5 5.5 5.5L8 15.5"/></svg></button>
+        <button id="latest" type="button" class="icon-button" disabled aria-label="Last time" title="Last time"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M15 4.5v11"/><path class="solid" d="M5 4.5 12 10l-7 5.5z"/></svg></button>
+        <select id="speed" class="speed" aria-label="Playback speed">
+          <option value="1700">0.5×</option><option value="850" selected>1×</option><option value="425">2×</option><option value="210">4×</option>
+        </select>
+      </div>
+    </div>
+    <div class="track">
+      <span class="track-label">Highest gauge rainfall, mm per 10 min</span>
+      <div id="timeline" class="track-chart" role="slider" tabindex="-1" aria-label="Time" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" aria-disabled="true"></div>
+    </div>
+  </footer>
 </body>
 </html>

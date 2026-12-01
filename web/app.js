@@ -17,32 +17,90 @@ const tone = {
   axis: token("--chart-axis", "#526672"),
   grid: token("--chart-grid", "#e3ecf3"),
   cursor: token("--chart-cursor", "#163a60"),
-  reference: token("--chart-reference", "#6a6788"),
+  reference: token("--chart-reference", "#b4b4b4"),
+  optimized: token("--chart-optimized", "#202020"),
+  marker: token("--map-marker", "#171717"),
+  share: token("--chart-share", "#428faf"),
   rain: token("--chart-rain", "#9fd3e0"),
   rainMean: token("--chart-rain-mean", "#2a8fa8"),
   extra: token("--chart-extra", "#a6602a"),
   active: token("--chart-active", "#f6c24a"),
 };
 const statusLabels = {
-  ready: "계산 대기", idle: "계산 대기", running: "계산 중", paused: "일시 정지",
-  completed: "계산 완료", error: "오류",
+  ready: "Ready", idle: "Ready", running: "Running", paused: "Paused",
+  completed: "Completed", error: "Simulation failed",
 };
-const actionLabels = {start: "모의 시작", pause: "일시 정지", resume: "계속 계산"};
-const pointHint = "지도에서 지점을 누르면 그 지점의 수심과 배수능력을 표시합니다.";
-const dateFormat = new Intl.DateTimeFormat("ko-KR", {
-  timeZone: "Asia/Seoul", month: "long", day: "numeric",
+const actionLabels = {start: "Run simulation", pause: "Pause", resume: "Resume"};
+const pointHint = "Click the map to read water depth and drainage capacity at a point.";
+const dateFormat = new Intl.DateTimeFormat("en-US", {
+  timeZone: "Asia/Seoul", month: "short", day: "numeric",
   hour: "2-digit", minute: "2-digit", hourCycle: "h23",
 });
-const clockFormat = new Intl.DateTimeFormat("ko-KR", {timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit", hourCycle: "h23"});
-const dayFormat = new Intl.DateTimeFormat("ko-KR", {timeZone: "Asia/Seoul", month: "long", day: "numeric"});
-// "8월 8일 00:00 ~ 23:10" for one day, both dates otherwise; the stored KST title is the fallback.
+const clockFormat = new Intl.DateTimeFormat("en-GB", {timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit", hourCycle: "h23"});
+const dayFormat = new Intl.DateTimeFormat("en-US", {timeZone: "Asia/Seoul", month: "short", day: "numeric"});
+const yearDayFormat = new Intl.DateTimeFormat("en-US", {timeZone: "Asia/Seoul", month: "short", day: "numeric", year: "numeric"});
+// "Aug 8, 00:00 to 23:10" for one day, both dates otherwise; the stored KST title is the fallback.
 function periodLabel(scenario) {
   if (!scenario?.start || !scenario?.end) return scenario?.title?.replace(/ KST$/, "") ?? "";
   const start = new Date(scenario.start), end = new Date(scenario.end);
-  return (scenario.title?.startsWith("스트림") ? "스트림 " : "") + (dayFormat.format(start) === dayFormat.format(end)
-    ? `${dayFormat.format(start)} ${clockFormat.format(start)} ~ ${clockFormat.format(end)}`
-    : `${dateFormat.format(start)} ~ ${dateFormat.format(end)}`);
+  return dayFormat.format(start) === dayFormat.format(end)
+    ? `${dayFormat.format(start)}, ${clockFormat.format(start)} to ${clockFormat.format(end)}`
+    : `${dateFormat.format(start)} to ${dateFormat.format(end)}`;
 }
+const isStream = (scenario) => String(scenario?.id ?? "").startsWith("stream");
+
+// Region names arrive in Hangul from the source data; the screen shows them in Revised Romanization.
+const DISTRICT_NAMES = {
+  종로구: "Jongno-gu", 중구: "Jung-gu", 용산구: "Yongsan-gu", 성동구: "Seongdong-gu", 광진구: "Gwangjin-gu",
+  동대문구: "Dongdaemun-gu", 중랑구: "Jungnang-gu", 성북구: "Seongbuk-gu", 강북구: "Gangbuk-gu", 도봉구: "Dobong-gu",
+  노원구: "Nowon-gu", 은평구: "Eunpyeong-gu", 서대문구: "Seodaemun-gu", 마포구: "Mapo-gu", 양천구: "Yangcheon-gu",
+  강서구: "Gangseo-gu", 구로구: "Guro-gu", 금천구: "Geumcheon-gu", 영등포구: "Yeongdeungpo-gu", 동작구: "Dongjak-gu",
+  관악구: "Gwanak-gu", 서초구: "Seocho-gu", 강남구: "Gangnam-gu", 송파구: "Songpa-gu", 강동구: "Gangdong-gu",
+};
+const RR_INITIAL = ["g", "kk", "n", "d", "tt", "r", "m", "b", "pp", "s", "ss", "", "j", "jj", "ch", "k", "t", "p", "h"];
+const RR_VOWEL = ["a", "ae", "ya", "yae", "eo", "e", "yeo", "ye", "o", "wa", "wae", "oe", "yo", "u", "wo", "we", "wi", "yu", "eu", "ui", "i"];
+// Final consonant as it sounds at the end of a syllable, and as it sounds when it carries over to a following vowel.
+const RR_FINAL = ["", "k", "k", "k", "n", "n", "n", "t", "l", "k", "m", "l", "l", "l", "p", "l", "m", "p", "p", "t", "t", "ng", "t", "t", "k", "t", "p", "t"];
+const RR_CARRY = ["", "g", "kk", "g", "n", "n", "n", "d", "r", "g", "m", "r", "r", "r", "p", "r", "m", "b", "b", "s", "ss", "", "j", "ch", "k", "t", "p", ""];
+function romanize(hangul) {
+  const syllables = [...hangul].map(char => {
+    const code = char.charCodeAt(0) - 0xAC00;
+    return code < 0 || code > 11171 ? null : {initial: Math.floor(code / 588), vowel: Math.floor(code % 588 / 28), final: code % 28};
+  });
+  let out = "";
+  syllables.forEach((s, i) => {
+    if (!s) { out += hangul[i]; return; }
+    const prev = syllables[i - 1];
+    const next = syllables[i + 1];
+    let initial = RR_INITIAL[s.initial];
+    if (prev && prev.final && s.initial === 11 && prev.final !== 21) initial = RR_CARRY[prev.final];
+    else if (prev && s.initial === 5) initial = [4, 8].includes(prev.final) ? "l" : prev.final ? "n" : "r";
+    let final = RR_FINAL[s.final];
+    if (next && s.final && next.initial === 11 && s.final !== 21) final = "";
+    else if (next && next.initial === 5 && s.final === 4) final = "l";
+    else if (next && [2, 5, 6].includes(next.initial) && s.final) {
+      if (final === "k") final = "ng";
+      else if (final === "t") final = "n";
+      else if (final === "p") final = "m";
+    }
+    out += initial + RR_VOWEL[s.vowel] + final;
+  });
+  return out;
+}
+const capitalize = (text) => text.charAt(0).toUpperCase() + text.slice(1);
+function placeName(name) {
+  if (!name || !/[가-힣]/.test(name)) return name ?? "";
+  if (DISTRICT_NAMES[name]) return DISTRICT_NAMES[name];
+  const dong = /^([가-힣]+?)(\d+(?:[.,·]\d+)*)?(가)?동$/.exec(name);
+  if (dong) {
+    const numbers = dong[2] ? " " + dong[2].replace(/[.·]/g, ", ") : "";
+    return `${capitalize(romanize(dong[1]))}${numbers}${dong[3] ? (numbers ? "" : "-") + "ga" : ""}-dong`;
+  }
+  if (/^[가-힣]+구$/.test(name)) return capitalize(romanize(name.slice(0, -1))) + "-gu";
+  return capitalize(romanize(name));
+}
+// Romanizes place names inside text from the server; other Korean text is left as it is.
+const displayText = (text) => String(text ?? "").replace(/[가-힣]+(?:\d+(?:[.,·]\d+)*가?)?[구동](?![가-힣])/g, placeName);
 const scenarioOption = (scenario) => new Option(periodLabel(scenario), scenario.id);
 
 let health;
@@ -106,9 +164,9 @@ let choropleth = false;
 let overlayOpacity = 1;
 const UI_KEY = "antiflood.ui.v1";
 const savedUi = (() => { try { return JSON.parse(localStorage.getItem(UI_KEY)) || {}; } catch { return {}; } })();
-const drainageLabels = {facility: "서울 밖 배수율 (mm/h)", uniform: "배수율 (mm/h)"};
+const drainageLabels = {facility: "Outside Seoul (mm/h)", uniform: "Drainage rate (mm/h)"};
 let compareView = false;
-let splitWanted = true;
+let compareChoice = "optimized";
 const presets = {
   seoul: selectedBounds,
   gangnam: [127.005,37.470,127.065,37.535],
@@ -124,9 +182,11 @@ function polygon(bounds) {
   const [w,s,e,n] = bounds;
   return {type:"Feature",properties:{},geometry:{type:"Polygon",coordinates:[[[w,s],[e,s],[e,n],[w,n],[w,s]]]}};
 }
-function fitRegion(bounds) {
-  const padding = Math.min(44, Math.round(map.getContainer().clientHeight * 0.1));
-  map.fitBounds([[bounds[0],bounds[1]],[bounds[2],bounds[3]]], {padding, duration: 0});
+// The area fills the map; the right edge keeps clear of the map controls.
+function fitRegion(bounds, duration = 0) {
+  const height = map.getContainer().clientHeight;
+  const edge = Math.min(32, Math.round(height * 0.05));
+  map.fitBounds([[bounds[0],bounds[1]],[bounds[2],bounds[3]]], {padding: {top: edge, bottom: edge, left: edge, right: 64}, duration});
 }
 function updateDraft(bounds) {
   draftBounds = bounds?.some((value, i) => value !== mapBounds[i]) ? bounds : undefined;
@@ -136,7 +196,6 @@ function updateDraft(bounds) {
 function updateDomain(bounds, fit=false) {
   mapBounds = bounds;
   updateDraft();
-  el("map-title").textContent = areaName(bounds);
   if (!mapReady) return;
   for (const view of readyMaps()) view.getSource("domain").setData(
     metadata.domain ? {type:"Feature", properties:{}, geometry:metadata.domain} : polygon(bounds),
@@ -147,7 +206,7 @@ async function previewRegion(fit=true) {
   const version = ++regionVersion;
   regionReady = false;
   renderState(replayState);
-  el("region-info").textContent = "지형과 강우 자료를 확인하는 중";
+  el("region-info").textContent = "Checking terrain and rainfall data";
   try {
     const data = await post("/api/region", settings());
     if (version !== regionVersion) return;
@@ -156,7 +215,7 @@ async function previewRegion(fit=true) {
     regionReady = true;
     el("workspace-alert").hidden = true;
     el("region-info").textContent = data.warning ?? "";
-    el("region-memory").textContent = `계산 격자 ${data.map.valid_cell_count.toLocaleString("ko-KR")}개, 예상 메모리 약 ${data.estimated_memory_mb} MB`;
+    el("region-memory").textContent = `${data.map.valid_cell_count.toLocaleString("en-US")} grid cells, about ${data.estimated_memory_mb} MB of memory`;
     if (!archivedRun && !replayState.run_id) {
       metadata = {...metadata, ...data.map};
       renderMapMetadata();
@@ -169,7 +228,7 @@ async function previewRegion(fit=true) {
   } catch(error) {
     if (version === regionVersion) {
       el("region-info").textContent = error.message;
-      el("workspace-error").textContent = "모의에 필요한 입력 자료를 확인하지 못했습니다. " + error.message;
+      el("workspace-error").textContent = "The simulation inputs could not be checked. " + error.message;
       el("workspace-alert").hidden = false;
       catalog = [];
       renderScenarios();
@@ -192,13 +251,13 @@ function presetKey(bounds) {
   return Object.keys(presets).find(key => presets[key].every((value, i) => Math.abs(value - bounds[i]) < .00001));
 }
 function areaName(bounds) {
-  const names = {seoul:"서울 전역",gangnam:"강남역 주변",yeouido:"여의도 주변",mapo:"마포 주변",songpa:"송파 주변"};
+  const names = {seoul:"All of Seoul",gangnam:"Gangnam Station",yeouido:"Yeouido",mapo:"Mapo",songpa:"Songpa"};
   const key = presetKey(bounds);
-  return key ? names[key] : "직접 지정한 범위";
+  return key ? names[key] : "Custom area";
 }
-const runKind = (run) => run.reference_id ? "두 방식 비교" : modeName(run.mode);
+const runKind = (run) => run.reference_id ? "Both methods" : modeName(run.mode);
 const runTitle = (run) => `${areaName(run.map.bounds)}, ${runKind(run)}`;
-const runStatusNames = {completed:"완료",stopped:"중단",interrupted:"서버 종료로 중단",running:"계산 중",streaming:"강우 입력 수신 중",paused:"일시 정지",error:"오류",archived:"이전 기록"};
+const runStatusNames = {completed:"Completed",stopped:"Stopped",interrupted:"Interrupted",running:"Running",streaming:"Receiving",paused:"Paused",error:"Failed",archived:"Archived"};
 
 async function refreshHistory() {
   historyRuns = await api("/api/runs");
@@ -206,48 +265,63 @@ async function refreshHistory() {
   return historyRuns;
 }
 
-// A row opens its result; the secondary action copies its settings into the 실행 tab.
+// A row opens its result on the map; the open row also offers to reuse its settings for a new simulation.
 function renderHistory() {
   const list = el("history-list");
   if (!historyRuns.length) {
-    const item = document.createElement("li");
-    item.className = "chart-note";
-    item.textContent = "저장된 모의가 없습니다.";
-    list.replaceChildren(item);
+    const row = document.createElement("tr");
+    row.className = "empty-row";
+    const cell = document.createElement("td");
+    cell.colSpan = 3;
+    cell.textContent = "No saved simulations.";
+    row.append(cell);
+    list.replaceChildren(row);
     return;
   }
   list.replaceChildren(...historyRuns.map(run => {
-    const item = document.createElement("li");
-    item.classList.toggle("current", run.id === shownRunId());
-    const button = document.createElement("button");
-    button.type = "button";
+    const row = document.createElement("tr");
+    const current = run.id === shownRunId();
+    row.classList.toggle("current", current);
+    const first = document.createElement("td");
+    const open = document.createElement("button");
+    open.type = "button";
+    open.className = "open";
+    open.setAttribute("aria-current", current ? "true" : "false");
+    const event = document.createElement("span");
+    event.className = "event";
+    const start = run.scenario.start && new Date(run.scenario.start);
+    const end = run.scenario.end && new Date(run.scenario.end);
+    const days = start && end ? [dayFormat.format(start), dayFormat.format(end)] : [];
+    event.textContent = (isStream(run.scenario) ? "Stream, " : "") + (!days.length ? periodLabel(run.scenario) :
+      days[0] === days[1] ? days[0] : days[1].startsWith(days[0].split(" ")[0] + " ") ? `${days[0]} to ${days[1].split(" ")[1]}` : `${days[0]} to ${days[1]}`);
     const meta = document.createElement("span");
     meta.className = "meta";
-    const partial = run.frame_count === run.scenario.interval_count ? null : `${run.frame_count}/${run.scenario.interval_count}개 시각`;
-    meta.textContent = [periodLabel(run.scenario), partial,
-      run.map.drainage_source === "facility" ? null : drainageName(run),
-      run.status === "completed" ? null : runStatusNames[run.status] ?? run.status].filter(Boolean).join(", ") +
-      // Repeated measurements share every setting, so the save time on its own line is what tells them apart.
-      (run.updated_at ? `\n저장 ${formatTime(run.updated_at)}` : "");
-    const title = document.createElement("span");
-    title.className = "run-title";
-    title.append(runTitle(run));
-    if (run.id === shownRunId()) {
-      const open = document.createElement("small");
-      open.textContent = "지도에 열림";
-      title.append(open);
-    }
-    button.title = `실행 ID ${run.id}` + (run.updated_at ? `, 저장 ${formatTime(run.updated_at)}` : "");
-    button.append(title, meta);
-    button.addEventListener("click", () => { historyChoice = run.id; void openHistory(); });
+    const partial = run.frame_count === run.scenario.interval_count ? null : `${run.frame_count} of ${run.scenario.interval_count} times`;
+    meta.textContent = [start && end ? `${clockFormat.format(start)} to ${clockFormat.format(end)}` : null, areaName(run.map.bounds),
+      run.map.drainage_source === "facility" ? null : drainageName(run), partial].filter(Boolean).join(", ");
+    // Repeated runs share every setting, so the save time is what tells them apart.
+    const saved = document.createElement("span");
+    saved.className = "meta";
+    saved.textContent = run.updated_at ? `Saved ${formatTime(run.updated_at)}` : "";
+    open.title = `Run ${run.id}`;
+    open.append(event, meta, saved);
+    open.addEventListener("click", () => { historyChoice = run.id; void openHistory(); });
+    first.append(open);
     const reuse = document.createElement("button");
     reuse.type = "button";
-    reuse.className = "row-action";
-    reuse.textContent = "설정 불러오기";
-    reuse.title = "이 모의의 지역, 강우 기간, 고급 설정을 실행 탭에 채웁니다";
+    reuse.className = "link-button reuse";
+    reuse.textContent = "Reuse settings";
     reuse.addEventListener("click", () => reuseRun(run.id));
-    item.append(button, reuse);
-    return item;
+    first.append(reuse);
+    const method = document.createElement("td");
+    method.innerHTML = '<span class="cell"></span>';
+    method.firstChild.textContent = run.reference_id ? "Both" : modeName(run.mode);
+    const status = document.createElement("td");
+    status.innerHTML = '<span class="cell status-cell"></span>';
+    status.firstChild.textContent = current ? "Open" : runStatusNames[run.status] ?? run.status;
+    row.append(first, method, status);
+    row.addEventListener("click", (clickEvent) => { if (!clickEvent.target.closest("button")) open.click(); });
+    return row;
   }));
 }
 
@@ -256,8 +330,8 @@ function chooseHistory(id) {
   renderHistory();
 }
 function drainageName(run) {
-  return run.map.drainage_source === "facility" ? "시설 자료 기반 배수" :
-    `배수율 ${run.settings?.drain_mm_h ?? run.map.default_drain_mm_h} mm/h`;
+  return run.map.drainage_source === "facility" ? "drainage from facility data" :
+    `drainage ${run.settings?.drain_mm_h ?? run.map.default_drain_mm_h} mm/h`;
 }
 async function openHistory(focus = true, frameId) {
   const version = ++historyVersion;
@@ -281,9 +355,11 @@ async function openHistory(focus = true, frameId) {
     await selectFrame(restored >= 0 ? restored : frames.length-1);
     if (version !== historyVersion) return;
     renderAgentContext();
+    // With a stored result open, the readouts lead and a new simulation waits behind its heading.
+    el("setup-details").open = false;
     el("history-info").hidden = true;
     renderHistory();
-    if (focus) el("frame-label").focus();
+    if (focus) el("frame-time").focus();
   } catch(error) {
     if (version === historyVersion) {
       el("history-info").textContent = error.message;
@@ -293,14 +369,14 @@ async function openHistory(focus = true, frameId) {
 }
 
 function formatTime(value) {
-  return value ? dateFormat.format(new Date(value)) : "없음";
+  return value ? dateFormat.format(new Date(value)) : "Not available";
 }
 
 async function api(path, settings) {
   const response = await fetch(path, settings);
   if (!response.ok) {
     const body = await response.json().catch(() => ({}));
-    throw new Error(typeof body.detail === "string" ? body.detail : `요청을 처리하지 못했습니다 (HTTP ${response.status}).`);
+    throw new Error(typeof body.detail === "string" ? body.detail : `The request failed (HTTP ${response.status}).`);
   }
   return response.json();
 }
@@ -334,11 +410,11 @@ function setAreaSelection(enabled, keepBounds = false, purpose = "compute") {
   }
   el("map").classList.toggle("map-selecting", enabled);
   el("select-area").setAttribute("aria-expanded", enabled && !analysisArea);
-  el("select-area").textContent = enabled && !analysisArea ? "지정 취소" : "범위 다시 지정";
-  el("select-analysis-area").textContent = enabled && analysisArea ? "영역 선택 취소" : "지도에서 사각형 영역 선택";
+  el("select-area").textContent = enabled && !analysisArea ? "Cancel drawing" : "Redraw area";
+  el("select-analysis-area").textContent = enabled && analysisArea ? "Cancel drawing" : "Draw an area on the map";
   el("selection-guide").hidden = !enabled;
   el("selection-hint").textContent = !enabled ? "" : analysisArea
-    ? "통계를 볼 영역의 한쪽 모서리를 누르세요" : "모의할 범위의 한쪽 모서리를 누르세요";
+    ? "Click one corner of the area to measure" : "Click one corner of the area to simulate";
   renderState(replayState);
 }
 
@@ -346,11 +422,12 @@ function renderState(state) {
   replayState = state;
   const status = el("status");
   const hasSession = ["running","paused"].includes(state.status);
-  const label = hasSession ? (state.mode ? modeName(state.mode) + " " : "") + statusLabels[state.status] :
-    state.status === "error" ? "계산 오류" : "";
+  const label = hasSession ? `${statusLabels[state.status]} ${Math.round((state.progress || 0) * 100)}%` :
+    state.status === "error" ? statusLabels.error : "";
   if (status.textContent !== label) status.textContent = label;
   status.dataset.status = state.status;
-  el("live").hidden = !archivedRun || !state.run_id;
+  el("live").hidden = !archivedRun || !state.run_id || archivedRun.id === state.run_id;
+  el("live").textContent = hasSession ? "Show running simulation" : "Show latest simulation";
   const operation = {running: "pause", paused: "resume"}[state.status] || "start";
   const primary = el("primary");
   primary.dataset.operation = operation;
@@ -359,37 +436,44 @@ function renderState(state) {
   primary.disabled = busy || !health?.replay_ready || (operation === "start" && (!regionReady || selecting || !catalog.length));
   // Progress belongs to the run being computed now; a finished run says so once and stops counting.
   const progress = document.querySelector(".run-progress");
-  progress.hidden = !state.run_id;
+  progress.hidden = !state.run_id || (Boolean(archivedRun) && !hasSession);
   progress.classList.toggle("done", state.status === "completed");
   el("progress").value = state.progress || 0;
-  el("progress-title").textContent = state.status === "completed" ? "계산 완료" :
-    (state.mode && hasSession ? modeName(state.mode) + " " : "") + (statusLabels[state.status] ?? "계산 중");
+  el("progress-title").textContent = state.status === "completed" ? "Completed" :
+    state.status === "running" && !state.simulated_time_utc ? "Preparing simulation" : statusLabels[state.status] ?? "Running";
   el("progress-label").textContent = state.status === "completed" ? "" : `${Math.round((state.progress || 0)*100)}%`;
   el("computed-time").textContent = state.simulated_time_utc && state.status !== "completed"
-    ? `${formatTime(state.simulated_time_utc)}까지 계산함` : "";
+    ? `Computed up to ${formatTime(state.simulated_time_utc)}` : "";
   for (const id of ["area","drain","drainage","threads","boundary","mode"]) el(id).disabled = busy || hasSession;
   el("select-area").hidden = el("area").value !== "custom";
   el("select-area").disabled = busy || hasSession || !mapReady;
   el("scenario").disabled = busy || hasSession || catalog.length === 0;
   el("reset").hidden = !hasSession;
   el("reset").disabled = busy;
-  el("advanced-summary").textContent = el("mode").selectedOptions[0]?.textContent ?? "";
+  // While a run is computing its settings are locked, so only its progress and controls stay in view.
+  el("setup-panel").classList.toggle("is-running", hasSession);
+  if (hasSession) el("setup-details").open = true;
+  el("setup-title").textContent = hasSession ? "This simulation" : "New simulation";
   if (state.error) notice(state.error);
+  renderTrack();
 }
 
+const clockText = (value) => value ? clockFormat.format(new Date(value)) : "--:--";
 function renderFrameDetails(frame) {
-  el("optimized-title").textContent = legacyMode(frame?.mode) ? "이전 알고리즘" : "최적화 방식";
-  el("frame-time").textContent = frame ? formatTime(frame.time) : "결과 없음";
+  el("optimized-title").textContent = referenceOnMain() ? "Reference" : legacyMode(frame?.mode) ? "Earlier algorithm" : "Optimized";
+  el("frame-time").textContent = clockText(frame?.time);
+  el("frame-date").textContent = frame ? yearDayFormat.format(new Date(frame.time)) : (archivedRun ?? currentRun) ? "Waiting for the first result" : "No simulation open";
+  el("readouts").hidden = !frame;
+  el("readout-title").textContent = frame ? `At ${clockText(frame.time)}, ${dayFormat.format(new Date(frame.time))}` : "Now";
   el("depth").textContent = frame ? `${frame.max_depth_m.toFixed(2)} m` : "-";
   el("rain").textContent = frame ? `${frame.rain_max_mm.toFixed(1)} mm` : "-";
   const blockFrame = frame?.mode === "optimized" ? frame : undefined;
-  el("cells").textContent = frame?.valid_cell_count == null ? "-" : frame.valid_cell_count.toLocaleString("ko-KR") + "개";
-  el("blocks").textContent = blockFrame ? percent(blockFrame.active_block_ratio) : frame?.mode === "reference" ? "전체 계산" : "-";
-  const compactCount = (value) => value == null ? "-" : Number(value).toLocaleString("ko-KR", {notation: "compact", maximumFractionDigits: 2}) + "회";
+  el("cells").textContent = frame?.valid_cell_count == null ? "-" : frame.valid_cell_count.toLocaleString("en-US");
+  el("blocks").textContent = blockFrame ? percent(blockFrame.active_block_ratio) : frame?.mode === "reference" ? "All (Reference)" : "-";
+  const compactCount = (value) => value == null ? "-" : Number(value).toLocaleString("en-US", {notation: "compact", maximumFractionDigits: 2});
   el("kernel-calls").textContent = frame ? compactCount(frame.cumulative_cell_updates) : "-";
   el("flux-calls").textContent = frame ? compactCount(frame.cumulative_flux_updates) : "-";
-  el("workers").textContent = frame ? frame.worker_count.toString() + "개" : "-";
-  el("timeline").setAttribute("aria-valuetext", formatTime(frame?.time));
+  el("workers").textContent = frame ? frame.worker_count.toString() : "-";
   renderMetrics(frame);
   renderAgentContext();
   renderRunChip();
@@ -430,36 +514,30 @@ function resetTimeline(id) {
 }
 
 function updateTimeline() {
-  const slider = el("timeline");
+  const track = el("timeline");
   const timeline = timelineFrames();
-  slider.max = Math.max(0, timeline.length - 1);
-  slider.value = Math.max(frameIndex, 0);
-  slider.disabled = timeline.length < 2;
-  el("play").disabled = timeline.length < 2;
+  const usable = timeline.length > 1;
+  track.setAttribute("aria-valuemax", String(Math.max(0, timeline.length - 1)));
+  track.setAttribute("aria-valuenow", String(Math.max(frameIndex, 0)));
+  track.setAttribute("aria-valuetext", timeline[frameIndex] ? formatTime(timeline[frameIndex].time) : "No time selected");
+  track.setAttribute("aria-disabled", String(!usable));
+  track.tabIndex = usable ? 0 : -1;
+  el("play").disabled = !usable;
   el("latest").disabled = frameIndex >= frames.length - 1 || !frames.length;
   el("first").disabled = el("previous").disabled = frameIndex <= 0;
   el("next").disabled = frameIndex >= timeline.length - 1;
-  el("latest").title = archivedRun ? "마지막으로" : "마지막으로 (계산 중이면 새 결과를 따라감)";
-  el("live").hidden = !archivedRun || !replayState.run_id;
-  const select = el("frame-select");
-  if (select.dataset.key !== `${runId}/${timeline.length}`) {
-    select.dataset.key = `${runId}/${timeline.length}`;
-    select.replaceChildren(...timeline.map((item, i) => new Option(formatTime(item.time), String(i))));
-  }
-  select.disabled = timeline.length < 2;
-  if (frameIndex >= 0) select.value = String(frameIndex);
-  el("time-start").parentElement.hidden = timeline.length < 2;
-  el("time-start").textContent = formatTime(timeline[0]?.time);
-  el("time-end").textContent = formatTime(timeline.at(-1)?.time);
+  el("latest").title = archivedRun ? "Last time" : "Last time, and follow new results while running";
+  el("live").hidden = !archivedRun || !replayState.run_id || archivedRun.id === replayState.run_id;
+  renderTrack();
 }
 
 
-const num = (value, digits = 1) => Number(value).toLocaleString("ko-KR", {maximumFractionDigits: digits});
+const num = (value, digits = 1) => Number(value).toLocaleString("en-US", {maximumFractionDigits: digits});
 const percent = (value) => value == null ? "-" : num(value * 100) + "%";
 // Archived runs of the retired adaptive algorithm keep their own label and never read as the optimized method.
 const legacyMode = (mode) => mode != null && mode !== "reference" && mode !== "optimized";
-const modeName = (mode) => mode === "reference" ? "기존 방식" : mode === "optimized" ? "최적화 방식" :
-  mode ? "이전 알고리즘" : "이전 기록";
+const modeName = (mode) => mode === "reference" ? "Reference" : mode === "optimized" ? "Optimized" :
+  mode ? "Earlier algorithm" : "Archived";
 const change = (value, less, more) => value == null ? "-" : `${num(Math.abs(value) * 100)}% ${value >= 0 ? less : more}`;
 const readyMaps = () => [mapReady && map, referenceReady && referenceMap].filter(Boolean);
 const timelineFrames = () => referenceFrames.length > frames.length ? referenceFrames : frames;
@@ -470,6 +548,7 @@ async function setRun(run) {
   if (run.id !== runId) return;
   currentRun = run;
   referenceFrames = reference || [];
+  applyCompareView();
   renderMetrics(shownFrame);
   renderRunChip();
   scheduleRegionStats();
@@ -501,22 +580,26 @@ async function decodeImage(url) {
 
 function choosePoint(point, Marker) {
   selectedPoint = point;
-  el("point-reading").textContent = "지점 정보를 확인하는 중";
-  marker ??= new Marker({color:tone.depth,scale:.65});
-  referenceMarker ??= new Marker({color:tone.depth,scale:.65});
+  el("point-reading").textContent = "Reading this point";
+  marker ??= new Marker({color:tone.marker,scale:.6});
+  referenceMarker ??= new Marker({color:tone.marker,scale:.6});
   marker.setLngLat(point).addTo(map);
   referenceMarker.setLngLat(point).addTo(referenceMap);
   el("point-panel").hidden = false;
-  if (activeMode !== "analysis" && activeMode !== "comparison") {
-    openPanel("point-panel", false);
-    el("rail-body").scrollTop = 0;
+  if (activeMode !== "analysis" && activeMode !== "comparison") openPanel("explore", false);
+  // On the Regions view a click on the map is a region choice: the district or neighborhood under the pointer.
+  const dong = activeMode === "explore" && dongAt(point);
+  if (dong) {
+    const {code, name, district_code: districtCode, district_name: districtName} = dong.properties;
+    selectRegion(regionLevel === "dong" ? {level: "dong", code, label: `${placeName(districtName)} ${placeName(name)}`}
+      : {level: "district", code: districtCode, label: placeName(districtName)});
   }
   renderPointRegions(point);
   renderAgentContext();
   void showPoint(point);
 }
 
-const seconds = (value, digits = 2) => value == null ? "-" : num(value, digits) + "초";
+const seconds = (value, digits = 2) => value == null ? "-" : num(value, digits) + " s";
 
 function renderMetrics(frame) {
   const data = frame?.comparison;
@@ -525,48 +608,75 @@ function renderMetrics(frame) {
   // Stream comparisons store no per-time comparison, so the run totals stand in for them.
   const total = !data && run?.performance ? run.performance : null;
   const summary = data ?? total;
-  el("metric-scope").textContent = data ? "현재 모의 시각까지 누적" :
-    total ? "모의 전체" : "두 방식을 비교한 결과를 열면 표시합니다.";
-  // Stream comparisons kept only run totals: say once that depth differences were not recorded instead of a row of blanks.
-  el("diff-stats").hidden = !data;
-  el("diff-note").textContent = data || !total ? "두 계산 방식 사이의 차이입니다. 실제 침수와 비교한 정확도가 아닙니다."
-    : "이 결과에는 시각별 수심 비교 기록이 없습니다.";
-  el("reference-time").textContent = seconds(total ? run.reference?.calculation_seconds :
-    frame?.mode === "reference" ? own : data?.reference_seconds);
-  el("calculation-time").textContent = seconds(total ? run.calculation_seconds : frame?.mode === "optimized" ? own : null);
-  el("speedup").textContent = change(summary?.time_reduction, "단축", "늘어남");
+  el("metric-scope").textContent = data ? `Total computation time up to ${clockText(frame.time)}, ${dayFormat.format(new Date(frame.time))}` :
+    total ? "Total computation time for the whole event" : "Open a run computed with both methods to compare them.";
+  const referenceSeconds = total ? run.reference?.calculation_seconds : frame?.mode === "reference" ? own : data?.reference_seconds;
+  const optimizedSeconds = total ? run.calculation_seconds : frame?.mode === "optimized" ? own : null;
+  el("reference-time").textContent = seconds(referenceSeconds);
+  el("calculation-time").textContent = seconds(optimizedSeconds);
+  // Both bars share one scale: the longer of the two times fills the track.
+  const longest = Math.max(referenceSeconds ?? 0, optimizedSeconds ?? 0);
+  el("reference-bar").style.width = longest && referenceSeconds != null ? `${100 * referenceSeconds / longest}%` : "0";
+  el("optimized-bar").style.width = longest && optimizedSeconds != null ? `${100 * optimizedSeconds / longest}%` : "0";
+  const reduction = summary?.time_reduction;
+  el("speedup").textContent = reduction == null ? "-" : num(Math.abs(reduction) * 100, 0) + "%";
+  el("speedup").nextElementSibling.textContent = reduction != null && reduction < 0 ? "more computation time" : "less computation time";
+  el("speedup").parentElement.hidden = reduction == null;
   el("reduction").hidden = summary?.cell_reduction == null;
-  el("reduction").textContent = "기존 방식보다 " + change(summary?.cell_reduction, "감소", "증가");
+  el("reduction").textContent = change(summary?.cell_reduction, "fewer than Reference", "more than Reference");
   el("flux-reduction").hidden = summary?.flux_reduction == null;
-  el("flux-reduction").textContent = "기존 방식보다 " + change(summary?.flux_reduction, "감소", "증가");
+  el("flux-reduction").textContent = change(summary?.flux_reduction, "fewer than Reference", "more than Reference");
+  renderMatch(frame, data, total);
   const noRecord = "-";
-  el("rmse").textContent = data ? (data.rmse_m * 1000).toFixed(2) + " mm" : noRecord;
-  el("flood-rmse").hidden = data?.flood_rmse_m == null;
-  el("flood-rmse").textContent = data?.flood_rmse_m == null ? "" :
-    "침수 영역 안에서는 " + num(data.flood_rmse_m * 1000, 2) + " mm";
-  el("iou").textContent = !data ? noRecord : data.iou == null ? "침수 없음" : percent(data.iou);
+  el("rmse").textContent = data ? num(data.rmse_m * 1000, 2) + " mm" : noRecord;
+  el("flood-rmse-row").hidden = data?.flood_rmse_m == null;
+  el("flood-rmse").textContent = data?.flood_rmse_m == null ? "" : num(data.flood_rmse_m * 1000, 2) + " mm";
+  el("iou").textContent = !data ? noRecord : data.iou == null ? "No flooding" : percent(data.iou);
   el("max-diff-row").hidden = data?.max_abs_m == null;
   el("max-diff").textContent = data?.max_abs_m == null ? "" : num(data.max_abs_m * 1000, 3) + " mm";
-  el("latency").textContent = frame?.update_latency_seconds == null ? "-" : num(frame.update_latency_seconds, 2) + "초";
-  el("total-performance").textContent = data && run?.performance ? "모의 전체 기준으로는 계산 시간 " +
-    change(run.performance.time_reduction, "단축", "늘어남") + " (" + num(run.performance.speedup, 2) + "배 속도), 물 흐름 계산 " +
-    change(run.performance.cell_reduction, "감소", "증가") + ", 격자 사이로 물을 옮긴 계산 " + change(run.performance.flux_reduction, "감소", "증가") + "입니다." : "";
+  el("diff-stats").hidden = !data;
+  el("diff-note").textContent = data || !total ? "This compares the two methods with each other. It is not flood prediction accuracy."
+    : "This run kept only whole-event totals, so depths were not compared time by time.";
+  el("latency").textContent = frame?.update_latency_seconds == null ? "-" : seconds(frame.update_latency_seconds);
+  el("total-performance").textContent = data && run?.performance ? "For the whole event: " +
+    change(run.performance.time_reduction, "less", "more") + " computation time (" + num(run.performance.speedup, 2) + " times as fast), " +
+    change(run.performance.cell_reduction, "fewer", "more") + " flow calculations, " + change(run.performance.flux_reduction, "fewer", "more") + " water transfers." : "";
   renderTimeBreakdown(frame);
+}
+
+// "Results match" is claimed only when the largest per-cell difference at this time is exactly zero.
+function renderMatch(frame, data, total) {
+  const state = el("match-state");
+  const detail = el("match-detail");
+  const at = frame ? `${clockText(frame.time)}, ${dayFormat.format(new Date(frame.time))}` : "";
+  if (data?.max_abs_m === 0) {
+    state.dataset.state = "match";
+    state.textContent = "Results match";
+    detail.textContent = "Same water depth on every grid cell at this time.";
+  } else if (data?.max_abs_m > 0 || data?.rmse_m > 0) {
+    state.dataset.state = "differ";
+    state.textContent = "Results differ";
+    detail.textContent = data.max_abs_m > 0 ? `Largest difference at one cell: ${num(data.max_abs_m * 1000, 3)} mm at ${at}.` : `Depth difference (RMSE) ${num(data.rmse_m * 1000, 3)} mm at ${at}.`;
+  } else {
+    state.dataset.state = "none";
+    state.textContent = "Comparison unavailable";
+    detail.textContent = total ? "This run saved only whole-event totals, so depths were not compared at each time." : "";
+  }
 }
 
 function renderTimeBreakdown(frame) {
   // Storage, comparison and wall time are totals written when a run completes.
   const run = currentRun?.status === "completed" && frame && currentRun.mode === frame.mode ? currentRun : null;
   el("time-calculation").textContent = frame ? seconds(run?.calculation_seconds ?? frame.calculation_seconds) : "-";
-  el("time-storage").textContent = run ? seconds(run.storage_seconds) : frame ? "완료 후 표시" : "-";
-  el("time-comparison").textContent = !run ? (frame ? "완료 후 표시" : "-") :
-    run.reference_id ? seconds(run.comparison_seconds) : "비교 없음";
+  el("time-storage").textContent = run ? seconds(run.storage_seconds) : frame ? "After completion" : "-";
+  el("time-comparison").textContent = !run ? (frame ? "After completion" : "-") :
+    run.reference_id ? seconds(run.comparison_seconds) : "No comparison";
   el("time-elapsed").textContent = frame ? seconds(run ? run.elapsed_seconds : frame.elapsed_seconds) : "-";
-  const notes = ["계산 시간에는 강우 반영, 강우 요약 갱신, 블록 분류, 물 흐름 계산만 들어갑니다."];
-  if (el("time-elapsed").textContent !== "-") notes.push("전체 경과는 준비부터 저장 완료까지 걸린 시간이며 일시 정지한 시간을 포함합니다.");
-  if (run?.reference_reused === true) notes.push("기존 방식은 같은 조건으로 저장된 결과를 다시 써서 이번에는 계산하지 않았습니다.");
+  const notes = ["Computation time covers applying rainfall, updating rainfall totals, sorting blocks and calculating flow."];
+  if (el("time-elapsed").textContent !== "-") notes.push("Total elapsed runs from preparation to the last saved result and includes paused time.");
+  if (run?.reference_reused === true) notes.push("Reference reused a saved result with the same conditions, so it was not computed again.");
   else if (run?.reference_reused === false && run.reference?.elapsed_seconds != null)
-    notes.push("기존 방식을 먼저 계산했고, 그 전체 경과는 " + seconds(run.reference.elapsed_seconds, 1) + "입니다.");
+    notes.push("Reference was computed first; its total elapsed time was " + seconds(run.reference.elapsed_seconds, 1) + ".");
   el("elapsed-note").textContent = frame ? notes.join(" ") : "";
   // Runs saved without these totals (stream replays) leave the rows out rather than showing an empty value.
   for (const id of ["time-storage", "time-comparison", "time-elapsed"]) el(id).parentElement.hidden = el(id).textContent === "-";
@@ -586,16 +696,16 @@ function renderLayerLegend(frame = shownFrame) {
   key.replaceChildren();
   renderScale();
   const entries = {
-    blocks: [["물 흐름 계산","#1e89d2"],["경계에서 들어오는 물만 반영","#f6c24a"],
-      ["물 흐름 계산 생략","#8c9ba8"],["강우와 배수는 모든 영역에서 계산","transparent"]],
-    difference: [["5 cm 이상 낮음","#164fb1"],["1 mm ~ 5 cm 낮음","#55a4d5"],["1 mm ~ 5 cm 높음","#f49851"],["5 cm 이상 높음","#b83a1b"]],
-    observed: [["서울시 침수흔적도 (2022년 8월 8~9일)","#8e2366"]],
+    blocks: [["Flow calculated","#1e89d2"],["Only inflow from neighbors","#f6c24a"],
+      ["Flow calculation skipped","#8c9ba8"]],
+    difference: [["5 cm or more lower","#164fb1"],["1 mm to 5 cm lower","#55a4d5"],["1 mm to 5 cm higher","#f49851"],["5 cm or more higher","#b83a1b"]],
+    observed: [["Seoul flood trace map, Aug 8 to 9, 2022","#8e2366"]],
   }[layer] ?? [];
   for (const [name,color] of entries) addKey(key,name,color);
   if (layer === "difference") {
     const note = document.createElement("span");
     note.className = "legend-note";
-    note.textContent = "최적화 방식 수심에서 기존 방식 수심을 뺀 값";
+    note.textContent = "Optimized depth minus Reference depth";
     key.append(note);
   }
   const summary = el("observed-summary");
@@ -604,9 +714,9 @@ function renderLayerLegend(frame = shownFrame) {
     (currentRun?.mode === "reference" ? currentRun.observed_overlap : null);
   const stream = currentRun?.mode === "optimized" ? currentRun.observed_overlap : null;
   summary.textContent = ref || stream
-    ? "흔적도 면적 중 모의 최대 수심 5 cm 이상과 겹치는 비율: 기존 방식 " + percent(ref?.observed_coverage) +
-      ", 최적화 방식 " + percent(stream?.observed_coverage)
-    : "모의 최대 수심은 계산을 마친 결과에서 표시합니다.";
+    ? "Share of the traced area where the simulated maximum depth reached 5 cm: Reference " + percent(ref?.observed_coverage) +
+      ", Optimized " + percent(stream?.observed_coverage)
+    : "The simulated maximum depth appears once the run is complete.";
 }
 
 async function selectFrame(index, force = false) {
@@ -657,25 +767,25 @@ async function selectFrame(index, force = false) {
       displayedKey = key;
       renderFrameDetails(shown);
       updateGauges();
-      mapMessage(image ? "" : "이 결과에는 배수능력 지도가 저장되지 않았습니다. 새로 모의하면 표시됩니다.");
+      mapMessage(image ? "" : "This run has no stored drainage map. Run a new simulation to see it.");
       if (selectedPoint) await showPoint(selectedPoint, shown);
       return;
     }
     const completed = currentRun?.status === "completed";
     const maximumUrl = (id) => id && "/api/runs/" + id + "/maximum.png";
     const [refImage, streamImage] = await Promise.all([
-      referenceReady && decodeImage(observation
+      (referenceReady || referenceOnMain()) && decodeImage(observation
         ? maximumUrl(currentRun?.reference_id ?? (completed && currentRun?.mode === "reference" && currentRun?.id)) : refUrl),
       decodeImage(observation ? maximumUrl(completed && currentRun?.mode !== "reference" && currentRun?.id) : streamUrl),
     ]);
     if (version !== viewVersion) return;
     // A run computed only with the reference method still shows its depth on the single map.
-    const mainImage = streamImage || (!compareView && !stream ? refImage : undefined);
+    const mainImage = referenceOnMain() ? refImage : streamImage || (!compareView && !stream ? refImage : undefined);
     for (const view of readyMaps()) {
       setVisibility(view, "pumps", false);
       setOverlay(view, view === map ? mainImage : refImage);
       if (observation && !view.getSource("observed")) {
-        view.addSource("observed", {type:"geojson",data:observedData,attribution:"서울시 OA-15636 침수흔적도"});
+        view.addSource("observed", {type:"geojson",data:observedData,attribution:"Seoul Open Data OA-15636 flood traces"});
         view.addLayer({id:"observed-fill",type:"fill",source:"observed",paint:{"fill-color":"#8e2366","fill-opacity":.50}});
       } else if (view.getLayer("observed-fill")) {
         view.setLayoutProperty("observed-fill","visibility",observation ? "visible" : "none");
@@ -684,10 +794,10 @@ async function selectFrame(index, force = false) {
     el("reference-empty").hidden = Boolean(refImage) || observation;
     el("optimized-empty").hidden = Boolean(mainImage) || observation;
     el("reference-empty").textContent = blockLayer && ref
-      ? "기존 방식은 모든 영역을 계산합니다" : "이 시각에 기존 방식 결과가 없습니다";
-    el("optimized-empty").textContent = stream && layer === "difference" ? "같은 시각의 기존 방식 결과가 있어야 차이를 볼 수 있습니다" :
-      stream && blockLayer ? "이 결과에는 계산 영역 기록이 없습니다" :
-      !stream && ref ? "기존 방식만 계산한 결과입니다" : "이 시각에 최적화 방식 결과가 없습니다";
+      ? "Reference calculates flow everywhere" : "No Reference result at this time";
+    el("optimized-empty").textContent = stream && layer === "difference" ? "The difference needs a Reference result at the same time" :
+      stream && blockLayer ? "This run did not record its blocks" :
+      !stream && ref ? "This run used Reference only" : "No Optimized result at this time";
     shownFrame = shown;
     displayedKey = key;
     renderFrameDetails(shown);
@@ -696,7 +806,7 @@ async function selectFrame(index, force = false) {
     if (selectedPoint) await showPoint(selectedPoint, shown);
   } catch (error) {
     if (version === viewVersion) mapMessage(observedData || layer !== "observed"
-      ? "지도 자료를 불러오지 못했습니다." : error.message);
+      ? "The map data could not be loaded." : error.message);
   } finally {
     if (version === viewVersion) pendingFrame = undefined;
   }
@@ -709,8 +819,8 @@ function renderWindows(frame, indices) {
   if (!indices?.length) return;
   const source = frames.filter(item => item.sliding_mm);
   const series = [
-    ["rain_interval_mm","10분 강우량",tone.rainMean],["sliding_mm","최근 60분 누적",tone.depth],
-    ["decaying_mm","감쇠 누적",tone.extra],
+    ["rain_interval_mm","10 min rainfall",tone.rain],["sliding_mm","Last 60 min total",tone.depth],
+    ["decaying_mm","Decaying total",tone.extra],
   ].map(([key,label,color]) => ({
     label,color,values:source.map(item => Math.max(...indices.map(i => item[key][i]))),
   }));
@@ -718,7 +828,7 @@ function renderWindows(frame, indices) {
   const svg = document.createElementNS("http://www.w3.org/2000/svg","svg");
   svg.setAttribute("viewBox","0 0 360 113");
   svg.setAttribute("role","img");
-  svg.setAttribute("aria-label","이 지점의 강우 시계열, 최대 " + num(maximum) + " mm");
+  svg.setAttribute("aria-label","Rainfall at this point over time, up to " + num(maximum) + " mm");
   const x = (i) => 52 + 303 * i / Math.max(1, source.length - 1);
   const y = (value) => 91 - value / maximum * 79;
   const element = (tag, attrs, text) => {
@@ -729,10 +839,10 @@ function renderWindows(frame, indices) {
   };
   for (const v of [0,maximum/2,maximum]) {
     element("line",{x1:52,x2:355,y1:y(v),y2:y(v),stroke:tone.grid});
-    element("text",{x:46,y:y(v)+4,fill:tone.axis,"font-size":13,"text-anchor":"end"},`${num(v)} mm`);
+    element("text",{x:46,y:y(v)+4,fill:tone.axis,"font-size":15,"text-anchor":"end"},`${num(v)} mm`);
   }
-  element("text",{x:52,y:107,fill:tone.axis,"font-size":13},formatTime(source[0]?.time));
-  element("text",{x:355,y:107,fill:tone.axis,"font-size":13,"text-anchor":"end"},formatTime(source.at(-1)?.time));
+  element("text",{x:52,y:107,fill:tone.axis,"font-size":15},formatTime(source[0]?.time));
+  element("text",{x:355,y:107,fill:tone.axis,"font-size":15,"text-anchor":"end"},formatTime(source.at(-1)?.time));
   const i = source.findIndex(item => item.id === frame.id);
   if (i >= 0) element("line",{x1:x(i),x2:x(i),y1:10,y2:91,stroke:tone.cursor,"stroke-dasharray":"3 3"});
   const legend = document.createElement("div");
@@ -753,47 +863,54 @@ async function showPoint(point, frame = shownFrame) {
   let drainError = "";
   const drainInfo = await api("/api/drainage/point?" + drainSearch).catch((error) => { drainError = error.message; return null; });
   if (version !== pointVersion) return;
-  const drainKind = {assumed: "가정값", sewer: "시설 자료 추정값", pump: "시설 자료 추정값"}[drainInfo?.drain_source] ?? "";
-  const drain = drainInfo ? "\n배수능력 근거: " + drainInfo.basis : "";
-  const drainLine = drainInfo ? `배수능력 ${num(drainInfo.drain_mm_h)} mm/h` + (drainKind ? ` (${drainKind})` : "") : "";
+  const drainKind = {assumed: "assumed", sewer: "estimated from facility data", pump: "estimated from facility data"}[drainInfo?.drain_source] ?? "";
+  const drain = drainInfo ? "\nDrainage basis: " + drainInfo.basis : "";
+  const drainLine = drainInfo ? `Drainage capacity ${num(drainInfo.drain_mm_h)} mm/h` + (drainKind ? `, ${drainKind}` : "") : "";
   if (!frame) {
     el("point-reading").textContent = drainInfo ? drainLine : drainError;
-    el("point").textContent = drainInfo ? drain.trimStart() + "\n모의 결과를 열면 이 지점의 수심도 표시합니다." : drainError;
+    el("point").textContent = drainInfo ? drain.trimStart() + "\nOpen a result to read water depth at this point too." : drainError;
     return;
   }
   try {
     const result = await api("/api/frames/" + frame.id + "/point?" + search);
     if (version !== pointVersion) return;
     const ref = result.reference_depth_m;
-    el("point-reading").textContent = `수심 ${num(result.depth_m*1000, 1)} mm` +
-      (frame.mode !== "reference" && ref != null ? ` (기존 방식 ${num(ref*1000, 1)} mm)` : "") + (drainLine ? "\n" + drainLine : "");
-    const blockState = {active: "물 흐름 계산", receiver: "경계에서 들어오는 물만 반영",
-      skipped: "물 흐름 계산 생략"}[result.block_state];
+    el("point-reading").textContent = `Water depth ${num(result.depth_m*1000, 1)} mm` +
+      (frame.mode !== "reference" && ref != null ? `, Reference ${num(ref*1000, 1)} mm` : "") + (drainLine ? "\n" + drainLine : "");
+    const blockState = {active: "flow calculated", receiver: "only inflow from neighbors",
+      skipped: "flow calculation skipped"}[result.block_state];
     el("point").textContent =
       "Tile " + result.tile_id + ", " + modeName(frame.mode) +
-      (blockState ? "\n블록 " + result.block_id + ": " + blockState + " (" + formatTime(result.time) + " 직전 계산 단계)" : "") +
+      (blockState ? "\nBlock " + result.block_id + ": " + blockState + ", in the step before " + formatTime(result.time) : "") +
       (result.rain_interval_mm == null ? "" :
-      "\n관측소 강우량: 10분 " + num(result.rain_interval_mm) + " mm, 최근 60분 " + num(result.sliding_mm) +
-      " mm, 감쇠 누적 " + num(result.decaying_mm) + " mm") +
+      "\nGauge rainfall: " + num(result.rain_interval_mm) + " mm in 10 min, " + num(result.sliding_mm) +
+      " mm in the last 60 min, decaying total " + num(result.decaying_mm) + " mm") +
       (frame.mode === "reference" ? "" :
-        "\n수심: 기존 방식 " + (ref == null ? "자료 없음" : num(ref*1000,2) + " mm") +
+        "\nDepth: Reference " + (ref == null ? "not available" : num(ref*1000,2) + " mm") +
         ", " + modeName(frame.mode) + " " + num(result.depth_m*1000,2) + " mm" +
-        (ref == null ? "" : ", 차이 " + num(result.difference_m*1000,2) + " mm")) +
-      (result.max_tile_depth_m == null ? "" : "\nTile 최대 수심 " + num(result.max_tile_depth_m*1000,2) + " mm") + drain;
+        (ref == null ? "" : ", difference " + num(result.difference_m*1000,2) + " mm")) +
+      (result.max_tile_depth_m == null ? "" : "\nDeepest water in this tile " + num(result.max_tile_depth_m*1000,2) + " mm") + drain;
     renderWindows(frame,result.gauge_indices);
   } catch (error) {
     if (version === pointVersion) {
-      el("point-reading").textContent = "지점 정보를 불러오지 못했습니다.";
+      el("point-reading").textContent = "This point could not be read.";
       el("point").textContent = error.message;
       renderWindows(frame);
     }
   }
 }
 
+function setPlayButton(playing) {
+  const button = el("play");
+  button.classList.toggle("playing", playing);
+  button.setAttribute("aria-label", playing ? "Pause" : "Play");
+  button.title = playing ? "Pause" : "Play";
+}
+
 function stopPlayback() {
   clearInterval(playback);
   playback = undefined;
-  el("play").textContent = "재생";
+  setPlayButton(false);
 }
 
 function togglePlayback() {
@@ -803,7 +920,7 @@ function togglePlayback() {
   }
   follow = false;
   if (frameIndex >= timelineFrames().length - 1) void selectFrame(0);
-  el("play").textContent = "일시정지";
+  setPlayButton(true);
   playback = setInterval(() => {
     if (frameIndex >= timelineFrames().length - 1) stopPlayback();
     else void selectFrame(frameIndex + 1);
@@ -860,7 +977,7 @@ async function poll() {
     updateTimeline();
     if ((state.status === "completed" || state.status === "error") && previousStatus !== state.status) void refreshHistory();
   } catch {
-    if (version === commandVersion) notice("계산 상태를 불러오지 못했습니다. 로컬 서버가 실행 중인지 확인하세요.");
+    if (version === commandVersion) notice("The simulation state could not be loaded. Check that the local server is running.");
   } finally {
     polling = false;
   }
@@ -905,27 +1022,27 @@ function renderMapMetadata() {
   const summary = metadata.drainage;
   const outside = summary?.cells?.assumed ?? metadata.drainage_fallback_cells;
   const drain = {
-    facility: `배수능력은 시설 자료로 추정한 값입니다. 서울시 셀은 지선 하수관 설계 강우강도 ${num(summary?.sewer_mm_h ?? 78.7)} mm/h까지 배수하고, 빗물펌프장 배수구역에 해당하는 곳은 자치구별 펌프 용량을 배수면적으로 나눈 값으로 제한합니다.` +
-      (outside ? ` 서울 밖 셀 ${outside.toLocaleString("ko-KR")}개에는 가정값 ${metadata.default_drain_mm_h} mm/h를 씁니다.` : ""),
+    facility: `Drainage capacity is estimated from facility data. Cells in Seoul drain up to the branch sewer design intensity of ${num(summary?.sewer_mm_h ?? 78.7)} mm/h; cells in a pumping station catchment are limited to the district pump capacity divided by its catchment area.` +
+      (outside ? ` The ${outside.toLocaleString("en-US")} cells outside Seoul use an assumed ${metadata.default_drain_mm_h} mm/h.` : ""),
     assumed: metadata.drainage_raster_source
       ? (metadata.drainage_fallback_cells
-        ? `가정 배수율 지도를 씁니다. 지도에 값이 없는 셀에는 ${metadata.default_drain_mm_h} mm/h를 씁니다.`
-        : "가정 배수율 지도를 씁니다.")
-      : `모든 셀에 같은 가정 배수율 ${metadata.default_drain_mm_h} mm/h를 씁니다. 실제 시설 자료는 반영하지 않습니다.`,
-    mixed: `배수율 입력이 없는 셀에는 가정값 ${metadata.default_drain_mm_h} mm/h를 씁니다.`,
-    observed: "지역별 배수율 입력값을 씁니다.",
+        ? `An assumed drainage map is used. Cells without a value use ${metadata.default_drain_mm_h} mm/h.`
+        : "An assumed drainage map is used.")
+      : `Every cell uses the same assumed drainage rate of ${metadata.default_drain_mm_h} mm/h. Facility data is not used.`,
+    mixed: `Cells without a drainage input use an assumed ${metadata.default_drain_mm_h} mm/h.`,
+    observed: "Regional drainage inputs are used.",
   }[metadata.drainage_source] ?? "";
-  const boundary = metadata.boundary === "open" ? "계산 범위 바깥으로 물이 빠져나갈 수 있습니다." : "계산 범위 바깥으로 물이 빠져나가지 않습니다.";
+  const boundary = metadata.boundary === "open" ? "Water can flow out at the edge of the computed area." : "Water cannot flow out at the edge of the computed area.";
   el("assumptions").textContent =
-    `수심은 모의 결과이며 실측값이 아닙니다. 지형은 FABDEM 30 m 격자이고, 강우는 각 셀에서 가장 가까운 서울시 관측소의 2022년 8월 10분 강우량을 고르게 나눠 넣습니다. ${drain} ${boundary}`;
+    `Water depth is simulated, not observed. Terrain is the FABDEM 30 m grid. Each cell receives the 10 minute rainfall of the nearest Seoul gauge from August 2022, spread evenly over the interval. ${drain} ${boundary}`;
   const stats = el("drainage-summary");
   stats.replaceChildren();
   if (summary?.cells) {
     const total = Object.values(summary.cells).reduce((a, b) => a + b, 0) || 1;
     for (const [label, value] of [
-      ["평균 배수능력", num(summary.mean_mm_h) + " mm/h"],
-      ["펌프 용량으로 제한한 셀", percent(summary.cells.pump / total)],
-      ["가정값을 쓴 셀", percent(summary.cells.assumed / total)],
+      ["Mean drainage capacity", num(summary.mean_mm_h) + " mm/h"],
+      ["Cells limited by pump capacity", percent(summary.cells.pump / total)],
+      ["Cells with an assumed rate", percent(summary.cells.assumed / total)],
     ]) {
       const item = document.createElement("div");
       const dt = document.createElement("dt");
@@ -945,20 +1062,20 @@ function renderScale() {
   const drainage = layer === "drainage";
   const bins = drainage ? (metadata.drainage_legend ?? []).map(bin => ({min: bin.min_mm_h, rgb: bin.rgb}))
     : metadata.legend.map(bin => ({min: bin.min_m, rgb: bin.rgb}));
-  el("legend-title").textContent = drainage ? "유효 배수능력 (mm/h)" : "수심 (cm)";
-  el("legend-note").textContent = drainage ? "시설 자료 추정값, 회색은 가정값" : "1 mm 미만은 표시하지 않음";
+  el("legend-title").textContent = drainage ? "Drainage capacity (mm/h)" : "Simulated water depth (cm)";
+  el("legend-note").textContent = drainage ? "Estimated from facility data; grey is an assumed rate" : "";
   el("legend-note").hidden = !drainage;
-  el("legend-title").title = drainage ? "시설 자료로 추정한 배수능력" : "1 mm 미만은 표시하지 않음";
+  el("legend-title").title = drainage ? "" : "Depths under 1 mm are not shown";
   el("legend").closest(".depth-key").hidden = layer === "blocks" || layer === "difference";
   el("legend").replaceChildren();
+  // A scale, not ranges: each swatch is labelled with the value where it starts.
   bins.forEach((bin, i) => {
     const segment = document.createElement("span");
     const swatch = document.createElement("i");
-    const next = bins[i + 1];
     segment.className = "legend-bin";
     swatch.style.backgroundColor = `rgb(${bin.rgb.join(",")})`;
-    const label = value => drainage ? String(value) : num(value * 100, 1);
-    segment.append(swatch, next ? `${label(bin.min)}~${label(next.min)}` : `${label(bin.min)} 이상`);
+    const label = drainage ? String(bin.min) : num(bin.min * 100, 1);
+    segment.append(swatch, i === bins.length - 1 ? `${label}+` : label);
     el("legend").append(segment);
   });
 }
@@ -1015,7 +1132,7 @@ function seriesByMode() {
 }
 
 function renderCharts() {
-  renderSeries();
+  renderTrack();
   renderLatency();
 }
 
@@ -1023,61 +1140,110 @@ function cursor(svg, x, top, bottom) {
   if (frameIndex >= 0) svgElement(svg, "line", {x1: x(frameIndex), x2: x(frameIndex), y1: top - 4, y2: bottom, stroke: tone.cursor, "stroke-width": 1.2});
 }
 
-// Rainfall input (bars) against the simulated maximum depth (lines) for every stored time.
-function renderSeries() {
-  const target = el("time-series");
-  target.replaceChildren();
+// The bottom timeline: the highest gauge rainfall of every stored time, placed on the event's own clock.
+const STEP_MS = 10 * 60 * 1000;
+const HOUR_MS = 60 * 60 * 1000;
+const KST_MS = 9 * HOUR_MS;
+function trackDomain() {
   const timeline = timelineFrames();
-  el("series-note").hidden = timeline.length > 0;
-  if (!timeline.length) return;
-  const {stream, reference} = seriesByMode();
-  const n = timeline.length;
-  const index = new Map(timeline.map((item, i) => [item.time, i]));
-  // Rain (mm) and depth (m) get their own panels on one time axis instead of two scales in one plot.
-  const left = 58, right = 396, rainTop = 6, rainBottom = 52, top = 68, bottom = 150;
-  const x = (i) => left + (right - left) * (i + .5) / n;
-  const rainMax = Math.max(5, ...timeline.map(item => item.rain_max_mm));
-  const depthMax = Math.max(.05, ...[...stream, ...reference].map(item => item.max_depth_m));
-  const yRain = (value) => rainBottom - (rainBottom - rainTop) * value / rainMax;
-  const yDepth = (value) => bottom - (bottom - top) * value / depthMax;
-  const svg = chartFrame(`시간별 최대 10분 강우량 ${num(rainMax)} mm, 물이 가장 깊게 쌓인 곳의 수심 ${num(depthMax, 2)} m`, 172);
-  for (const v of [0, rainMax]) {
-    svgElement(svg, "line", {x1: left, x2: right, y1: yRain(v), y2: yRain(v), stroke: tone.grid});
-    svgElement(svg, "text", {x: left - 6, y: yRain(v) + 4, fill: tone.axis, "font-size": 13, "text-anchor": "end"}, `${num(v)} mm`);
-  }
-  for (const v of [0, depthMax / 2, depthMax]) {
-    svgElement(svg, "line", {x1: left, x2: right, y1: yDepth(v), y2: yDepth(v), stroke: tone.grid});
-    svgElement(svg, "text", {x: left - 6, y: yDepth(v) + 4, fill: tone.axis, "font-size": 13, "text-anchor": "end"}, `${num(v, 2)} m`);
-  }
-  const width = Math.max(.6, (right - left) / n - .6);
-  timeline.forEach((item, i) => {
-    const mean = item.rain_interval_mm.reduce((a, b) => a + b, 0) / item.rain_interval_mm.length;
-    svgElement(svg, "rect", {x: x(i) - width / 2, y: yRain(item.rain_max_mm), width, height: rainBottom - yRain(item.rain_max_mm), fill: tone.rain});
-    svgElement(svg, "rect", {x: x(i) - width / 2, y: yRain(mean), width, height: rainBottom - yRain(mean), fill: tone.rainMean});
-  });
-  for (const [series, color, dash] of [[reference, tone.reference, "4 3"], [stream, tone.depth, ""]]) {
-    const points = series.filter(item => index.has(item.time))
-      .map(item => [x(index.get(item.time)), yDepth(item.max_depth_m)].join(",")).join(" ");
-    if (points) svgElement(svg, "polyline", {points, fill: "none", stroke: color, "stroke-width": 1.8, "stroke-dasharray": dash});
-  }
-  cursor(svg, x, rainTop + 4, bottom);
-  svgElement(svg, "text", {x: left, y: 168, fill: tone.axis, "font-size": 13}, formatTime(timeline[0].time));
-  svgElement(svg, "text", {x: right, y: 168, fill: tone.axis, "font-size": 13, "text-anchor": "end"}, formatTime(timeline.at(-1).time));
-  const hit = svgElement(svg, "rect", {x: left, y: rainTop, width: right - left, height: bottom - rainTop, fill: "transparent", class: "series-hit"});
-  svgElement(hit, "title", {}, "누르면 그 시각으로 이동");
-  hit.addEventListener("click", (event) => {
-    const box = svg.getBoundingClientRect();
-    const position = (event.clientX - box.left) / box.width * 400;
-    const i = Math.min(n - 1, Math.max(0, Math.floor((position - left) / (right - left) * n)));
-    stopPlayback();
-    follow = i === frames.length - 1;
-    void selectFrame(i);
-  });
-  target.append(svg, chartKey([
-    ["최대 10분 강우량", tone.rain], ["관측소 평균", tone.rainMean],
-    ["최적화 방식 최대 수심", tone.depth], ...(reference.length ? [["기존 방식 최대 수심", tone.reference]] : []),
-  ]));
+  const run = archivedRun ?? currentRun;
+  const stamps = timeline.map(item => Date.parse(item.time));
+  const scenarioStart = Date.parse(run?.scenario?.start ?? "");
+  const scenarioEnd = Date.parse(run?.scenario?.end ?? "");
+  const start = Math.min(Number.isFinite(scenarioStart) ? scenarioStart : Infinity, stamps.length ? stamps[0] - STEP_MS : Infinity);
+  const end = Math.max(Number.isFinite(scenarioEnd) ? scenarioEnd : -Infinity, stamps.length ? stamps.at(-1) : -Infinity);
+  return {timeline, stamps, start, end};
 }
+
+function renderTrack() {
+  const target = el("timeline");
+  const width = target.clientWidth, height = target.clientHeight;
+  if (!width || !height) return;
+  const {timeline, stamps, start, end} = trackDomain();
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+  svg.setAttribute("aria-hidden", "true");
+  const left = 28, right = width - 4, top = 8, bottom = height - 24;
+  svgElement(svg, "line", {x1: left, x2: right, y1: bottom + .5, y2: bottom + .5, stroke: token("--control-border", "#c8c8c8")});
+  if (!timeline.length || !(end > start)) {
+    target.replaceChildren(svg);
+    return;
+  }
+  const x = (t) => left + (right - left) * (t - start) / (end - start);
+  const ceiling = Math.max(5, Math.ceil(Math.max(...timeline.map(item => item.rain_max_mm ?? 0)) / 5) * 5);
+  const y = (value) => bottom - (bottom - top) * value / ceiling;
+  svgElement(svg, "line", {x1: left, x2: right, y1: y(ceiling) + .5, y2: y(ceiling) + .5, stroke: tone.grid});
+  svgElement(svg, "text", {x: left - 6, y: y(ceiling) + 4, fill: tone.axis, "font-size": 13, "text-anchor": "end"}, num(ceiling, 0));
+  svgElement(svg, "text", {x: left - 6, y: bottom + 1, fill: tone.axis, "font-size": 13, "text-anchor": "end"}, "0");
+  // Times with no stored result are drawn as an empty band, never as zero rainfall.
+  const band = (from, to, label) => {
+    if (x(to) - x(from) < 1) return;
+    svgElement(svg, "rect", {x: x(from), y: top, width: x(to) - x(from), height: bottom - top, fill: token("--surface", "#f5f5f5")});
+    if (label && x(to) - x(from) > 120) svgElement(svg, "text", {x: (x(from) + x(to)) / 2, y: (top + bottom) / 2 + 5, fill: tone.axis, "font-size": 13, "text-anchor": "middle"}, label);
+  };
+  if (stamps[0] - STEP_MS > start) band(start, stamps[0] - STEP_MS);
+  stamps.forEach((t, i) => { if (i && t - stamps[i - 1] > STEP_MS * 1.5) band(stamps[i - 1], t - STEP_MS, "No data"); });
+  if (stamps.at(-1) < end) band(stamps.at(-1), end, !archivedRun && ["running", "paused"].includes(replayState.status) ? "Not computed yet" : "No result");
+  // Hour ticks on Seoul time; midnight is labelled with the date.
+  const span = (end - start) / HOUR_MS;
+  const every = (span <= 12 ? 2 : span <= 30 ? 3 : 6) * HOUR_MS;
+  for (let t = Math.ceil((start + KST_MS) / every) * every - KST_MS; t <= end; t += every) {
+    const midnight = ((t + KST_MS) % (24 * HOUR_MS)) === 0;
+    svgElement(svg, "line", {x1: x(t), x2: x(t), y1: bottom, y2: bottom + 4, stroke: token("--control-border", "#c8c8c8")});
+    svgElement(svg, "text", {x: x(t), y: height - 4, fill: midnight ? tone.cursor : tone.axis, "font-size": 13, "text-anchor": "middle"},
+      midnight ? dayFormat.format(new Date(t)) : clockFormat.format(new Date(t)));
+  }
+  const barWidth = Math.max(1, x(start + STEP_MS) - x(start) - 1);
+  timeline.forEach((item, i) => {
+    const value = item.rain_max_mm;
+    if (value == null || value <= 0) return;
+    svgElement(svg, "rect", {x: x(stamps[i]) - barWidth, y: y(value), width: barWidth, height: bottom - y(value), fill: tone.rain});
+  });
+  if (frameIndex >= 0 && stamps[frameIndex] != null) {
+    const cx = x(stamps[frameIndex]) - barWidth / 2;
+    svgElement(svg, "line", {x1: cx, x2: cx, y1: top - 6, y2: bottom, stroke: tone.cursor, "stroke-width": 1.5});
+    svgElement(svg, "circle", {cx, cy: bottom, r: 4.5, fill: token("--canvas", "#fff"), stroke: tone.cursor, "stroke-width": 1.5});
+  }
+  target.replaceChildren(svg);
+}
+
+function trackIndexAt(clientX) {
+  const {stamps, start, end} = trackDomain();
+  if (!stamps.length) return -1;
+  const box = el("timeline").getBoundingClientRect();
+  const left = 28, right = box.width - 4;
+  const t = start + (end - start) * (clientX - box.left - left) / (right - left) + STEP_MS / 2;
+  let nearest = 0;
+  for (let i = 1; i < stamps.length; i++) if (Math.abs(stamps[i] - t) < Math.abs(stamps[nearest] - t)) nearest = i;
+  return nearest;
+}
+el("timeline").addEventListener("pointerdown", (event) => {
+  const track = el("timeline");
+  if (track.getAttribute("aria-disabled") === "true") return;
+  track.setPointerCapture(event.pointerId);
+  track.focus({preventScroll: true});
+  const scrub = (moveEvent) => {
+    const index = trackIndexAt(moveEvent.clientX);
+    if (index >= 0 && index !== frameIndex) stepFrame(index);
+  };
+  scrub(event);
+  const stop = () => {
+    track.removeEventListener("pointermove", scrub);
+    track.removeEventListener("pointerup", stop);
+    track.removeEventListener("pointercancel", stop);
+  };
+  track.addEventListener("pointermove", scrub);
+  track.addEventListener("pointerup", stop);
+  track.addEventListener("pointercancel", stop);
+});
+el("timeline").addEventListener("keydown", (event) => {
+  const last = timelineFrames().length - 1;
+  const target = {Home: 0, End: last, PageUp: frameIndex - 6, PageDown: frameIndex + 6}[event.key];
+  if (target == null) return;
+  event.preventDefault();
+  stepFrame(target);
+});
+new ResizeObserver(() => renderTrack()).observe(el("timeline"));
 
 // Update time per input, with the Optimized active-block share for the same interval.
 function renderLatency() {
@@ -1092,27 +1258,26 @@ function renderLatency() {
   const x = (i) => left + (right - left) * (i + .5) / n;
   const maxSeconds = Math.max(.01, ...[...stream, ...reference].map(item => item.update_latency_seconds));
   const y = (value) => bottom - (bottom - top) * value / maxSeconds;
-  const svg = chartFrame(`10분 입력당 갱신 시간, 최대 ${num(maxSeconds, 2)}초`, 106);
+  const svg = chartFrame(`Time to process each 10 min input, up to ${num(maxSeconds, 2)} s`, 92);
   const share = stream.filter(item => index.has(item.time) && item.mode === "optimized" && item.active_block_ratio != null);
   if (share.length) {
     const xs = share.map(item => x(index.get(item.time)));
     const points = share.map((item, i) => [xs[i], bottom - (bottom - top) * item.active_block_ratio].join(","));
-    svgElement(svg, "polygon", {points: [`${xs[0]},${bottom}`, ...points, `${xs.at(-1)},${bottom}`].join(" "), fill: tone.active, "fill-opacity": .35});
-    svgElement(svg, "text", {x: right + 4, y: top + 4, fill: tone.axis, "font-size": 13}, "100%");
+    svgElement(svg, "polygon", {points: [`${xs[0]},${bottom}`, ...points, `${xs.at(-1)},${bottom}`].join(" "), fill: tone.active, "fill-opacity": .45});
+    svgElement(svg, "text", {x: right + 4, y: top + 4, fill: tone.axis, "font-size": 15}, "100%");
   }
   for (const v of [0, maxSeconds / 2, maxSeconds]) {
     svgElement(svg, "line", {x1: left, x2: right, y1: y(v), y2: y(v), stroke: tone.grid});
-    svgElement(svg, "text", {x: left - 6, y: y(v) + 4, fill: tone.axis, "font-size": 13, "text-anchor": "end"}, `${num(v, 2)}초`);
+    svgElement(svg, "text", {x: left - 6, y: y(v) + 4, fill: tone.axis, "font-size": 15, "text-anchor": "end"}, `${num(v, 2)} s`);
   }
-  for (const [series, color, dash] of [[reference, tone.reference, "4 3"], [stream, tone.depth, ""]]) {
+  for (const [series, color, dash] of [[reference, tone.reference, "4 3"], [stream, tone.optimized, ""]]) {
     const points = series.filter(item => index.has(item.time))
       .map(item => [x(index.get(item.time)), y(item.update_latency_seconds)].join(",")).join(" ");
     if (points) svgElement(svg, "polyline", {points, fill: "none", stroke: color, "stroke-width": 1.6, "stroke-dasharray": dash});
   }
   cursor(svg, x, top, bottom);
-  svgElement(svg, "text", {x: left, y: 100, fill: tone.axis, "font-size": 13}, "10분 강우 1개를 처리하는 데 걸린 시간");
   target.append(svg, chartKey([
-    ["최적화 방식", tone.depth], ["기존 방식", tone.reference], ...(share.length ? [["계산한 영역 비율", tone.active]] : []),
+    ["Optimized", tone.optimized], ["Reference", tone.reference], ...(share.length ? [["Share of blocks calculated", tone.active]] : []),
   ]));
 }
 
@@ -1121,8 +1286,8 @@ async function initMap() {
   stations = new globalThis.Map(metadata.gauges.map(gauge => [gauge.id, gauge]));
   renderMapMetadata();
   updateDomain(metadata.bounds);
-  if (!health.map_ready) throw new Error("지도 파일이 없습니다. 설치와 실행 안내의 데이터 준비 단계를 확인하세요.");
-  const {Map, Marker, NavigationControl, ScaleControl, AttributionControl} = await import("/assets/vendor/maplibre-gl.mjs");
+  if (!health.map_ready) throw new Error("Map files are missing. See the data preparation step in the running guide.");
+  const {Map, Marker, ScaleControl, AttributionControl} = await import("/assets/vendor/maplibre-gl.mjs");
   const [west, south, east, north] = metadata.bounds;
   const bounds = [[west, south], [east, north]];
   const tileTemplate = `${window.location.origin}/api/terrain/{z}/{x}/{y}.png`;
@@ -1140,14 +1305,14 @@ async function initMap() {
               maxzoom: 19, attribution: '<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>'},
         coverage: {type:"geojson",data:{type:"FeatureCollection",features:coverage}},
         draft: {type:"geojson",data:{type:"FeatureCollection",features:[]}},
-        gauges: {type:"geojson",data:{type:"FeatureCollection",features:[]},attribution:"서울시 OA-1168 강우량"},
+        gauges: {type:"geojson",data:{type:"FeatureCollection",features:[]},attribution:"Seoul Open Data OA-1168 rainfall"},
         analysis: {type:"geojson",data:{type:"FeatureCollection",features:[]}},
-        "analysis-outline": {type:"geojson",data:{type:"FeatureCollection",features:[]},lineMetrics:true},
+        "analysis-outline": {type:"geojson",data:{type:"FeatureCollection",features:[]}},
         selection: {type:"geojson",data:{type:"FeatureCollection",features:[]}},
         regions: {type:"geojson",data:regionBoundaries ?? {type:"FeatureCollection",features:[]},promoteId:"code",
-                  attribution:"통계청 SGIS 행정동 경계 2022-07-01 (공공누리 1유형), vuski/admdongkor (CC BY 4.0)"},
-        pumps: {type:"geojson",data:"/api/map/pumps",attribution:"서울시 OA-21179 빗물펌프장"},
-        city: {type:"geojson",data:"/api/map/seoul", attribution:"통계청 SGIS 시도 경계 (2025)"},
+                  attribution:"Statistics Korea SGIS boundaries 2022-07-01 (KOGL Type 1), vuski/admdongkor (CC BY 4.0)"},
+        pumps: {type:"geojson",data:"/api/map/pumps",attribution:"Seoul Open Data OA-21179 pumping stations"},
+        city: {type:"geojson",data:"/api/map/seoul", attribution:"Statistics Korea SGIS city boundary (2025)"},
         domain: {type: "geojson", data: {
           type: "Feature", properties: {},
           geometry: {type: "Polygon", coordinates: [[[west, south], [east, south], [east, north], [west, north], [west, south]]]},
@@ -1156,10 +1321,10 @@ async function initMap() {
       layers: [
         {id: "background", type: "background", paint: {"background-color": tone.background}},
         {id: "streets", type: "raster", source: "osm", layout: {visibility: "none"}, paint: {"raster-opacity": .82, "raster-saturation": -.55}},
-        {id: "relief", type: "hillshade", source: "dem", paint: {"hillshade-shadow-color": tone.hillShadow, "hillshade-highlight-color": tone.hillHighlight, "hillshade-exaggeration": .12}},
+        {id: "relief", type: "hillshade", source: "dem", paint: {"hillshade-shadow-color": tone.hillShadow, "hillshade-highlight-color": tone.hillHighlight, "hillshade-exaggeration": .1}},
         {id:"coverage-outline",type:"line",source:"coverage",layout:{visibility:"none"},paint:{"line-color":tone.coverage,"line-width":1.5,"line-dasharray":[5,3]}},
-        {id: "domain-outline", type: "line", source: "domain", paint: {"line-color": tone.domain, "line-width": 2, "line-dasharray": [3, 2]}},
-        {id:"city-outline",type:"line",source:"city",paint:{"line-color":tone.city,"line-width":1.5}},
+        {id: "domain-outline", type: "line", source: "domain", paint: {"line-color": tone.domain, "line-width": 1.5, "line-dasharray": [3, 2]}},
+        {id:"city-outline",type:"line",source:"city",paint:{"line-color":tone.city,"line-width":1.75}},
         {id: "draft-outline", type: "line", source: "draft", paint: {"line-color": tone.draft, "line-width": 2, "line-dasharray": [3, 2]}},
         {id: "pumps", type: "circle", source: "pumps", layout: {visibility: "none"}, paint: {
           "circle-radius": ["interpolate", ["linear"], ["zoom"], 9, 3, 14, 7],
@@ -1173,21 +1338,21 @@ async function initMap() {
           "fill-opacity": 0,
         }},
         {id: "region-dong-line", type: "line", source: "regions", minzoom: 11, filter: ["==", ["get", "level"], "dong"],
-          paint: {"line-color": tone.region, "line-width": .6, "line-opacity": .45}},
+          paint: {"line-color": tone.region, "line-width": .6, "line-opacity": .5}},
         {id: "region-line", type: "line", source: "regions", filter: ["==", ["get", "level"], "district"],
-          paint: {"line-color": tone.region, "line-width": ["interpolate", ["linear"], ["zoom"], 9, .7, 13, 1.6], "line-opacity": .75}},
-        {id: "selection-fill", type: "fill", source: "selection", paint: {"fill-color": tone.select, "fill-opacity": .08}},
+          paint: {"line-color": tone.region, "line-width": ["interpolate", ["linear"], ["zoom"], 9, .6, 13, 1.4], "line-opacity": .8}},
+        {id: "selection-fill", type: "fill", source: "selection", paint: {"fill-color": tone.select, "fill-opacity": .06}},
         {id: "selection-line", type: "line", source: "selection", paint: {"line-color": tone.select, "line-width": 2.5}},
-        // Areas the AI points at carry the same rainbow as the AI input, unlike the user's own orange selection.
-        {id: "analysis-fill", type: "fill", source: "analysis", paint: {"fill-color": tone.analysis, "fill-opacity": .12}},
-        {id: "analysis-line", type: "line", source: "analysis-outline", layout: {"line-join": "round"}, paint: {"line-width": 3,
-          "line-gradient": ["interpolate", ["linear"], ["line-progress"], 0, "#4C7DF0", .2, "#8F6BD8", .4, "#D9647C", .6, "#E8A23A", .8, "#3FA56B", 1, "#4C7DF0"]}},
+        // Areas an answer points at: dashed, so they never read as the user's own solid selection.
+        {id: "analysis-fill", type: "fill", source: "analysis", paint: {"fill-color": tone.analysis, "fill-opacity": .08}},
+        {id: "analysis-line", type: "line", source: "analysis-outline", layout: {"line-join": "round"}, paint: {"line-width": 2.5,
+          "line-color": tone.analysis, "line-dasharray": [2, 1.5]}},
         {id: "gauges", type: "circle", source: "gauges", paint: {
           "circle-radius": ["case", ["<", ["get", "mm"], 0], 4,
             ["interpolate", ["linear"], ["get", "mm"], 0, 4, 5, 7, 15, 11, 30, 16]],
           "circle-color": ["case", ["<", ["get", "mm"], 0], "#ffffff",
-            ["interpolate", ["linear"], ["get", "mm"], 0, "#e8f3f7", 5, "#7cc4d8", 15, tone.rainMean, 30, "#0b4f6c"]],
-          "circle-opacity": .9, "circle-stroke-color": "#0b4f6c", "circle-stroke-width": 1.2,
+            ["interpolate", ["linear"], ["get", "mm"], 0, "#e8f3f7", 5, "#82C3D4", 15, tone.rain, 30, "#243B66"]],
+          "circle-opacity": .9, "circle-stroke-color": "#243B66", "circle-stroke-width": 1.2,
         }},
       ],
 
@@ -1215,14 +1380,13 @@ async function initMap() {
   referenceMap.on("click", (event) => {
     if (!selecting) choosePoint(event.lngLat, Marker);
   });
-  map.addControl(new NavigationControl({visualizePitch: true}), "top-right");
-  map.addControl(new ScaleControl({unit: "metric"}), "bottom-right");
+  map.addControl(new ScaleControl({unit: "metric"}), "bottom-left");
   map.addControl(new AttributionControl({compact: true}), "bottom-right");
   map.on("error", (event) => {
     if (event.sourceId === "osm") {
-      mapMessage("도로 지도를 불러오지 못했습니다. 지형과 수심은 계속 볼 수 있습니다.");
+      mapMessage("The street map could not be loaded. Terrain and water depth still work.");
     } else if (event.sourceId === "dem") {
-      mapMessage("지형을 불러오지 못했습니다. 로컬 서버 상태를 확인하세요.");
+      mapMessage("Terrain could not be loaded. Check that the local server is running.");
     } else {
       console.error(event.error);
     }
@@ -1231,11 +1395,14 @@ async function initMap() {
     mapReady = true;
     showHighlight(map);
     applyMapStyleState(map);
-    for (const view of [map, referenceMap]) view.getContainer().querySelector(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show");
+    // Attribution stays folded behind its button; MapLibre opens it whenever a source adds a credit.
+    const foldAttribution = () => { for (const view of [map, referenceMap]) view.getContainer().querySelector(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show"); };
+    foldAttribution();
+    map.once("idle", foldAttribution);
     el("map-loading").hidden = true;
     updateDomain(mapBounds, true);
     map.jumpTo({pitch: 0});
-    for (const id of ["fit", "seoul", "pitch", "streets", "gauges", "select-analysis-area"]) el(id).disabled = false;
+    for (const id of ["fit", "zoom-in", "zoom-out", "streets", "gauges", "select-analysis-area"]) el(id).disabled = false;
     for (const id of ["region-lines", "region-choropleth"]) el(id).disabled = !regionBoundaries;
     updateGauges();
     renderState(replayState);
@@ -1246,13 +1413,9 @@ async function initMap() {
     el("gauges").setAttribute("aria-pressed", showGauges);
     updateGauges();
   });
-  el("fit").addEventListener("click", () => fitRegion(mapBounds));
-  el("pitch").addEventListener("click", () => {
-    const enabled = el("pitch").getAttribute("aria-pressed") !== "true";
-    el("pitch").setAttribute("aria-pressed", enabled);
-    for (const view of readyMaps()) view.setTerrain(enabled ? {source: "dem", exaggeration: 1} : null);
-    map.jumpTo({pitch: enabled ? 42 : 0});
-  });
+  el("fit").addEventListener("click", () => fitRegion(mapBounds, 400));
+  el("zoom-in").addEventListener("click", () => map.zoomIn({duration: 200}));
+  el("zoom-out").addEventListener("click", () => map.zoomOut({duration: 200}));
   el("streets").addEventListener("click", () => {
     const enabled = el("streets").getAttribute("aria-pressed") !== "true";
     el("streets").setAttribute("aria-pressed", enabled);
@@ -1264,18 +1427,18 @@ async function initMap() {
     if (selecting) {
       if (!firstCorner) {
         firstCorner = event.lngLat;
-        el("selection-hint").textContent = "대각선 반대쪽 모서리를 누르세요";
+        el("selection-hint").textContent = "Click the opposite corner";
       } else if (selectionPurpose === "analysis") {
         const bounds = [Math.min(firstCorner.lng,event.lngLat.lng),Math.min(firstCorner.lat,event.lngLat.lat),
                         Math.max(firstCorner.lng,event.lngLat.lng),Math.max(firstCorner.lat,event.lngLat.lat)];
         setAreaSelection(false, true);
-        selectRegion({level: "bbox", code: "", bounds, label: "선택 영역"});
+        selectRegion({level: "bbox", code: "", bounds, label: "Drawn area"});
         el("select-analysis-area").focus();
       } else {
         selectedBounds = [Math.min(firstCorner.lng,event.lngLat.lng),Math.min(firstCorner.lat,event.lngLat.lat),
                           Math.max(firstCorner.lng,event.lngLat.lng),Math.max(firstCorner.lat,event.lngLat.lat)];
         el("area").value = "custom";
-        el("area").querySelector('[value="custom"]').textContent = "직접 지정한 범위";
+        el("area").querySelector('[value="custom"]').textContent = "Custom area";
         setAreaSelection(false, true);
         void previewRegion(false);
         openPanel("setup-panel", false);
@@ -1293,20 +1456,20 @@ async function init() {
     renderScenarios();
     el("question").disabled = el("ask").disabled = !health.agent_ready;
     el("agent-availability").hidden = health.agent_ready;
-    el("agent-availability").textContent = "AI 분석을 쓰려면 서버의 .env에 UPSTAGE_API_KEY를 넣고 서버를 다시 시작하세요. 다른 기능은 그대로 쓸 수 있습니다.";
+    el("agent-availability").textContent = "Questions need an Upstage API key. Add UPSTAGE_API_KEY to the server's .env file and restart the server. Everything else works without it.";
     renderState({status: health.replay_ready ? "ready" : "error", error: health.error});
     if (health.regions_ready) {
       [regionCatalog, regionBoundaries] = await Promise.all([api("/api/regions"), api("/api/regions/boundaries")]).catch(() => []);
-      if (regionCatalog) el("region-source").textContent = `행정구역은 ${regionCatalog.source.name}입니다. 셀 중심이 속한 행정동에 격자를 배정하며, 서울 밖 750 m 완충 영역은 어느 구에도 넣지 않습니다. 출처 ${regionCatalog.source.license}.`;
+      if (regionCatalog) el("region-source").textContent = `Regions are Statistics Korea SGIS neighborhood boundaries of July 1, 2022. Each grid cell belongs to the neighborhood containing its center; the 750 m buffer outside Seoul belongs to no district. Licence: ${regionCatalog.source.license}.`;
     }
-    if (!regionBoundaries) el("region-status").textContent = "행정구역 경계 파일이 없어 행정구역 통계를 볼 수 없습니다. 데이터 준비 명령(python -m antiflood.prepare)을 확인하세요.";
+    if (!regionBoundaries) el("region-status").textContent = "Region boundaries are missing, so region statistics are not available. Run python -m antiflood.prepare to create them.";
     restoreUiState();
     await initMap();
     await previewRegion(false);
     const runs = await refreshHistory();
     if (health.replay_ready) {
       await poll();
-      // A first visit opens a finished Seoul-wide comparison, preferring the rainfall period offered in the 실행 tab.
+      // A first visit opens a finished Seoul-wide comparison, preferring the rainfall period offered for a new simulation.
       const complete = runs.filter(run => run.reference_id && run.mode === "optimized" && run.status === "completed" &&
         run.map.drainage_source === "facility" && run.frame_count === run.scenario.interval_count &&
         presetKey(run.map.bounds) === "seoul");
@@ -1324,7 +1487,7 @@ async function init() {
     openPanel(savedUi.mode && modeInfo[savedUi.mode] ? savedUi.mode : "simulation", false);
   } catch (error) {
     el("map-loading").hidden = true;
-    mapMessage(health ? error.message : "로컬 서버에 연결할 수 없습니다. 서버를 실행한 뒤 페이지를 새로고침하세요.");
+    mapMessage(health ? error.message : "Cannot reach the local server. Start it, then reload this page.");
     renderState({status: "error", error: health?.error});
   }
 }
@@ -1338,12 +1501,6 @@ el("mode").addEventListener("change", () => renderState(replayState));
 for (const id of ["drain", "drainage", "threads", "boundary"]) {
   el(id).addEventListener("change", () => { void previewRegion(false); });
 }
-el("timeline").addEventListener("input", (event) => {
-  const index = Number(event.target.value);
-  stopPlayback();
-  follow = index === frames.length - 1;
-  void selectFrame(index);
-});
 el("latest").addEventListener("click", () => {
   stopPlayback();
   follow = true;
@@ -1355,36 +1512,36 @@ let highlight = emptyHighlight;
 let analysisId;
 let analysisResult;
 const agentExamples = [
-  "비가 그친 뒤에도 침수가 오래 남은 행정동 5곳을 찾아 수심 변화와 배수능력을 보여줘.",
-  "누적 강우가 많았는데 침수 비율이 낮았던 구와 그 반대인 구를 비교해줘.",
-  "최적화 방식이 기존 방식보다 크게 빨라지지 않은 10분 구간을 찾아줘.",
+  "Which five neighborhoods stayed flooded longest after the rain stopped? Show their depth over time and drainage capacity.",
+  "Which districts had heavy total rainfall but a low flooded share, and which the opposite?",
+  "Find the 10 minute intervals where Optimized was not much faster than Reference.",
 ];
 const shownRunId = () => archivedRun?.id ?? currentRun?.id ?? runId;
 const resultStatus = {
-  no_matches: "조건을 만족한 결과가 없습니다. 조건은 완화하지 않았습니다.",
-  insufficient_data: "필요한 저장 자료가 없어 분석을 끝내지 못했습니다.",
-  unsupported: "저장된 결과로는 답할 수 없는 질문입니다.",
-  invalid_plan: "질문을 분석으로 옮기지 못했습니다. 지표나 지역을 더 구체적으로 적어 주세요.",
+  no_matches: "No result meets the conditions. The conditions were not relaxed.",
+  insufficient_data: "The stored data needed for this answer is missing.",
+  unsupported: "The stored results cannot answer this question.",
+  invalid_plan: "The question could not be turned into an analysis. Name the measure or the region more precisely.",
 };
 // What the user sees while Solar and Python work: the kind of work, never the internal stage names.
 function workingLabel(step) {
-  if (!step) return "질문을 읽는 중";
-  if (step.stage === "solar") return step.label.includes("해석") ? "결과를 해석하는 중" : "질문을 분석으로 옮기는 중";
-  if (step.stage === "analysis") return "저장된 결과를 계산하는 중";
-  return "확인하는 중";
+  if (!step) return "Reading the question";
+  if (step.stage === "solar") return /해석|interpret/i.test(step.label) ? "Interpreting the result" : "Planning the analysis";
+  if (step.stage === "analysis") return "Calculating from stored results";
+  return "Checking";
 }
 
 function formatValue(value, unit) {
-  if (value == null || Number.isNaN(value)) return "값 없음";
+  if (value == null || Number.isNaN(value)) return "Not available";
   if (unit === "ratio") return pct(value);
   if (unit === "%") return num(value, 1) + "%";
   if (unit === "%p") return (value > 0 ? "+" : "") + num(value, 1) + "%p";
   if (unit === "m") return metres(value);
   if (unit === "m2") return area(value);
-  if (unit === "x") return num(value, 2) + "배";
+  if (unit === "x") return num(value, 2) + "×";
   if (unit === "count") return num(value, 0);
-  if (unit === "h") return num(value, 1) + "시간";
-  if (unit === "s") return num(value, value < 10 ? 2 : 1) + "초";
+  if (unit === "h") return num(value, 1) + " h";
+  if (unit === "s") return num(value, value < 10 ? 2 : 1) + " s";
   return num(value, 3) + (unit ? " " + unit : "");
 }
 
@@ -1392,25 +1549,9 @@ function formatValue(value, unit) {
 function renderAgentContext() {
   const run = archivedRun ?? currentRun;
   const parts = run ? [areaName(run.map.bounds), shownFrame && formatTime(shownFrame.time),
-    regionSelection?.label, selectedPoint && "선택한 지점"].filter(Boolean) : [];
-  el("agent-context").textContent = parts.length ? "기준: " + parts.join(", ") : "결과를 열면 그 결과를 기준으로 답합니다";
-  el("agent-context").title = parts.length ? "질문을 보내면 이 기준이 고정됩니다" : "";
-}
-
-// Draws a brief rainbow ring over an element the AI just changed, so the user can see what it touched.
-function aiTouch(target) {
-  if (!target || target.hidden) return;
-  const box = target.getBoundingClientRect();
-  if (!box.width || !box.height) return;
-  const ring = document.createElement("div");
-  const wide = target.classList.contains("map-area");
-  ring.className = "ai-ring" + (wide ? " wide" : "");
-  const pad = wide ? 0 : 3;
-  Object.assign(ring.style, {left: box.left - pad + "px", top: box.top - pad + "px",
-    width: box.width + pad * 2 + "px", height: box.height + pad * 2 + "px"});
-  document.body.append(ring);
-  ring.addEventListener("animationend", (event) => { if (event.animationName === "ai-ring") ring.remove(); });
-  setTimeout(() => ring.remove(), 4000);
+    regionSelection?.label, selectedPoint && "selected point"].filter(Boolean) : [];
+  el("agent-context").textContent = parts.length ? "About " + parts.join(", ") : "Answers use the result open on the map";
+  el("agent-context").title = parts.length ? "The question is answered for this context" : "";
 }
 
 function analysisContext() {
@@ -1476,7 +1617,7 @@ function placeResult(open) {
   (open ? document.querySelector("#agent-result .result-head") : document.querySelector(".agent-view-actions")).append(el("toggle-report"));
   // The map's time and peak values say nothing about a result read in the wide view.
   document.body.classList.toggle("report-open", open);
-  el("toggle-report").textContent = open ? "지도 옆에 보기" : "넓게 보기";
+  el("toggle-report").textContent = open ? "Beside the map" : "Wide view";
   result.classList.toggle("wide", open);
   if (analysisResult?.result) renderAgentResult(analysisResult.result, analysisResult.visualization?.run_id ?? analysisResult.result.run_id, analysisResult);
   if (!open) resizeMaps();
@@ -1493,9 +1634,9 @@ function renderAnalysis(state) {
   el("agent-status").classList.toggle("working", running);
   el("agent-status").textContent = {
     running: workingLabel(state.steps.findLast?.(item => item.status === "running") ?? state.steps.at(-1)),
-    completed: state.saved ? `저장된 분석, ${formatTime(state.saved.created_at)}` +
-      (state.saved.run_available ? "" : ". 원본 결과가 없어 지도에는 표시할 수 없습니다.") : resultStatus[state.result?.status] ?? "",
-    failed: state.error, cancelled: "분석을 중단했습니다.",
+    completed: state.saved ? `Saved ${formatTime(state.saved.created_at)}` +
+      (state.saved.run_available ? "" : ". The original run is gone, so it cannot be shown on the map.") : resultStatus[state.result?.status] ?? "",
+    failed: state.error, cancelled: "Stopped.",
   }[state.status] ?? "";
   const done = !running && Boolean(state.answer);
   el("agent-result").hidden = !done;
@@ -1507,23 +1648,22 @@ function renderAnalysis(state) {
     const chartRun = state.visualization?.run_id ?? state.result?.run_id ?? state.run_id;
     renderAgentResult(state.result, chartRun, state);
     el("apply-view").hidden = !state.visualization;
-    el("apply-view").textContent = state.visualization?.run_id === shownRunId() ? "지도에서 보기" : "분석한 결과 열고 보기";
+    el("apply-view").textContent = state.visualization?.run_id === shownRunId() ? "Show on the map" : "Open the analysed run";
     el("save-analysis").hidden = state.status !== "completed" || Boolean(state.saved);
     if (previous === "running") {
       el("save-analysis").disabled = false;
-      el("save-analysis").textContent = "저장";
+      el("save-analysis").textContent = "Save";
       placeResult(activeMode === "analysis" && state.result?.view === "report");
-      requestAnimationFrame(() => aiTouch(el("answer")));
     }
   }
   const proposal = state.proposal;
   el("agent-proposal").hidden = !proposal || running;
   if (proposal) {
-    const changed = Object.entries(proposal.changed).map(([key, [from, to]]) => `${key} ${from}에서 ${to}로`).join(", ");
+    const changed = Object.entries(proposal.changed).map(([key, [from, to]]) => `${key} from ${from} to ${to}`).join(", ");
     el("proposal-text").textContent = `${proposal.purpose}
-바꿀 조건: ${changed}. 지역, 강우 기간, CPU 스레드 ${proposal.settings.threads}개는 그대로 둡니다.
+Changes: ${changed}. Area, rainfall event and ${proposal.settings.threads} CPU threads stay the same.
 ` +
-      `격자 ${proposal.cells.toLocaleString("ko-KR")}개, 10분 구간 ${proposal.intervals}개를 새로 계산합니다.`;
+      `Computes ${proposal.cells.toLocaleString("en-US")} grid cells over ${proposal.intervals} intervals of 10 min.`;
     el("approve-proposal").disabled = ["running", "paused"].includes(replayState.status);
   }
 }
@@ -1541,7 +1681,7 @@ async function pollAnalysis(id) {
     if (id !== analysisId) return;
     renderAnalysis(state);
     if (state.status !== "running") {
-      // Only the highlight is applied on its own; moving the camera or the time waits for "지도에서 보기".
+      // Only the highlight is applied on its own; moving the camera or the time waits for "Show on the map".
       if (state.visualization?.run_id === shownRunId()) await applyVisualization(state.visualization, false);
       return;
     }
@@ -1550,13 +1690,9 @@ async function pollAnalysis(id) {
 }
 
 async function applyVisualization(visualization, move = true) {
-  const mapArea = document.querySelector(".map-area");
   if (!move) {
     const marked = visualization.actions.find(action => action.type === "highlight");
-    if (marked) {
-      setHighlight(marked.features);
-      aiTouch(mapArea);
-    }
+    if (marked) setHighlight(marked.features);
     return;
   }
   if (visualization.run_id !== shownRunId()) {
@@ -1565,15 +1701,16 @@ async function applyVisualization(visualization, move = true) {
     await openHistory(false);
     if (visualization.run_id !== shownRunId()) return;
   }
-  const touched = new Set([mapArea]);
   for (const action of visualization.actions) {
-    if (action.type === "set_view") setCompare(action.view === "compare");
+    if (action.type === "set_view") {
+      if (action.view === "compare") {
+        chooseCompareView("split");
+        openPanel("comparison", false);
+      } else setCompare(false);
+    }
     else if (action.type === "set_layer") {
       const option = document.querySelector(`[data-layer="${action.layer}"]`);
-      if (option && option.getAttribute("aria-pressed") !== "true") {
-        option.click();
-        touched.add(document.querySelector(".map-tools summary"));
-      }
+      if (option && option.getAttribute("aria-pressed") !== "true") option.click();
     }
     else if (action.type === "highlight") setHighlight(action.features);
     else if (action.type === "fit_bounds" && mapReady) {
@@ -1586,19 +1723,17 @@ async function applyVisualization(visualization, move = true) {
   if (index >= 0) {
     stopPlayback();
     follow = index === frames.length - 1;
-    if (index !== frameIndex) touched.add(document.querySelector(".time-readout"));
     await selectFrame(index);
   }
-  touched.forEach(aiTouch);
 }
 
-const eventNames = {extreme: "극한", localized: "국지", widespread_long: "광역 장시간", weak: "약한 비", dry: "무강우"};
+const eventNames = {extreme: "extreme", localized: "localized", widespread_long: "long and widespread", weak: "light rain", dry: "no rain"};
 const fixedConditionNames = {
-  event: (value) => `강우 사건 ${eventNames[value] ?? value}`,
-  threads: (value) => `CPU 스레드 ${value}개`,
-  block_cells: (value) => `블록 ${value}×${value} 격자`,
-  drainage_scale: (value) => `배수 보정계수 ${value}`,
-  queue: (value) => `대기열 크기 ${value}`,
+  event: (value) => `${eventNames[value] ?? value} rainfall event`,
+  threads: (value) => `${value} CPU threads`,
+  block_cells: (value) => `blocks of ${value}×${value} cells`,
+  drainage_scale: (value) => `drainage capacity multiplier ${value}`,
+  queue: (value) => `queue size ${value}`,
 };
 
 function selectFrameById(frameId) {
@@ -1626,17 +1761,17 @@ async function showResultRegion(row) {
     }
   }
   if (reportOpen) placeResult(false);
-  selectRegion({level: row.level, code: row.code, label: row.label.replace(/^\d+\.\s*/, "")}, true);
-  requestAnimationFrame(() => aiTouch(document.querySelector(".map-area")));
+  selectRegion({level: row.level, code: row.code, label: displayText(row.label.replace(/^\d+\.\s*/, ""))}, true);
 }
 
 // "08-08 18:40 KST" from the server, shown as the time player writes times.
-const kstText = (value) => String(value).replace(/(\d{2})-(\d{2}) (\d{2}:\d{2}) KST/g, (_, m, d, t) => `${+m}월 ${+d}일 ${t}`);
+const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const kstText = (value) => displayText(String(value).replace(/(\d{2})-(\d{2}) (\d{2}:\d{2}) KST/g, (_, m, d, t) => `${monthNames[m - 1]} ${+d}, ${t}`));
 
 function cellText(row, column) {
   const value = row[column.key];
   if (column.unit == null) return value == null ? "" : kstText(value);
-  return formatValue(value, column.unit) + (column.censored_key && row[column.censored_key] ? " 이상" : "");
+  return (column.censored_key && row[column.censored_key] ? "at least " : "") + formatValue(value, column.unit);
 }
 
 function renderAgentResult(result, resultRun, state) {
@@ -1644,7 +1779,7 @@ function renderAgentResult(result, resultRun, state) {
   table.replaceChildren();
   el("agent-gaps").replaceChildren(...(result?.coverage ?? []).filter(item => !item.done).map(item => {
     const li = document.createElement("li");
-    li.textContent = `${item.text}: ${item.reason ?? "계산하지 못했습니다."}`;
+    li.textContent = `${displayText(item.text)}: ${displayText(item.reason ?? "could not be calculated.")}`;
     return li;
   }));
   renderAgentCharts(result?.charts ?? [], resultRun, Boolean(result?.table?.rows?.length));
@@ -1685,7 +1820,7 @@ function renderAgentResult(result, resultRun, state) {
         button.type = "button";
         button.className = "link-button";
         button.textContent = text;
-        button.title = "지도에서 이 지역 보기";
+        button.title = "Show this region on the map";
         button.addEventListener("click", () => showResultRegion(row));
         cell.append(button);
       } else if (column.key === "time" && row.frame_id && resultRun === shownRunId()) {
@@ -1693,7 +1828,7 @@ function renderAgentResult(result, resultRun, state) {
         button.type = "button";
         button.className = "link-button";
         button.textContent = text;
-        button.title = "이 시각으로 이동";
+        button.title = "Go to this time";
         button.addEventListener("click", () => selectFrameById(row.frame_id));
         cell.append(button);
       } else if (column.key === sortKey && Number.isFinite(row[sortKey]) && sortValues.length > 1) {
@@ -1711,7 +1846,7 @@ function renderAgentResult(result, resultRun, state) {
   if (result.table.total_rows > result.table.shown_rows) {
     const note = document.createElement("p");
     note.className = "chart-note";
-    note.textContent = `${result.table.total_rows}곳 중 ${result.table.shown_rows}곳`;
+    note.textContent = `${result.table.shown_rows} of ${result.table.total_rows}`;
     table.append(note);
   }
 }
@@ -1726,14 +1861,14 @@ function renderBasis(result, state) {
   const fixed = Object.entries(result.scope?.fixed_conditions ?? {})
     .filter(([key, value]) => fixedConditionNames[key] && value != null && typeof value !== "object")
     .map(([key, value]) => fixedConditionNames[key](value)).join(", ");
-  const conditions = (result.conditions ?? []).filter(text => !text.startsWith("고정 조건:"));
+  const conditions = (result.conditions ?? []).filter(text => !/^(고정 조건|Fixed):/.test(text));
   const analysedRun = historyRuns.find(run => run.id === (state?.run_id ?? state?.saved?.run_id));
   const runLabel = analysedRun ? runTitle(analysedRun) : state?.run_label?.replace(/ \([0-9a-f]{6}\)$/, "");
   const entries = [
-    ["결과", result.experiment ? `실험 기록: ${result.experiment.title}` : runLabel],
-    ["범위", result.scope?.region], ["시각", result.scope?.time], ["조건", conditions.join(", ")], ["고정", fixed],
+    ["Result", result.experiment ? `Experiment: ${result.experiment.title}` : runLabel],
+    ["Area", result.scope?.region], ["Time", result.scope?.time], ["Conditions", conditions.join(", ")], ["Held fixed", fixed],
     ...(result.metrics ?? []).map(metric => [metric.label, metric.description]),
-    ...(result.notes ?? []).map(text => ["보정", text]),
+    ...(result.notes ?? []).map(text => ["Note", text]),
   ];
   for (const [term, text] of entries) {
     if (!text) continue;
@@ -1808,7 +1943,7 @@ function renderAgentChart(chart, chartRun) {
       const bar = document.createElement("i");
       bar.style.width = `${Math.max(2, 100 * (row.value ?? 0) / maximum)}%`;
       const label = document.createElement("span");
-      label.textContent = row.label;
+      label.textContent = displayText(row.label);
       const value = document.createElement("span");
       value.textContent = formatValue(row.value, chart.unit);
       button.append(label, bar, value);
@@ -1831,14 +1966,14 @@ function renderAgentChart(chart, chartRun) {
   const colors = seriesColors();
   let colorIndex = 0;
   for (const [unit, members] of groups) {
-    const figure = chartFigure(groups.length > 1 ? `${groupTitle(members)} 변화` : chart.title);
+    const figure = chartFigure(groups.length > 1 ? `${groupTitle(members)} over time` : displayText(chart.title));
     const values = members.flatMap(series => series.values).filter(value => value != null);
     const maximum = Math.max(...values, 1e-9);
     const y = (value) => bottom - (bottom - top) * value / maximum;
-    const svg = chartFrame(`${members.map(series => series.label).join(", ")} 시간 변화, 최대 ${formatValue(maximum, unit)}`, 126);
+    const svg = chartFrame(`${members.map(series => displayText(series.label)).join(", ")} over time, up to ${formatValue(maximum, unit)}`, 126);
     for (const v of [0, maximum / 2, maximum]) {
       svgElement(svg, "line", {x1: left, x2: right, y1: y(v), y2: y(v), stroke: tone.grid});
-      svgElement(svg, "text", {x: left - 6, y: y(v) + 4, fill: tone.axis, "font-size": 13, "text-anchor": "end"}, axisValue(v, unit));
+      svgElement(svg, "text", {x: left - 6, y: y(v) + 4, fill: tone.axis, "font-size": 15, "text-anchor": "end"}, axisValue(v, unit));
     }
     const keys = [];
     const marks = new Set();
@@ -1854,19 +1989,19 @@ function renderAgentChart(chart, chartRun) {
         marks.add(series.mark);
         svgElement(svg, "circle", {cx: x(series.mark), cy: y(series.values[series.mark]), r: 3, fill: tone.background, stroke: color, "stroke-width": 1.5});
       }
-      keys.push([series.label, color]);
+      keys.push([displayText(series.label), color]);
     }
     for (const mark of marks) svgElement(svg, "line", {x1: x(mark), x2: x(mark), y1: top, y2: bottom, stroke: tone.axis, "stroke-dasharray": "2 3"});
     if (marks.size && chart.mark_label) {
-      svgElement(svg, "text", {x: x(Math.min(...marks)) - 4, y: top + 8, fill: tone.axis, "font-size": 13, "text-anchor": "end"}, chart.mark_label);
+      svgElement(svg, "text", {x: x(Math.min(...marks)) - 4, y: top + 8, fill: tone.axis, "font-size": 15, "text-anchor": "end"}, chart.mark_label);
     }
     const current = sameRun ? chart.frame_ids.indexOf(shownFrame?.id) : -1;
     if (current >= 0) svgElement(svg, "line", {x1: x(current), x2: x(current), y1: top - 4, y2: bottom, stroke: tone.cursor});
-    svgElement(svg, "text", {x: left, y: 122, fill: tone.axis, "font-size": 13}, formatTime(chart.times[0]));
-    svgElement(svg, "text", {x: right, y: 122, fill: tone.axis, "font-size": 13, "text-anchor": "end"}, formatTime(chart.times.at(-1)));
+    svgElement(svg, "text", {x: left, y: 122, fill: tone.axis, "font-size": 15}, formatTime(chart.times[0]));
+    svgElement(svg, "text", {x: right, y: 122, fill: tone.axis, "font-size": 15, "text-anchor": "end"}, formatTime(chart.times.at(-1)));
     if (sameRun) {
       const hit = svgElement(svg, "rect", {x: left, y: top - 4, width: right - left, height: bottom - top + 4, fill: "transparent", class: "series-hit"});
-      svgElement(hit, "title", {}, "누르면 지도를 그 시각으로 옮깁니다");
+      svgElement(hit, "title", {}, "Click to move the map to this time");
       hit.addEventListener("click", (event) => {
         const box = svg.getBoundingClientRect();
         const px = (event.clientX - box.left) / box.width * 400;
@@ -1885,25 +2020,25 @@ function renderXyChart(chart) {
   const colors = seriesColors();
   let colorIndex = 0;
   for (const [unit, members] of unitGroups(chart.series)) {
-    const figure = chartFigure(`${chart.x.label}별 ${groupTitle(members)}`);
+    const figure = chartFigure(`${groupTitle(members)} by ${displayText(chart.x.label)}`);
     const left = 58, right = 384, top = 10, bottom = 92;
     const values = members.flatMap(series => series.values).filter(value => value != null);
     const low = Math.min(0, ...values), high = Math.max(...values, 1e-9);
     const x = (i) => labels.length < 2 ? (left + right) / 2 : left + (right - left) * i / (labels.length - 1);
     const y = (value) => bottom - (bottom - top) * (value - low) / (high - low || 1);
-    const svg = chartFrame(`${chart.x.label}별 ${members.map(series => series.label).join(", ")}`, 116);
+    const svg = chartFrame(`${members.map(series => displayText(series.label)).join(", ")} by ${displayText(chart.x.label)}`, 116);
     for (const v of [low, (low + high) / 2, high]) {
       svgElement(svg, "line", {x1: left, x2: right, y1: y(v), y2: y(v), stroke: tone.grid});
-      svgElement(svg, "text", {x: left - 6, y: y(v) + 4, fill: tone.axis, "font-size": 13, "text-anchor": "end"}, axisValue(v, unit));
+      svgElement(svg, "text", {x: left - 6, y: y(v) + 4, fill: tone.axis, "font-size": 15, "text-anchor": "end"}, axisValue(v, unit));
     }
-    labels.forEach((label, i) => svgElement(svg, "text", {x: x(i), y: 110, fill: tone.axis, "font-size": 13, "text-anchor": "middle"}, String(label)));
+    labels.forEach((label, i) => svgElement(svg, "text", {x: x(i), y: 110, fill: tone.axis, "font-size": 15, "text-anchor": "middle"}, String(label)));
     const keys = [];
     for (const series of members) {
       const color = colors[colorIndex++ % colors.length];
       const points = series.values.map((v, i) => v == null ? null : [x(i), y(v)]);
       brokenLine(svg, points, {stroke: color, "stroke-width": 1.8});
       for (const point of points) if (point) svgElement(svg, "circle", {cx: point[0], cy: point[1], r: 3, fill: color});
-      keys.push([series.label, color]);
+      keys.push([displayText(series.label), color]);
     }
     figure.append(svg, chartKey(keys));
   }
@@ -1917,28 +2052,28 @@ function renderScatterChart(target, chart) {
   const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
   const x = (v) => left + (right - left) * (v - x0) / (x1 - x0 || 1);
   const y = (v) => bottom - (bottom - top) * (v - y0) / (y1 - y0 || 1);
-  const svg = chartFrame(`${chart.x.label}와 ${chart.y.label}의 산점도, ${points.length}곳`, 176);
+  const svg = chartFrame(`${displayText(chart.x.label)} against ${displayText(chart.y.label)}, ${points.length} regions`, 176);
   svgElement(svg, "line", {x1: left, x2: right, y1: bottom, y2: bottom, stroke: tone.grid});
   svgElement(svg, "line", {x1: left, x2: left, y1: top, y2: bottom, stroke: tone.grid});
-  svgElement(svg, "text", {x: left, y: 170, fill: tone.axis, "font-size": 13}, axisValue(x0, chart.x.unit));
-  svgElement(svg, "text", {x: right, y: 170, fill: tone.axis, "font-size": 13, "text-anchor": "end"}, axisValue(x1, chart.x.unit));
-  svgElement(svg, "text", {x: left - 4, y: bottom, fill: tone.axis, "font-size": 13, "text-anchor": "end"}, axisValue(y0, chart.y.unit));
-  svgElement(svg, "text", {x: left - 4, y: top + 10, fill: tone.axis, "font-size": 13, "text-anchor": "end"}, axisValue(y1, chart.y.unit));
+  svgElement(svg, "text", {x: left, y: 170, fill: tone.axis, "font-size": 15}, axisValue(x0, chart.x.unit));
+  svgElement(svg, "text", {x: right, y: 170, fill: tone.axis, "font-size": 15, "text-anchor": "end"}, axisValue(x1, chart.x.unit));
+  svgElement(svg, "text", {x: left - 4, y: bottom, fill: tone.axis, "font-size": 15, "text-anchor": "end"}, axisValue(y0, chart.y.unit));
+  svgElement(svg, "text", {x: left - 4, y: top + 10, fill: tone.axis, "font-size": 15, "text-anchor": "end"}, axisValue(y1, chart.y.unit));
   const groupNames = [...new Set(points.map(p => p.group).filter(Boolean))];
   const colors = [tone.select, tone.depth, tone.extra, tone.active];
   for (const point of [...points].sort((a, b) => Boolean(a.group) - Boolean(b.group))) {
     const color = point.group ? colors[groupNames.indexOf(point.group) % colors.length] : tone.reference;
     const dot = svgElement(svg, "circle", {cx: x(point.x), cy: y(point.y), r: point.group ? 4.5 : 3, fill: color, "fill-opacity": point.group ? 1 : .55});
     const title = document.createElementNS("http://www.w3.org/2000/svg", "title");
-    title.textContent = `${point.label}: ${chart.x.label} ${formatValue(point.x, chart.x.unit)}, ${chart.y.label} ${formatValue(point.y, chart.y.unit)}`;
+    title.textContent = `${displayText(point.label)}: ${chart.x.label} ${formatValue(point.x, chart.x.unit)}, ${chart.y.label} ${formatValue(point.y, chart.y.unit)}`;
     dot.append(title);
     if (point.level && regionFeature(point.code)) {
       dot.style.cursor = "pointer";
       dot.addEventListener("click", () => showResultRegion(point));
     }
   }
-  target.append(svg, chartKey([[`가로 ${chart.x.label}, 세로 ${chart.y.label}`, tone.reference],
-    ...groupNames.map((name, i) => [name === "조건 충족" ? "표의 지역" : name, colors[i % colors.length]])]));
+  target.append(svg, chartKey([[`Across: ${displayText(chart.x.label)}, up: ${displayText(chart.y.label)}`, tone.reference],
+    ...groupNames.map((name, i) => [name === "조건 충족" ? "Regions in the table" : displayText(name), colors[i % colors.length]])]));
 }
 
 el("agent-examples").replaceChildren(...agentExamples.map(text => {
@@ -1956,7 +2091,7 @@ el("agent-form").addEventListener("submit", async (event) => {
   const goal = el("question").value.trim();
   if (!goal || el("ask").disabled) return;
   el("ask").disabled = true;
-  el("agent-status").textContent = "질문을 읽는 중";
+  el("agent-status").textContent = "Reading the question";
   el("agent-result").hidden = el("agent-proposal").hidden = true;
   if (reportOpen) placeResult(false);
   try {
@@ -1987,7 +2122,7 @@ el("approve-proposal").addEventListener("click", () => {
 el("area").addEventListener("change", () => {
   if (presets[el("area").value]) {
     selectedBounds=presets[el("area").value];
-    el("area").querySelector('[value="custom"]').textContent = "지도에서 직접 지정";
+    el("area").querySelector('[value="custom"]').textContent = "Draw on the map";
     setAreaSelection(false);
     void previewRegion();
   } else if (!selecting) {
@@ -2010,14 +2145,13 @@ el("select-analysis-area").addEventListener("click", () => {
   setAreaSelection(!active, false, "analysis");
   if (!active) el("cancel-selection").focus();
 });
-el("seoul").addEventListener("click", () => map && fitRegion(presets.seoul));
 el("live").addEventListener("click", async () => {
   historyVersion += 1;
   commandVersion += 1;
   archivedRun=undefined;
   el("history-info").hidden = true;
   resetTimeline(undefined);
-  el("frame-label").focus();
+  el("frame-time").focus();
   await poll();
   if (!replayState.run_id) await previewRegion(false);
 });
@@ -2025,6 +2159,7 @@ async function reuseRun(id) {
   const run = historyRuns.find(item => item.id === id);
   if (!run || ["running", "paused"].includes(replayState.status)) return;
   openPanel("simulation");
+  el("setup-details").open = true;
   const config = run.settings || {bounds:run.map.bounds,drain_mm_h:run.map.default_drain_mm_h,threads:run.threads_requested,boundary:run.map.boundary};
   selectedBounds=config.bounds;
   el("drain").value=config.drain_mm_h;
@@ -2034,7 +2169,7 @@ async function reuseRun(id) {
   el("drainage").dispatchEvent(new Event("change"));
   el("mode").value=run.reference_id ? "compare" : (run.mode === "reference" ? "reference" : "optimized");
   el("area").value=presetKey(selectedBounds) ?? "custom";
-  el("area").querySelector('[value="custom"]').textContent = el("area").value === "custom" ? "직접 지정한 범위" : "지도에서 직접 지정";
+  el("area").querySelector('[value="custom"]').textContent = el("area").value === "custom" ? "Custom area" : "Draw on the map";
   await previewRegion(false);
   el("scenario").value=run.scenario.id;
 }
@@ -2077,8 +2212,8 @@ function openPanel(id, focus = true) {
     button.setAttribute("aria-selected", String(selected));
     button.tabIndex = selected ? 0 : -1;
   });
-  // Two maps side by side belong to the comparison task; every other task uses the single map.
-  setCompare(mode === "comparison" && splitWanted && hasReference());
+  // Two maps side by side belong to the comparison task; every other task uses the single Optimized map.
+  applyCompareView();
   if (mode === "explore") scheduleRegionStats(0);
   if (mode === "results") { void refreshHistory().catch(() => {}); void refreshRecords(); }
   if (id === "model-info") {
@@ -2088,20 +2223,38 @@ function openPanel(id, focus = true) {
   if (focus) document.querySelector(`[data-mode="${mode}"]`).focus();
   saveUiState();
 }
+// The camera carries over between one map and two; only the layout changes.
 function setCompare(enabled) {
   if (enabled === compareView) return;
   compareView = enabled;
   el("map-pair").classList.toggle("single", !enabled);
   resizeMaps();
-  if (mapReady) {
-    fitRegion(mapBounds);
-    void selectFrame(frameIndex, true);
+  if (enabled && mapReady) referenceMap.jumpTo({center: map.getCenter(), zoom: map.getZoom(), bearing: map.getBearing(), pitch: map.getPitch()});
+  if (mapReady) void selectFrame(frameIndex, true);
+}
+const referenceOnMain = () => activeMode === "comparison" && compareChoice === "reference" && hasReference();
+let shownSource = false;
+function applyCompareView() {
+  const comparing = activeMode === "comparison";
+  const both = hasReference();
+  setCompare(comparing && compareChoice === "split" && both);
+  el("map-pair").classList.toggle("labelled", comparing);
+  el("optimized-title").textContent = referenceOnMain() ? "Reference" : legacyMode(shownFrame?.mode) ? "Earlier algorithm" : "Optimized";
+  document.querySelectorAll("[data-view]").forEach(button => {
+    button.setAttribute("aria-pressed", String(button.dataset.view === (both ? compareChoice : "optimized")));
+    button.disabled = button.dataset.view !== "optimized" && !both;
+  });
+  if (referenceOnMain() !== shownSource) {
+    shownSource = referenceOnMain();
+    if (mapReady) void selectFrame(frameIndex, true);
   }
 }
-el("split").addEventListener("change", () => {
-  splitWanted = el("split").checked;
-  setCompare(splitWanted && hasReference());
-});
+function chooseCompareView(choice) {
+  compareChoice = choice;
+  applyCompareView();
+  saveUiState();
+}
+document.querySelectorAll("[data-view]").forEach(button => button.addEventListener("click", () => chooseCompareView(button.dataset.view)));
 const tabs = [...document.querySelectorAll("[data-mode]")];
 tabs.forEach((button, i) => {
   button.addEventListener("click", () => openPanel(button.dataset.mode, false));
@@ -2121,34 +2274,6 @@ el("clear-point").addEventListener("click", () => {
   referenceMarker?.remove();
   el("point-panel").hidden = true;
   renderAgentContext();
-});
-
-// Panel width: drag the separator or use the arrow keys on it.
-function setPanelWidth(width) {
-  const value = Math.round(Math.min(640, Math.max(340, width)));
-  document.documentElement.style.setProperty("--panel-width", value + "px");
-  el("panel-resizer").setAttribute("aria-valuenow", String(value));
-  resizeMaps();
-  return value;
-}
-el("panel-resizer").addEventListener("pointerdown", (event) => {
-  const resizer = el("panel-resizer");
-  resizer.setPointerCapture(event.pointerId);
-  const move = (moveEvent) => setPanelWidth(window.innerWidth - moveEvent.clientX);
-  const stop = () => {
-    resizer.removeEventListener("pointermove", move);
-    resizer.removeEventListener("pointerup", stop);
-    saveUiState();
-  };
-  resizer.addEventListener("pointermove", move);
-  resizer.addEventListener("pointerup", stop);
-});
-el("panel-resizer").addEventListener("keydown", (event) => {
-  if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-  event.preventDefault();
-  const current = el("workspace-panel").getBoundingClientRect().width;
-  setPanelWidth(current + (event.key === "ArrowLeft" ? 24 : -24));
-  saveUiState();
 });
 
 document.addEventListener("keydown", event => {
@@ -2175,26 +2300,20 @@ document.addEventListener("pointerdown", (event) => {
     if (!menu.contains(event.target)) menu.open = false;
   });
 });
-el("analysis-kind").addEventListener("change", () => {
-  const performance = el("analysis-kind").value === "performance";
-  el("rain-analysis").hidden = performance;
-  el("performance-analysis").hidden = !performance;
-});
 el("retry-region").addEventListener("click", () => previewRegion(false));
 
 // Timeline controls.
 el("first").addEventListener("click", () => stepFrame(0));
 el("previous").addEventListener("click", () => stepFrame(frameIndex - 1));
 el("next").addEventListener("click", () => stepFrame(frameIndex + 1));
-el("frame-select").addEventListener("change", () => stepFrame(Number(el("frame-select").value)));
 el("speed").addEventListener("change", () => {
   if (playback) { stopPlayback(); togglePlayback(); }
 });
 
 function renderRunChip() {
   const run = archivedRun ?? currentRun;
-  el("run-chip").textContent = run ? [runKind(run), periodLabel(run.scenario)].filter(Boolean).join(", ") : "열린 결과 없음";
-  el("run-chip").title = run ? `실행 ID ${run.id}` : "";
+  el("run-chip").textContent = run ? [areaName(run.map.bounds), (isStream(run.scenario) ? "stream, " : "") + periodLabel(run.scenario)].join(", ") : "No result open";
+  el("run-chip").title = run ? `${runKind(run)}, run ${run.id}` : "";
 }
 
 // Map style state shared by both maps: region outlines, choropleth, overlay opacity, selection.
@@ -2262,19 +2381,19 @@ function renderPointRegions(point) {
     button.addEventListener("click", () => selectRegion(selection, true));
     return button;
   };
-  target.replaceChildren(make(`${districtName} 통계`, {level: "district", code: districtCode, label: districtName}),
-    make(`${name} 통계`, {level: "dong", code, label: `${districtName} ${name}`}));
+  target.replaceChildren(make(placeName(districtName), {level: "district", code: districtCode, label: placeName(districtName)}),
+    make(placeName(name), {level: "dong", code, label: `${placeName(districtName)} ${placeName(name)}`}));
 }
 
-const pct = (value, digits = 1) => value == null ? "자료 없음" : num(value * 100, digits) + "%";
-const metres = (value) => value == null ? "자료 없음" : value < 1 ? num(value * 100, 1) + " cm" : num(value, 2) + " m";
-const area = (value) => value == null ? "자료 없음" : value >= 1e6 ? num(value / 1e6, 2) + " km²" : num(value, 0) + " m²";
-const regionName = (row, level) => level === "dong" && row.district_name ? `${row.district_name} ${row.name}` : row.name;
+const pct = (value, digits = 1) => value == null ? "Not available" : num(value * 100, digits) + "%";
+const metres = (value) => value == null ? "Not available" : value < 1 ? num(value * 100, 1) + " cm" : num(value, 2) + " m";
+const area = (value) => value == null ? "Not available" : value >= 1e6 ? num(value / 1e6, 2) + " km²" : num(value, 0) + " m²";
+const regionName = (row, level) => level === "dong" && row.district_name ? `${placeName(row.district_name)} ${placeName(row.name)}` : placeName(row.name);
 const sortFormats = {
   flooded_share: (row) => pct(row.flooded_share), flooded_area_m2: (row) => area(row.flooded_area_m2),
   max_depth_m: (row) => metres(row.max_depth_m), mean_depth_m: (row) => metres(row.mean_depth_m),
-  rain_mm: (row) => row.rain_mm == null ? "자료 없음" : num(row.rain_mm) + " mm",
-  drainage_mean_mm_h: (row) => row.drainage_mean_mm_h == null ? "자료 없음" : num(row.drainage_mean_mm_h) + " mm/h",
+  rain_mm: (row) => row.rain_mm == null ? "Not available" : num(row.rain_mm) + " mm",
+  drainage_mean_mm_h: (row) => row.drainage_mean_mm_h == null ? "Not available" : num(row.drainage_mean_mm_h) + " mm/h",
   code: (row) => pct(row.flooded_share),
 };
 
@@ -2305,7 +2424,7 @@ async function loadRegionStats() {
   const run = shownRunId();
   const frame = regionFrameParam();
   if (!run || !frame) {
-    el("region-status").textContent = run ? "계산된 시각이 생기면 통계를 표시합니다." : "결과를 열면 행정구역 통계를 표시합니다.";
+    el("region-status").textContent = run ? "Statistics appear once the first time is computed." : "Open a result to see region statistics.";
     return;
   }
   const key = [run, frame, regionLevel, regionThreshold].join("/");
@@ -2314,15 +2433,15 @@ async function loadRegionStats() {
   regionRequest?.abort();
   const controller = regionRequest = new AbortController();
   el("region-list").classList.add("is-loading");
-  el("region-status").textContent = "집계하는 중";
+  el("region-status").textContent = "Calculating";
   try {
     const query = new URLSearchParams({level: regionLevel, frame, threshold: regionThreshold});
     const data = await api(`/api/runs/${run}/region-stats?${query}`, {signal: controller.signal});
     if (controller !== regionRequest) return;
     regionTable = data;
     el("region-status").textContent = [
-      data.partial_run ? "일부 지역만 모의한 결과라 계산 범위 안 격자만 집계합니다." : "",
-      frame === "event_maximum" ? "전체 기간 최대는 한 번이라도 침수 기준을 넘은 면적입니다." : ""].filter(Boolean).join(" ");
+      data.partial_run ? "This run covers part of Seoul, so only cells inside the computed area are counted." : "",
+      frame === "event_maximum" ? "Whole event counts every cell that passed the flood threshold at any time." : ""].filter(Boolean).join(" ");
   } catch (error) {
     if (error.name === "AbortError" || controller !== regionRequest) return;
     regionTable = undefined;
@@ -2342,11 +2461,11 @@ function renderRegionList() {
   const sort = el("region-sort").value;
   const parentName = regionParent && regionCatalog?.districts.find(item => item.code === regionParent)?.name;
   const covered = rows.filter(row => row.cells > 0).length;
-  el("region-list-title").textContent = regionLevel === "district" ? "자치구" : parentName ? `${parentName} 행정동` : "행정동";
+  el("region-list-title").textContent = regionLevel === "district" ? "All districts" : parentName ? `Neighborhoods of ${placeName(parentName)}` : "All neighborhoods";
   if (covered) {
     const count = document.createElement("small");
     count.textContent = String(covered);
-    count.title = `계산 범위에 포함된 ${regionLevel === "district" ? "자치구" : "행정동"} 수`;
+    count.title = `${regionLevel === "district" ? "Districts" : "Neighborhoods"} inside the computed area`;
     el("region-list-title").append(count);
   }
   el("region-up").hidden = !(regionLevel === "dong" && regionParent);
@@ -2359,7 +2478,7 @@ function renderRegionList() {
   if (!shown.length) {
     const item = document.createElement("li");
     item.className = "chart-note";
-    item.textContent = rows.length ? "검색어와 맞는 행정동이 없습니다." : "";
+    item.textContent = rows.length ? "No neighborhood matches." : "";
     list.replaceChildren(item);
     return;
   }
@@ -2373,9 +2492,9 @@ function renderRegionList() {
     rank.textContent = sort === "code" ? "" : String(i + 1);
     const name = document.createElement("span");
     name.className = "name";
-    name.textContent = row.name;
-    const detail = [regionLevel === "dong" && !regionParent ? row.district_name : null,
-      row.cells === 0 ? "계산 범위 밖" : row.coverage != null && row.coverage < .98 ? `면적 ${pct(row.coverage, 0)}만 계산` : null].filter(Boolean);
+    name.textContent = placeName(row.name);
+    const detail = [regionLevel === "dong" && !regionParent ? placeName(row.district_name) : null,
+      row.cells === 0 ? "outside the computed area" : row.coverage != null && row.coverage < .98 ? `${pct(row.coverage, 0)} of the area computed` : null].filter(Boolean);
     if (detail.length) {
       const small = document.createElement("small");
       small.textContent = detail.join(", ");
@@ -2383,15 +2502,15 @@ function renderRegionList() {
     }
     const bar = document.createElement("span");
     bar.className = "bar";
-    bar.title = "침수 면적 비율 " + pct(row.flooded_share);
+    bar.title = "Flooded share " + pct(row.flooded_share);
     const fill = document.createElement("i");
     fill.style.width = `${100 * (row.flooded_share ?? 0) / maximum}%`;
     bar.append(fill);
     const value = document.createElement("span");
     value.className = "value" + (row.cells ? "" : " none");
-    value.textContent = row.cells ? sortFormats[sort](row) : "없음";
+    value.textContent = row.cells ? sortFormats[sort](row) : "None";
     button.append(rank, name, bar, value);
-    button.setAttribute("aria-label", `${regionName(row, regionLevel)}, 침수 면적 비율 ${pct(row.flooded_share)}, 최대 수심 ${metres(row.max_depth_m)}`);
+    button.setAttribute("aria-label", `${regionName(row, regionLevel)}, flooded share ${pct(row.flooded_share)}, deepest water ${metres(row.max_depth_m)}`);
     button.addEventListener("click", () => selectRegion({level: regionLevel, code: row.code, label: regionName(row, regionLevel)}, true));
     item.append(button);
     return item;
@@ -2400,11 +2519,12 @@ function renderRegionList() {
 
 function fitPadding(base) {
   const frame = map.getContainer().getBoundingClientRect();
-  const padding = {top: base, right: base, bottom: base, left: base};
+  const padding = {top: base, right: Math.max(base, 64), bottom: base, left: base};
+  // The legend sits in the top-left corner of the map, so a fitted area starts below it.
   const legend = document.querySelector(".legend");
   const box = legend && !legend.hidden ? legend.getBoundingClientRect() : null;
-  if (box?.height && box.right > frame.left && box.left < frame.right && box.top < frame.bottom) {
-    padding.bottom = Math.max(base, Math.min(frame.bottom - box.top + 16, frame.height * 0.6));
+  if (box?.height && box.right > frame.left && box.left < frame.right && box.bottom > frame.top) {
+    padding.top = Math.max(base, Math.min(box.bottom - frame.top + 16, frame.height * 0.4));
   }
   return padding;
 }
@@ -2458,38 +2578,44 @@ async function loadSelection() {
 function renderRegionDetail() {
   const target = el("region-detail");
   target.hidden = !regionSelection;
+  el("region-empty").hidden = Boolean(regionSelection) || !regionBoundaries;
   el("show-dongs").hidden = regionSelection?.level !== "district";
   if (!regionSelection) return;
   const selection = regionSelection;
   el("region-name").textContent = selection.label;
-  el("region-name").title = selection.code ? `행정구역 코드 ${selection.code}` : "";
+  el("region-name").title = selection.code ? `Region code ${selection.code}` : "";
   const stats = target.stats ?? {};
   const grid = el("region-stats");
   grid.replaceChildren();
   const row = stats.row;
   if (!row) {
-    el("region-coverage").textContent = stats.error ?? (shownRunId() ? "통계를 불러오는 중" : "결과를 열면 이 지역의 통계를 표시합니다.");
+    el("region-coverage").textContent = stats.error ?? (shownRunId() ? "Loading statistics" : "Open a result to see statistics for this region.");
     return;
   }
   // The four values that answer "how badly did it flood here and why"; the rest stay in the CSV export.
-  for (const [label, value, title] of [
-    ["물이 가장 깊게 쌓인 곳의 수심", metres(row.max_depth_m), `평균 ${metres(row.mean_depth_m)}`],
-    [`침수 면적 (${num(regionThreshold * 100)} cm 이상)`, `${area(row.flooded_area_m2)}, ${pct(row.flooded_share)}`, ""],
-    [stats.rain === "사건 누적 강우" ? "누적 강우량" : "10분 강우량", row.rain_mm == null ? "자료 없음" : num(row.rain_mm) + " mm", "면적 가중 평균"],
-    ["평균 배수능력", row.drainage_mean_mm_h == null ? "자료 없음" : num(row.drainage_mean_mm_h) + " mm/h",
-      `시설 자료 추정값. 펌프 용량으로 제한한 셀 ${pct(row.pump_limited_share)}, 집계한 30 m 격자 ${num(row.cells, 0)}개`],
+  const wholeEvent = regionBasis === "event_maximum";
+  for (const [label, value, detail] of [
+    ["Flooded area", area(row.flooded_area_m2), `${pct(row.flooded_share)} of the region`],
+    ["Deepest water", metres(row.max_depth_m), `Mean ${metres(row.mean_depth_m)}`],
+    [wholeEvent ? "Rainfall, whole event" : "Rainfall in 10 min", row.rain_mm == null ? "Not available" : num(row.rain_mm) + " mm", "Area-weighted mean"],
+    ["Drainage capacity", row.drainage_mean_mm_h == null ? "Not available" : num(row.drainage_mean_mm_h) + " mm/h",
+      `Estimated mean, ${pct(row.pump_limited_share, 0)} pump-limited`],
   ]) {
     const item = document.createElement("div");
     const dt = document.createElement("dt");
     const dd = document.createElement("dd");
     dt.textContent = label;
-    dd.textContent = row.cells ? value : "없음";
-    if (title && row.cells) item.title = title;
+    dd.textContent = row.cells ? value : "None";
+    if (row.cells && detail) {
+      const small = document.createElement("small");
+      small.textContent = detail;
+      dd.append(small);
+    }
     item.append(dt, dd);
     grid.append(item);
   }
-  el("region-coverage").textContent = !row.cells ? "이 지역은 열린 결과의 계산 범위 밖입니다." :
-    row.coverage != null && row.coverage < .98 ? `이 지역 면적의 ${pct(row.coverage, 0)}만 계산 범위에 포함되어 그 부분만 집계했습니다.` : "";
+  el("region-coverage").textContent = !row.cells ? "This region is outside the computed area of the open result." :
+    row.coverage != null && row.coverage < .98 ? `Only ${pct(row.coverage, 0)} of this region is inside the computed area, and only that part is counted.` : "";
 }
 
 async function loadRegionSeries(run, place) {
@@ -2499,7 +2625,7 @@ async function loadRegionSeries(run, place) {
   target.dataset.key = key;
   seriesRequest?.abort();
   const controller = seriesRequest = new AbortController();
-  el("region-series-note").textContent = "시간별 변화를 집계하는 중";
+  el("region-series-note").textContent = "Calculating values over time";
   target.classList.add("is-loading");
   try {
     const query = new URLSearchParams({threshold: regionThreshold, ...place});
@@ -2530,16 +2656,16 @@ function renderRegionSeries() {
   const depth = data.values.max_depth_m, share = data.values.flooded_share, rain = data.values.rain_mm;
   const top = (values, floor) => Math.max(floor, ...values.filter(v => v != null));
   const panels = [
-    {values: depth, max: top(depth, .05), y0: 8, y1: 64, color: tone.depth, label: (v) => `${num(v, 2)} m`},
-    {values: share, max: top(share, .01), y0: 80, y1: 124, color: tone.select, label: (v) => pct(v, 0)},
-    {values: rain, max: top(rain, 1), y0: 140, y1: 172, color: tone.rainMean, label: (v) => `${num(v)} mm`, bars: true},
+    {values: depth, max: top(depth, .05), y0: 10, y1: 62, color: tone.depth, label: (v) => `${num(v, 2)} m`},
+    {values: share, max: top(share, .01), y0: 92, y1: 134, color: tone.share, label: (v) => pct(v, 0)},
+    {values: rain, max: top(rain, 1), y0: 164, y1: 196, color: tone.rain, label: (v) => `${num(v)} mm`, bars: true},
   ];
-  const svg = chartFrame(`${data.label} 시계열. 최대 수심 최고 ${num(panels[0].max, 2)} m, 침수 면적 비율 최고 ${pct(panels[1].max)}, 10분 강우 최고 ${num(panels[2].max)} mm`, 192);
+  const svg = chartFrame(`${displayText(data.label)} over time. Deepest water up to ${num(panels[0].max, 2)} m, flooded share up to ${pct(panels[1].max)}, 10 min rainfall up to ${num(panels[2].max)} mm`, 226);
   for (const panel of panels) {
     const y = (v) => panel.y1 - (panel.y1 - panel.y0) * v / panel.max;
     for (const v of [0, panel.max]) {
       svgElement(svg, "line", {x1: left, x2: right, y1: y(v), y2: y(v), stroke: tone.grid});
-      svgElement(svg, "text", {x: left - 6, y: y(v) + 4, fill: tone.axis, "font-size": 13, "text-anchor": "end"}, panel.label(v));
+      svgElement(svg, "text", {x: left - 6, y: y(v) + 4, fill: tone.axis, "font-size": 15, "text-anchor": "end"}, panel.label(v));
     }
     if (panel.bars) {
       const width = Math.max(.6, (right - left) / n - .4);
@@ -2551,22 +2677,22 @@ function renderRegionSeries() {
     }
   }
   const current = data.frame_ids.indexOf(frames[frameIndex]?.id);
-  if (current >= 0) svgElement(svg, "line", {x1: x(current), x2: x(current), y1: 4, y2: 172, stroke: tone.cursor, "stroke-width": 1.2});
-  svgElement(svg, "text", {x: left, y: 188, fill: tone.axis, "font-size": 13}, formatTime(data.times[0]));
-  svgElement(svg, "text", {x: right, y: 188, fill: tone.axis, "font-size": 13, "text-anchor": "end"}, formatTime(data.times.at(-1)));
-  const hit = svgElement(svg, "rect", {x: left, y: 4, width: right - left, height: 168, fill: "transparent", class: "series-hit"});
+  if (current >= 0) svgElement(svg, "line", {x1: x(current), x2: x(current), y1: 4, y2: 196, stroke: tone.cursor, "stroke-width": 1.2});
+  svgElement(svg, "text", {x: left, y: 220, fill: tone.axis, "font-size": 15}, formatTime(data.times[0]));
+  svgElement(svg, "text", {x: right, y: 220, fill: tone.axis, "font-size": 15, "text-anchor": "end"}, formatTime(data.times.at(-1)));
+  const hit = svgElement(svg, "rect", {x: left, y: 4, width: right - left, height: 192, fill: "transparent", class: "series-hit"});
   hit.addEventListener("click", (event) => {
     const box = svg.getBoundingClientRect();
     const i = Math.min(n - 1, Math.max(0, Math.floor(((event.clientX - box.left) / box.width * 400 - left) / (right - left) * n)));
     const index = frames.findIndex(frame => frame.id === data.frame_ids[i]);
     if (index >= 0) stepFrame(index);
   });
-  svgElement(hit, "title", {}, "누르면 그 시각으로 이동");
-  target.append(svg, chartKey([["물이 가장 깊게 쌓인 곳의 수심", tone.depth], [`침수 비율 (${num(regionThreshold * 100)} cm 이상)`, tone.select],
-    ["10분 강우량", tone.rainMean]]));
+  svgElement(hit, "title", {}, "Click to go to this time");
+  target.append(svg, chartKey([["Deepest water", tone.depth], [`Flooded share, ${num(regionThreshold * 100)} cm or more`, tone.share],
+    ["10 min rainfall", tone.rain]]));
   const known = depth.map((v, i) => [v, i]).filter(([v]) => v != null);
   const peak = known.length ? known.reduce((a, b) => (b[0] > a[0] ? b : a))[1] : -1;
-  el("region-series-note").textContent = peak >= 0 ? `수심이 가장 깊었던 시각은 ${formatTime(data.times[peak])}입니다.` : "";
+  el("region-series-note").textContent = peak >= 0 ? `Deepest at ${formatTime(data.times[peak])}.` : "";
 }
 
 function updateChoropleth(views = readyMaps()) {
@@ -2584,9 +2710,9 @@ function updateChoropleth(views = readyMaps()) {
   key.hidden = !choropleth;
   key.replaceChildren();
   if (choropleth) {
-    for (const [label, color] of [["1% 미만", "#f3f0e4"], ["1~5%", "#f6d9a8"], ["5~15%", "#f0a868"], ["15~30%", "#d9663a"], ["30% 이상", "#9e2f22"]]) addKey(key, label, color);
+    for (const [label, color] of [["Under 1%", "#f3f0e4"], ["1% to 5%", "#f6d9a8"], ["5% to 15%", "#f0a868"], ["15% to 30%", "#d9663a"], ["30% or more", "#9e2f22"]]) addKey(key, label, color);
     const note = document.createElement("span");
-    note.textContent = regionTable ? `${regionLevel === "district" ? "자치구" : "행정동"}별 침수 비율, ${regionTable.basis.label}` : "통계를 불러오는 중";
+    note.textContent = regionTable ? `Flooded share by ${regionLevel === "district" ? "district" : "neighborhood"}, ${regionBasis === "event_maximum" ? "whole event" : "current time"}` : "Loading statistics";
     key.append(note);
   }
 }
@@ -2602,11 +2728,6 @@ el("region-choropleth").addEventListener("click", () => {
   el("region-choropleth").setAttribute("aria-pressed", String(choropleth));
   updateChoropleth();
   scheduleRegionStats(0);
-  saveUiState();
-});
-el("overlay-opacity").addEventListener("input", () => {
-  overlayOpacity = Number(el("overlay-opacity").value) / 100;
-  for (const view of readyMaps()) if (view.getLayer("flood")) view.setPaintProperty("flood", "raster-opacity", overlayOpacity);
   saveUiState();
 });
 document.querySelectorAll("[data-level]").forEach(button => button.addEventListener("click", () => setRegionLevel(button.dataset.level)));
@@ -2633,11 +2754,11 @@ el("region-search").addEventListener("input", renderRegionList);
 async function download(url, status) {
   status.hidden = false;
   try {
-    status.textContent = "파일을 만드는 중";
+    status.textContent = "Preparing the file";
     const response = await fetch(url);
     if (!response.ok) {
       const body = await response.json().catch(() => ({}));
-      throw new Error(typeof body.detail === "string" ? body.detail : `내보내지 못했습니다 (HTTP ${response.status}).`);
+      throw new Error(typeof body.detail === "string" ? body.detail : `The export failed (HTTP ${response.status}).`);
     }
     const name = /filename="([^"]+)"/.exec(response.headers.get("Content-Disposition") ?? "")?.[1] ?? "antiflood_export";
     const link = document.createElement("a");
@@ -2645,7 +2766,7 @@ async function download(url, status) {
     link.download = name;
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 10000);
-    status.textContent = `${name} 파일을 내려받았습니다.`;
+    status.textContent = `Downloaded ${name}.`;
   } catch (error) {
     status.textContent = error.message;
   }
@@ -2656,7 +2777,7 @@ document.querySelectorAll("[data-export]").forEach(button => button.addEventList
   const frame = regionFrameParam();
   const kind = button.dataset.export;
   const status = kind.startsWith("series") || kind.startsWith("region") ? el("region-export-status") : el("export-status");
-  if (!run || !frame) { status.textContent = "내보낼 저장 결과가 없습니다."; return; }
+  if (!run || !frame) { status.hidden = false; status.textContent = "There is no saved result to export."; return; }
   const query = new URLSearchParams({frame, threshold: regionThreshold});
   const place = regionSelection?.bounds ? {bbox: regionSelection.bounds.map(v => v.toFixed(5)).join(",")} :
     regionSelection ? {level: regionSelection.level, code: regionSelection.code} : {};
@@ -2679,34 +2800,35 @@ async function refreshRecords() {
       const item = document.createElement("li");
       const open = document.createElement("button");
       open.type = "button";
+      open.className = "open";
       const meta = document.createElement("span");
       meta.className = "meta";
       const run = historyRuns.find(run => run.id === record.run_id);
       const label = run ? runTitle(run) : record.run_label?.replace(/ \([0-9a-f]{6}\)$/, "");
       meta.textContent = [formatTime(record.created_at), label, record.region?.label,
-        record.run_available ? null : "원본 실행 없음"].filter(Boolean).join(", ");
+        record.run_available ? null : "original run removed"].filter(Boolean).join(", ");
       open.append(record.goal, meta);
       open.addEventListener("click", () => openRecord(record.id));
       const markdown = document.createElement("button");
       markdown.type = "button";
       markdown.className = "row-action";
       markdown.textContent = "Markdown";
-      markdown.title = markdown.ariaLabel = "Markdown 파일로 내보내기";
+      markdown.title = markdown.ariaLabel = "Export as a Markdown file";
       markdown.addEventListener("click", () => download(`/api/analyses/${record.id}/export.md`, el("record-status")));
       const remove = document.createElement("button");
       remove.type = "button";
       remove.className = "row-action";
-      remove.textContent = "삭제";
-      remove.ariaLabel = `${record.goal} 분석 기록 삭제`;
+      remove.textContent = "Delete";
+      remove.ariaLabel = `Delete the saved question ${record.goal}`;
       remove.addEventListener("click", async () => {
-        if (!window.confirm("이 분석 기록을 삭제할까요? 삭제한 기록은 되돌릴 수 없습니다. 실행 결과는 지워지지 않습니다.")) return;
+        if (!window.confirm("Delete this saved question? This cannot be undone. The simulation run itself is kept.")) return;
         try { await api(`/api/analyses/${record.id}`, {method: "DELETE"}); } catch (error) { el("record-status").textContent = error.message; }
         void refreshRecords();
       });
       item.append(open, markdown, remove);
       return item;
     }));
-    if (!records.length) el("record-status").textContent = "저장한 분석이 없습니다.";
+    el("record-status").textContent = records.length ? "" : "No saved questions.";
   } catch (error) {
     el("record-status").textContent = error.message;
   }
@@ -2737,7 +2859,7 @@ el("save-analysis").addEventListener("click", async () => {
   el("save-analysis").disabled = true;
   try {
     await post(`/api/agent/analyses/${analysisId}/save`);
-    el("save-analysis").textContent = "저장됨";
+    el("save-analysis").textContent = "Saved";
     void refreshRecords();
   } catch (error) {
     el("agent-status").textContent = error.message;
@@ -2752,9 +2874,9 @@ function saveUiState() {
   uiTimer = setTimeout(() => {
     const state = {
       runId: archivedRun?.id, frameId: archivedRun ? frames[frameIndex]?.id : undefined, layer,
-      mode: activeMode, panelWidth: parseInt(getComputedStyle(document.documentElement).getPropertyValue("--panel-width")) || undefined,
+      mode: activeMode, compareChoice,
       regionLevel, regionBasis, regionThreshold,
-      regionLines: el("region-lines").getAttribute("aria-pressed") === "true", choropleth, overlayOpacity,
+      regionLines: el("region-lines").getAttribute("aria-pressed") === "true", choropleth,
       ...(mapReady ? {center: map.getCenter().toArray(), zoom: map.getZoom()} : {}),
     };
     try { localStorage.setItem(UI_KEY, JSON.stringify(state)); } catch { /* storage may be unavailable */ }
@@ -2762,7 +2884,6 @@ function saveUiState() {
 }
 
 function restoreUiState() {
-  if (savedUi.panelWidth) setPanelWidth(savedUi.panelWidth);
   if (["district", "dong"].includes(savedUi.regionLevel)) setRegionLevel(savedUi.regionLevel);
   if (["frame", "event_maximum"].includes(savedUi.regionBasis)) el("region-basis").value = regionBasis = savedUi.regionBasis;
   if ([.01, .05, .1, .3].includes(savedUi.regionThreshold)) {
@@ -2772,10 +2893,7 @@ function restoreUiState() {
   if (savedUi.regionLines === false) el("region-lines").setAttribute("aria-pressed", "false");
   choropleth = savedUi.choropleth === true;
   el("region-choropleth").setAttribute("aria-pressed", String(choropleth));
-  if (savedUi.overlayOpacity >= .2 && savedUi.overlayOpacity <= 1) {
-    overlayOpacity = savedUi.overlayOpacity;
-    el("overlay-opacity").value = String(Math.round(overlayOpacity * 100));
-  }
+  if (["optimized", "reference", "split"].includes(savedUi.compareChoice)) compareChoice = savedUi.compareChoice;
   if (savedUi.layer && savedUi.layer !== "depth") document.querySelector(`[data-layer="${savedUi.layer}"]`)?.click();
 }
 
@@ -2785,10 +2903,10 @@ void init();
 
 let streamRunId = null;
 let streamPolling = false;
-const streamStatusNames = {waiting:"전송 대기", running:"받으며 계산 중", completed:"수신 완료", stopped:"중단 (이어서 받을 수 있음)", error:"오류"};
+const streamStatusNames = {waiting:"Waiting", running:"Receiving and computing", completed:"Received", stopped:"Stopped, can resume", error:"Failed"};
 
 function streamSeconds(value, digits = 2) {
-  return value == null || !Number.isFinite(value) ? "-" : `${value.toFixed(digits)}초`;
+  return value == null || !Number.isFinite(value) ? "-" : `${value.toFixed(digits)} s`;
 }
 
 function renderStream(stream) {
@@ -2800,26 +2918,26 @@ function renderStream(stream) {
   const summary = stream.summary || {};
   const segment = stream.segments?.at(-1);
   streamRunId = segment?.run_id || null;
-  const speed = hello.speed ? `${hello.speed}배속 (10분 강우 1개당 ${streamSeconds(hello.period_seconds, 1)})` : "기다리지 않고 전송";
+  const speed = hello.speed ? `${hello.speed}× (${streamSeconds(hello.period_seconds, 1)} per 10 min input)` : "as fast as possible";
   el("stream-status").textContent = (streamStatusNames[stream.status] || stream.status) + (stream.error ? `. ${stream.error}` : "");
   // With no send schedule (speed 0) every input is "due" at the start, so latency is measured from arrival.
   const paced = Boolean(hello.period_seconds);
   const e2e = latest.published_at ? latest.published_at - (paced ? latest.scheduled_at : latest.received_at) : null;
   const rows = [
-    ["계산 방식과 전송 속도", `${modeName(stream.mode === "optimized" ? "optimized" : "reference")}, ${speed}`],
-    ["받아서 계산한 구간", `${stream.processed_intervals ?? 0} / ${hello.interval_count ?? "-"}`],
-    ["마지막으로 받은 강우 시각", latest.interval_start ? formatTime(latest.interval_start) : "-"],
-    ["처리를 기다리는 입력", latest.queue_length_after_put != null ? `${latest.queue_length_after_put} / ${stream.queue_capacity}` : "-"],
-    ["최근 구간 계산 시간", streamSeconds(latest.calculation_seconds, 3)],
-    [paced ? "예정 도착부터 결과 공개까지" : "수신부터 결과 공개까지", streamSeconds(e2e)],
-    ["수신기가 밀려 전송이 늦어진 시간", paced ? streamSeconds(latest.sent_at - latest.scheduled_at) : "해당 없음"],
-    ["입력 속도 / 처리 속도", stream.recent ? `${stream.recent.input_rate_per_s.toFixed(2)} / ${stream.recent.throughput_per_s.toFixed(2)} 구간/초` : "-"],
-    ["침수 면적 (5 cm 이상)", latest.flooded_km2 != null ? `${latest.flooded_km2.toFixed(2)} km²` : "-"],
-    ["그중 최근 60분 비가 없던 곳", latest.flooded_after_rain_km2 != null ? `${latest.flooded_after_rain_km2.toFixed(2)} km²` : "-"],
-    ["빠진 관측소를 대신한 곳", latest.substituted?.length ? latest.substituted.join(", ") : "없음"],
-    ["관측 누락으로 나눈 횟수", `${Math.max(0, (stream.segment_count || 1) - 1)}회`],
+    ["Method and input rate", `${modeName(stream.mode === "optimized" ? "optimized" : "reference")}, ${speed}`],
+    ["Intervals received and computed", `${stream.processed_intervals ?? 0} of ${hello.interval_count ?? "-"}`],
+    ["Latest rainfall time", latest.interval_start ? formatTime(latest.interval_start) : "-"],
+    ["Inputs waiting", latest.queue_length_after_put != null ? `${latest.queue_length_after_put} of ${stream.queue_capacity}` : "-"],
+    ["Computation time, latest interval", streamSeconds(latest.calculation_seconds, 3)],
+    [paced ? "From scheduled arrival to result" : "From arrival to result", streamSeconds(e2e)],
+    ["Sending delayed by a busy receiver", paced ? streamSeconds(latest.sent_at - latest.scheduled_at) : "Not applicable"],
+    ["Inputs in, results out", stream.recent ? `${stream.recent.input_rate_per_s.toFixed(2)} and ${stream.recent.throughput_per_s.toFixed(2)} per second` : "-"],
+    ["Flooded area, 5 cm or more", latest.flooded_km2 != null ? `${latest.flooded_km2.toFixed(2)} km²` : "-"],
+    ["Of which no rain in the last 60 min", latest.flooded_after_rain_km2 != null ? `${latest.flooded_after_rain_km2.toFixed(2)} km²` : "-"],
+    ["Missing gauges replaced", latest.substituted?.length ? latest.substituted.map(displayText).join(", ") : "None"],
+    ["Splits for missing observations", `${Math.max(0, (stream.segment_count || 1) - 1)}`],
   ];
-  if (summary.deadline_miss_rate != null) rows.push(["제시간에 처리하지 못한 입력의 비율", `${(summary.deadline_miss_rate * 100).toFixed(1)}%`]);
+  if (summary.deadline_miss_rate != null) rows.push(["Inputs processed late", `${(summary.deadline_miss_rate * 100).toFixed(1)}%`]);
   el("stream-metrics").replaceChildren(...rows.map(([name, value]) => {
     const row = document.createElement("div");
     const term = document.createElement("dt");
