@@ -91,7 +91,7 @@ class Scenario:
             "start": utc(self.start),
             "end": utc(self.end),
             "interval_count": self.interval_count,
-            "rainfall_source": "서울시 OA-1168 · 10분 우량",
+            "rainfall_source": "서울시 OA-1168, 10분 우량",
         }
 
 
@@ -165,7 +165,7 @@ def load_grid(dataset, *, bounds=None, drain_mm_h=None, boundary=None, use_drain
         len(bounds) != 4 or not all(np.isfinite(bounds))
         or not (126.7 <= bounds[0] < bounds[2] <= 127.2 and 37.4 <= bounds[1] < bounds[3] <= 37.72)
     ):
-        raise ValueError("서울 주변 지원 범위(126.7–127.2°E, 37.4–37.72°N) 안에서 영역을 선택해 주세요.")
+        raise ValueError("서울 주변 지원 범위(126.7~127.2°E, 37.4~37.72°N) 안에서 영역을 선택해 주세요.")
     needed = {f"N37E{longitude}_FABDEM_V1-2.tif" for longitude in range(int(np.floor(bounds[0])), int(np.ceil(bounds[2])))}
     missing = needed - {path.name for path in dem_paths(dataset)}
     if missing:

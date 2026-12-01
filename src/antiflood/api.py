@@ -266,8 +266,7 @@ def region(settings: RunSettings):
         return {"map":MapRasters(grid, app.state.dataset).metadata(),
                 "scenarios":[item.summary() for item in catalog],
                 "gauges":gauge_list(gauges),
-                "estimated_memory_mb":round(grid.valid.size * 160 / 1_000_000),
-                "warning":"넓은 영역은 계산과 결과 저장에 더 오래 걸립니다." if grid.valid.size > 200_000 else None}
+                "estimated_memory_mb":round(grid.valid.size * 160 / 1_000_000)}
     except (ValueError, OSError, KeyError, StopIteration) as exc:
         raise HTTPException(422, str(exc)) from exc
 
@@ -678,7 +677,7 @@ def parse_bbox(text):
     except ValueError as exc:
         raise HTTPException(422, "bbox는 서경,남위,동경,북위 숫자 네 개입니다.") from exc
     if len(bounds) != 4 or not (126.6 <= bounds[0] < bounds[2] <= 127.3 and 37.3 <= bounds[1] < bounds[3] <= 37.8):
-        raise HTTPException(422, "bbox는 서울 주변(126.6–127.3°E, 37.3–37.8°N)의 유효한 범위여야 합니다.")
+        raise HTTPException(422, "bbox는 서울 주변(126.6~127.3°E, 37.3~37.8°N)의 유효한 범위여야 합니다.")
     return bounds
 
 

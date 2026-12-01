@@ -368,7 +368,7 @@ class Session:
             if not (isinstance(bounds, (list, tuple)) and len(bounds) == 4):
                 raise AnalysisError("bbox는 [서경, 남위, 동경, 북위] 네 숫자입니다.")
             west, south, east, north = (bounded(v, -180, 180, "bbox 좌표") for v in bounds)
-            label = spec.get("label") or f"범위 {west:.3f}–{east:.3f}°E, {south:.3f}–{north:.3f}°N"
+            label = spec.get("label") or f"범위 {west:.3f}~{east:.3f}°E, {south:.3f}~{north:.3f}°N"
             return Region(bbox_mask(run, (west, south, east, north)), label, "bbox", {"bounds": [west, south, east, north]})
         if kind == "point":
             lon = bounded(spec.get("lon"), 126.6, 127.3, "경도")
@@ -411,7 +411,7 @@ def bbox_mask(run, bounds):
     """Valid cells whose centers lie in a WGS84 rectangle, with its edges densified for the projection."""
     west, south, east, north = bounds
     if not (126.6 <= west < east <= 127.3 and 37.3 <= south < north <= 37.8):
-        raise AnalysisError("bbox는 서울 주변(126.6–127.3°E, 37.3–37.8°N)의 유효한 범위여야 합니다.")
+        raise AnalysisError("bbox는 서울 주변(126.6~127.3°E, 37.3~37.8°N)의 유효한 범위여야 합니다.")
     steps = np.linspace(0, 1, 21)
     ring = ([(west + (east - west) * t, south) for t in steps] + [(east, south + (north - south) * t) for t in steps]
             + [(east - (east - west) * t, north) for t in steps] + [(west, north - (north - south) * t) for t in steps])

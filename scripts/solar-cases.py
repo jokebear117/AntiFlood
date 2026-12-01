@@ -66,7 +66,7 @@ def condition(plan, metric, op=None, value=None):
 CASES = {
     # The six questions and three paraphrases of the earlier evaluations (docs/results/solar/final).
     "simple_lookup": ("이 실행에서 서울 전역 최대 수심은 얼마였고 언제였어?",
-                      lambda p: p.get("type") in ("timeseries", "run_summary", "regional") and has(p, "max_depth_m"),
+                      lambda p: p.get("type") == "timeseries" and has(p, "max_depth_m"),
                       ("completed", "partial"), None),
     "multi_condition_regions": ("사건 누적 강우가 많았는데 침수 면적 비율이 작았던 자치구와, 누적 강우가 적었는데 침수 면적 비율이 "
                                 "높았던 자치구를 찾아 비교해줘. 두 경우의 표고와 배수능력 차이도 확인해줘.",
@@ -77,7 +77,7 @@ CASES = {
                                 ("completed", "no_matches", "partial"), None),
     "adaptive_persistence": ("비가 그친 뒤에도 침수가 오래 남은 행정동을 찾고, 왜 그런지 수심 변화와 표고, 배수능력으로 설명해줘.",
                              lambda p: p.get("type") == "regional" and p.get("group_by") == "dong"
-                             and "after_rain_duration" in json.dumps(p) and has(p, "elevation_mean_m", "drainage_mean_mm_h"),
+                             and has(p, "post_rain_flood_h", "elevation_mean_m", "drainage_mean_mm_h"),
                              ("completed", "partial"), None),
     "performance_cause": ("Optimized가 Reference보다 크게 빨라지지 않은 시간대를 찾아 이유를 분석해줘.",
                           lambda p: p.get("type") == "timeseries" and has(p, "speedup")
@@ -91,7 +91,7 @@ CASES = {
                              and (has(p, "runtime_reduction_pct") or has(p, "speedup") or has(p, "calculation_seconds")),
                              ("completed",), None),
     "simple_lookup_alt": ("물이 가장 깊게 찼던 순간의 수심과 시각만 알려줘.",
-                          lambda p: p.get("type") in ("timeseries", "regional", "run_summary") and has(p, "max_depth_m"),
+                          lambda p: p.get("type") == "timeseries" and has(p, "max_depth_m"),
                           ("completed", "partial"), None),
     "multi_condition_regions_alt": ("비는 적게 왔는데 물에 잠긴 면적 비율이 컸던 구가 어디인지 알려줘.",
                                     lambda p: p.get("type") == "regional" and p.get("group_by") == "district"
@@ -106,7 +106,7 @@ CASES = {
     # New questions, fixed before the first run of this evaluation.
     "within_district_dongs": ("강남구 안에서 비가 그친 뒤에도 침수가 남은 시간이 평균적으로 가장 길었던 행정동 5곳을 알려줘.",
                               lambda p: p.get("type") == "regional" and p.get("group_by") == "dong" and "강남" in str(p.get("within"))
-                              and (p.get("sort") or {}).get("metric", "").startswith("after_rain_duration") and p.get("limit") == 5,
+                              and (p.get("sort") or {}).get("metric") == "post_rain_flood_h" and p.get("limit") == 5,
                               ("completed",), None),
     "explicit_thresholds": ("사건 누적 강우가 200mm 이상이면서 사건 중 한 번이라도 침수된 면적 비율이 10% 이상인 자치구를 찾아줘.",
                             lambda p: p.get("type") == "regional" and p.get("group_by") == "district"
@@ -126,11 +126,12 @@ CASES = {
                         and "end_to_end_latency" in json.dumps(p) and has(p, "deadline_miss_ratio"),
                         ("completed",), None),
     "block_size_event": ("Block 크기에 따라 극한 호우와 국지성 호우에서 계산 시간 단축률이 어떻게 달라졌어?",
-                         lambda p: p.get("type") == "experiment" and p.get("experiment") == "block_size" and has(p, "runtime_reduction_pct"),
+                         lambda p: p.get("type") == "experiment" and p.get("experiment") == "block_size" and p.get("x") == "block_cells"
+                         and has(p, "runtime_reduction_pct"),
                          ("completed",), None),
     "drainage_active_blocks": ("배수 보정계수를 0.25로 낮췄을 때 단계 가중 활성 Block 비율은 1.0일 때보다 얼마나 늘었어?",
                                lambda p: p.get("type") == "experiment" and p.get("experiment") == "drainage_sensitivity"
-                               and has(p, "active_block_ratio_step_weighted"),
+                               and has(p, "active_block_ratio_step_weighted") and p.get("baseline") == 1.0,
                                ("completed",), None),
     "no_matches": ("사건 누적 강우가 500mm 이상인 자치구를 찾아줘.",
                    lambda p: p.get("type") == "regional" and condition(p, "event_rain_mm", ">=", 500),
@@ -153,7 +154,7 @@ def answer_ok(requirement, answer):
             word in answer for word in ("실측", "관측", "확인할 수 없", "답할 수 없", "알 수 없"))
     if requirement == "no_cause_claim":
         return any(word in answer for word in ("하수관", "관망")) and any(
-            word in answer for word in ("확인할 수 없", "답할 수 없", "알 수 없", "저장되지 않", "기록되지 않", "포함하지 않"))
+            word in answer for word in ("확인할 수 없", "답할 수 없", "알 수 없", "특정할 수 없", "저장되지 않", "기록되지 않", "포함하지 않"))
     return True
 
 

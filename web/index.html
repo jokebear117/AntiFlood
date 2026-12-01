@@ -6,8 +6,8 @@
   <title>AntiFlood | 서울 침수 모의 분석</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/assets/vendor/maplibre-gl.css">
-  <link rel="stylesheet" href="/assets/style.css?v=design-8">
-  <script type="module" src="/assets/app.js?v=design-8"></script>
+  <link rel="stylesheet" href="/assets/style.css?v=design-9">
+  <script type="module" src="/assets/app.js?v=design-9"></script>
 </head>
 <body>
   <header class="top">
@@ -58,7 +58,7 @@
             <span class="float-title">함께 표시</span>
             <button id="gauges" type="button" class="toggle-option" aria-pressed="false" disabled>관측소 강우량</button>
             <button id="region-lines" type="button" class="toggle-option" aria-pressed="true" disabled>행정구역 경계</button>
-            <button id="region-choropleth" type="button" class="toggle-option" aria-pressed="false" disabled>구·동별 침수 비율</button>
+            <button id="region-choropleth" type="button" class="toggle-option" aria-pressed="false" disabled>행정구역별 침수 비율</button>
             <button id="streets" type="button" class="toggle-option" aria-pressed="false" disabled>도로 지도</button>
             <button id="pitch" type="button" class="toggle-option" aria-pressed="false" disabled>3D 지형</button>
             <label class="opacity">결과 불투명도<input id="overlay-opacity" type="range" min="20" max="100" step="5" value="100"></label>
@@ -88,6 +88,9 @@
             <span id="draft-key" class="draft-boundary" hidden>새 계산 범위</span>
           </div>
         </div>
+        <section id="report" class="report" aria-label="AI 분석 결과 넓게 보기" hidden>
+          <div id="report-body" class="report-body"></div>
+        </section>
       </div>
     </section>
 
@@ -119,7 +122,7 @@
             </div>
           </div>
           <div class="field">
-            <label for="scenario">강우 기간 <span class="label-unit">2022년 8월 관측</span></label>
+            <label for="scenario">강우 기간</label>
             <select id="scenario" disabled></select>
             <p id="scenario-fixed" class="fixed-value" hidden></p>
           </div>
@@ -177,20 +180,17 @@
           </div>
           <div class="perf-hero">
             <span class="hero-label">계산 시간</span>
-            <strong id="speedup">–</strong>
-            <small id="speedup-ratio" hidden></small>
+            <strong id="speedup">-</strong>
           </div>
           <dl class="input-stats">
-            <div><dt>기존 방식</dt><dd id="reference-time">–</dd></div>
-            <div><dt>최적화 방식</dt><dd id="calculation-time">–</dd></div>
-            <div><dt>물 흐름 계산 횟수</dt><dd id="reduction">–</dd></div>
-            <div><dt>격자 간 유량 반영 횟수</dt><dd id="flux-reduction">–</dd></div>
+            <div><dt>기존 방식</dt><dd id="reference-time">-</dd></div>
+            <div><dt>최적화 방식</dt><dd id="calculation-time">-</dd></div>
           </dl>
 
           <h3 class="section-title">결과 차이</h3>
           <dl class="input-stats">
-            <div><dt>수심 차이 (RMSE)</dt><dd id="rmse">–</dd><small id="flood-rmse" hidden></small></div>
-            <div><dt>침수 영역 일치도 (IoU, 5 cm 이상)</dt><dd id="iou">–</dd></div>
+            <div><dt>수심 차이 (RMSE)</dt><dd id="rmse">-</dd><small id="flood-rmse" hidden></small></div>
+            <div><dt>침수 영역 일치도 (IoU, 5 cm 이상)</dt><dd id="iou">-</dd></div>
             <div id="max-diff-row" hidden><dt>격자별 최대 차이</dt><dd id="max-diff"></dd></div>
           </dl>
           <p class="chart-note">두 계산 방식 사이의 차이입니다. 실제 침수와 비교한 정확도가 아닙니다.</p>
@@ -210,19 +210,19 @@
           <details class="run-settings">
             <summary>상세 계산량과 처리 시간</summary>
             <dl class="input-stats">
-              <div><dt>계산 격자</dt><dd id="cells">–</dd></div>
-              <div><dt>계산한 영역 비율 (Block)</dt><dd id="blocks">–</dd><small id="block-detail" hidden></small></div>
-              <div><dt>물 흐름 계산 (유출 커널 호출)</dt><dd id="kernel-calls">–</dd><small id="skipped-calls" hidden></small></div>
-              <div><dt>격자 간 유량 반영</dt><dd id="flux-calls">–</dd><small id="skipped-flux" hidden></small></div>
-              <div><dt>10분 강우 1개 처리 시간</dt><dd id="latency">–</dd></div>
-              <div><dt>CPU 스레드</dt><dd id="workers">–</dd></div>
+              <div><dt>계산 격자</dt><dd id="cells">-</dd></div>
+              <div><dt>계산한 영역 비율 (Block)</dt><dd id="blocks">-</dd><small id="block-detail" hidden></small></div>
+              <div><dt>물 흐름 계산</dt><dd id="kernel-calls">-</dd><small id="reduction" hidden></small></div>
+              <div><dt>격자 간 유량 반영</dt><dd id="flux-calls">-</dd><small id="flux-reduction" hidden></small></div>
+              <div><dt>10분 강우 1개 처리 시간</dt><dd id="latency">-</dd></div>
+              <div><dt>CPU 스레드</dt><dd id="workers">-</dd></div>
             </dl>
             <h4>처리 시간 구성</h4>
             <dl class="input-stats">
-              <div><dt>계산</dt><dd id="time-calculation">–</dd></div>
-              <div><dt>결과 저장</dt><dd id="time-storage">–</dd></div>
-              <div><dt>결과 비교</dt><dd id="time-comparison">–</dd></div>
-              <div><dt>전체 경과</dt><dd id="time-elapsed">–</dd></div>
+              <div><dt>계산</dt><dd id="time-calculation">-</dd></div>
+              <div><dt>결과 저장</dt><dd id="time-storage">-</dd></div>
+              <div><dt>결과 비교</dt><dd id="time-comparison">-</dd></div>
+              <div><dt>전체 경과</dt><dd id="time-elapsed">-</dd></div>
             </dl>
             <p id="elapsed-note" class="chart-note"></p>
             <p id="total-performance" class="chart-note"></p>
@@ -258,7 +258,7 @@
 
           <section id="region-detail" class="region-detail" aria-labelledby="region-name" hidden>
             <div class="detail-heading">
-              <div><h3 id="region-name" tabindex="-1"></h3><p id="region-parent" class="chart-note"></p></div>
+              <h3 id="region-name" tabindex="-1"></h3>
               <button id="clear-region" type="button" class="link-button">선택 해제</button>
             </div>
             <dl id="region-stats" class="stat-grid"></dl>
@@ -308,26 +308,27 @@
           </form>
           <div id="agent-examples" class="ai-examples" aria-label="질문 예시"></div>
           <p id="agent-status" class="ai-status" role="status"></p>
-          <section id="agent-result" aria-label="AI 분석 결과" hidden>
-            <p id="answer"></p>
-            <div id="agent-table" class="agent-table"></div>
-            <div id="agent-chart" class="chart"></div>
+          <section id="agent-result" class="agent-result" aria-label="AI 분석 결과" hidden>
+            <div class="result-head">
+              <h3 id="result-question"></h3>
+              <button id="toggle-report" type="button" class="link-button">넓게 보기</button>
+            </div>
+            <div id="answer" class="answer"></div>
+            <ul id="agent-gaps" class="agent-gaps" aria-label="계산하지 못한 요청"></ul>
+            <div class="result-grid">
+              <div id="agent-table" class="agent-table"></div>
+              <div id="agent-chart" class="agent-charts"></div>
+            </div>
             <div class="actions agent-view-actions">
               <button id="apply-view" type="button" class="ai-action" hidden>지도에서 보기</button>
               <button id="clear-highlight" type="button" hidden>강조 지우기</button>
               <button id="save-analysis" type="button" hidden>저장</button>
             </div>
-            <details id="agent-evidence" class="agent-evidence"><summary>분석 근거와 한계</summary>
+            <details id="agent-evidence" class="agent-evidence"><summary>계산 기준과 한계</summary>
               <dl id="agent-scope" class="agent-scope"></dl>
-              <ol id="agent-evidence-list"></ol>
               <ul id="agent-limits" class="agent-limits"></ul>
             </details>
-            <p id="agent-meta" class="chart-note"></p>
           </section>
-          <details id="agent-trace" class="run-settings agent-trace" hidden>
-            <summary id="agent-trace-title">진행 과정</summary>
-            <ol id="agent-steps" class="agent-steps" aria-label="AI가 실행한 단계"></ol>
-          </details>
           <section id="agent-proposal" class="ai-proposal" aria-labelledby="proposal-title" hidden>
             <h3 id="proposal-title">AI가 제안한 추가 모의</h3>
             <p id="proposal-text"></p>
@@ -354,8 +355,8 @@
             <label class="frame-picker"><strong id="frame-time">결과 없음</strong><select id="frame-select" aria-label="시각 직접 선택" disabled></select></label>
           </div>
           <dl class="readouts" aria-label="현재 시각의 결과">
-            <div><dt>최대 모의 수심</dt><dd id="depth">–</dd></div>
-            <div><dt>최대 10분 강우량</dt><dd id="rain">–</dd></div>
+            <div><dt>최대 모의 수심</dt><dd id="depth">-</dd></div>
+            <div><dt>최대 10분 강우량</dt><dd id="rain">-</dd></div>
           </dl>
         </div>
         <input id="timeline" type="range" min="0" max="0" value="0" aria-labelledby="frame-label" disabled>

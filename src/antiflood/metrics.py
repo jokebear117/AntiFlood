@@ -73,6 +73,13 @@ METRICS = {m.id: m for m in (
            ("region",), "event", "실제 강우 종료 시각부터 연속으로 잰 시간이 아니다. 비가 다시 온 뒤의 구간도 더해진다."),
     Metric("after_rain_duration_max_h", "강우 없는 침수 최대 시간", "h", "위 누적 시간의 셀별 최댓값", ("region",), "event",
            "실제 강우 종료 시각부터 연속으로 잰 시간이 아니다."),
+    Metric("post_rain_flood_h", "강우 종료 후 침수 지속", "h",
+           "지역 누적 강우가 사건 총량의 95%에 이른 저장 시각(강우 종료)부터 침수 면적이 그때의 10% 이하로 줄 때까지의 시간",
+           ("region",), "event", "기록이 끝날 때까지 줄지 않은 지역은 기록 끝까지의 시간이며 실제로는 더 길다. 강우 종료 시점에 침수가 없으면 0이다."),
+    Metric("rain_end_flooded_area_m2", "강우 종료 시 침수 면적", "m2", "강우 종료(누적 강우 95%) 저장 시각의 침수 면적",
+           ("region",), "event"),
+    Metric("post_rain_remaining_share", "기록 끝 잔존 침수 비율", "ratio", "마지막 저장 시각의 침수 면적 / 강우 종료 시 침수 면적",
+           ("region",), "event", "강우 종료 시 침수가 없으면 값이 없다."),
     # Terrain and drainage
     Metric("elevation_mean_m", "평균 표고", "m", "FABDEM 30m 표고의 범위 평균", ("region",)),
     Metric("elevation_min_m", "최저 표고", "m", "FABDEM 30m 표고의 범위 최솟값", ("region",)),
@@ -265,6 +272,44 @@ class RegionMetrics:
             raise MissingData(str(exc)) from exc
 
 
+RAIN_END_SHARE = 0.95
+RECESSION_SHARE = 0.1
+
+
+def _post_rain(rm):
+    """Per region: the stored frame where cumulative rain reaches 95% of its event total, the flooded cells then, the
+    hours until the flooded cells fall to 10% of that, and whether the record ended first (censored)."""
+    if "post_rain" not in rm.details:
+        counts = np.asarray(rm.simultaneous(), dtype=np.float64)
+        rain = np.cumsum(rm.rain_frames() @ rm.groups.gauge_counts.T, axis=0)
+        hours = float(rm.run.info.get("save_every") or 1) * 600 / 3600
+        size = rm.groups.size
+        end = np.full(size, -1)
+        duration = np.full(size, np.nan)
+        censored = np.zeros(size, bool)
+        at_end = np.full(size, np.nan)
+        for j in range(size):
+            if rm.groups.cells[j] == 0 or rain[-1, j] <= 0:
+                continue
+            e = int(np.argmax(rain[:, j] >= RAIN_END_SHARE * rain[-1, j]))
+            end[j] = e
+            at_end[j] = counts[e, j]
+            if counts[e, j] <= 0:
+                duration[j] = 0.0
+                continue
+            below = np.flatnonzero(counts[e:, j] <= RECESSION_SHARE * counts[e, j])
+            censored[j] = below.size == 0
+            duration[j] = (below[0] if below.size else len(counts) - 1 - e) * hours
+        rm.details["post_rain"] = {"end": end, "duration": duration, "censored": censored, "at_end": at_end,
+                                   "last": counts[-1]}
+    return rm.details["post_rain"]
+
+
+def _post_rain_remaining(rm):
+    post = _post_rain(rm)
+    return np.divide(post["last"], post["at_end"], out=np.full(rm.groups.size, np.nan), where=post["at_end"] > 0)
+
+
 def _peak_simultaneous_area(rm):
     counts = rm.simultaneous()
     peak = counts.argmax(axis=0)
@@ -291,6 +336,9 @@ REGION_FUNCTIONS = {
     "flood_duration_max_h": lambda rm: rm.groups.extreme(rm.persistence("wet")),
     "after_rain_duration_mean_h": lambda rm: rm.groups.mean(rm.persistence("after_rain")),
     "after_rain_duration_max_h": lambda rm: rm.groups.extreme(rm.persistence("after_rain")),
+    "post_rain_flood_h": lambda rm: _post_rain(rm)["duration"],
+    "rain_end_flooded_area_m2": lambda rm: _post_rain(rm)["at_end"] * CELL_AREA_M2,
+    "post_rain_remaining_share": _post_rain_remaining,
     "elevation_mean_m": lambda rm: rm.groups.mean(rm.elevation()),
     "elevation_min_m": lambda rm: rm.groups.extreme(rm.elevation(), maximum=False),
     "drainage_mean_mm_h": lambda rm: rm.groups.mean(rm.drainage()[0]),

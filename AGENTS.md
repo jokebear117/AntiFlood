@@ -1,5 +1,9 @@
 # AntiFlood 개발 지침
 
+화면을 바꿀 때는 기존 색상, 지도 스타일, 오른쪽 조작 구조와 AI 전용 무지개 그라데이션을 유지한다. RE_CONNECT 디자인을 가져오지 않는다. 사용자 노출 요소는 제거, 통합, 필요할 때 표시, 항상 표시 순서로 판단한다. UI 문구와 Solar 응답에는 가운데 점(U+00B7, U+318D, U+30FB), em dash, en dash를 쓰지 않는다.
+
+Solar는 질문의 요구 항목을 계획하고 계산된 관계를 해석하며, Python은 수치를 계산하고 UI는 표와 차트로 전달한다. 계산하지 못한 항목과 이유를 밝히고 표의 값을 본문에서 반복하지 않는다. 공간 분석은 지도와 연결하고 실험 비교는 넓은 결과 화면에 연다. 근거 ID와 단계 로그는 내부에 보존하고, 사용자는 계산 기준과 한계에서 범위, 지표 정의와 자료를 확인한다. 기록 종료로 끝까지 잴 수 없는 지속 시간은 하한으로 표시하며 실제 순위나 인과관계로 단정하지 않는다.
+
 작업을 시작하기 전에 [최종 개발 명세](docs/DEVELOPMENT_SPEC.md)를 읽는다. 이 명세가 이전의 선택적 영역 계산과 지역별 Adaptive Time Stepping 지침보다 우선한다. 최종 계산 방식은 전체 격자 공통 CFL 시간 간격과 Zero-flow Block Skipping이며, Reference 계산 방식은 비교 기준으로 보존한다. [개발 및 자율 실행 지침](docs/AUTONOMOUS_DEVELOPMENT.md)은 이전 목표를 위한 기록이며, 최종 명세와 충돌하지 않는 운영 원칙만 참고한다.
 
 분석 지표의 정의는 `src/antiflood/metrics.py`, 분석 계획의 스키마와 검증은 `analysis_plan.py`, 실행은 `analysis_executor.py`, 실험 기록 읽기는 `experiment_data.py`, Solar 단계 제어는 `agent.py`에 있다. 지표를 추가할 때는 `metrics.py`의 정의와 계산 함수만 고친다. 자치구와 행정동 경계와 격자 배정은 `src/antiflood/regions.py`, 파일 내보내기는 `src/antiflood/exports.py`에 있으며, 지도 패널과 Solar는 `analysis.py`의 같은 행정구역 집계 함수를 쓴다. 프론트엔드에서 수심을 다시 집계하지 않는다. 분석 계산을 바꾼 뒤에는 `python scripts/check-analysis.py <실행 ID>`로 독립 계산과 비교하고, 실제 Solar 확인은 대표 분석 한두 개로 끝낸다. 전체 평가(`scripts/solar-cases.py`)는 기능을 마친 뒤 한 번만 실행하고 반복 성공률 측정은 하지 않는다.

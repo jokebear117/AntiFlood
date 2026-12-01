@@ -1,0 +1,483 @@
+{
+  "case": "drainage_sensitivity_alt",
+  "question": "빗물 배수 시설이 추정치의 절반만 작동했다면 계산 속도 개선 효과는 어떻게 달라져?",
+  "run_id": "00068f3409834941b21e6d1b39ba826e",
+  "model": "solar-mini4",
+  "status": "completed",
+  "result_status": "completed",
+  "ended_by": "plan_completed",
+  "error": null,
+  "requests": 2,
+  "usage": {
+    "prompt_tokens": 9555,
+    "completion_tokens": 319
+  },
+  "total_tokens": 9874,
+  "timings": {
+    "solar_seconds": 26.75,
+    "python_seconds": 0.0,
+    "total_seconds": 26.76
+  },
+  "plan": {
+    "raw": {
+      "about": "배수시설 절반 작동 시 계산 속도 개선 효과 변화",
+      "explain": true,
+      "asks": [
+        {
+          "kind": "value",
+          "metrics": [
+            "speedup",
+            "runtime_reduction_pct",
+            "calculation_seconds"
+          ],
+          "text": "배수시설 절반 작동 시 속도 배율과 계산 시간 단축률"
+        },
+        {
+          "kind": "value",
+          "metrics": [
+            "active_block_ratio_step_weighted",
+            "active_block_ratio_interval_mean"
+          ],
+          "text": "활성 Block 비율 변화"
+        },
+        {
+          "kind": "relation",
+          "metrics": [
+            "calculation_seconds",
+            "active_block_ratio_step_weighted"
+          ],
+          "text": "계산 시간과 활성 Block 비율 관계"
+        }
+      ],
+      "experiment": "drainage_sensitivity",
+      "metrics": [
+        "speedup",
+        "runtime_reduction_pct",
+        "calculation_seconds",
+        "active_block_ratio_step_weighted",
+        "active_block_ratio_interval_mean"
+      ],
+      "where": {
+        "mode": "optimized"
+      },
+      "x": "drainage_scale",
+      "type": "experiment"
+    }
+  },
+  "steps": [
+    {
+      "stage": "solar",
+      "label": "분석 계획 생성 (Solar)",
+      "status": "done",
+      "summary": "experiment, drainage_sensitivity, 지표 속도 배율, 계산 시간 단축률, 계산 시간, 활성 Block 비율(단계 가중), 활성 Block 비율(구간 평균)"
+    },
+    {
+      "stage": "validation",
+      "label": "계획 검증",
+      "status": "done",
+      "summary": "허용된 연산, 지표, 범위, 시각 확인"
+    },
+    {
+      "stage": "analysis",
+      "label": "배수능력 민감도 실험 기록 조회",
+      "status": "done",
+      "summary": "8개 기록 중 4개 조건 행, 지표 2개"
+    },
+    {
+      "stage": "solar",
+      "label": "결과 해석 (Solar)",
+      "status": "done",
+      "summary": "근거 ID를 붙인 답변 수신"
+    },
+    {
+      "stage": "verification",
+      "label": "답변 근거 확인",
+      "status": "error",
+      "summary": "수치 6개 확인, 근거와 맞지 않는 문장 2개 제외"
+    }
+  ],
+  "result": {
+    "version": 2,
+    "status": "completed",
+    "analysis_type": "experiment",
+    "run_id": "00068f3409834941b21e6d1b39ba826e",
+    "scope": {
+      "experiment": "drainage_sensitivity",
+      "title": "배수능력 민감도",
+      "fixed_conditions": {
+        "event": "extreme",
+        "threads": 4,
+        "block_cells": 16,
+        "scale_1_source": "extreme 16x16 and Reference runs of the block-size experiment"
+      },
+      "region": "서울 전역 계산 범위",
+      "time": "실험 기록"
+    },
+    "conditions": [
+      "계산 방식 optimized",
+      "고정 조건: event extreme, threads 4, block_cells 16"
+    ],
+    "metrics": [
+      {
+        "id": "runtime_reduction_pct",
+        "label": "계산 시간 단축률",
+        "unit": "%",
+        "description": "(1 - Optimized 시간 / Reference 시간) x 100",
+        "caution": null
+      },
+      {
+        "id": "active_block_ratio_interval_mean",
+        "label": "활성 Block 비율(구간 평균)",
+        "unit": "ratio",
+        "description": "10분 구간별 활성 Block 비율의 단순 평균",
+        "caution": "단계 수가 많은 호우 구간의 비중이 단계 가중 값보다 작다."
+      }
+    ],
+    "table": {
+      "columns": [
+        {
+          "key": "drainage_scale",
+          "label": "배수 보정계수"
+        },
+        {
+          "key": "runtime_reduction_pct|optimized",
+          "label": "계산 시간 단축률 (Optimized)",
+          "unit": "%"
+        },
+        {
+          "key": "active_block_ratio_interval_mean|optimized",
+          "label": "활성 Block 비율(구간 평균) (Optimized)",
+          "unit": "ratio"
+        }
+      ],
+      "rows": [
+        {
+          "drainage_scale": 0.25,
+          "runtime_reduction_pct|optimized": 5.637,
+          "active_block_ratio_interval_mean|optimized": 0.4643
+        },
+        {
+          "drainage_scale": 0.5,
+          "runtime_reduction_pct|optimized": 13.49,
+          "active_block_ratio_interval_mean|optimized": 0.3914
+        },
+        {
+          "drainage_scale": 0.75,
+          "runtime_reduction_pct|optimized": 25.4,
+          "active_block_ratio_interval_mean|optimized": 0.2901
+        },
+        {
+          "drainage_scale": 1.0,
+          "runtime_reduction_pct|optimized": 34.24,
+          "active_block_ratio_interval_mean|optimized": 0.2313
+        }
+      ],
+      "shown_rows": 4,
+      "total_rows": 4,
+      "x_key": "drainage_scale"
+    },
+    "counts": {
+      "total": 4,
+      "matched": 4
+    },
+    "evidence": [
+      {
+        "id": "E1",
+        "metric": "runtime_reduction_pct",
+        "label": "계산 시간 단축률",
+        "value": 5.637,
+        "unit": "%",
+        "display": "5.6%",
+        "subject": "배수 보정계수 0.25, Optimized",
+        "experiment": "drainage_sensitivity",
+        "conditions": {
+          "drainage_scale": 0.25,
+          "mode": "optimized"
+        },
+        "runs": 3,
+        "source": "drainage-sensitivity/summary.json"
+      },
+      {
+        "id": "E2",
+        "metric": "active_block_ratio_interval_mean",
+        "label": "활성 Block 비율(구간 평균)",
+        "value": 0.4643,
+        "unit": "ratio",
+        "display": "46.4%",
+        "subject": "배수 보정계수 0.25, Optimized",
+        "experiment": "drainage_sensitivity",
+        "conditions": {
+          "drainage_scale": 0.25,
+          "mode": "optimized"
+        },
+        "runs": 3,
+        "source": "drainage-sensitivity/summary.json"
+      },
+      {
+        "id": "E3",
+        "metric": "runtime_reduction_pct",
+        "label": "계산 시간 단축률",
+        "value": 13.49,
+        "unit": "%",
+        "display": "13.5%",
+        "subject": "배수 보정계수 0.5, Optimized",
+        "experiment": "drainage_sensitivity",
+        "conditions": {
+          "drainage_scale": 0.5,
+          "mode": "optimized"
+        },
+        "runs": 3,
+        "source": "drainage-sensitivity/summary.json"
+      },
+      {
+        "id": "E4",
+        "metric": "active_block_ratio_interval_mean",
+        "label": "활성 Block 비율(구간 평균)",
+        "value": 0.3914,
+        "unit": "ratio",
+        "display": "39.1%",
+        "subject": "배수 보정계수 0.5, Optimized",
+        "experiment": "drainage_sensitivity",
+        "conditions": {
+          "drainage_scale": 0.5,
+          "mode": "optimized"
+        },
+        "runs": 3,
+        "source": "drainage-sensitivity/summary.json"
+      },
+      {
+        "id": "E5",
+        "metric": "runtime_reduction_pct",
+        "label": "계산 시간 단축률",
+        "value": 25.4,
+        "unit": "%",
+        "display": "25.4%",
+        "subject": "배수 보정계수 0.75, Optimized",
+        "experiment": "drainage_sensitivity",
+        "conditions": {
+          "drainage_scale": 0.75,
+          "mode": "optimized"
+        },
+        "runs": 3,
+        "source": "drainage-sensitivity/summary.json"
+      },
+      {
+        "id": "E6",
+        "metric": "active_block_ratio_interval_mean",
+        "label": "활성 Block 비율(구간 평균)",
+        "value": 0.2901,
+        "unit": "ratio",
+        "display": "29.0%",
+        "subject": "배수 보정계수 0.75, Optimized",
+        "experiment": "drainage_sensitivity",
+        "conditions": {
+          "drainage_scale": 0.75,
+          "mode": "optimized"
+        },
+        "runs": 3,
+        "source": "drainage-sensitivity/summary.json"
+      },
+      {
+        "id": "E7",
+        "metric": "runtime_reduction_pct",
+        "label": "계산 시간 단축률",
+        "value": 34.24,
+        "unit": "%",
+        "display": "34.2%",
+        "subject": "배수 보정계수 1, Optimized",
+        "experiment": "drainage_sensitivity",
+        "conditions": {
+          "drainage_scale": 1.0,
+          "mode": "optimized"
+        },
+        "runs": 3,
+        "source": "drainage-sensitivity/summary.json"
+      },
+      {
+        "id": "E8",
+        "metric": "active_block_ratio_interval_mean",
+        "label": "활성 Block 비율(구간 평균)",
+        "value": 0.2313,
+        "unit": "ratio",
+        "display": "23.1%",
+        "subject": "배수 보정계수 1, Optimized",
+        "experiment": "drainage_sensitivity",
+        "conditions": {
+          "drainage_scale": 1.0,
+          "mode": "optimized"
+        },
+        "runs": 3,
+        "source": "drainage-sensitivity/summary.json"
+      }
+    ],
+    "charts": [
+      {
+        "kind": "xy",
+        "title": "배수능력 민감도",
+        "x": {
+          "label": "배수 보정계수",
+          "values": [
+            0.25,
+            0.5,
+            0.75,
+            1.0
+          ]
+        },
+        "series": [
+          {
+            "label": "계산 시간 단축률 (Optimized)",
+            "unit": "%",
+            "values": [
+              5.637,
+              13.49,
+              25.4,
+              34.24
+            ]
+          },
+          {
+            "label": "활성 Block 비율(구간 평균) (Optimized)",
+            "unit": "ratio",
+            "values": [
+              0.4643,
+              0.3914,
+              0.2901,
+              0.2313
+            ]
+          }
+        ]
+      }
+    ],
+    "map_actions": [],
+    "comparisons": [
+      {
+        "comparison_type": "scenario_difference",
+        "same_physical_conditions": false,
+        "changed_parameters": [
+          "drainage_scale"
+        ],
+        "meaning": "배수 가정이 다른 모의 상태의 차이이며 계산 오차가 아니다"
+      }
+    ],
+    "limitations": [
+      "활성 Block 비율(구간 평균): 단계 수가 많은 호우 구간의 비중이 단계 가중 값보다 작다.",
+      "보정계수 1.0의 값은 Block 크기 실험의 극한 호우 16x16과 Reference 실행에서 가져왔다.",
+      "계산 시간은 세 번 측정한 중앙값이다.",
+      "한 극한 호우 사건과 한 측정 환경의 결과다.",
+      "실험 기록은 정해진 사건과 측정 환경의 결과이며 다른 강우 조건에 그대로 일반화하지 않습니다."
+    ],
+    "notes": [],
+    "assumptions": [],
+    "missing": {},
+    "steps": [
+      {
+        "stage": "analysis",
+        "label": "배수능력 민감도 실험 기록 조회",
+        "status": "done",
+        "summary": "8개 기록 중 4개 조건 행, 지표 2개"
+      }
+    ],
+    "timings": {
+      "python_seconds": 0.0
+    },
+    "experiment": {
+      "id": "drainage_sensitivity",
+      "title": "배수능력 민감도",
+      "description": "시설 기반 배수능력에 보정계수를 곱해 같은 극한 호우를 다시 계산하고, 배수 가정이 계산 효율과 침수 상태에 주는 영향을 본 실험",
+      "sources": [
+        "drainage-sensitivity/summary.json"
+      ]
+    },
+    "coverage": [
+      {
+        "text": "배수시설 절반 작동 시 속도 배율과 계산 시간 단축률",
+        "done": true,
+        "reason": null
+      },
+      {
+        "text": "활성 Block 비율 변화",
+        "done": true,
+        "reason": null
+      }
+    ],
+    "view": "report"
+  },
+  "interpretation": {
+    "answer": null,
+    "insights": [],
+    "caveats": [],
+    "rejected": [
+      {
+        "text": "배수시설이 추정치의 절반만 작동하면(보정계수 0.5) 계산 시간 단축률은 13.5%로, 배수시설이 정상 작동할 때(34.2%)의 약 40% 수준으로 줄어듭니다.",
+        "problems": [
+          "표의 수치를 다시 나열한 문장",
+          "근거에 없는 수치 40%"
+        ]
+      },
+      {
+        "text": "활성 Block 비율(구간 평균)은 39.1%로, 정상 작동 시 23.1%보다 오히려 높아 배수능력 저하가 계산 속도 개선 효과를 크게 떨어뜨립니다.",
+        "problems": [
+          "상관을 원인으로 단정한 문장"
+        ]
+      }
+    ],
+    "numbers_checked": 6
+  },
+  "answer": "배수 보정계수를 0.25에서 1.0으로 바꾸면 계산 시간 단축률 (Optimized)은 5.6%에서 34.2%로 늘었고, 활성 Block 비율(구간 평균) (Optimized)는 46.4%에서 23.1%로 줄었습니다.",
+  "solar_requests": [
+    {
+      "seconds": 23.71,
+      "tool_calls": [
+        "plan_experiment"
+      ],
+      "usage": {
+        "prompt_tokens": 8086,
+        "completion_tokens": 198,
+        "total_tokens": 8284,
+        "prompt_tokens_details": {
+          "cached_tokens": 7936,
+          "audio_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "audio_tokens": 0,
+          "accepted_prediction_tokens": 0,
+          "rejected_prediction_tokens": 0
+        }
+      }
+    },
+    {
+      "seconds": 3.04,
+      "tool_calls": [
+        "submit_answer"
+      ],
+      "usage": {
+        "prompt_tokens": 1469,
+        "completion_tokens": 121,
+        "total_tokens": 1590,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "audio_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "audio_tokens": 0,
+          "accepted_prediction_tokens": 0,
+          "rejected_prediction_tokens": 0
+        }
+      }
+    }
+  ],
+  "checks": {
+    "plan": true,
+    "result_status": true,
+    "evidence": true,
+    "map": null,
+    "chart": true,
+    "answer_statements_rejected": 2,
+    "answer_requirement": null
+  },
+  "budget": {
+    "requests": 4
+  },
+  "recorded_at": "2026-12-01T18:54:20+0900"
+}

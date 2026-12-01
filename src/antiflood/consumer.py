@@ -261,7 +261,7 @@ class StreamConsumer:
         metadata = {
             "scenario": {"id": f"stream_{self.out.name[:6]}", "title": f"스트림 {start.astimezone(KST):%m.%d %H:%M} ~ "
                          f"{end.astimezone(KST):%m.%d %H:%M} KST", "start": utc(start), "end": utc(end),
-                         "interval_count": segment["frames"], "rainfall_source": "서울시 OA-1168 · 10분 우량 (Historical Stream Replay)"},
+                         "interval_count": segment["frames"], "rainfall_source": "서울시 OA-1168, 10분 우량 (Historical Stream Replay)"},
             "settings": None, "status": status, "mode": self.args.mode, "calculation": CALCULATION[self.args.mode],
             "block_cells": self.args.block_cells, "drainage_scale": self.grid.drainage_scale,
             "reference_id": None, "stream_id": self.out.name,
