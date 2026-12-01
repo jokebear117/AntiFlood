@@ -170,8 +170,10 @@ def validate(session, raw, goal=None, final=False):
     only problems are doubts about meaning runs, and the doubts become unanswered items."""
     if not isinstance(raw, dict):
         raise PlanErrors([error("SCHEMA", "분석 계획은 JSON 객체여야 합니다.")])
+    widened = None
     if raw.get("type") == "experiment" and goal:
         raw = requested_experiment_metrics(raw, goal)
+        raw, widened = named_condition_values(raw, goal)
     region = raw.get("region") if isinstance(raw.get("region"), dict) else {}
     if raw.get("type") == "regional" and raw.get("group_by") == "dong":
         # An empty optional region does not narrow a district/dong table. Keep an actual selected region intact.
@@ -243,6 +245,8 @@ def validate(session, raw, goal=None, final=False):
         plan["notes"].append(f"질문에 없는 범위({dropped})는 적용하지 않았습니다.")
     if mode_note:
         plan["notes"].append(mode_note)
+    if widened:
+        plan["notes"].append(widened)
     if final and errors and all(e.get("advisory") for e in errors):
         plan["gaps"] += [e["gap"] for e in errors]
         errors = []
@@ -257,6 +261,35 @@ def validate(session, raw, goal=None, final=False):
         status = "invalid_plan" if retry else next((e.get("status") for e in errors if e.get("status")), "insufficient_data")
         raise PlanErrors(errors, status)
     return plan
+
+
+# How questions name the recorded rain events.
+EVENT_WORDS = {"extreme": "극한", "localized": "국지", "widespread_long": "광역", "weak": "약한 비", "dry": "무강우"}
+
+
+def named_condition_values(raw, goal):
+    """A plan that fixes a condition to some of the values the question names (only extreme rain when the question
+    asks about extreme and localized) is widened to every named value; the comparison the question asks for needs them."""
+    name, where = raw.get("experiment"), raw.get("where")
+    if name not in experiment_data.LOADERS or not isinstance(where, dict):
+        return raw, None
+    data = experiment_data.load(name)
+    where = dict(where)
+    added = []
+    for key, value in where.items():
+        if key == "mode" or key not in data.conditions:
+            continue
+        values = value if isinstance(value, list) else [value]
+        named = [v for v in data.condition_values(key)
+                 if (isinstance(v, str) and (v in goal or (v in EVENT_WORDS and EVENT_WORDS[v] in goal)))]
+        extra = [v for v in named if not any(same(v, x) for x in values)]
+        if extra:
+            where[key] = values + extra
+            added += [f"{EVENT_WORDS[v]} 호우" if v in EVENT_WORDS and v not in ("weak", "dry") else EVENT_WORDS.get(v, str(v))
+                      for v in extra]
+    if not added:
+        return raw, None
+    return dict(raw, where=where), f"질문이 함께 물은 {', '.join(added)}도 비교에 넣었습니다."
 
 
 def axis_in_question(raw, goal):

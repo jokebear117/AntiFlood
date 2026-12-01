@@ -1051,7 +1051,8 @@ def split_direction(table, x_column, others, contexts, rows):
     if len(clauses) > 1:
         clauses[:-1] = [c.replace("줄었습니다", "줄었고").replace("늘었습니다", "늘었고").replace("변하지 않았습니다", "변하지 않았고")
                         for c in clauses[:-1]]
-    return (f"{josa(x_column['label'], '을', '를')} {span[0]}에서 {ro(str(span[1]))} 바꾸면 {josa(column['label'], '은', '는')} "
+    label = re.sub(r"^(.*) \((Reference|Optimized)\)$", lambda m: f"{m.group(2)}의 {m.group(1)}", column["label"])
+    return (f"{josa(x_column['label'], '을', '를')} {span[0]}에서 {ro(str(span[1]))} 바꾸면 {josa(label, '은', '는')} "
             + ", ".join(clauses) + ".")
 
 

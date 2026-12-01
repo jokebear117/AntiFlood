@@ -1,3 +1,6 @@
 case,run_id,status,result_status,plan_type,requests,prompt_tokens,completion_tokens,total_tokens,solar_seconds,python_seconds,total_seconds,evidence,charts,map_actions,check_plan,check_result_status,check_evidence,check_map,check_chart,check_answer_statements_rejected,check_answer_requirement
 adaptive_persistence,00068f34,completed,completed,regional,2,11616,505,12121,17.49,7.314,24.92,53,3,"highlight,fit_bounds,set_layer",True,True,True,True,True,3,
 block_size_event,00068f34,completed,completed,experiment,2,10080,596,10676,16.59,0.0,16.61,20,1,,True,True,True,,True,4,
+adaptive_persistence_prompt2,00068f34,completed,completed,regional,2,11711,808,12519,56.87,7.265,64.26,53,3,"highlight,fit_bounds,set_layer",True,True,True,True,True,5,
+block_size_event_prompt2,00068f34,completed,completed,experiment,2,9704,486,10190,50.66,0.0,50.67,6,1,,True,True,True,,True,1,
+block_size_event_prompt3,00068f34,completed,completed,experiment,2,9885,506,10391,10.61,0.0,10.64,12,1,,True,True,True,,True,3,
