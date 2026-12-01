@@ -6,8 +6,8 @@
   <title>AntiFlood | 서울 침수 모의 분석</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/assets/vendor/maplibre-gl.css">
-  <link rel="stylesheet" href="/assets/style.css?v=design-13">
-  <script type="module" src="/assets/app.js?v=design-13"></script>
+  <link rel="stylesheet" href="/assets/style.css?v=design-14">
+  <script type="module" src="/assets/app.js?v=design-14"></script>
 </head>
 <body>
   <header class="top">
@@ -33,7 +33,7 @@
           </section>
           <section class="map-panel" aria-labelledby="optimized-title">
             <div class="map-shell">
-              <div id="map" aria-label="모의 수심 지도"></div>
+              <div id="map" aria-label="수심 지도"></div>
               <span class="map-badge" id="optimized-title">최적화 방식</span>
               <p id="map-loading" class="map-message" role="status">지형을 불러오는 중</p>
               <p id="optimized-empty" class="map-message" hidden>최적화 방식 결과 없음</p>
@@ -50,9 +50,9 @@
           <summary><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="m10 3 7.5 4-7.5 4-7.5-4z"/><path d="m2.5 10.5 7.5 4 7.5-4"/></svg>지도 표시</summary>
           <div class="tool-options">
             <span class="float-title">결과</span>
-            <button type="button" data-layer="depth" aria-pressed="true">모의 수심</button>
+            <button type="button" data-layer="depth" aria-pressed="true">수심</button>
             <button type="button" data-layer="difference" aria-pressed="false">기존 방식과의 차이</button>
-            <button type="button" data-layer="blocks" aria-pressed="false">계산 영역 상태</button>
+            <button type="button" data-layer="blocks" aria-pressed="false">유출 계산이 필요한 영역</button>
             <button type="button" data-layer="observed" aria-pressed="false">실제 침수 흔적 (2022)</button>
             <button type="button" data-layer="drainage" aria-pressed="false">배수능력</button>
             <span class="float-title">함께 표시</span>
@@ -72,7 +72,7 @@
         <div class="float legend" hidden>
           <div class="depth-key">
             <div class="depth-key-label">
-              <strong id="legend-title">모의 수심 (cm)</strong>
+              <strong id="legend-title">수심 (cm)</strong>
               <button type="button" class="legend-link" data-panel="model-info" title="수심은 모의 결과이며 실측값이 아닙니다">모델 정보</button>
             </div>
             <div id="legend"></div>
@@ -100,7 +100,7 @@
         <button type="button" role="tab" data-mode="simulation" aria-selected="true">실행</button>
         <button type="button" role="tab" data-mode="comparison" aria-selected="false">비교</button>
         <button type="button" role="tab" data-mode="explore" aria-selected="false">지역</button>
-        <button type="button" role="tab" data-mode="analysis" aria-selected="false" class="ai-tab"><i class="ai-mark" aria-hidden="true"></i>AI 분석</button>
+        <button type="button" role="tab" data-mode="analysis" aria-selected="false" class="ai-tab">AI 분석</button>
         <button type="button" role="tab" data-mode="results" aria-selected="false">기록</button>
       </nav>
 
@@ -160,7 +160,7 @@
             <p id="computed-time" class="chart-note"></p>
           </div>
           <details id="stream-panel" class="run-settings" hidden>
-            <summary>스트림 입력<span id="stream-status" class="summary-status" role="status"></span></summary>
+            <summary>강우 입력 수신<span id="stream-status" class="summary-status" role="status"></span></summary>
             <p class="chart-note">2022년 관측을 별도 송신기가 원래 순서대로 다시 보내는 입력입니다. 실시간 관측이 아닙니다.</p>
             <dl id="stream-metrics" class="input-stats"></dl>
             <div class="actions"><button id="stream-open" type="button" hidden>지도에서 열기</button></div>
@@ -190,8 +190,8 @@
           <section id="diff-section" aria-labelledby="diff-title">
             <h3 id="diff-title" class="section-title">결과 차이</h3>
             <dl id="diff-stats" class="input-stats">
-              <div><dt>수심 차이 (RMSE)</dt><dd id="rmse">-</dd><small id="flood-rmse" hidden></small></div>
-              <div><dt>침수 영역 일치도 (IoU, 5 cm 이상)</dt><dd id="iou">-</dd></div>
+              <div><dt title="격자별 수심 차이의 제곱평균제곱근(RMSE)">두 방식의 수심 차이</dt><dd id="rmse">-</dd><small id="flood-rmse" hidden></small></div>
+              <div><dt title="5 cm 이상 잠긴 영역의 교집합을 합집합으로 나눈 값(IoU)">5 cm 이상 잠긴 영역이 겹치는 비율</dt><dd id="iou">-</dd></div>
               <div id="max-diff-row" hidden><dt>격자별 최대 차이</dt><dd id="max-diff"></dd></div>
             </dl>
             <p id="diff-note" class="chart-note">두 계산 방식 사이의 차이입니다. 실제 침수와 비교한 정확도가 아닙니다.</p>
@@ -201,7 +201,7 @@
             <h3 class="section-title">시간별 변화</h3>
             <select id="analysis-kind" aria-label="차트 항목"><option value="rain">강우량과 최대 수심</option><option value="performance">계산 시간</option></select>
           </div>
-          <section id="rain-analysis" aria-label="강우량과 최대 모의 수심">
+          <section id="rain-analysis" aria-label="강우량과 물이 가장 깊게 쌓인 곳의 수심">
             <div id="time-series" class="chart"></div>
             <p id="series-note" class="chart-note">결과를 열면 시간별 강우량과 수심을 표시합니다.</p>
           </section>
@@ -213,10 +213,10 @@
             <summary>상세 계산량과 처리 시간</summary>
             <dl class="input-stats">
               <div><dt>계산 격자</dt><dd id="cells">-</dd></div>
-              <div><dt>계산한 영역 비율 (Block)</dt><dd id="blocks">-</dd></div>
+              <div><dt>유출 계산이 필요한 블록의 비율</dt><dd id="blocks">-</dd></div>
               <div><dt>물 흐름 계산</dt><dd id="kernel-calls">-</dd><small id="reduction" hidden></small></div>
-              <div><dt>격자 간 유량 반영</dt><dd id="flux-calls">-</dd><small id="flux-reduction" hidden></small></div>
-              <div><dt>10분 강우 1개 처리 시간</dt><dd id="latency">-</dd></div>
+              <div><dt>격자 사이로 물을 옮긴 계산</dt><dd id="flux-calls">-</dd><small id="flux-reduction" hidden></small></div>
+              <div><dt>10분 강우 입력 하나의 처리 시간</dt><dd id="latency">-</dd></div>
               <div><dt>CPU 스레드</dt><dd id="workers">-</dd></div>
             </dl>
             <h4>처리 시간 구성</h4>
@@ -357,8 +357,8 @@
             <label class="frame-picker"><strong id="frame-time">결과 없음</strong><select id="frame-select" aria-label="시각 직접 선택" disabled></select></label>
           </div>
           <dl class="readouts" aria-label="현재 시각의 결과">
-            <div><dt>최대 모의 수심</dt><dd id="depth">-</dd></div>
-            <div><dt>최대 10분 강우량</dt><dd id="rain">-</dd></div>
+            <div><dt>가장 깊은 곳의 수심</dt><dd id="depth">-</dd></div>
+            <div><dt>가장 많이 온 10분 강우</dt><dd id="rain">-</dd></div>
           </dl>
         </div>
         <input id="timeline" type="range" min="0" max="0" value="0" aria-labelledby="frame-label" disabled>
