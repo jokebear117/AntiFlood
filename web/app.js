@@ -1381,8 +1381,10 @@ function renderAnalysis(state) {
   trace.hidden = !state.steps.length;
   if (running) trace.open = true;
   else if (previous === "running") trace.open = false;
+  const timings = state.timings ?? state.saved?.timings;
   el("agent-trace-title").textContent = `분석 과정 (Solar 요청 ${state.budget.requests[0]}회` +
-    (state.budget.tool_calls ? `, 분석 도구 ${state.budget.tool_calls[0]}회)` : ")");
+    (state.budget.tool_calls ? `, 분석 도구 ${state.budget.tool_calls[0]}회` : "") +
+    (timings?.total_seconds ? `, ${num(timings.total_seconds, 1)}초)` : ")");
   el("agent-steps").replaceChildren(...state.steps.map(step => {
     const item = document.createElement("li");
     item.dataset.status = step.status;
@@ -1408,11 +1410,10 @@ function renderAnalysis(state) {
   el("apply-view").textContent = state.visualization?.run_id === shownRunId() ? "지도에서 보기" : "분석한 실행 열고 보기";
   el("save-analysis").hidden = state.status !== "completed" || !state.answer || Boolean(state.saved);
   if (state.status === "running") { el("save-analysis").disabled = false; el("save-analysis").textContent = "분석 저장"; }
-  const tokens = (state.usage?.prompt_tokens ?? 0) + (state.usage?.completion_tokens ?? 0);
-  const timings = state.timings ?? state.saved?.timings;
-  el("agent-meta").textContent = `${state.run_label}` + (state.frame ? `, ${state.frame} 기준` : "") +
-    (tokens ? `. 토큰 ${tokens.toLocaleString("ko-KR")}` : "") +
-    (timings?.total_seconds ? `, Solar ${num(timings.solar_seconds, 1)}초, Python ${num(timings.python_seconds, 1)}초` : "") +
+  // The server label ends with a short run id for Solar and exports; the panel names the run as the history list does.
+  const analysedRun = historyRuns.find(run => run.id === (state.run_id ?? state.saved?.run_id));
+  const runLabel = analysedRun ? runTitle(analysedRun) : state.run_label.replace(/ \([0-9a-f]{6}\)$/, "");
+  el("agent-meta").textContent = runLabel + (state.frame ? `, ${state.frame} 기준` : "") +
     ". 수치는 저장된 모의 결과와 실험 기록에서 Python이 계산한 값입니다.";
   const proposal = state.proposal;
   el("agent-proposal").hidden = !proposal || state.status === "running";
@@ -1478,6 +1479,15 @@ async function applyVisualization(visualization, move = true) {
   }
 }
 
+const eventNames = {extreme: "극한", localized: "국지", widespread_long: "광역 장시간", weak: "약한 비", dry: "무강우"};
+const fixedConditionNames = {
+  event: (value) => `강우 사건 ${eventNames[value] ?? value}`,
+  threads: (value) => `CPU 스레드 ${value}개`,
+  block_cells: (value) => `Block ${value}×${value} 격자`,
+  drainage_scale: (value) => `배수 보정계수 ${value}`,
+  queue: (value) => `Queue 크기 ${value}`,
+};
+
 function renderAgentResult(result, resultRun) {
   const scope = el("agent-scope");
   const table = el("agent-table");
@@ -1488,7 +1498,13 @@ function renderAgentResult(result, resultRun) {
   evidence.hidden = !result?.evidence?.length;
   evidence.querySelector("ol").replaceChildren();
   if (!result) return;
-  const entries = [["범위", result.scope?.region], ["시각", result.scope?.time], ...(result.conditions ?? []).map(text => ["조건", text]),
+  // Stored results carry the fixed experiment settings as raw keys; the panel shows them by name.
+  const fixed = Object.entries(result.scope?.fixed_conditions ?? {})
+    .filter(([key, value]) => fixedConditionNames[key] && value != null && typeof value !== "object")
+    .map(([key, value]) => fixedConditionNames[key](value)).join(", ");
+  const conditions = (result.conditions ?? []).filter(text => !(fixed && text.startsWith("고정 조건:")));
+  if (fixed) conditions.push("고정 조건: " + fixed);
+  const entries = [["범위", result.scope?.region], ["시각", result.scope?.time], ...conditions.map(text => ["조건", text]),
     ...(result.assumptions ?? []).map(text => ["가정", text]), ...(result.notes ?? []).map(text => ["서버 보정", text]),
     ...Object.entries(result.missing ?? {}).map(([metric, text]) => ["계산 못 함", `${metric}: ${text}`])];
   for (const [term, text] of entries) {

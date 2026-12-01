@@ -312,9 +312,10 @@ input[type="range"]:disabled::-webkit-slider-thumb { background: var(--line-stro
 .agent-scope dd { margin: 0; overflow-wrap: anywhere; }
 .agent-table { margin-top: 12px; overflow-x: auto; }
 .agent-table table { width: 100%; border-collapse: collapse; font-size: 13px; }
-.agent-table th { color: var(--text-2); font-weight: 500; text-align: left; padding: 4px 8px 4px 0; white-space: nowrap; }
+.agent-table th { color: var(--text-2); font-weight: 500; text-align: left; padding: 4px 8px 6px 0; vertical-align: bottom; word-break: keep-all; }
 .agent-table td { padding: 4px 8px 4px 0; vertical-align: top; }
-.agent-table .number { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.agent-table .number { text-align: right; font-variant-numeric: tabular-nums; }
+.agent-table td.number { white-space: nowrap; }
 .agent-table .link-button { min-height: 0; text-align: left; }
 .agent-evidence { margin-top: 12px; font-size: 13px; }
 .agent-evidence summary { color: var(--text-2); }
