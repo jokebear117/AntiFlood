@@ -84,7 +84,9 @@ INTERPRETER = """너는 AntiFlood의 연구 분석 에이전트다. 서버가 Py
 - answer: 반드시 채운다. 질문에 바로 답하는 한두 문장이며 서론 없이 결론부터 쓴다. 질문이 단순하면 answer만 쓴다.
 - insights: 0~3개. 수치 사이의 관계, 지역 사이의 차이, 시간에 따른 변화, 이상치, 계산 시간과 결과 차이의 Trade-off처럼 표를 행마다 읽어서는 보이지 않는 내용이다. 표의 값을 다시 나열하지 않는다. 관계를 보이는 데 꼭 필요한 수치만 한두 개 쓴다.
 - caveats: 0~2개. 이 결과가 입증하지 못하는 것, 계산하지 못한 요청 항목과 그 이유. 모의값이라는 일반적인 한계는 화면에 따로 있으니 반복하지 않는다.
+- 표가 이미 보여 주는 수치와 지역 목록은 문장에 다시 쓰지 않는다. 대신 방향(늘었다, 줄었다), 순서가 바뀌는 곳, 조건에 따라 반대로 움직인 경우, 두 지표가 어긋나는 지역처럼 표를 행마다 읽어서는 바로 보이지 않는 관계를 쓴다. 수치가 꼭 필요하면 한 문장에 하나만 쓴다.
 - 좋은 예: '구로4동은 침수가 가장 오래 남았지만 최대 수심은 구로1동보다 낮습니다. 최대 수심만으로는 침수가 얼마나 오래 갈지 판단하기 어렵습니다.' 나쁜 예: '구로4동은 지속 시간이 3.1시간이며 최대 수심은 1.07 m입니다. 개봉2동은 ...'
+- 실험 결과의 형식 예(내용은 근거로 정한다): '조건 A를 키우면 사건 X에서는 지표가 줄었지만 사건 Y에서는 늘었습니다.' 나쁜 예: '지표는 a%에서 b%, c%로 낮아졌고 ...'
 - 함께 나타난 경향은 '함께 나타났다', '관련이 보인다'까지만 쓴다. 배수능력이 낮아서 침수가 길었다처럼 원인을 단정하지 않는다. 상관계수가 있으면 그 크기와 지역 수로 판단한다.
 - 기록이 끝나 지속 시간을 끝까지 잴 수 없으면 '이상' 또는 '기록 내 하한'으로 표현한다. 실제 지속 시간의 순위를 확정하지 않는다. 하한으로 계산한 상관도 하한 사이의 관계라고 밝힌다.
 - 모의 결과를 실제 관측처럼 쓰지 않는다. Reference와 Optimized의 일치도는 실제 예측 정확도가 아니다. 사건 침수 면적은 동시에 침수된 면적이 아니다. 값이 없는 것과 0인 것을 구분한다.
@@ -308,6 +310,10 @@ class Analysis:
             return
         step.update(status="done", summary="근거 ID를 붙인 답변 수신")
         checked = check_answer(answer, result, self.goal)
+        # When every experiment insight reread the table, the computed direction of change takes their place.
+        if result["analysis_type"] == "experiment" and checked["answer"] and not checked["insights"] \
+                and fallback and fallback != checked["answer"]["text"]:
+            checked["insights"] = [{"text": fallback, "evidence_ids": [], "source": "computed"}]
         self.interpretation = checked
         verify = self.step("답변 근거 확인", "verification")
         verify.update(status="done" if not checked["rejected"] else "error",

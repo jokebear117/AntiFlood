@@ -212,6 +212,13 @@ def main():
     plan = analysis_plan.validate(session, raw, "강남구와 서초구의 침수 비율을 비교해줘")
     check("district named in a district table is covered", plan["gaps"] == [], True)
 
+    raw = {"type": "experiment", "experiment": "block_size", "x": "block_cells", "where": {"event": "extreme"},
+           "metrics": ["runtime_reduction_pct"]}
+    plan = analysis_plan.validate(session, raw, "Block 크기에 따라 극한 호우와 국지성 호우에서 계산 시간 단축률이 어떻게 달라졌어?")
+    check("named events kept in the comparison", set(plan["where"]["event"]) == {"extreme", "localized"}, True)
+    plan = analysis_plan.validate(session, raw, "극한 호우에서 Block 크기에 따라 단축률이 어떻게 달라졌어?")
+    check("one named event stays fixed", plan["where"]["event"] == ["extreme"], True)
+
     # Invalid plans are stopped before execution.
     for name, raw in {"frame metric over the whole event": {"type": "regional", "metrics": ["flooded_share"], "time": {"type": "full_event"}},
                       "unknown metric": {"type": "regional", "metrics": ["rainfall"]},
