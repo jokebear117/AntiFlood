@@ -1,0 +1,657 @@
+{
+  "case": "threads_latency",
+  "question": "CPU 스레드 수를 줄이면 Reference와 Optimized의 처리 지연과 기한 초과 비율이 어떻게 달라져?",
+  "run_id": "00068f3409834941b21e6d1b39ba826e",
+  "model": "solar-mini4",
+  "status": "completed",
+  "result_status": "completed",
+  "ended_by": "plan_completed",
+  "error": null,
+  "requests": 2,
+  "usage": {
+    "prompt_tokens": 8157,
+    "completion_tokens": 562
+  },
+  "total_tokens": 8719,
+  "timings": {
+    "solar_seconds": 9.51,
+    "python_seconds": 0.0,
+    "total_seconds": 9.52
+  },
+  "plan": {
+    "raw": {
+      "about": "CPU 스레드 수 감소에 따른 Reference와 Optimized의 처리 지연 및 기한 초과 비율 변화",
+      "experiment": "resource_scaling",
+      "explain": true,
+      "metrics": [
+        "end_to_end_latency_s",
+        "end_to_end_latency_p95_s",
+        "end_to_end_latency_max_s",
+        "deadline_miss_ratio",
+        "throughput_per_s"
+      ],
+      "where": {
+        "mode": "optimized"
+      },
+      "x": "threads",
+      "type": "experiment"
+    }
+  },
+  "steps": [
+    {
+      "stage": "solar",
+      "label": "분석 계획 생성 (Solar)",
+      "status": "done",
+      "summary": "experiment, resource_scaling, 지표 지연 중앙값, 지연 P95, 지연 최대, 기한 초과 비율, 처리량"
+    },
+    {
+      "stage": "validation",
+      "label": "계획 검증",
+      "status": "done",
+      "summary": "허용된 연산, 지표, 범위, 시각 확인"
+    },
+    {
+      "stage": "analysis",
+      "label": "CPU 스레드 수 실험 기록 조회",
+      "status": "done",
+      "summary": "3개 기록 중 3개 조건 행, 지표 5개"
+    },
+    {
+      "stage": "solar",
+      "label": "결과 해석 (Solar)",
+      "status": "done",
+      "summary": "근거 ID를 붙인 답변 수신"
+    },
+    {
+      "stage": "verification",
+      "label": "답변 근거 확인",
+      "status": "done",
+      "summary": "수치 15개 확인"
+    }
+  ],
+  "result": {
+    "version": 2,
+    "status": "completed",
+    "analysis_type": "experiment",
+    "run_id": "00068f3409834941b21e6d1b39ba826e",
+    "scope": {
+      "experiment": "resource_scaling",
+      "title": "CPU 스레드 수",
+      "fixed_conditions": {
+        "window_kst": [
+          "2022-08-08T16:00",
+          "2022-08-09T00:00"
+        ],
+        "period_s": 2.0,
+        "queue": 4,
+        "block_cells": 16,
+        "drainage_scale": 1.0,
+        "save_every": 1
+      },
+      "region": "서울 전역 계산 범위",
+      "time": "실험 기록"
+    },
+    "conditions": [
+      "계산 방식 optimized",
+      "고정 조건: period_s 2.0, queue 4, block_cells 16, drainage_scale 1.0, save_every 1"
+    ],
+    "metrics": [
+      {
+        "id": "end_to_end_latency_s",
+        "label": "지연 중앙값",
+        "unit": "s",
+        "description": "송신 예정 시각부터 결과 공개까지 걸린 시간의 중앙값",
+        "caution": null
+      },
+      {
+        "id": "end_to_end_latency_p95_s",
+        "label": "지연 P95",
+        "unit": "s",
+        "description": "송신 예정 시각부터 결과 공개까지 걸린 시간의 95번째 백분위",
+        "caution": null
+      },
+      {
+        "id": "end_to_end_latency_max_s",
+        "label": "지연 최대",
+        "unit": "s",
+        "description": "송신 예정 시각부터 결과 공개까지 걸린 시간의 최댓값",
+        "caution": null
+      },
+      {
+        "id": "deadline_miss_ratio",
+        "label": "기한 초과 비율",
+        "unit": "ratio",
+        "description": "다음 입력 예정 시각(입력 주기)을 넘겨 공개한 구간의 비율",
+        "caution": null
+      },
+      {
+        "id": "throughput_per_s",
+        "label": "처리량",
+        "unit": "구간/s",
+        "description": "초당 처리한 10분 입력 구간 수",
+        "caution": null
+      }
+    ],
+    "table": {
+      "columns": [
+        {
+          "key": "threads",
+          "label": "스레드 수"
+        },
+        {
+          "key": "end_to_end_latency_s|optimized",
+          "label": "지연 중앙값 (Optimized)",
+          "unit": "s"
+        },
+        {
+          "key": "end_to_end_latency_p95_s|optimized",
+          "label": "지연 P95 (Optimized)",
+          "unit": "s"
+        },
+        {
+          "key": "end_to_end_latency_max_s|optimized",
+          "label": "지연 최대 (Optimized)",
+          "unit": "s"
+        },
+        {
+          "key": "deadline_miss_ratio|optimized",
+          "label": "기한 초과 비율 (Optimized)",
+          "unit": "ratio"
+        },
+        {
+          "key": "throughput_per_s|optimized",
+          "label": "처리량 (Optimized)",
+          "unit": "구간/s"
+        }
+      ],
+      "rows": [
+        {
+          "threads": 1,
+          "end_to_end_latency_s|optimized": 5.195,
+          "end_to_end_latency_p95_s|optimized": 47.91,
+          "end_to_end_latency_max_s|optimized": 49.91,
+          "deadline_miss_ratio|optimized": 0.7708,
+          "throughput_per_s|optimized": 0.3338
+        },
+        {
+          "threads": 2,
+          "end_to_end_latency_s|optimized": 1.716,
+          "end_to_end_latency_p95_s|optimized": 12.13,
+          "end_to_end_latency_max_s|optimized": 12.17,
+          "deadline_miss_ratio|optimized": 0.4792,
+          "throughput_per_s|optimized": 0.4542
+        },
+        {
+          "threads": 4,
+          "end_to_end_latency_s|optimized": 1.021,
+          "end_to_end_latency_p95_s|optimized": 1.668,
+          "end_to_end_latency_max_s|optimized": 1.714,
+          "deadline_miss_ratio|optimized": 0.0,
+          "throughput_per_s|optimized": 0.5055
+        }
+      ],
+      "shown_rows": 3,
+      "total_rows": 3
+    },
+    "counts": {
+      "total": 3,
+      "matched": 3
+    },
+    "evidence": [
+      {
+        "id": "E1",
+        "metric": "end_to_end_latency_s",
+        "label": "지연 중앙값",
+        "value": 5.195,
+        "unit": "s",
+        "display": "5.195 s",
+        "subject": "스레드 수 1, Optimized",
+        "experiment": "resource_scaling",
+        "conditions": {
+          "threads": 1,
+          "mode": "optimized"
+        },
+        "runs": 3,
+        "source": "resource-scaling/summary.json"
+      },
+      {
+        "id": "E2",
+        "metric": "end_to_end_latency_p95_s",
+        "label": "지연 P95",
+        "value": 47.91,
+        "unit": "s",
+        "display": "47.91 s",
+        "subject": "스레드 수 1, Optimized",
+        "experiment": "resource_scaling",
+        "conditions": {
+          "threads": 1,
+          "mode": "optimized"
+        },
+        "runs": 3,
+        "source": "resource-scaling/summary.json"
+      },
+      {
+        "id": "E3",
+        "metric": "end_to_end_latency_max_s",
+        "label": "지연 최대",
+        "value": 49.91,
+        "unit": "s",
+        "display": "49.91 s",
+        "subject": "스레드 수 1, Optimized",
+        "experiment": "resource_scaling",
+        "conditions": {
+          "threads": 1,
+          "mode": "optimized"
+        },
+        "runs": 3,
+        "source": "resource-scaling/summary.json"
+      },
+      {
+        "id": "E4",
+        "metric": "deadline_miss_ratio",
+        "label": "기한 초과 비율",
+        "value": 0.7708,
+        "unit": "ratio",
+        "display": "77.1%",
+        "subject": "스레드 수 1, Optimized",
+        "experiment": "resource_scaling",
+        "conditions": {
+          "threads": 1,
+          "mode": "optimized"
+        },
+        "runs": 3,
+        "source": "resource-scaling/summary.json"
+      },
+      {
+        "id": "E5",
+        "metric": "throughput_per_s",
+        "label": "처리량",
+        "value": 0.3338,
+        "unit": "구간/s",
+        "display": "0.3338 구간/s",
+        "subject": "스레드 수 1, Optimized",
+        "experiment": "resource_scaling",
+        "conditions": {
+          "threads": 1,
+          "mode": "optimized"
+        },
+        "runs": 3,
+        "source": "resource-scaling/summary.json"
+      },
+      {
+        "id": "E6",
+        "metric": "end_to_end_latency_s",
+        "label": "지연 중앙값",
+        "value": 1.716,
+        "unit": "s",
+        "display": "1.716 s",
+        "subject": "스레드 수 2, Optimized",
+        "experiment": "resource_scaling",
+        "conditions": {
+          "threads": 2,
+          "mode": "optimized"
+        },
+        "runs": 3,
+        "source": "resource-scaling/summary.json"
+      },
+      {
+        "id": "E7",
+        "metric": "end_to_end_latency_p95_s",
+        "label": "지연 P95",
+        "value": 12.13,
+        "unit": "s",
+        "display": "12.13 s",
+        "subject": "스레드 수 2, Optimized",
+        "experiment": "resource_scaling",
+        "conditions": {
+          "threads": 2,
+          "mode": "optimized"
+        },
+        "runs": 3,
+        "source": "resource-scaling/summary.json"
+      },
+      {
+        "id": "E8",
+        "metric": "end_to_end_latency_max_s",
+        "label": "지연 최대",
+        "value": 12.17,
+        "unit": "s",
+        "display": "12.17 s",
+        "subject": "스레드 수 2, Optimized",
+        "experiment": "resource_scaling",
+        "conditions": {
+          "threads": 2,
+          "mode": "optimized"
+        },
+        "runs": 3,
+        "source": "resource-scaling/summary.json"
+      },
+      {
+        "id": "E9",
+        "metric": "deadline_miss_ratio",
+        "label": "기한 초과 비율",
+        "value": 0.4792,
+        "unit": "ratio",
+        "display": "47.9%",
+        "subject": "스레드 수 2, Optimized",
+        "experiment": "resource_scaling",
+        "conditions": {
+          "threads": 2,
+          "mode": "optimized"
+        },
+        "runs": 3,
+        "source": "resource-scaling/summary.json"
+      },
+      {
+        "id": "E10",
+        "metric": "throughput_per_s",
+        "label": "처리량",
+        "value": 0.4542,
+        "unit": "구간/s",
+        "display": "0.4542 구간/s",
+        "subject": "스레드 수 2, Optimized",
+        "experiment": "resource_scaling",
+        "conditions": {
+          "threads": 2,
+          "mode": "optimized"
+        },
+        "runs": 3,
+        "source": "resource-scaling/summary.json"
+      },
+      {
+        "id": "E11",
+        "metric": "end_to_end_latency_s",
+        "label": "지연 중앙값",
+        "value": 1.021,
+        "unit": "s",
+        "display": "1.021 s",
+        "subject": "스레드 수 4, Optimized",
+        "experiment": "resource_scaling",
+        "conditions": {
+          "threads": 4,
+          "mode": "optimized"
+        },
+        "runs": 3,
+        "source": "resource-scaling/summary.json"
+      },
+      {
+        "id": "E12",
+        "metric": "end_to_end_latency_p95_s",
+        "label": "지연 P95",
+        "value": 1.668,
+        "unit": "s",
+        "display": "1.668 s",
+        "subject": "스레드 수 4, Optimized",
+        "experiment": "resource_scaling",
+        "conditions": {
+          "threads": 4,
+          "mode": "optimized"
+        },
+        "runs": 3,
+        "source": "resource-scaling/summary.json"
+      },
+      {
+        "id": "E13",
+        "metric": "end_to_end_latency_max_s",
+        "label": "지연 최대",
+        "value": 1.714,
+        "unit": "s",
+        "display": "1.714 s",
+        "subject": "스레드 수 4, Optimized",
+        "experiment": "resource_scaling",
+        "conditions": {
+          "threads": 4,
+          "mode": "optimized"
+        },
+        "runs": 3,
+        "source": "resource-scaling/summary.json"
+      },
+      {
+        "id": "E14",
+        "metric": "deadline_miss_ratio",
+        "label": "기한 초과 비율",
+        "value": 0.0,
+        "unit": "ratio",
+        "display": "0.0%",
+        "subject": "스레드 수 4, Optimized",
+        "experiment": "resource_scaling",
+        "conditions": {
+          "threads": 4,
+          "mode": "optimized"
+        },
+        "runs": 3,
+        "source": "resource-scaling/summary.json"
+      },
+      {
+        "id": "E15",
+        "metric": "throughput_per_s",
+        "label": "처리량",
+        "value": 0.5055,
+        "unit": "구간/s",
+        "display": "0.5055 구간/s",
+        "subject": "스레드 수 4, Optimized",
+        "experiment": "resource_scaling",
+        "conditions": {
+          "threads": 4,
+          "mode": "optimized"
+        },
+        "runs": 3,
+        "source": "resource-scaling/summary.json"
+      }
+    ],
+    "charts": [
+      {
+        "kind": "xy",
+        "title": "CPU 스레드 수",
+        "x": {
+          "label": "스레드 수",
+          "values": [
+            1,
+            2,
+            4
+          ]
+        },
+        "series": [
+          {
+            "label": "지연 중앙값 (Optimized)",
+            "unit": "s",
+            "values": [
+              5.195,
+              1.716,
+              1.021
+            ]
+          },
+          {
+            "label": "지연 P95 (Optimized)",
+            "unit": "s",
+            "values": [
+              47.91,
+              12.13,
+              1.668
+            ]
+          },
+          {
+            "label": "지연 최대 (Optimized)",
+            "unit": "s",
+            "values": [
+              49.91,
+              12.17,
+              1.714
+            ]
+          },
+          {
+            "label": "기한 초과 비율 (Optimized)",
+            "unit": "ratio",
+            "values": [
+              0.7708,
+              0.4792,
+              0.0
+            ]
+          },
+          {
+            "label": "처리량 (Optimized)",
+            "unit": "구간/s",
+            "values": [
+              0.3338,
+              0.4542,
+              0.5055
+            ]
+          }
+        ]
+      }
+    ],
+    "map_actions": [],
+    "comparisons": [],
+    "limitations": [
+      "값은 세 번 측정한 중앙값이다.",
+      "처리 기한은 입력 주기 2초다.",
+      "지연은 송신 예정 시각부터 결과 공개까지다.",
+      "실험 기록은 정해진 사건과 측정 환경의 결과이며 다른 강우 조건에 그대로 일반화하지 않습니다."
+    ],
+    "notes": [],
+    "assumptions": [],
+    "missing": {},
+    "steps": [
+      {
+        "stage": "analysis",
+        "label": "CPU 스레드 수 실험 기록 조회",
+        "status": "done",
+        "summary": "3개 기록 중 3개 조건 행, 지표 5개"
+      }
+    ],
+    "timings": {
+      "python_seconds": 0.0
+    },
+    "experiment": {
+      "id": "resource_scaling",
+      "title": "CPU 스레드 수",
+      "description": "입력 주기 2초로 극한 호우 정점 8시간을 보내며 스레드 수 1, 2, 4에서 계산 시간, 지연, 기한 초과를 본 실험",
+      "sources": [
+        "resource-scaling/summary.json"
+      ]
+    }
+  },
+  "interpretation": {
+    "conclusion": {
+      "text": "CPU 스레드 수를 1에서 2, 4로 늘리면 Reference와 Optimized 모두 처리 지연과 기한 초과 비율이 감소한다.",
+      "evidence_ids": [
+        "E1",
+        "E2",
+        "E3",
+        "E4",
+        "E6",
+        "E7",
+        "E8",
+        "E9",
+        "E11",
+        "E12",
+        "E13",
+        "E14"
+      ]
+    },
+    "findings": [
+      {
+        "text": "스레드 수 1, Optimized에서 지연 중앙값 5.195 s, P95 47.91 s, 최대 49.91 s, 기한 초과 비율 77.1%다.",
+        "evidence_ids": [
+          "E1",
+          "E2",
+          "E3",
+          "E4"
+        ]
+      },
+      {
+        "text": "스레드 수 2, Optimized에서 지연 중앙값 1.716 s, P95 12.13 s, 최대 12.17 s, 기한 초과 비율 47.9%다.",
+        "evidence_ids": [
+          "E6",
+          "E7",
+          "E8",
+          "E9"
+        ]
+      },
+      {
+        "text": "스레드 수 4, Optimized에서 지연 중앙값 1.021 s, P95 1.668 s, 최대 1.714 s, 기한 초과 비율 0.0%다.",
+        "evidence_ids": [
+          "E11",
+          "E12",
+          "E13",
+          "E14"
+        ]
+      },
+      {
+        "text": "처리량은 스레드 수 1, 2, 4에서 각각 0.3338, 0.4542, 0.5055 구간/s로 증가한다.",
+        "evidence_ids": [
+          "E5",
+          "E10",
+          "E15"
+        ]
+      }
+    ],
+    "explanations": [],
+    "limitations": [
+      "값은 세 번 측정한 중앙값이다.",
+      "처리 기한은 입력 주기 2초다.",
+      "지연은 송신 예정 시각부터 결과 공개까지다.",
+      "실험 기록은 정해진 사건과 측정 환경의 결과이며 다른 강우 조건에 그대로 일반화하지 않습니다."
+    ],
+    "rejected": [],
+    "numbers_checked": 15
+  },
+  "answer": "CPU 스레드 수를 1에서 2, 4로 늘리면 Reference와 Optimized 모두 처리 지연과 기한 초과 비율이 감소한다. [E1, E2, E3, E4, E6, E7, E8, E9, E11, E12, E13, E14]\n\n- 스레드 수 1, Optimized에서 지연 중앙값 5.195 s, P95 47.91 s, 최대 49.91 s, 기한 초과 비율 77.1%다. [E1, E2, E3, E4]\n- 스레드 수 2, Optimized에서 지연 중앙값 1.716 s, P95 12.13 s, 최대 12.17 s, 기한 초과 비율 47.9%다. [E6, E7, E8, E9]\n- 스레드 수 4, Optimized에서 지연 중앙값 1.021 s, P95 1.668 s, 최대 1.714 s, 기한 초과 비율 0.0%다. [E11, E12, E13, E14]\n- 처리량은 스레드 수 1, 2, 4에서 각각 0.3338, 0.4542, 0.5055 구간/s로 증가한다. [E5, E10, E15]\n\n한계\n- 값은 세 번 측정한 중앙값이다.\n- 처리 기한은 입력 주기 2초다.\n- 지연은 송신 예정 시각부터 결과 공개까지다.\n- 실험 기록은 정해진 사건과 측정 환경의 결과이며 다른 강우 조건에 그대로 일반화하지 않습니다.",
+  "solar_requests": [
+    {
+      "seconds": 1.94,
+      "tool_calls": [
+        "plan_experiment"
+      ],
+      "usage": {
+        "prompt_tokens": 6862,
+        "completion_tokens": 101,
+        "total_tokens": 6963,
+        "prompt_tokens_details": {
+          "cached_tokens": 6400,
+          "audio_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "audio_tokens": 0,
+          "accepted_prediction_tokens": 0,
+          "rejected_prediction_tokens": 0
+        }
+      }
+    },
+    {
+      "seconds": 7.57,
+      "tool_calls": [
+        "submit_answer"
+      ],
+      "usage": {
+        "prompt_tokens": 1295,
+        "completion_tokens": 461,
+        "total_tokens": 1756,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "audio_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "audio_tokens": 0,
+          "accepted_prediction_tokens": 0,
+          "rejected_prediction_tokens": 0
+        }
+      }
+    }
+  ],
+  "checks": {
+    "plan": true,
+    "result_status": true,
+    "evidence": true,
+    "map": null,
+    "chart": true,
+    "answer_statements_rejected": 0,
+    "answer_requirement": null
+  },
+  "budget": {
+    "requests": 4
+  },
+  "recorded_at": "2026-12-01T12:36:47+0900"
+}

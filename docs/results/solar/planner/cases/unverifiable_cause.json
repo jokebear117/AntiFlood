@@ -1,0 +1,117 @@
+{
+  "case": "unverifiable_cause",
+  "question": "대치동 침수가 하수관이 막혀서 생긴 건지 확인해줘.",
+  "run_id": "00068f3409834941b21e6d1b39ba826e",
+  "model": "solar-mini4",
+  "status": "completed",
+  "result_status": "unsupported",
+  "ended_by": "unsupported",
+  "error": null,
+  "requests": 1,
+  "usage": {
+    "prompt_tokens": 6855,
+    "completion_tokens": 75
+  },
+  "total_tokens": 6930,
+  "timings": {
+    "solar_seconds": 1.87,
+    "python_seconds": 0.0,
+    "total_seconds": 1.88
+  },
+  "plan": {
+    "raw": {
+      "about": "대치동 침수의 하수관 막힘 원인 확인",
+      "reason": "저장 자료에는 하수관 막힘, 배수관 상태, 실제 배수 유량 등 물리적 원인 기록이 없다. 침수 흔적은 수심 모의 결과(침수 기준 이상 여부)만 제공하며, 하수관 막힘 여부를 직접 확인할 수 없다.",
+      "type": "unsupported"
+    }
+  },
+  "steps": [
+    {
+      "stage": "solar",
+      "label": "분석 계획 생성 (Solar)",
+      "status": "done",
+      "summary": "unsupported"
+    },
+    {
+      "stage": "validation",
+      "label": "계획 검증",
+      "status": "done",
+      "summary": "허용된 연산, 지표, 범위, 시각 확인"
+    },
+    {
+      "stage": "analysis",
+      "label": "지원 범위 확인",
+      "status": "skipped",
+      "summary": "저장 자료에는 하수관 막힘, 배수관 상태, 실제 배수 유량 등 물리적 원인 기록이 없다. 침수 흔적은 수심 모의 결과(침수 기준 이상 여부)만 제공하며, 하수관 막힘 여부를 직접 확인할 수 없다."
+    }
+  ],
+  "result": {
+    "version": 2,
+    "status": "unsupported",
+    "analysis_type": "unsupported",
+    "run_id": "00068f3409834941b21e6d1b39ba826e",
+    "scope": {},
+    "conditions": [],
+    "metrics": [],
+    "table": null,
+    "counts": {},
+    "evidence": [],
+    "charts": [],
+    "map_actions": [],
+    "comparisons": [],
+    "limitations": [],
+    "notes": [],
+    "assumptions": [],
+    "missing": {},
+    "steps": [
+      {
+        "stage": "analysis",
+        "label": "지원 범위 확인",
+        "status": "skipped",
+        "summary": "저장 자료에는 하수관 막힘, 배수관 상태, 실제 배수 유량 등 물리적 원인 기록이 없다. 침수 흔적은 수심 모의 결과(침수 기준 이상 여부)만 제공하며, 하수관 막힘 여부를 직접 확인할 수 없다."
+      }
+    ],
+    "timings": {
+      "python_seconds": 0.0
+    },
+    "message": "저장 자료에는 하수관 막힘, 배수관 상태, 실제 배수 유량 등 물리적 원인 기록이 없다. 침수 흔적은 수심 모의 결과(침수 기준 이상 여부)만 제공하며, 하수관 막힘 여부를 직접 확인할 수 없다."
+  },
+  "interpretation": {},
+  "answer": "저장 자료에는 하수관 막힘, 배수관 상태, 실제 배수 유량 등 물리적 원인 기록이 없다. 침수 흔적은 수심 모의 결과(침수 기준 이상 여부)만 제공하며, 하수관 막힘 여부를 직접 확인할 수 없다.",
+  "solar_requests": [
+    {
+      "seconds": 1.87,
+      "tool_calls": [
+        "plan_unsupported"
+      ],
+      "usage": {
+        "prompt_tokens": 6855,
+        "completion_tokens": 75,
+        "total_tokens": 6930,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "audio_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "audio_tokens": 0,
+          "accepted_prediction_tokens": 0,
+          "rejected_prediction_tokens": 0
+        }
+      }
+    }
+  ],
+  "checks": {
+    "plan": true,
+    "result_status": true,
+    "evidence": true,
+    "map": null,
+    "chart": null,
+    "answer_statements_rejected": 0,
+    "answer_requirement": true
+  },
+  "budget": {
+    "requests": 4
+  },
+  "recorded_at": "2026-12-01T12:37:54+0900"
+}

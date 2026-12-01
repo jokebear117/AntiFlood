@@ -1,0 +1,159 @@
+{
+  "case": "simple_lookup",
+  "question": "이 실행에서 서울 전역 최대 수심은 얼마였고 언제였어?",
+  "run_id": "00068f3409834941b21e6d1b39ba826e",
+  "model": "solar-mini4",
+  "status": "completed",
+  "result_status": "invalid_plan",
+  "ended_by": "invalid_plan",
+  "error": null,
+  "requests": 2,
+  "usage": {
+    "prompt_tokens": 13880,
+    "completion_tokens": 98
+  },
+  "total_tokens": 13978,
+  "timings": {
+    "solar_seconds": 8.39,
+    "python_seconds": 0.0,
+    "total_seconds": 8.41
+  },
+  "plan": {
+    "raw": {
+      "about": "서울 전역 최대 수심과 발생 시각",
+      "explain": true,
+      "metrics": [
+        "max_depth_m",
+        "flooded_share",
+        "rain_60min_mm"
+      ],
+      "type": "run_summary"
+    },
+    "errors": [
+      {
+        "code": "METRIC_SCOPE",
+        "message": "flooded_share은(는) run 분석에서 계산할 수 없습니다(가능: region, series).",
+        "retry": true,
+        "metric": "flooded_share"
+      },
+      {
+        "code": "METRIC_SCOPE",
+        "message": "rain_60min_mm은(는) run 분석에서 계산할 수 없습니다(가능: region, series).",
+        "retry": true,
+        "metric": "rain_60min_mm"
+      }
+    ]
+  },
+  "steps": [
+    {
+      "stage": "solar",
+      "label": "분석 계획 생성 (Solar)",
+      "status": "done",
+      "summary": "run_summary, 지표 최대 모의 수심, 침수 면적 비율, 최근 60분 강우"
+    },
+    {
+      "stage": "validation",
+      "label": "계획 검증",
+      "status": "error",
+      "summary": "flooded_share은(는) run 분석에서 계산할 수 없습니다(가능: region, series). / rain_60min_mm은(는) run 분석에서 계산할 수 없습니다(가능: region, series)."
+    },
+    {
+      "stage": "solar",
+      "label": "분석 계획 수정 (Solar)",
+      "status": "done",
+      "summary": "run_summary, 지표 최대 모의 수심, 침수 면적 비율, 최근 60분 강우"
+    },
+    {
+      "stage": "validation",
+      "label": "계획 검증",
+      "status": "error",
+      "summary": "flooded_share은(는) run 분석에서 계산할 수 없습니다(가능: region, series). / rain_60min_mm은(는) run 분석에서 계산할 수 없습니다(가능: region, series)."
+    }
+  ],
+  "result": {
+    "version": 2,
+    "status": "invalid_plan",
+    "analysis_type": "run_summary",
+    "run_id": "00068f3409834941b21e6d1b39ba826e",
+    "errors": [
+      {
+        "code": "METRIC_SCOPE",
+        "message": "flooded_share은(는) run 분석에서 계산할 수 없습니다(가능: region, series).",
+        "retry": true,
+        "metric": "flooded_share"
+      },
+      {
+        "code": "METRIC_SCOPE",
+        "message": "rain_60min_mm은(는) run 분석에서 계산할 수 없습니다(가능: region, series).",
+        "retry": true,
+        "metric": "rain_60min_mm"
+      }
+    ],
+    "evidence": [],
+    "charts": [],
+    "map_actions": [],
+    "conditions": [],
+    "limitations": [],
+    "steps": [],
+    "message": "flooded_share은(는) run 분석에서 계산할 수 없습니다(가능: region, series). rain_60min_mm은(는) run 분석에서 계산할 수 없습니다(가능: region, series)."
+  },
+  "interpretation": {},
+  "answer": "질문을 실행 가능한 분석 계획으로 바꾸지 못했습니다. flooded_share은(는) run 분석에서 계산할 수 없습니다(가능: region, series). rain_60min_mm은(는) run 분석에서 계산할 수 없습니다(가능: region, series).",
+  "solar_requests": [
+    {
+      "seconds": 6.79,
+      "tool_calls": [
+        "plan_run_summary"
+      ],
+      "usage": {
+        "prompt_tokens": 6857,
+        "completion_tokens": 49,
+        "total_tokens": 6906,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "audio_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "audio_tokens": 0,
+          "accepted_prediction_tokens": 0,
+          "rejected_prediction_tokens": 0
+        }
+      }
+    },
+    {
+      "seconds": 1.6,
+      "tool_calls": [
+        "plan_run_summary"
+      ],
+      "usage": {
+        "prompt_tokens": 7023,
+        "completion_tokens": 49,
+        "total_tokens": 7072,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "audio_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "audio_tokens": 0,
+          "accepted_prediction_tokens": 0,
+          "rejected_prediction_tokens": 0
+        }
+      }
+    }
+  ],
+  "checks": {
+    "plan": true,
+    "result_status": false,
+    "evidence": true,
+    "map": null,
+    "chart": null,
+    "answer_statements_rejected": 0,
+    "answer_requirement": null
+  },
+  "budget": {
+    "requests": 4
+  },
+  "recorded_at": "2026-12-01T12:34:22+0900"
+}

@@ -1,0 +1,5721 @@
+{
+  "case": "or_condition",
+  "question": "평균 표고가 하위 10%이거나 평균 배수능력이 하위 10%인 행정동을 사건 침수 면적 비율이 높은 순으로 10곳 보여줘.",
+  "run_id": "00068f3409834941b21e6d1b39ba826e",
+  "model": "solar-mini4",
+  "status": "completed",
+  "result_status": "completed",
+  "ended_by": "plan_completed",
+  "error": null,
+  "requests": 1,
+  "usage": {
+    "prompt_tokens": 6875,
+    "completion_tokens": 160
+  },
+  "total_tokens": 7035,
+  "timings": {
+    "solar_seconds": 5.08,
+    "python_seconds": 0.161,
+    "total_seconds": 5.25
+  },
+  "plan": {
+    "raw": {
+      "about": "평균 표고 또는 평균 배수능력 하위 10% 행정동 중 사건 침수 면적 비율 상위 10곳",
+      "explain": false,
+      "group_by": "dong",
+      "metrics": [
+        "elevation_mean_m",
+        "drainage_mean_mm_h",
+        "event_flooded_share"
+      ],
+      "region": {
+        "type": "current_region"
+      },
+      "selection": "filters",
+      "sort": {
+        "metric": "event_flooded_share",
+        "order": "desc"
+      },
+      "time": {
+        "type": "full_event"
+      },
+      "limit": 10,
+      "condition": "(elevation_mean_m bottom 10% or drainage_mean_mm_h bottom 10%)",
+      "type": "regional"
+    }
+  },
+  "steps": [
+    {
+      "stage": "solar",
+      "label": "분석 계획 생성 (Solar)",
+      "status": "done",
+      "summary": "regional, 행정동별, 지표 평균 표고, 평균 배수능력, 사건 침수 면적 비율, 조건 (elevation_mean_m bottom 10% or drainage_mean_mm_h bottom 10%)"
+    },
+    {
+      "stage": "validation",
+      "label": "계획 검증",
+      "status": "done",
+      "summary": "허용된 연산, 지표, 범위, 시각 확인"
+    },
+    {
+      "stage": "analysis",
+      "label": "계산 범위 안 서울시 426개 행정동의 지표 3개 계산",
+      "status": "done",
+      "summary": "평균 표고, 평균 배수능력, 사건 침수 면적 비율"
+    },
+    {
+      "stage": "analysis",
+      "label": "조건 적용",
+      "status": "done",
+      "summary": "평균 표고 하위 10%(경계값 11.68 m) 또는 평균 배수능력 하위 10%(경계값 49.97 mm/h): 74/426곳"
+    },
+    {
+      "stage": "analysis",
+      "label": "상위 10곳 선택",
+      "status": "done",
+      "summary": "74곳 중 10곳 표시"
+    }
+  ],
+  "result": {
+    "version": 2,
+    "status": "completed",
+    "analysis_type": "regional",
+    "run_id": "00068f3409834941b21e6d1b39ba826e",
+    "scope": {
+      "region": "계산 범위 안 서울시 426개 행정동",
+      "group_by": "dong",
+      "time": "사건 전체",
+      "threshold_m": 0.05,
+      "within": null
+    },
+    "conditions": [
+      "평균 표고 하위 10%(경계값 11.68 m) 또는 평균 배수능력 하위 10%(경계값 49.97 mm/h)",
+      "사건 침수 면적 비율 높은 순"
+    ],
+    "metrics": [
+      {
+        "id": "elevation_mean_m",
+        "label": "평균 표고",
+        "unit": "m",
+        "description": "FABDEM 30m 표고의 범위 평균",
+        "caution": null
+      },
+      {
+        "id": "drainage_mean_mm_h",
+        "label": "평균 배수능력",
+        "unit": "mm/h",
+        "description": "계산에 적용한 셀별 배수능력의 범위 평균",
+        "caution": "시설 제원 기반 추정 또는 가정값이며 실제 배수량이 아니다."
+      },
+      {
+        "id": "event_flooded_share",
+        "label": "사건 침수 면적 비율",
+        "unit": "ratio",
+        "description": "사건 중 한 번이라도 침수 기준 이상이었던 유효 격자의 면적 비율",
+        "caution": "동시에 침수된 비율이 아니다."
+      }
+    ],
+    "table": {
+      "columns": [
+        {
+          "key": "label",
+          "label": "행정동"
+        },
+        {
+          "key": "elevation_mean_m",
+          "label": "평균 표고",
+          "unit": "m"
+        },
+        {
+          "key": "drainage_mean_mm_h",
+          "label": "평균 배수능력",
+          "unit": "mm/h"
+        },
+        {
+          "key": "event_flooded_share",
+          "label": "사건 침수 면적 비율",
+          "unit": "ratio"
+        }
+      ],
+      "rows": [
+        {
+          "code": "1171071000",
+          "label": "송파구 잠실6동",
+          "level": "dong",
+          "rank": 1,
+          "elevation_mean_m": 11.29,
+          "drainage_mean_mm_h": 31.95,
+          "event_flooded_share": 0.6138
+        },
+        {
+          "code": "1117064000",
+          "label": "용산구 이촌2동",
+          "level": "dong",
+          "rank": 2,
+          "elevation_mean_m": 6.398,
+          "drainage_mean_mm_h": 68.23,
+          "event_flooded_share": 0.594
+        },
+        {
+          "code": "1153055000",
+          "label": "구로구 구로4동",
+          "level": "dong",
+          "rank": 3,
+          "elevation_mean_m": 15.08,
+          "drainage_mean_mm_h": 23.63,
+          "event_flooded_share": 0.5791
+        },
+        {
+          "code": "1171063100",
+          "label": "송파구 가락1동",
+          "level": "dong",
+          "rank": 4,
+          "elevation_mean_m": 13.88,
+          "drainage_mean_mm_h": 33.34,
+          "event_flooded_share": 0.5289
+        },
+        {
+          "code": "1156071000",
+          "label": "영등포구 대림2동",
+          "level": "dong",
+          "rank": 5,
+          "elevation_mean_m": 13.78,
+          "drainage_mean_mm_h": 42.32,
+          "event_flooded_share": 0.5062
+        },
+        {
+          "code": "1165055000",
+          "label": "서초구 반포본동",
+          "level": "dong",
+          "rank": 6,
+          "elevation_mean_m": 9.793,
+          "drainage_mean_mm_h": 76.95,
+          "event_flooded_share": 0.4959
+        },
+        {
+          "code": "1153052000",
+          "label": "구로구 구로1동",
+          "level": "dong",
+          "rank": 7,
+          "elevation_mean_m": 8.989,
+          "drainage_mean_mm_h": 26.54,
+          "event_flooded_share": 0.483
+        },
+        {
+          "code": "1153051000",
+          "label": "구로구 신도림동",
+          "level": "dong",
+          "rank": 8,
+          "elevation_mean_m": 8.536,
+          "drainage_mean_mm_h": 32.75,
+          "event_flooded_share": 0.4457
+        },
+        {
+          "code": "1153075000",
+          "label": "구로구 개봉2동",
+          "level": "dong",
+          "rank": 9,
+          "elevation_mean_m": 19.39,
+          "drainage_mean_mm_h": 35.72,
+          "event_flooded_share": 0.4337
+        },
+        {
+          "code": "1153056000",
+          "label": "구로구 구로5동",
+          "level": "dong",
+          "rank": 10,
+          "elevation_mean_m": 12.32,
+          "drainage_mean_mm_h": 44.63,
+          "event_flooded_share": 0.4148
+        }
+      ],
+      "shown_rows": 10,
+      "total_rows": 74
+    },
+    "counts": {
+      "total": 426,
+      "matched": 74
+    },
+    "evidence": [
+      {
+        "id": "E1",
+        "metric": "elevation_mean_m",
+        "label": "평균 표고 하위 10% 경계값",
+        "value": 11.68,
+        "unit": "m",
+        "display": "11.68 m",
+        "subject": "조건 경계값",
+        "kind": "threshold"
+      },
+      {
+        "id": "E2",
+        "metric": "drainage_mean_mm_h",
+        "label": "평균 배수능력 하위 10% 경계값",
+        "value": 49.97,
+        "unit": "mm/h",
+        "display": "49.97 mm/h",
+        "subject": "조건 경계값",
+        "kind": "threshold"
+      },
+      {
+        "id": "E3",
+        "metric": "matched_count",
+        "label": "조건 충족 행정동 수",
+        "value": 74.0,
+        "unit": "count",
+        "display": "74",
+        "subject": "조건 충족",
+        "total": 426
+      },
+      {
+        "id": "E4",
+        "metric": "elevation_mean_m",
+        "label": "평균 표고",
+        "value": 11.29,
+        "unit": "m",
+        "display": "11.29 m",
+        "subject": "송파구 잠실6동",
+        "code": "1171071000",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "FABDEM 30m 표고의 범위 평균"
+      },
+      {
+        "id": "E5",
+        "metric": "drainage_mean_mm_h",
+        "label": "평균 배수능력",
+        "value": 31.95,
+        "unit": "mm/h",
+        "display": "31.95 mm/h",
+        "subject": "송파구 잠실6동",
+        "code": "1171071000",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "계산에 적용한 셀별 배수능력의 범위 평균"
+      },
+      {
+        "id": "E6",
+        "metric": "event_flooded_share",
+        "label": "사건 침수 면적 비율",
+        "value": 0.6138,
+        "unit": "ratio",
+        "display": "61.4%",
+        "subject": "송파구 잠실6동",
+        "code": "1171071000",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "사건 중 한 번이라도 침수 기준 이상이었던 유효 격자의 면적 비율"
+      },
+      {
+        "id": "E7",
+        "metric": "elevation_mean_m",
+        "label": "평균 표고",
+        "value": 6.398,
+        "unit": "m",
+        "display": "6.398 m",
+        "subject": "용산구 이촌2동",
+        "code": "1117064000",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "FABDEM 30m 표고의 범위 평균"
+      },
+      {
+        "id": "E8",
+        "metric": "drainage_mean_mm_h",
+        "label": "평균 배수능력",
+        "value": 68.23,
+        "unit": "mm/h",
+        "display": "68.23 mm/h",
+        "subject": "용산구 이촌2동",
+        "code": "1117064000",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "계산에 적용한 셀별 배수능력의 범위 평균"
+      },
+      {
+        "id": "E9",
+        "metric": "event_flooded_share",
+        "label": "사건 침수 면적 비율",
+        "value": 0.594,
+        "unit": "ratio",
+        "display": "59.4%",
+        "subject": "용산구 이촌2동",
+        "code": "1117064000",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "사건 중 한 번이라도 침수 기준 이상이었던 유효 격자의 면적 비율"
+      },
+      {
+        "id": "E10",
+        "metric": "elevation_mean_m",
+        "label": "평균 표고",
+        "value": 15.08,
+        "unit": "m",
+        "display": "15.08 m",
+        "subject": "구로구 구로4동",
+        "code": "1153055000",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "FABDEM 30m 표고의 범위 평균"
+      },
+      {
+        "id": "E11",
+        "metric": "drainage_mean_mm_h",
+        "label": "평균 배수능력",
+        "value": 23.63,
+        "unit": "mm/h",
+        "display": "23.63 mm/h",
+        "subject": "구로구 구로4동",
+        "code": "1153055000",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "계산에 적용한 셀별 배수능력의 범위 평균"
+      },
+      {
+        "id": "E12",
+        "metric": "event_flooded_share",
+        "label": "사건 침수 면적 비율",
+        "value": 0.5791,
+        "unit": "ratio",
+        "display": "57.9%",
+        "subject": "구로구 구로4동",
+        "code": "1153055000",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "사건 중 한 번이라도 침수 기준 이상이었던 유효 격자의 면적 비율"
+      },
+      {
+        "id": "E13",
+        "metric": "elevation_mean_m",
+        "label": "평균 표고",
+        "value": 13.88,
+        "unit": "m",
+        "display": "13.88 m",
+        "subject": "송파구 가락1동",
+        "code": "1171063100",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "FABDEM 30m 표고의 범위 평균"
+      },
+      {
+        "id": "E14",
+        "metric": "drainage_mean_mm_h",
+        "label": "평균 배수능력",
+        "value": 33.34,
+        "unit": "mm/h",
+        "display": "33.34 mm/h",
+        "subject": "송파구 가락1동",
+        "code": "1171063100",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "계산에 적용한 셀별 배수능력의 범위 평균"
+      },
+      {
+        "id": "E15",
+        "metric": "event_flooded_share",
+        "label": "사건 침수 면적 비율",
+        "value": 0.5289,
+        "unit": "ratio",
+        "display": "52.9%",
+        "subject": "송파구 가락1동",
+        "code": "1171063100",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "사건 중 한 번이라도 침수 기준 이상이었던 유효 격자의 면적 비율"
+      },
+      {
+        "id": "E16",
+        "metric": "elevation_mean_m",
+        "label": "평균 표고",
+        "value": 13.78,
+        "unit": "m",
+        "display": "13.78 m",
+        "subject": "영등포구 대림2동",
+        "code": "1156071000",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "FABDEM 30m 표고의 범위 평균"
+      },
+      {
+        "id": "E17",
+        "metric": "drainage_mean_mm_h",
+        "label": "평균 배수능력",
+        "value": 42.32,
+        "unit": "mm/h",
+        "display": "42.32 mm/h",
+        "subject": "영등포구 대림2동",
+        "code": "1156071000",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "계산에 적용한 셀별 배수능력의 범위 평균"
+      },
+      {
+        "id": "E18",
+        "metric": "event_flooded_share",
+        "label": "사건 침수 면적 비율",
+        "value": 0.5062,
+        "unit": "ratio",
+        "display": "50.6%",
+        "subject": "영등포구 대림2동",
+        "code": "1156071000",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "사건 중 한 번이라도 침수 기준 이상이었던 유효 격자의 면적 비율"
+      },
+      {
+        "id": "E19",
+        "metric": "elevation_mean_m",
+        "label": "평균 표고",
+        "value": 9.793,
+        "unit": "m",
+        "display": "9.793 m",
+        "subject": "서초구 반포본동",
+        "code": "1165055000",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "FABDEM 30m 표고의 범위 평균"
+      },
+      {
+        "id": "E20",
+        "metric": "drainage_mean_mm_h",
+        "label": "평균 배수능력",
+        "value": 76.95,
+        "unit": "mm/h",
+        "display": "76.95 mm/h",
+        "subject": "서초구 반포본동",
+        "code": "1165055000",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "계산에 적용한 셀별 배수능력의 범위 평균"
+      },
+      {
+        "id": "E21",
+        "metric": "event_flooded_share",
+        "label": "사건 침수 면적 비율",
+        "value": 0.4959,
+        "unit": "ratio",
+        "display": "49.6%",
+        "subject": "서초구 반포본동",
+        "code": "1165055000",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "사건 중 한 번이라도 침수 기준 이상이었던 유효 격자의 면적 비율"
+      },
+      {
+        "id": "E22",
+        "metric": "elevation_mean_m",
+        "label": "평균 표고",
+        "value": 8.989,
+        "unit": "m",
+        "display": "8.989 m",
+        "subject": "구로구 구로1동",
+        "code": "1153052000",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "FABDEM 30m 표고의 범위 평균"
+      },
+      {
+        "id": "E23",
+        "metric": "drainage_mean_mm_h",
+        "label": "평균 배수능력",
+        "value": 26.54,
+        "unit": "mm/h",
+        "display": "26.54 mm/h",
+        "subject": "구로구 구로1동",
+        "code": "1153052000",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "계산에 적용한 셀별 배수능력의 범위 평균"
+      },
+      {
+        "id": "E24",
+        "metric": "event_flooded_share",
+        "label": "사건 침수 면적 비율",
+        "value": 0.483,
+        "unit": "ratio",
+        "display": "48.3%",
+        "subject": "구로구 구로1동",
+        "code": "1153052000",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "사건 중 한 번이라도 침수 기준 이상이었던 유효 격자의 면적 비율"
+      },
+      {
+        "id": "E25",
+        "metric": "elevation_mean_m",
+        "label": "평균 표고",
+        "value": 8.536,
+        "unit": "m",
+        "display": "8.536 m",
+        "subject": "구로구 신도림동",
+        "code": "1153051000",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "FABDEM 30m 표고의 범위 평균"
+      },
+      {
+        "id": "E26",
+        "metric": "drainage_mean_mm_h",
+        "label": "평균 배수능력",
+        "value": 32.75,
+        "unit": "mm/h",
+        "display": "32.75 mm/h",
+        "subject": "구로구 신도림동",
+        "code": "1153051000",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "계산에 적용한 셀별 배수능력의 범위 평균"
+      },
+      {
+        "id": "E27",
+        "metric": "event_flooded_share",
+        "label": "사건 침수 면적 비율",
+        "value": 0.4457,
+        "unit": "ratio",
+        "display": "44.6%",
+        "subject": "구로구 신도림동",
+        "code": "1153051000",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "사건 중 한 번이라도 침수 기준 이상이었던 유효 격자의 면적 비율"
+      },
+      {
+        "id": "E28",
+        "metric": "elevation_mean_m",
+        "label": "평균 표고",
+        "value": 19.39,
+        "unit": "m",
+        "display": "19.39 m",
+        "subject": "구로구 개봉2동",
+        "code": "1153075000",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "FABDEM 30m 표고의 범위 평균"
+      },
+      {
+        "id": "E29",
+        "metric": "drainage_mean_mm_h",
+        "label": "평균 배수능력",
+        "value": 35.72,
+        "unit": "mm/h",
+        "display": "35.72 mm/h",
+        "subject": "구로구 개봉2동",
+        "code": "1153075000",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "계산에 적용한 셀별 배수능력의 범위 평균"
+      },
+      {
+        "id": "E30",
+        "metric": "event_flooded_share",
+        "label": "사건 침수 면적 비율",
+        "value": 0.4337,
+        "unit": "ratio",
+        "display": "43.4%",
+        "subject": "구로구 개봉2동",
+        "code": "1153075000",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "사건 중 한 번이라도 침수 기준 이상이었던 유효 격자의 면적 비율"
+      },
+      {
+        "id": "E31",
+        "metric": "elevation_mean_m",
+        "label": "평균 표고",
+        "value": 12.32,
+        "unit": "m",
+        "display": "12.32 m",
+        "subject": "구로구 구로5동",
+        "code": "1153056000",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "FABDEM 30m 표고의 범위 평균"
+      },
+      {
+        "id": "E32",
+        "metric": "drainage_mean_mm_h",
+        "label": "평균 배수능력",
+        "value": 44.63,
+        "unit": "mm/h",
+        "display": "44.63 mm/h",
+        "subject": "구로구 구로5동",
+        "code": "1153056000",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "계산에 적용한 셀별 배수능력의 범위 평균"
+      },
+      {
+        "id": "E33",
+        "metric": "event_flooded_share",
+        "label": "사건 침수 면적 비율",
+        "value": 0.4148,
+        "unit": "ratio",
+        "display": "41.5%",
+        "subject": "구로구 구로5동",
+        "code": "1153056000",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "사건 중 한 번이라도 침수 기준 이상이었던 유효 격자의 면적 비율"
+      }
+    ],
+    "charts": [
+      {
+        "kind": "bars",
+        "title": "사건 침수 면적 비율",
+        "unit": "ratio",
+        "rows": [
+          {
+            "label": "송파구 잠실6동",
+            "value": 0.6138,
+            "level": "dong",
+            "code": "1171071000"
+          },
+          {
+            "label": "용산구 이촌2동",
+            "value": 0.594,
+            "level": "dong",
+            "code": "1117064000"
+          },
+          {
+            "label": "구로구 구로4동",
+            "value": 0.5791,
+            "level": "dong",
+            "code": "1153055000"
+          },
+          {
+            "label": "송파구 가락1동",
+            "value": 0.5289,
+            "level": "dong",
+            "code": "1171063100"
+          },
+          {
+            "label": "영등포구 대림2동",
+            "value": 0.5062,
+            "level": "dong",
+            "code": "1156071000"
+          },
+          {
+            "label": "서초구 반포본동",
+            "value": 0.4959,
+            "level": "dong",
+            "code": "1165055000"
+          },
+          {
+            "label": "구로구 구로1동",
+            "value": 0.483,
+            "level": "dong",
+            "code": "1153052000"
+          },
+          {
+            "label": "구로구 신도림동",
+            "value": 0.4457,
+            "level": "dong",
+            "code": "1153051000"
+          },
+          {
+            "label": "구로구 개봉2동",
+            "value": 0.4337,
+            "level": "dong",
+            "code": "1153075000"
+          },
+          {
+            "label": "구로구 구로5동",
+            "value": 0.4148,
+            "level": "dong",
+            "code": "1153056000"
+          }
+        ]
+      },
+      {
+        "kind": "scatter",
+        "title": "평균 표고와 평균 배수능력",
+        "x": {
+          "label": "평균 표고",
+          "unit": "m"
+        },
+        "y": {
+          "label": "평균 배수능력",
+          "unit": "mm/h"
+        },
+        "points": [
+          {
+            "label": "종로구 청운효자동",
+            "x": 86.5,
+            "y": 78.7,
+            "code": "1111051500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "종로구 사직동",
+            "x": 48.71,
+            "y": 78.7,
+            "code": "1111053000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "종로구 삼청동",
+            "x": 107.0,
+            "y": 78.7,
+            "code": "1111054000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "종로구 부암동",
+            "x": 143.3,
+            "y": 78.7,
+            "code": "1111055000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "종로구 평창동",
+            "x": 260.4,
+            "y": 78.68,
+            "code": "1111056000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "종로구 무악동",
+            "x": 117.1,
+            "y": 78.7,
+            "code": "1111057000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "종로구 교남동",
+            "x": 55.37,
+            "y": 78.7,
+            "code": "1111058000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "종로구 가회동",
+            "x": 58.08,
+            "y": 78.7,
+            "code": "1111060000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "종로구 종로1·2·3·4가동",
+            "x": 35.73,
+            "y": 78.7,
+            "code": "1111061500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "종로구 종로5·6가동",
+            "x": 26.95,
+            "y": 78.7,
+            "code": "1111063000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "종로구 이화동",
+            "x": 41.79,
+            "y": 78.7,
+            "code": "1111064000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "종로구 혜화동",
+            "x": 58.43,
+            "y": 78.7,
+            "code": "1111065000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "종로구 창신1동",
+            "x": 23.12,
+            "y": 78.7,
+            "code": "1111067000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "종로구 창신2동",
+            "x": 51.96,
+            "y": 78.7,
+            "code": "1111068000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "종로구 창신3동",
+            "x": 62.69,
+            "y": 78.7,
+            "code": "1111069000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "종로구 숭인1동",
+            "x": 40.89,
+            "y": 78.7,
+            "code": "1111070000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "종로구 숭인2동",
+            "x": 21.82,
+            "y": 59.22,
+            "code": "1111071000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "중구 소공동",
+            "x": 36.53,
+            "y": 78.7,
+            "code": "1114052000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "중구 회현동",
+            "x": 52.26,
+            "y": 78.7,
+            "code": "1114054000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "중구 명동",
+            "x": 40.11,
+            "y": 78.7,
+            "code": "1114055000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "중구 필동",
+            "x": 93.79,
+            "y": 78.7,
+            "code": "1114057000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "중구 장충동",
+            "x": 83.66,
+            "y": 78.7,
+            "code": "1114058000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "중구 광희동",
+            "x": 26.78,
+            "y": 78.7,
+            "code": "1114059000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "중구 을지로동",
+            "x": 26.6,
+            "y": 78.7,
+            "code": "1114060500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "중구 신당동",
+            "x": 25.57,
+            "y": 78.7,
+            "code": "1114061500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "중구 다산동",
+            "x": 53.06,
+            "y": 78.7,
+            "code": "1114062500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "중구 약수동",
+            "x": 85.89,
+            "y": 78.7,
+            "code": "1114063500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "중구 청구동",
+            "x": 49.95,
+            "y": 78.7,
+            "code": "1114064500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "중구 신당5동",
+            "x": 38.54,
+            "y": 78.7,
+            "code": "1114065000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "중구 동화동",
+            "x": 42.98,
+            "y": 78.7,
+            "code": "1114066500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "중구 황학동",
+            "x": 23.32,
+            "y": 75.45,
+            "code": "1114067000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "중구 중림동",
+            "x": 48.32,
+            "y": 78.7,
+            "code": "1114068000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "용산구 후암동",
+            "x": 80.72,
+            "y": 78.7,
+            "code": "1117051000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "용산구 용산2가동",
+            "x": 56.0,
+            "y": 77.85,
+            "code": "1117052000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "용산구 남영동",
+            "x": 23.61,
+            "y": 69.01,
+            "code": "1117053000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "용산구 청파동",
+            "x": 39.19,
+            "y": 78.7,
+            "code": "1117055500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "용산구 원효로1동",
+            "x": 16.87,
+            "y": 52.01,
+            "code": "1117056000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "용산구 원효로2동",
+            "x": 14.97,
+            "y": 49.06,
+            "code": "1117057000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "용산구 효창동",
+            "x": 38.36,
+            "y": 78.7,
+            "code": "1117058000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "용산구 용문동",
+            "x": 26.22,
+            "y": 66.56,
+            "code": "1117059000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "용산구 한강로동",
+            "x": 15.03,
+            "y": 56.11,
+            "code": "1117062500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "용산구 이촌1동",
+            "x": 8.865,
+            "y": 72.94,
+            "code": "1117063000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "용산구 이촌2동",
+            "x": 6.398,
+            "y": 68.23,
+            "code": "1117064000",
+            "level": "dong",
+            "group": "조건 충족"
+          },
+          {
+            "label": "용산구 이태원1동",
+            "x": 53.21,
+            "y": 78.7,
+            "code": "1117065000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "용산구 이태원2동",
+            "x": 98.29,
+            "y": 78.7,
+            "code": "1117066000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "용산구 한남동",
+            "x": 51.46,
+            "y": 71.15,
+            "code": "1117068500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "용산구 서빙고동",
+            "x": 17.69,
+            "y": 71.48,
+            "code": "1117069000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "용산구 보광동",
+            "x": 25.4,
+            "y": 53.82,
+            "code": "1117070000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "성동구 왕십리2동",
+            "x": 44.04,
+            "y": 78.7,
+            "code": "1120052000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "성동구 왕십리도선동",
+            "x": 22.25,
+            "y": 66.34,
+            "code": "1120053500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "성동구 마장동",
+            "x": 18.43,
+            "y": 53.36,
+            "code": "1120054000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "성동구 사근동",
+            "x": 22.1,
+            "y": 60.82,
+            "code": "1120055000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "성동구 행당1동",
+            "x": 20.92,
+            "y": 72.19,
+            "code": "1120056000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "성동구 행당2동",
+            "x": 49.29,
+            "y": 76.35,
+            "code": "1120057000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "성동구 응봉동",
+            "x": 26.02,
+            "y": 61.05,
+            "code": "1120058000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "성동구 금호1가동",
+            "x": 57.09,
+            "y": 73.4,
+            "code": "1120059000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "성동구 금호2·3가동",
+            "x": 57.9,
+            "y": 74.79,
+            "code": "1120061500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "성동구 금호4가동",
+            "x": 20.61,
+            "y": 62.8,
+            "code": "1120062000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "성동구 옥수동",
+            "x": 38.92,
+            "y": 65.67,
+            "code": "1120064500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "성동구 성수1가1동",
+            "x": 11.05,
+            "y": 76.11,
+            "code": "1120065000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "성동구 성수1가2동",
+            "x": 11.59,
+            "y": 60.71,
+            "code": "1120066000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "성동구 성수2가1동",
+            "x": 11.4,
+            "y": 69.68,
+            "code": "1120067000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "성동구 성수2가3동",
+            "x": 13.94,
+            "y": 65.25,
+            "code": "1120069000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "성동구 송정동",
+            "x": 12.74,
+            "y": 59.89,
+            "code": "1120072000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "성동구 용답동",
+            "x": 10.79,
+            "y": 56.94,
+            "code": "1120079000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "광진구 화양동",
+            "x": 19.13,
+            "y": 78.39,
+            "code": "1121571000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "광진구 군자동",
+            "x": 17.18,
+            "y": 67.92,
+            "code": "1121573000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "광진구 중곡1동",
+            "x": 16.8,
+            "y": 55.25,
+            "code": "1121574000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "광진구 중곡2동",
+            "x": 24.32,
+            "y": 75.94,
+            "code": "1121575000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "광진구 중곡3동",
+            "x": 20.44,
+            "y": 59.26,
+            "code": "1121576000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "광진구 중곡4동",
+            "x": 122.8,
+            "y": 78.29,
+            "code": "1121577000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "광진구 능동",
+            "x": 25.56,
+            "y": 78.7,
+            "code": "1121578000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "광진구 광장동",
+            "x": 47.96,
+            "y": 64.96,
+            "code": "1121581000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "광진구 자양1동",
+            "x": 19.89,
+            "y": 69.06,
+            "code": "1121582000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "광진구 자양2동",
+            "x": 14.56,
+            "y": 57.3,
+            "code": "1121583000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "광진구 자양3동",
+            "x": 11.78,
+            "y": 63.89,
+            "code": "1121584000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "광진구 자양4동",
+            "x": 11.25,
+            "y": 58.44,
+            "code": "1121584700",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "광진구 구의1동",
+            "x": 23.59,
+            "y": 78.7,
+            "code": "1121585000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "광진구 구의2동",
+            "x": 62.5,
+            "y": 77.3,
+            "code": "1121586000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "광진구 구의3동",
+            "x": 13.27,
+            "y": 63.66,
+            "code": "1121587000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "동대문구 용신동",
+            "x": 17.02,
+            "y": 44.6,
+            "code": "1123053600",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "동대문구 제기동",
+            "x": 18.38,
+            "y": 53.29,
+            "code": "1123054500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "동대문구 전농1동",
+            "x": 21.72,
+            "y": 74.2,
+            "code": "1123056000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "동대문구 전농2동",
+            "x": 36.14,
+            "y": 73.99,
+            "code": "1123057000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "동대문구 답십리1동",
+            "x": 15.39,
+            "y": 61.11,
+            "code": "1123060000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "동대문구 답십리2동",
+            "x": 24.61,
+            "y": 53.84,
+            "code": "1123061000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "동대문구 장안1동",
+            "x": 12.72,
+            "y": 46.51,
+            "code": "1123065000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "동대문구 장안2동",
+            "x": 13.18,
+            "y": 47.14,
+            "code": "1123066000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "동대문구 청량리동",
+            "x": 30.77,
+            "y": 78.7,
+            "code": "1123070500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "동대문구 회기동",
+            "x": 48.58,
+            "y": 78.7,
+            "code": "1123071000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "동대문구 휘경1동",
+            "x": 18.31,
+            "y": 57.98,
+            "code": "1123072000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "동대문구 휘경2동",
+            "x": 22.97,
+            "y": 53.39,
+            "code": "1123073000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "동대문구 이문1동",
+            "x": 26.57,
+            "y": 64.93,
+            "code": "1123074000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "동대문구 이문2동",
+            "x": 17.27,
+            "y": 53.69,
+            "code": "1123075000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "중랑구 면목2동",
+            "x": 15.08,
+            "y": 63.65,
+            "code": "1126052000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "중랑구 면목4동",
+            "x": 72.16,
+            "y": 66.73,
+            "code": "1126054000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "중랑구 면목5동",
+            "x": 13.93,
+            "y": 65.15,
+            "code": "1126055000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "중랑구 면목본동",
+            "x": 24.82,
+            "y": 78.68,
+            "code": "1126056500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "중랑구 면목7동",
+            "x": 115.2,
+            "y": 73.62,
+            "code": "1126057000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "중랑구 면목3·8동",
+            "x": 84.47,
+            "y": 77.37,
+            "code": "1126057500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "중랑구 상봉1동",
+            "x": 41.54,
+            "y": 78.68,
+            "code": "1126058000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "중랑구 상봉2동",
+            "x": 17.88,
+            "y": 73.34,
+            "code": "1126059000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "중랑구 중화1동",
+            "x": 32.99,
+            "y": 75.68,
+            "code": "1126060000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "중랑구 중화2동",
+            "x": 15.09,
+            "y": 61.04,
+            "code": "1126061000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "중랑구 묵1동",
+            "x": 34.81,
+            "y": 77.98,
+            "code": "1126062000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "중랑구 묵2동",
+            "x": 15.64,
+            "y": 73.62,
+            "code": "1126063000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "중랑구 망우본동",
+            "x": 66.02,
+            "y": 77.57,
+            "code": "1126065500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "중랑구 망우3동",
+            "x": 89.01,
+            "y": 78.3,
+            "code": "1126066000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "중랑구 신내1동",
+            "x": 47.39,
+            "y": 78.35,
+            "code": "1126068000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "중랑구 신내2동",
+            "x": 52.51,
+            "y": 78.7,
+            "code": "1126069000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "성북구 성북동",
+            "x": 111.5,
+            "y": 78.7,
+            "code": "1129052500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "성북구 삼선동",
+            "x": 49.03,
+            "y": 78.7,
+            "code": "1129055500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "성북구 동선동",
+            "x": 46.58,
+            "y": 78.7,
+            "code": "1129057500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "성북구 돈암1동",
+            "x": 73.57,
+            "y": 78.7,
+            "code": "1129058000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "성북구 돈암2동",
+            "x": 85.58,
+            "y": 78.7,
+            "code": "1129059000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "성북구 안암동",
+            "x": 39.96,
+            "y": 74.79,
+            "code": "1129060000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "성북구 보문동",
+            "x": 33.92,
+            "y": 77.27,
+            "code": "1129061000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "성북구 정릉1동",
+            "x": 54.84,
+            "y": 78.7,
+            "code": "1129062000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "성북구 정릉2동",
+            "x": 88.8,
+            "y": 78.7,
+            "code": "1129063000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "성북구 정릉3동",
+            "x": 177.8,
+            "y": 78.7,
+            "code": "1129064000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "성북구 정릉4동",
+            "x": 254.1,
+            "y": 78.5,
+            "code": "1129065000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "성북구 길음1동",
+            "x": 59.94,
+            "y": 78.7,
+            "code": "1129066000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "성북구 길음2동",
+            "x": 40.51,
+            "y": 78.7,
+            "code": "1129068500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "성북구 종암동",
+            "x": 46.2,
+            "y": 78.7,
+            "code": "1129070500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "성북구 월곡1동",
+            "x": 41.94,
+            "y": 78.7,
+            "code": "1129071500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "성북구 월곡2동",
+            "x": 45.35,
+            "y": 78.7,
+            "code": "1129072500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "성북구 장위1동",
+            "x": 51.47,
+            "y": 78.7,
+            "code": "1129076000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "성북구 장위2동",
+            "x": 29.15,
+            "y": 78.7,
+            "code": "1129077000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "성북구 장위3동",
+            "x": 21.56,
+            "y": 78.7,
+            "code": "1129078000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "성북구 석관동",
+            "x": 26.27,
+            "y": 78.64,
+            "code": "1129081000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "강북구 삼양동",
+            "x": 89.59,
+            "y": 78.7,
+            "code": "1130553400",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "강북구 미아동",
+            "x": 51.03,
+            "y": 78.7,
+            "code": "1130553500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "강북구 송중동",
+            "x": 48.81,
+            "y": 78.7,
+            "code": "1130554500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "강북구 송천동",
+            "x": 41.1,
+            "y": 78.7,
+            "code": "1130555500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "강북구 삼각산동",
+            "x": 77.98,
+            "y": 78.7,
+            "code": "1130557500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "강북구 번1동",
+            "x": 30.27,
+            "y": 78.7,
+            "code": "1130559500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "강북구 번2동",
+            "x": 55.73,
+            "y": 78.7,
+            "code": "1130560300",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "강북구 번3동",
+            "x": 47.62,
+            "y": 78.7,
+            "code": "1130560800",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "강북구 수유1동",
+            "x": 141.9,
+            "y": 78.7,
+            "code": "1130561500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "강북구 수유2동",
+            "x": 36.8,
+            "y": 78.7,
+            "code": "1130562500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "강북구 수유3동",
+            "x": 35.24,
+            "y": 78.7,
+            "code": "1130563500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "강북구 우이동",
+            "x": 247.7,
+            "y": 77.57,
+            "code": "1130564500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "강북구 인수동",
+            "x": 167.8,
+            "y": 78.7,
+            "code": "1130566000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "도봉구 창1동",
+            "x": 37.93,
+            "y": 78.7,
+            "code": "1132051100",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "도봉구 창2동",
+            "x": 36.26,
+            "y": 78.7,
+            "code": "1132051200",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "도봉구 창3동",
+            "x": 42.63,
+            "y": 78.7,
+            "code": "1132051300",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "도봉구 창4동",
+            "x": 22.7,
+            "y": 78.7,
+            "code": "1132051400",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "도봉구 창5동",
+            "x": 26.14,
+            "y": 78.7,
+            "code": "1132051500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "도봉구 도봉1동",
+            "x": 204.6,
+            "y": 78.27,
+            "code": "1132052100",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "도봉구 도봉2동",
+            "x": 28.68,
+            "y": 76.65,
+            "code": "1132052200",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "도봉구 쌍문1동",
+            "x": 51.89,
+            "y": 78.7,
+            "code": "1132066000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "도봉구 쌍문2동",
+            "x": 34.64,
+            "y": 78.7,
+            "code": "1132067000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "도봉구 쌍문3동",
+            "x": 39.96,
+            "y": 78.7,
+            "code": "1132068000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "도봉구 쌍문4동",
+            "x": 50.63,
+            "y": 78.7,
+            "code": "1132068100",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "도봉구 방학1동",
+            "x": 25.88,
+            "y": 78.7,
+            "code": "1132069000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "도봉구 방학2동",
+            "x": 56.56,
+            "y": 78.7,
+            "code": "1132070000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "도봉구 방학3동",
+            "x": 73.05,
+            "y": 78.7,
+            "code": "1132071000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "노원구 월계1동",
+            "x": 31.16,
+            "y": 78.7,
+            "code": "1135056000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "노원구 월계2동",
+            "x": 47.12,
+            "y": 78.7,
+            "code": "1135057000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "노원구 월계3동",
+            "x": 18.38,
+            "y": 75.98,
+            "code": "1135058000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "노원구 공릉1동",
+            "x": 19.24,
+            "y": 68.68,
+            "code": "1135059500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "노원구 공릉2동",
+            "x": 53.18,
+            "y": 77.43,
+            "code": "1135060000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "노원구 하계1동",
+            "x": 35.98,
+            "y": 78.7,
+            "code": "1135061100",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "노원구 하계2동",
+            "x": 19.42,
+            "y": 78.7,
+            "code": "1135061200",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "노원구 중계본동",
+            "x": 99.67,
+            "y": 78.51,
+            "code": "1135061900",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "노원구 중계1동",
+            "x": 32.02,
+            "y": 78.7,
+            "code": "1135062100",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "노원구 중계4동",
+            "x": 132.4,
+            "y": 76.06,
+            "code": "1135062400",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "노원구 중계2·3동",
+            "x": 23.36,
+            "y": 78.7,
+            "code": "1135062500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "노원구 상계1동",
+            "x": 152.3,
+            "y": 76.93,
+            "code": "1135063000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "노원구 상계2동",
+            "x": 28.32,
+            "y": 78.7,
+            "code": "1135064000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "노원구 상계3·4동",
+            "x": 169.2,
+            "y": 78.37,
+            "code": "1135066500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "노원구 상계5동",
+            "x": 38.35,
+            "y": 78.7,
+            "code": "1135067000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "노원구 상계6·7동",
+            "x": 22.62,
+            "y": 78.7,
+            "code": "1135069500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "노원구 상계8동",
+            "x": 24.4,
+            "y": 78.7,
+            "code": "1135070000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "노원구 상계9동",
+            "x": 53.73,
+            "y": 78.7,
+            "code": "1135071000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "노원구 상계10동",
+            "x": 24.78,
+            "y": 78.7,
+            "code": "1135072000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "은평구 녹번동",
+            "x": 70.53,
+            "y": 78.7,
+            "code": "1138051000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "은평구 불광1동",
+            "x": 152.6,
+            "y": 78.7,
+            "code": "1138052000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "은평구 불광2동",
+            "x": 63.9,
+            "y": 78.7,
+            "code": "1138053000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "은평구 갈현1동",
+            "x": 74.34,
+            "y": 77.94,
+            "code": "1138055100",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "은평구 갈현2동",
+            "x": 53.45,
+            "y": 76.74,
+            "code": "1138055200",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "은평구 구산동",
+            "x": 60.94,
+            "y": 78.11,
+            "code": "1138056000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "은평구 대조동",
+            "x": 27.84,
+            "y": 78.7,
+            "code": "1138057000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "은평구 응암1동",
+            "x": 59.2,
+            "y": 78.7,
+            "code": "1138058000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "은평구 응암2동",
+            "x": 67.13,
+            "y": 78.7,
+            "code": "1138059000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "은평구 응암3동",
+            "x": 21.99,
+            "y": 78.7,
+            "code": "1138060000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "은평구 역촌동",
+            "x": 28.27,
+            "y": 78.7,
+            "code": "1138062500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "은평구 신사1동",
+            "x": 42.4,
+            "y": 78.62,
+            "code": "1138063100",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "은평구 신사2동",
+            "x": 61.74,
+            "y": 77.68,
+            "code": "1138063200",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "은평구 증산동",
+            "x": 26.71,
+            "y": 78.7,
+            "code": "1138064000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "은평구 수색동",
+            "x": 41.86,
+            "y": 78.47,
+            "code": "1138065000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "은평구 진관동",
+            "x": 167.9,
+            "y": 71.86,
+            "code": "1138069000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "서대문구 천연동",
+            "x": 82.21,
+            "y": 78.7,
+            "code": "1141052000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "서대문구 북아현동",
+            "x": 52.45,
+            "y": 78.7,
+            "code": "1141055500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "서대문구 충현동",
+            "x": 66.31,
+            "y": 78.7,
+            "code": "1141056500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "서대문구 신촌동",
+            "x": 63.51,
+            "y": 78.7,
+            "code": "1141058500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "서대문구 연희동",
+            "x": 57.96,
+            "y": 76.72,
+            "code": "1141061500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "서대문구 홍제1동",
+            "x": 104.1,
+            "y": 78.7,
+            "code": "1141062000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "서대문구 홍제3동",
+            "x": 101.3,
+            "y": 78.7,
+            "code": "1141064000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "서대문구 홍제2동",
+            "x": 116.3,
+            "y": 78.7,
+            "code": "1141065500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "서대문구 홍은1동",
+            "x": 94.5,
+            "y": 78.7,
+            "code": "1141066000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "서대문구 홍은2동",
+            "x": 81.69,
+            "y": 78.7,
+            "code": "1141068500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "서대문구 남가좌1동",
+            "x": 17.9,
+            "y": 44.9,
+            "code": "1141069000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "서대문구 남가좌2동",
+            "x": 30.8,
+            "y": 78.7,
+            "code": "1141070000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "서대문구 북가좌1동",
+            "x": 19.06,
+            "y": 61.56,
+            "code": "1141071000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "서대문구 북가좌2동",
+            "x": 24.04,
+            "y": 78.7,
+            "code": "1141072000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "마포구 아현동",
+            "x": 33.13,
+            "y": 78.42,
+            "code": "1144055500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "마포구 공덕동",
+            "x": 34.92,
+            "y": 78.7,
+            "code": "1144056500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "마포구 도화동",
+            "x": 17.63,
+            "y": 53.54,
+            "code": "1144058500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "마포구 용강동",
+            "x": 7.941,
+            "y": 33.2,
+            "code": "1144059000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "마포구 대흥동",
+            "x": 34.4,
+            "y": 76.83,
+            "code": "1144060000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "마포구 염리동",
+            "x": 33.68,
+            "y": 71.69,
+            "code": "1144061000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "마포구 신수동",
+            "x": 10.75,
+            "y": 36.01,
+            "code": "1144063000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "마포구 서강동",
+            "x": 17.43,
+            "y": 36.31,
+            "code": "1144065500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "마포구 서교동",
+            "x": 16.47,
+            "y": 64.37,
+            "code": "1144066000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "마포구 합정동",
+            "x": 8.726,
+            "y": 33.66,
+            "code": "1144068000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "마포구 망원1동",
+            "x": 7.04,
+            "y": 38.81,
+            "code": "1144069000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "마포구 망원2동",
+            "x": 7.055,
+            "y": 40.55,
+            "code": "1144070000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "마포구 연남동",
+            "x": 14.68,
+            "y": 58.16,
+            "code": "1144071000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "마포구 성산1동",
+            "x": 19.68,
+            "y": 33.17,
+            "code": "1144072000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "마포구 성산2동",
+            "x": 18.1,
+            "y": 34.33,
+            "code": "1144073000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "마포구 상암동",
+            "x": 23.7,
+            "y": 62.09,
+            "code": "1144074000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "양천구 목1동",
+            "x": 6.987,
+            "y": 55.92,
+            "code": "1147051000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "양천구 목2동",
+            "x": 26.48,
+            "y": 55.74,
+            "code": "1147052000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "양천구 목3동",
+            "x": 22.59,
+            "y": 73.95,
+            "code": "1147053000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "양천구 목4동",
+            "x": 15.3,
+            "y": 74.48,
+            "code": "1147054000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "양천구 목5동",
+            "x": 8.63,
+            "y": 63.22,
+            "code": "1147055000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "양천구 신월1동",
+            "x": 14.34,
+            "y": 78.7,
+            "code": "1147056000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "양천구 신월2동",
+            "x": 19.27,
+            "y": 78.7,
+            "code": "1147057000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "양천구 신월3동",
+            "x": 29.55,
+            "y": 77.62,
+            "code": "1147058000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "양천구 신월4동",
+            "x": 14.5,
+            "y": 78.7,
+            "code": "1147059000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "양천구 신월5동",
+            "x": 21.2,
+            "y": 78.7,
+            "code": "1147060000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "양천구 신월6동",
+            "x": 27.99,
+            "y": 78.7,
+            "code": "1147061000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "양천구 신월7동",
+            "x": 41.48,
+            "y": 78.48,
+            "code": "1147061100",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "양천구 신정1동",
+            "x": 11.27,
+            "y": 74.57,
+            "code": "1147062000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "양천구 신정2동",
+            "x": 7.44,
+            "y": 42.77,
+            "code": "1147063000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "양천구 신정3동",
+            "x": 46.77,
+            "y": 78.18,
+            "code": "1147064000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "양천구 신정4동",
+            "x": 14.08,
+            "y": 77.07,
+            "code": "1147065000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "양천구 신정6동",
+            "x": 8.348,
+            "y": 51.58,
+            "code": "1147067000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "양천구 신정7동",
+            "x": 17.71,
+            "y": 48.78,
+            "code": "1147068000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "강서구 염창동",
+            "x": 10.77,
+            "y": 43.4,
+            "code": "1150051000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "강서구 등촌1동",
+            "x": 11.39,
+            "y": 55.03,
+            "code": "1150052000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "강서구 등촌2동",
+            "x": 40.12,
+            "y": 78.55,
+            "code": "1150053000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "강서구 등촌3동",
+            "x": 9.493,
+            "y": 78.7,
+            "code": "1150053500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "강서구 화곡1동",
+            "x": 18.29,
+            "y": 78.7,
+            "code": "1150054000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "강서구 화곡2동",
+            "x": 21.82,
+            "y": 78.7,
+            "code": "1150055000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "강서구 화곡3동",
+            "x": 23.79,
+            "y": 78.7,
+            "code": "1150056000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "강서구 화곡4동",
+            "x": 33.09,
+            "y": 78.7,
+            "code": "1150057000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "강서구 화곡본동",
+            "x": 43.19,
+            "y": 78.7,
+            "code": "1150059000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "강서구 화곡6동",
+            "x": 29.49,
+            "y": 78.7,
+            "code": "1150059100",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "강서구 화곡8동",
+            "x": 29.3,
+            "y": 78.7,
+            "code": "1150059300",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "강서구 가양1동",
+            "x": 8.117,
+            "y": 58.87,
+            "code": "1150060300",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "강서구 가양2동",
+            "x": 6.847,
+            "y": 65.71,
+            "code": "1150060400",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "강서구 가양3동",
+            "x": 7.199,
+            "y": 41.36,
+            "code": "1150060500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "강서구 발산1동",
+            "x": 16.74,
+            "y": 68.56,
+            "code": "1150061100",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "강서구 우장산동",
+            "x": 28.86,
+            "y": 78.7,
+            "code": "1150061500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "강서구 공항동",
+            "x": 10.11,
+            "y": 67.39,
+            "code": "1150062000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "강서구 방화1동",
+            "x": 9.922,
+            "y": 73.87,
+            "code": "1150063000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "강서구 방화2동",
+            "x": 15.93,
+            "y": 68.94,
+            "code": "1150064000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "강서구 방화3동",
+            "x": 22.96,
+            "y": 78.07,
+            "code": "1150064100",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "구로구 신도림동",
+            "x": 8.536,
+            "y": 32.75,
+            "code": "1153051000",
+            "level": "dong",
+            "group": "조건 충족"
+          },
+          {
+            "label": "구로구 구로1동",
+            "x": 8.989,
+            "y": 26.54,
+            "code": "1153052000",
+            "level": "dong",
+            "group": "조건 충족"
+          },
+          {
+            "label": "구로구 구로2동",
+            "x": 12.57,
+            "y": 26.76,
+            "code": "1153053000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "구로구 구로3동",
+            "x": 17.64,
+            "y": 23.61,
+            "code": "1153054000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "구로구 구로4동",
+            "x": 15.08,
+            "y": 23.63,
+            "code": "1153055000",
+            "level": "dong",
+            "group": "조건 충족"
+          },
+          {
+            "label": "구로구 구로5동",
+            "x": 12.32,
+            "y": 44.63,
+            "code": "1153056000",
+            "level": "dong",
+            "group": "조건 충족"
+          },
+          {
+            "label": "구로구 가리봉동",
+            "x": 16.67,
+            "y": 46.67,
+            "code": "1153059500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "구로구 고척1동",
+            "x": 15.8,
+            "y": 23.53,
+            "code": "1153072000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "구로구 고척2동",
+            "x": 27.6,
+            "y": 62.11,
+            "code": "1153073000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "구로구 개봉1동",
+            "x": 21.25,
+            "y": 58.02,
+            "code": "1153074000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "구로구 개봉2동",
+            "x": 19.39,
+            "y": 35.72,
+            "code": "1153075000",
+            "level": "dong",
+            "group": "조건 충족"
+          },
+          {
+            "label": "구로구 개봉3동",
+            "x": 33.35,
+            "y": 61.81,
+            "code": "1153076000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "구로구 오류1동",
+            "x": 29.92,
+            "y": 78.7,
+            "code": "1153077000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "구로구 오류2동",
+            "x": 35.6,
+            "y": 78.29,
+            "code": "1153078000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "구로구 수궁동",
+            "x": 48.9,
+            "y": 77.44,
+            "code": "1153079000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "구로구 항동",
+            "x": 41.89,
+            "y": 77.4,
+            "code": "1153080000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "금천구 가산동",
+            "x": 11.22,
+            "y": 74.82,
+            "code": "1154551000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "금천구 독산1동",
+            "x": 16.1,
+            "y": 73.21,
+            "code": "1154561000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "금천구 독산2동",
+            "x": 39.64,
+            "y": 78.7,
+            "code": "1154562000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "금천구 독산3동",
+            "x": 34.07,
+            "y": 54.59,
+            "code": "1154563000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "금천구 독산4동",
+            "x": 42.12,
+            "y": 78.7,
+            "code": "1154564000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "금천구 시흥1동",
+            "x": 20.84,
+            "y": 78.07,
+            "code": "1154567000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "금천구 시흥2동",
+            "x": 159.3,
+            "y": 78.59,
+            "code": "1154568000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "금천구 시흥3동",
+            "x": 54.94,
+            "y": 78.0,
+            "code": "1154569000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "금천구 시흥4동",
+            "x": 57.66,
+            "y": 78.7,
+            "code": "1154570000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "금천구 시흥5동",
+            "x": 94.09,
+            "y": 78.47,
+            "code": "1154571000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "영등포구 영등포본동",
+            "x": 16.75,
+            "y": 74.47,
+            "code": "1156051500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "영등포구 영등포동",
+            "x": 11.02,
+            "y": 76.02,
+            "code": "1156053500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "영등포구 여의동",
+            "x": 8.517,
+            "y": 70.35,
+            "code": "1156054000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "영등포구 당산1동",
+            "x": 10.65,
+            "y": 76.73,
+            "code": "1156055000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "영등포구 당산2동",
+            "x": 9.875,
+            "y": 74.02,
+            "code": "1156056000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "영등포구 도림동",
+            "x": 15.89,
+            "y": 72.14,
+            "code": "1156058500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "영등포구 문래동",
+            "x": 9.497,
+            "y": 67.54,
+            "code": "1156060500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "영등포구 양평1동",
+            "x": 7.778,
+            "y": 67.79,
+            "code": "1156061000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "영등포구 양평2동",
+            "x": 8.977,
+            "y": 72.65,
+            "code": "1156062000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "영등포구 신길1동",
+            "x": 17.97,
+            "y": 73.78,
+            "code": "1156063000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "영등포구 신길3동",
+            "x": 16.24,
+            "y": 76.42,
+            "code": "1156065000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "영등포구 신길4동",
+            "x": 26.3,
+            "y": 78.7,
+            "code": "1156066000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "영등포구 신길5동",
+            "x": 15.36,
+            "y": 75.5,
+            "code": "1156067000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "영등포구 신길6동",
+            "x": 19.85,
+            "y": 78.7,
+            "code": "1156068000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "영등포구 신길7동",
+            "x": 25.55,
+            "y": 77.32,
+            "code": "1156069000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "영등포구 대림1동",
+            "x": 15.97,
+            "y": 51.98,
+            "code": "1156070000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "영등포구 대림2동",
+            "x": 13.78,
+            "y": 42.32,
+            "code": "1156071000",
+            "level": "dong",
+            "group": "조건 충족"
+          },
+          {
+            "label": "영등포구 대림3동",
+            "x": 12.84,
+            "y": 53.77,
+            "code": "1156072000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "동작구 노량진1동",
+            "x": 25.0,
+            "y": 72.24,
+            "code": "1159051000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "동작구 노량진2동",
+            "x": 20.79,
+            "y": 73.5,
+            "code": "1159052000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "동작구 상도1동",
+            "x": 82.13,
+            "y": 78.7,
+            "code": "1159053000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "동작구 상도2동",
+            "x": 43.47,
+            "y": 78.7,
+            "code": "1159054000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "동작구 상도3동",
+            "x": 55.74,
+            "y": 78.7,
+            "code": "1159055000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "동작구 상도4동",
+            "x": 64.24,
+            "y": 78.7,
+            "code": "1159056000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "동작구 흑석동",
+            "x": 37.53,
+            "y": 70.93,
+            "code": "1159060500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "동작구 사당1동",
+            "x": 25.01,
+            "y": 78.7,
+            "code": "1159062000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "동작구 사당2동",
+            "x": 42.7,
+            "y": 77.62,
+            "code": "1159063000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "동작구 사당3동",
+            "x": 57.73,
+            "y": 78.7,
+            "code": "1159064000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "동작구 사당4동",
+            "x": 46.98,
+            "y": 78.7,
+            "code": "1159065000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "동작구 사당5동",
+            "x": 63.13,
+            "y": 78.7,
+            "code": "1159065100",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "동작구 대방동",
+            "x": 28.73,
+            "y": 73.46,
+            "code": "1159066000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "동작구 신대방1동",
+            "x": 22.97,
+            "y": 73.8,
+            "code": "1159067000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "동작구 신대방2동",
+            "x": 25.5,
+            "y": 74.38,
+            "code": "1159068000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "관악구 보라매동",
+            "x": 44.2,
+            "y": 78.56,
+            "code": "1162052500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "관악구 청림동",
+            "x": 80.63,
+            "y": 78.7,
+            "code": "1162054500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "관악구 성현동",
+            "x": 77.96,
+            "y": 78.7,
+            "code": "1162056500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "관악구 행운동",
+            "x": 61.38,
+            "y": 78.7,
+            "code": "1162057500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "관악구 낙성대동",
+            "x": 136.4,
+            "y": 78.7,
+            "code": "1162058500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "관악구 청룡동",
+            "x": 64.9,
+            "y": 78.7,
+            "code": "1162059500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "관악구 은천동",
+            "x": 50.2,
+            "y": 78.7,
+            "code": "1162060500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "관악구 중앙동",
+            "x": 38.51,
+            "y": 78.7,
+            "code": "1162061500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "관악구 인헌동",
+            "x": 82.33,
+            "y": 78.7,
+            "code": "1162062500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "관악구 남현동",
+            "x": 195.4,
+            "y": 69.72,
+            "code": "1162063000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "관악구 서원동",
+            "x": 44.72,
+            "y": 78.7,
+            "code": "1162064500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "관악구 신원동",
+            "x": 45.06,
+            "y": 78.7,
+            "code": "1162065500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "관악구 서림동",
+            "x": 61.32,
+            "y": 78.7,
+            "code": "1162066500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "관악구 신사동",
+            "x": 20.81,
+            "y": 72.68,
+            "code": "1162068500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "관악구 신림동",
+            "x": 22.67,
+            "y": 74.76,
+            "code": "1162069500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "관악구 난향동",
+            "x": 112.9,
+            "y": 78.7,
+            "code": "1162071500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "관악구 조원동",
+            "x": 18.78,
+            "y": 57.65,
+            "code": "1162072500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "관악구 대학동",
+            "x": 224.2,
+            "y": 77.82,
+            "code": "1162073500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "관악구 삼성동",
+            "x": 153.1,
+            "y": 78.7,
+            "code": "1162074500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "관악구 미성동",
+            "x": 48.07,
+            "y": 78.7,
+            "code": "1162076500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "관악구 난곡동",
+            "x": 65.32,
+            "y": 78.7,
+            "code": "1162077500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "서초구 서초1동",
+            "x": 38.36,
+            "y": 77.17,
+            "code": "1165051000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "서초구 서초2동",
+            "x": 26.23,
+            "y": 76.3,
+            "code": "1165052000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "서초구 서초3동",
+            "x": 60.19,
+            "y": 78.7,
+            "code": "1165053000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "서초구 서초4동",
+            "x": 22.46,
+            "y": 67.52,
+            "code": "1165053100",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "서초구 잠원동",
+            "x": 12.89,
+            "y": 71.13,
+            "code": "1165054000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "서초구 반포본동",
+            "x": 9.793,
+            "y": 76.95,
+            "code": "1165055000",
+            "level": "dong",
+            "group": "조건 충족"
+          },
+          {
+            "label": "서초구 반포1동",
+            "x": 19.7,
+            "y": 67.81,
+            "code": "1165056000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "서초구 반포2동",
+            "x": 10.48,
+            "y": 72.96,
+            "code": "1165057000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "서초구 반포3동",
+            "x": 9.526,
+            "y": 78.7,
+            "code": "1165058000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "서초구 반포4동",
+            "x": 31.0,
+            "y": 72.2,
+            "code": "1165058100",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "서초구 방배본동",
+            "x": 20.26,
+            "y": 69.89,
+            "code": "1165059000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "서초구 방배1동",
+            "x": 37.63,
+            "y": 77.73,
+            "code": "1165060000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "서초구 방배2동",
+            "x": 59.67,
+            "y": 76.35,
+            "code": "1165061000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "서초구 방배3동",
+            "x": 96.55,
+            "y": 78.42,
+            "code": "1165062000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "서초구 방배4동",
+            "x": 27.28,
+            "y": 70.4,
+            "code": "1165062100",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "서초구 양재1동",
+            "x": 71.96,
+            "y": 76.65,
+            "code": "1165065100",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "서초구 양재2동",
+            "x": 118.5,
+            "y": 77.91,
+            "code": "1165065200",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "서초구 내곡동",
+            "x": 104.3,
+            "y": 78.49,
+            "code": "1165066000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "강남구 신사동",
+            "x": 15.18,
+            "y": 75.96,
+            "code": "1168051000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "강남구 논현1동",
+            "x": 33.56,
+            "y": 78.32,
+            "code": "1168052100",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "강남구 논현2동",
+            "x": 46.81,
+            "y": 78.7,
+            "code": "1168053100",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "강남구 압구정동",
+            "x": 16.09,
+            "y": 78.7,
+            "code": "1168054500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "강남구 청담동",
+            "x": 24.36,
+            "y": 78.7,
+            "code": "1168056500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "강남구 삼성1동",
+            "x": 25.83,
+            "y": 75.09,
+            "code": "1168058000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "강남구 삼성2동",
+            "x": 37.25,
+            "y": 78.7,
+            "code": "1168059000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "강남구 대치1동",
+            "x": 16.94,
+            "y": 78.7,
+            "code": "1168060000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "강남구 대치2동",
+            "x": 18.98,
+            "y": 45.81,
+            "code": "1168061000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "강남구 대치4동",
+            "x": 26.79,
+            "y": 78.7,
+            "code": "1168063000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "강남구 역삼1동",
+            "x": 37.28,
+            "y": 78.13,
+            "code": "1168064000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "강남구 역삼2동",
+            "x": 33.85,
+            "y": 78.7,
+            "code": "1168065000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "강남구 도곡1동",
+            "x": 38.25,
+            "y": 78.69,
+            "code": "1168065500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "강남구 도곡2동",
+            "x": 21.12,
+            "y": 76.2,
+            "code": "1168065600",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "강남구 개포1동",
+            "x": 62.18,
+            "y": 78.7,
+            "code": "1168066000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "강남구 개포2동",
+            "x": 28.53,
+            "y": 77.96,
+            "code": "1168067000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "강남구 개포4동",
+            "x": 69.07,
+            "y": 76.39,
+            "code": "1168069000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "강남구 세곡동",
+            "x": 40.91,
+            "y": 66.88,
+            "code": "1168070000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "강남구 일원본동",
+            "x": 86.57,
+            "y": 75.67,
+            "code": "1168072000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "강남구 일원1동",
+            "x": 18.02,
+            "y": 40.66,
+            "code": "1168073000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "강남구 일원2동",
+            "x": 16.74,
+            "y": 34.09,
+            "code": "1168074000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "강남구 수서동",
+            "x": 30.38,
+            "y": 42.59,
+            "code": "1168075000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "송파구 풍납1동",
+            "x": 10.9,
+            "y": 56.67,
+            "code": "1171051000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "송파구 풍납2동",
+            "x": 11.54,
+            "y": 33.8,
+            "code": "1171052000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "송파구 거여1동",
+            "x": 37.49,
+            "y": 78.7,
+            "code": "1171053100",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "송파구 거여2동",
+            "x": 40.54,
+            "y": 78.7,
+            "code": "1171053200",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "송파구 마천1동",
+            "x": 48.62,
+            "y": 76.4,
+            "code": "1171054000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "송파구 마천2동",
+            "x": 43.08,
+            "y": 77.39,
+            "code": "1171055000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "송파구 방이1동",
+            "x": 27.03,
+            "y": 76.74,
+            "code": "1171056100",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "송파구 방이2동",
+            "x": 18.55,
+            "y": 40.86,
+            "code": "1171056200",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "송파구 오륜동",
+            "x": 19.63,
+            "y": 58.84,
+            "code": "1171056600",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "송파구 오금동",
+            "x": 29.37,
+            "y": 78.47,
+            "code": "1171057000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "송파구 송파1동",
+            "x": 20.03,
+            "y": 68.25,
+            "code": "1171058000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "송파구 송파2동",
+            "x": 26.67,
+            "y": 66.25,
+            "code": "1171059000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "송파구 석촌동",
+            "x": 16.17,
+            "y": 28.46,
+            "code": "1171060000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "송파구 삼전동",
+            "x": 14.59,
+            "y": 32.29,
+            "code": "1171061000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "송파구 가락본동",
+            "x": 27.34,
+            "y": 76.22,
+            "code": "1171062000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "송파구 가락1동",
+            "x": 13.88,
+            "y": 33.34,
+            "code": "1171063100",
+            "level": "dong",
+            "group": "조건 충족"
+          },
+          {
+            "label": "송파구 가락2동",
+            "x": 38.87,
+            "y": 78.7,
+            "code": "1171063200",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "송파구 문정1동",
+            "x": 28.42,
+            "y": 78.7,
+            "code": "1171064100",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "송파구 문정2동",
+            "x": 15.17,
+            "y": 51.89,
+            "code": "1171064200",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "송파구 장지동",
+            "x": 28.55,
+            "y": 78.67,
+            "code": "1171064600",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "송파구 위례동",
+            "x": 36.24,
+            "y": 77.27,
+            "code": "1171064700",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "송파구 잠실본동",
+            "x": 13.91,
+            "y": 26.9,
+            "code": "1171065000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "송파구 잠실2동",
+            "x": 10.31,
+            "y": 70.66,
+            "code": "1171067000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "송파구 잠실3동",
+            "x": 13.66,
+            "y": 52.33,
+            "code": "1171068000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "송파구 잠실4동",
+            "x": 13.26,
+            "y": 26.88,
+            "code": "1171069000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "송파구 잠실6동",
+            "x": 11.29,
+            "y": 31.95,
+            "code": "1171071000",
+            "level": "dong",
+            "group": "조건 충족"
+          },
+          {
+            "label": "송파구 잠실7동",
+            "x": 12.45,
+            "y": 30.11,
+            "code": "1171072000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "강동구 강일동",
+            "x": 19.15,
+            "y": 50.88,
+            "code": "1174051500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "강동구 상일제1동",
+            "x": 35.56,
+            "y": 77.58,
+            "code": "1174052500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "강동구 상일제2동",
+            "x": 25.98,
+            "y": 77.66,
+            "code": "1174052600",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "강동구 명일1동",
+            "x": 29.82,
+            "y": 78.7,
+            "code": "1174053000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "강동구 명일2동",
+            "x": 38.58,
+            "y": 78.42,
+            "code": "1174054000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "강동구 고덕1동",
+            "x": 29.07,
+            "y": 52.74,
+            "code": "1174055000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "강동구 고덕2동",
+            "x": 22.0,
+            "y": 39.79,
+            "code": "1174056000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "강동구 암사1동",
+            "x": 25.5,
+            "y": 61.51,
+            "code": "1174057000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "강동구 암사2동",
+            "x": 9.382,
+            "y": 57.74,
+            "code": "1174058000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "강동구 암사3동",
+            "x": 28.18,
+            "y": 75.21,
+            "code": "1174059000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "강동구 천호1동",
+            "x": 27.66,
+            "y": 69.36,
+            "code": "1174060000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "강동구 천호2동",
+            "x": 14.35,
+            "y": 44.28,
+            "code": "1174061000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "강동구 천호3동",
+            "x": 24.47,
+            "y": 55.23,
+            "code": "1174062000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "강동구 성내1동",
+            "x": 15.32,
+            "y": 42.98,
+            "code": "1174064000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "강동구 성내2동",
+            "x": 19.08,
+            "y": 56.1,
+            "code": "1174065000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "강동구 성내3동",
+            "x": 18.37,
+            "y": 71.66,
+            "code": "1174066000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "강동구 길동",
+            "x": 29.08,
+            "y": 78.7,
+            "code": "1174068500",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "강동구 둔촌1동",
+            "x": 30.4,
+            "y": 78.48,
+            "code": "1174069000",
+            "level": "dong",
+            "group": null
+          },
+          {
+            "label": "강동구 둔촌2동",
+            "x": 40.68,
+            "y": 77.99,
+            "code": "1174070000",
+            "level": "dong",
+            "group": null
+          }
+        ]
+      }
+    ],
+    "map_actions": [
+      {
+        "type": "highlight",
+        "features": [
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "MultiPolygon",
+              "coordinates": [
+                [
+                  [
+                    [
+                      127.106649,
+                      37.515513
+                    ],
+                    [
+                      127.108091,
+                      37.511975
+                    ],
+                    [
+                      127.104643,
+                      37.509244
+                    ],
+                    [
+                      127.104026,
+                      37.508749
+                    ],
+                    [
+                      127.101275,
+                      37.5117
+                    ],
+                    [
+                      127.098881,
+                      37.514872
+                    ],
+                    [
+                      127.098661,
+                      37.515158
+                    ],
+                    [
+                      127.097639,
+                      37.516481
+                    ],
+                    [
+                      127.096082,
+                      37.518495
+                    ],
+                    [
+                      127.095119,
+                      37.51974
+                    ],
+                    [
+                      127.094206,
+                      37.520906
+                    ],
+                    [
+                      127.092401,
+                      37.523347
+                    ],
+                    [
+                      127.091922,
+                      37.523995
+                    ],
+                    [
+                      127.090438,
+                      37.526002
+                    ],
+                    [
+                      127.092251,
+                      37.526786
+                    ],
+                    [
+                      127.098118,
+                      37.527559
+                    ],
+                    [
+                      127.103015,
+                      37.522007
+                    ],
+                    [
+                      127.103213,
+                      37.52166
+                    ],
+                    [
+                      127.103304,
+                      37.521498
+                    ],
+                    [
+                      127.106649,
+                      37.515513
+                    ]
+                  ]
+                ]
+              ]
+            },
+            "properties": {
+              "label": "1. 송파구 잠실6동",
+              "level": "dong",
+              "code": "1171071000"
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "MultiPolygon",
+              "coordinates": [
+                [
+                  [
+                    [
+                      126.961759,
+                      37.522626
+                    ],
+                    [
+                      126.959521,
+                      37.518747
+                    ],
+                    [
+                      126.959094,
+                      37.518026
+                    ],
+                    [
+                      126.958683,
+                      37.517441
+                    ],
+                    [
+                      126.958182,
+                      37.516742
+                    ],
+                    [
+                      126.957703,
+                      37.516073
+                    ],
+                    [
+                      126.957198,
+                      37.515414
+                    ],
+                    [
+                      126.953421,
+                      37.517538
+                    ],
+                    [
+                      126.951421,
+                      37.519186
+                    ],
+                    [
+                      126.950402,
+                      37.520027
+                    ],
+                    [
+                      126.949615,
+                      37.521163
+                    ],
+                    [
+                      126.947941,
+                      37.523582
+                    ],
+                    [
+                      126.947716,
+                      37.52536
+                    ],
+                    [
+                      126.94742,
+                      37.525859
+                    ],
+                    [
+                      126.94671,
+                      37.52705
+                    ],
+                    [
+                      126.946338,
+                      37.527333
+                    ],
+                    [
+                      126.947487,
+                      37.527951
+                    ],
+                    [
+                      126.947686,
+                      37.528059
+                    ],
+                    [
+                      126.950237,
+                      37.529429
+                    ],
+                    [
+                      126.951961,
+                      37.530355
+                    ],
+                    [
+                      126.953648,
+                      37.531189
+                    ],
+                    [
+                      126.954071,
+                      37.53139
+                    ],
+                    [
+                      126.954606,
+                      37.531526
+                    ],
+                    [
+                      126.955448,
+                      37.526967
+                    ],
+                    [
+                      126.956657,
+                      37.525721
+                    ],
+                    [
+                      126.956886,
+                      37.525513
+                    ],
+                    [
+                      126.956978,
+                      37.525431
+                    ],
+                    [
+                      126.957015,
+                      37.525398
+                    ],
+                    [
+                      126.957204,
+                      37.525238
+                    ],
+                    [
+                      126.957527,
+                      37.524965
+                    ],
+                    [
+                      126.957962,
+                      37.524699
+                    ],
+                    [
+                      126.95933,
+                      37.523863
+                    ],
+                    [
+                      126.960196,
+                      37.523348
+                    ],
+                    [
+                      126.960427,
+                      37.523235
+                    ],
+                    [
+                      126.961136,
+                      37.522889
+                    ],
+                    [
+                      126.961759,
+                      37.522626
+                    ]
+                  ]
+                ]
+              ]
+            },
+            "properties": {
+              "label": "2. 용산구 이촌2동",
+              "level": "dong",
+              "code": "1117064000"
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "MultiPolygon",
+              "coordinates": [
+                [
+                  [
+                    [
+                      126.89537,
+                      37.492104
+                    ],
+                    [
+                      126.895397,
+                      37.492032
+                    ],
+                    [
+                      126.891749,
+                      37.489741
+                    ],
+                    [
+                      126.889522,
+                      37.488272
+                    ],
+                    [
+                      126.889154,
+                      37.48802
+                    ],
+                    [
+                      126.888352,
+                      37.487443
+                    ],
+                    [
+                      126.888017,
+                      37.487116
+                    ],
+                    [
+                      126.886467,
+                      37.485296
+                    ],
+                    [
+                      126.88621,
+                      37.484975
+                    ],
+                    [
+                      126.886053,
+                      37.484983
+                    ],
+                    [
+                      126.885568,
+                      37.486091
+                    ],
+                    [
+                      126.885524,
+                      37.486196
+                    ],
+                    [
+                      126.88481,
+                      37.487897
+                    ],
+                    [
+                      126.884445,
+                      37.48893
+                    ],
+                    [
+                      126.884072,
+                      37.490516
+                    ],
+                    [
+                      126.884116,
+                      37.490533
+                    ],
+                    [
+                      126.88419,
+                      37.490563
+                    ],
+                    [
+                      126.88481,
+                      37.49042
+                    ],
+                    [
+                      126.885202,
+                      37.49033
+                    ],
+                    [
+                      126.88552,
+                      37.490243
+                    ],
+                    [
+                      126.886041,
+                      37.490161
+                    ],
+                    [
+                      126.887988,
+                      37.489929
+                    ],
+                    [
+                      126.889659,
+                      37.492091
+                    ],
+                    [
+                      126.890411,
+                      37.493207
+                    ],
+                    [
+                      126.888819,
+                      37.495286
+                    ],
+                    [
+                      126.893526,
+                      37.497724
+                    ],
+                    [
+                      126.894546,
+                      37.494322
+                    ],
+                    [
+                      126.89537,
+                      37.492104
+                    ]
+                  ]
+                ]
+              ]
+            },
+            "properties": {
+              "label": "3. 구로구 구로4동",
+              "level": "dong",
+              "code": "1153055000"
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "MultiPolygon",
+              "coordinates": [
+                [
+                  [
+                    [
+                      127.111622,
+                      37.500396
+                    ],
+                    [
+                      127.114796,
+                      37.498206
+                    ],
+                    [
+                      127.114643,
+                      37.497326
+                    ],
+                    [
+                      127.114627,
+                      37.497235
+                    ],
+                    [
+                      127.115223,
+                      37.496443
+                    ],
+                    [
+                      127.115247,
+                      37.496416
+                    ],
+                    [
+                      127.115524,
+                      37.496105
+                    ],
+                    [
+                      127.115679,
+                      37.495931
+                    ],
+                    [
+                      127.116669,
+                      37.494821
+                    ],
+                    [
+                      127.118435,
+                      37.492516
+                    ],
+                    [
+                      127.10814,
+                      37.48931
+                    ],
+                    [
+                      127.105683,
+                      37.491415
+                    ],
+                    [
+                      127.104799,
+                      37.492037
+                    ],
+                    [
+                      127.10437,
+                      37.492297
+                    ],
+                    [
+                      127.103647,
+                      37.492733
+                    ],
+                    [
+                      127.10222,
+                      37.493534
+                    ],
+                    [
+                      127.102117,
+                      37.493576
+                    ],
+                    [
+                      127.101965,
+                      37.493638
+                    ],
+                    [
+                      127.096741,
+                      37.495831
+                    ],
+                    [
+                      127.097344,
+                      37.496943
+                    ],
+                    [
+                      127.097619,
+                      37.497426
+                    ],
+                    [
+                      127.09815,
+                      37.497586
+                    ],
+                    [
+                      127.109635,
+                      37.500997
+                    ],
+                    [
+                      127.110594,
+                      37.50007
+                    ],
+                    [
+                      127.111622,
+                      37.500396
+                    ]
+                  ]
+                ]
+              ]
+            },
+            "properties": {
+              "label": "4. 송파구 가락1동",
+              "level": "dong",
+              "code": "1171063100"
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "MultiPolygon",
+              "coordinates": [
+                [
+                  [
+                    [
+                      126.90633,
+                      37.488926
+                    ],
+                    [
+                      126.903227,
+                      37.484986
+                    ],
+                    [
+                      126.902989,
+                      37.484988
+                    ],
+                    [
+                      126.902907,
+                      37.484991
+                    ],
+                    [
+                      126.902763,
+                      37.485008
+                    ],
+                    [
+                      126.900451,
+                      37.485665
+                    ],
+                    [
+                      126.900283,
+                      37.485761
+                    ],
+                    [
+                      126.898836,
+                      37.486591
+                    ],
+                    [
+                      126.898598,
+                      37.486728
+                    ],
+                    [
+                      126.897703,
+                      37.487476
+                    ],
+                    [
+                      126.897561,
+                      37.487595
+                    ],
+                    [
+                      126.897418,
+                      37.487759
+                    ],
+                    [
+                      126.895397,
+                      37.492032
+                    ],
+                    [
+                      126.89537,
+                      37.492104
+                    ],
+                    [
+                      126.899927,
+                      37.49483
+                    ],
+                    [
+                      126.901925,
+                      37.4924
+                    ],
+                    [
+                      126.90633,
+                      37.488926
+                    ]
+                  ]
+                ]
+              ]
+            },
+            "properties": {
+              "label": "5. 영등포구 대림2동",
+              "level": "dong",
+              "code": "1156071000"
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "MultiPolygon",
+              "coordinates": [
+                [
+                  [
+                    [
+                      126.989379,
+                      37.512708
+                    ],
+                    [
+                      126.990238,
+                      37.511255
+                    ],
+                    [
+                      126.992563,
+                      37.507254
+                    ],
+                    [
+                      126.992619,
+                      37.507155
+                    ],
+                    [
+                      126.992239,
+                      37.506331
+                    ],
+                    [
+                      126.992003,
+                      37.505826
+                    ],
+                    [
+                      126.991852,
+                      37.505646
+                    ],
+                    [
+                      126.991816,
+                      37.505399
+                    ],
+                    [
+                      126.991826,
+                      37.505363
+                    ],
+                    [
+                      126.991905,
+                      37.505066
+                    ],
+                    [
+                      126.992903,
+                      37.502899
+                    ],
+                    [
+                      126.993922,
+                      37.502861
+                    ],
+                    [
+                      126.993946,
+                      37.502825
+                    ],
+                    [
+                      126.994111,
+                      37.502569
+                    ],
+                    [
+                      126.994176,
+                      37.502468
+                    ],
+                    [
+                      126.99419,
+                      37.502436
+                    ],
+                    [
+                      126.994394,
+                      37.501957
+                    ],
+                    [
+                      126.994413,
+                      37.501913
+                    ],
+                    [
+                      126.994507,
+                      37.501693
+                    ],
+                    [
+                      126.994533,
+                      37.501629
+                    ],
+                    [
+                      126.99454,
+                      37.501602
+                    ],
+                    [
+                      126.994534,
+                      37.501561
+                    ],
+                    [
+                      126.994526,
+                      37.501513
+                    ],
+                    [
+                      126.994521,
+                      37.501485
+                    ],
+                    [
+                      126.991103,
+                      37.499513
+                    ],
+                    [
+                      126.990101,
+                      37.499178
+                    ],
+                    [
+                      126.990062,
+                      37.499166
+                    ],
+                    [
+                      126.989522,
+                      37.499017
+                    ],
+                    [
+                      126.988974,
+                      37.498867
+                    ],
+                    [
+                      126.988233,
+                      37.498665
+                    ],
+                    [
+                      126.987843,
+                      37.498608
+                    ],
+                    [
+                      126.986947,
+                      37.498632
+                    ],
+                    [
+                      126.9862,
+                      37.499037
+                    ],
+                    [
+                      126.981149,
+                      37.50229
+                    ],
+                    [
+                      126.980704,
+                      37.502744
+                    ],
+                    [
+                      126.980445,
+                      37.50331
+                    ],
+                    [
+                      126.980392,
+                      37.503597
+                    ],
+                    [
+                      126.980326,
+                      37.503949
+                    ],
+                    [
+                      126.980316,
+                      37.504004
+                    ],
+                    [
+                      126.980297,
+                      37.504841
+                    ],
+                    [
+                      126.980138,
+                      37.512118
+                    ],
+                    [
+                      126.982486,
+                      37.513506
+                    ],
+                    [
+                      126.984992,
+                      37.513633
+                    ],
+                    [
+                      126.988624,
+                      37.514097
+                    ],
+                    [
+                      126.989379,
+                      37.512708
+                    ]
+                  ]
+                ]
+              ]
+            },
+            "properties": {
+              "label": "6. 서초구 반포본동",
+              "level": "dong",
+              "code": "1165055000"
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "MultiPolygon",
+              "coordinates": [
+                [
+                  [
+                    [
+                      126.880153,
+                      37.487344
+                    ],
+                    [
+                      126.880659,
+                      37.485969
+                    ],
+                    [
+                      126.878102,
+                      37.486293
+                    ],
+                    [
+                      126.877371,
+                      37.485959
+                    ],
+                    [
+                      126.877084,
+                      37.485838
+                    ],
+                    [
+                      126.876341,
+                      37.485606
+                    ],
+                    [
+                      126.875519,
+                      37.485478
+                    ],
+                    [
+                      126.875322,
+                      37.485448
+                    ],
+                    [
+                      126.874742,
+                      37.485382
+                    ],
+                    [
+                      126.875152,
+                      37.486485
+                    ],
+                    [
+                      126.875286,
+                      37.488533
+                    ],
+                    [
+                      126.87278,
+                      37.488804
+                    ],
+                    [
+                      126.870046,
+                      37.491918
+                    ],
+                    [
+                      126.869653,
+                      37.492517
+                    ],
+                    [
+                      126.869612,
+                      37.493401
+                    ],
+                    [
+                      126.868908,
+                      37.4951
+                    ],
+                    [
+                      126.868306,
+                      37.495104
+                    ],
+                    [
+                      126.868193,
+                      37.495526
+                    ],
+                    [
+                      126.868028,
+                      37.497062
+                    ],
+                    [
+                      126.868411,
+                      37.496443
+                    ],
+                    [
+                      126.871206,
+                      37.496964
+                    ],
+                    [
+                      126.871833,
+                      37.497276
+                    ],
+                    [
+                      126.87291,
+                      37.497813
+                    ],
+                    [
+                      126.87332,
+                      37.497991
+                    ],
+                    [
+                      126.875097,
+                      37.498669
+                    ],
+                    [
+                      126.878348,
+                      37.49981
+                    ],
+                    [
+                      126.880164,
+                      37.500084
+                    ],
+                    [
+                      126.880124,
+                      37.500008
+                    ],
+                    [
+                      126.879866,
+                      37.499397
+                    ],
+                    [
+                      126.87977,
+                      37.499065
+                    ],
+                    [
+                      126.879737,
+                      37.49894
+                    ],
+                    [
+                      126.879713,
+                      37.498852
+                    ],
+                    [
+                      126.879681,
+                      37.49869
+                    ],
+                    [
+                      126.879672,
+                      37.498644
+                    ],
+                    [
+                      126.879635,
+                      37.498435
+                    ],
+                    [
+                      126.879612,
+                      37.498273
+                    ],
+                    [
+                      126.879592,
+                      37.498066
+                    ],
+                    [
+                      126.879579,
+                      37.497907
+                    ],
+                    [
+                      126.879571,
+                      37.497803
+                    ],
+                    [
+                      126.879566,
+                      37.497723
+                    ],
+                    [
+                      126.879569,
+                      37.497498
+                    ],
+                    [
+                      126.879573,
+                      37.497314
+                    ],
+                    [
+                      126.87958,
+                      37.497177
+                    ],
+                    [
+                      126.879583,
+                      37.497124
+                    ],
+                    [
+                      126.879593,
+                      37.497029
+                    ],
+                    [
+                      126.879851,
+                      37.494638
+                    ],
+                    [
+                      126.880005,
+                      37.492514
+                    ],
+                    [
+                      126.879986,
+                      37.492222
+                    ],
+                    [
+                      126.879981,
+                      37.492153
+                    ],
+                    [
+                      126.87982,
+                      37.491324
+                    ],
+                    [
+                      126.879915,
+                      37.4899
+                    ],
+                    [
+                      126.880009,
+                      37.488508
+                    ],
+                    [
+                      126.880134,
+                      37.487401
+                    ],
+                    [
+                      126.880153,
+                      37.487344
+                    ]
+                  ]
+                ]
+              ]
+            },
+            "properties": {
+              "label": "7. 구로구 구로1동",
+              "level": "dong",
+              "code": "1153052000"
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "MultiPolygon",
+              "coordinates": [
+                [
+                  [
+                    [
+                      126.89297,
+                      37.509461
+                    ],
+                    [
+                      126.895139,
+                      37.508152
+                    ],
+                    [
+                      126.893856,
+                      37.507478
+                    ],
+                    [
+                      126.891423,
+                      37.507514
+                    ],
+                    [
+                      126.89105,
+                      37.507877
+                    ],
+                    [
+                      126.889993,
+                      37.508163
+                    ],
+                    [
+                      126.885454,
+                      37.505493
+                    ],
+                    [
+                      126.882917,
+                      37.50376
+                    ],
+                    [
+                      126.881976,
+                      37.503584
+                    ],
+                    [
+                      126.88173,
+                      37.503653
+                    ],
+                    [
+                      126.881374,
+                      37.503896
+                    ],
+                    [
+                      126.881321,
+                      37.503932
+                    ],
+                    [
+                      126.881233,
+                      37.503993
+                    ],
+                    [
+                      126.880136,
+                      37.504932
+                    ],
+                    [
+                      126.878416,
+                      37.504924
+                    ],
+                    [
+                      126.878336,
+                      37.504956
+                    ],
+                    [
+                      126.878135,
+                      37.505037
+                    ],
+                    [
+                      126.877774,
+                      37.505184
+                    ],
+                    [
+                      126.877538,
+                      37.505283
+                    ],
+                    [
+                      126.877029,
+                      37.505497
+                    ],
+                    [
+                      126.873479,
+                      37.508523
+                    ],
+                    [
+                      126.878458,
+                      37.514282
+                    ],
+                    [
+                      126.879473,
+                      37.516772
+                    ],
+                    [
+                      126.881733,
+                      37.515815
+                    ],
+                    [
+                      126.888522,
+                      37.512665
+                    ],
+                    [
+                      126.889628,
+                      37.512086
+                    ],
+                    [
+                      126.890289,
+                      37.511668
+                    ],
+                    [
+                      126.890445,
+                      37.511558
+                    ],
+                    [
+                      126.890675,
+                      37.511332
+                    ],
+                    [
+                      126.890792,
+                      37.511202
+                    ],
+                    [
+                      126.890899,
+                      37.511082
+                    ],
+                    [
+                      126.891187,
+                      37.510696
+                    ],
+                    [
+                      126.891216,
+                      37.510656
+                    ],
+                    [
+                      126.891748,
+                      37.509869
+                    ],
+                    [
+                      126.89297,
+                      37.509461
+                    ]
+                  ]
+                ]
+              ]
+            },
+            "properties": {
+              "label": "8. 구로구 신도림동",
+              "level": "dong",
+              "code": "1153051000"
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "MultiPolygon",
+              "coordinates": [
+                [
+                  [
+                    [
+                      126.86419,
+                      37.494006
+                    ],
+                    [
+                      126.868193,
+                      37.495526
+                    ],
+                    [
+                      126.868306,
+                      37.495104
+                    ],
+                    [
+                      126.86704,
+                      37.492955
+                    ],
+                    [
+                      126.863092,
+                      37.490959
+                    ],
+                    [
+                      126.861701,
+                      37.49077
+                    ],
+                    [
+                      126.858738,
+                      37.49017
+                    ],
+                    [
+                      126.855409,
+                      37.489964
+                    ],
+                    [
+                      126.85102,
+                      37.489851
+                    ],
+                    [
+                      126.850973,
+                      37.489852
+                    ],
+                    [
+                      126.850474,
+                      37.489896
+                    ],
+                    [
+                      126.848142,
+                      37.490459
+                    ],
+                    [
+                      126.848285,
+                      37.493885
+                    ],
+                    [
+                      126.84862,
+                      37.495213
+                    ],
+                    [
+                      126.850765,
+                      37.495728
+                    ],
+                    [
+                      126.853268,
+                      37.495852
+                    ],
+                    [
+                      126.855506,
+                      37.495423
+                    ],
+                    [
+                      126.856162,
+                      37.495278
+                    ],
+                    [
+                      126.857855,
+                      37.494842
+                    ],
+                    [
+                      126.85833,
+                      37.49449
+                    ],
+                    [
+                      126.858617,
+                      37.494335
+                    ],
+                    [
+                      126.85929,
+                      37.494201
+                    ],
+                    [
+                      126.863192,
+                      37.493962
+                    ],
+                    [
+                      126.86419,
+                      37.494006
+                    ]
+                  ]
+                ]
+              ]
+            },
+            "properties": {
+              "label": "9. 구로구 개봉2동",
+              "level": "dong",
+              "code": "1153075000"
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "MultiPolygon",
+              "coordinates": [
+                [
+                  [
+                    [
+                      126.893856,
+                      37.507478
+                    ],
+                    [
+                      126.893685,
+                      37.504415
+                    ],
+                    [
+                      126.893404,
+                      37.503135
+                    ],
+                    [
+                      126.893344,
+                      37.502573
+                    ],
+                    [
+                      126.893339,
+                      37.502517
+                    ],
+                    [
+                      126.893332,
+                      37.50231
+                    ],
+                    [
+                      126.893323,
+                      37.502021
+                    ],
+                    [
+                      126.89331,
+                      37.501513
+                    ],
+                    [
+                      126.893324,
+                      37.50118
+                    ],
+                    [
+                      126.893326,
+                      37.501124
+                    ],
+                    [
+                      126.893444,
+                      37.498413
+                    ],
+                    [
+                      126.893451,
+                      37.498254
+                    ],
+                    [
+                      126.893526,
+                      37.497724
+                    ],
+                    [
+                      126.888819,
+                      37.495286
+                    ],
+                    [
+                      126.887223,
+                      37.497173
+                    ],
+                    [
+                      126.884696,
+                      37.499057
+                    ],
+                    [
+                      126.884372,
+                      37.499178
+                    ],
+                    [
+                      126.884339,
+                      37.499192
+                    ],
+                    [
+                      126.884157,
+                      37.499267
+                    ],
+                    [
+                      126.884125,
+                      37.499282
+                    ],
+                    [
+                      126.884065,
+                      37.49931
+                    ],
+                    [
+                      126.883984,
+                      37.49935
+                    ],
+                    [
+                      126.883851,
+                      37.499426
+                    ],
+                    [
+                      126.883748,
+                      37.499488
+                    ],
+                    [
+                      126.883617,
+                      37.499584
+                    ],
+                    [
+                      126.883563,
+                      37.499626
+                    ],
+                    [
+                      126.883527,
+                      37.499654
+                    ],
+                    [
+                      126.883503,
+                      37.499675
+                    ],
+                    [
+                      126.883469,
+                      37.499704
+                    ],
+                    [
+                      126.880823,
+                      37.502026
+                    ],
+                    [
+                      126.87982,
+                      37.503016
+                    ],
+                    [
+                      126.881233,
+                      37.503993
+                    ],
+                    [
+                      126.881321,
+                      37.503932
+                    ],
+                    [
+                      126.881374,
+                      37.503896
+                    ],
+                    [
+                      126.88173,
+                      37.503653
+                    ],
+                    [
+                      126.881976,
+                      37.503584
+                    ],
+                    [
+                      126.882917,
+                      37.50376
+                    ],
+                    [
+                      126.885454,
+                      37.505493
+                    ],
+                    [
+                      126.889993,
+                      37.508163
+                    ],
+                    [
+                      126.89105,
+                      37.507877
+                    ],
+                    [
+                      126.891423,
+                      37.507514
+                    ],
+                    [
+                      126.893856,
+                      37.507478
+                    ]
+                  ]
+                ]
+              ]
+            },
+            "properties": {
+              "label": "10. 구로구 구로5동",
+              "level": "dong",
+              "code": "1153056000"
+            }
+          }
+        ]
+      },
+      {
+        "type": "fit_bounds",
+        "bounds": [
+          126.848142,
+          37.484975,
+          127.118435,
+          37.531526
+        ],
+        "label": "강조한 지역"
+      },
+      {
+        "type": "set_layer",
+        "layer": "depth"
+      }
+    ],
+    "comparisons": [],
+    "limitations": [
+      "평균 배수능력: 시설 제원 기반 추정 또는 가정값이며 실제 배수량이 아니다.",
+      "사건 침수 면적 비율: 동시에 침수된 비율이 아니다.",
+      "사건 전체 지표로 고른 지역은 같은 시각에 함께 침수되었다는 뜻이 아닙니다. 지도 강조는 시각과 무관합니다.",
+      "행정구역 통계는 계산 범위 안의 유효 격자만 집계합니다. coverage가 1보다 작으면 일부만 계산한 구역입니다.",
+      "수심은 모의값이며 실측이 아닙니다.",
+      "'많다', '적다' 같은 상대 표현은 분석 대상 전체의 상위 또는 하위 백분위로 정한 분석상의 선택이며 위험 등급이 아닙니다. 경계값과 같은 값은 포함합니다."
+    ],
+    "notes": [],
+    "assumptions": [],
+    "missing": {},
+    "steps": [
+      {
+        "stage": "analysis",
+        "label": "계산 범위 안 서울시 426개 행정동의 지표 3개 계산",
+        "status": "done",
+        "summary": "평균 표고, 평균 배수능력, 사건 침수 면적 비율"
+      },
+      {
+        "stage": "analysis",
+        "label": "조건 적용",
+        "status": "done",
+        "summary": "평균 표고 하위 10%(경계값 11.68 m) 또는 평균 배수능력 하위 10%(경계값 49.97 mm/h): 74/426곳"
+      },
+      {
+        "stage": "analysis",
+        "label": "상위 10곳 선택",
+        "status": "done",
+        "summary": "74곳 중 10곳 표시"
+      }
+    ],
+    "timings": {
+      "python_seconds": 0.161
+    }
+  },
+  "interpretation": {},
+  "answer": "계산 범위 안 서울시 426개 행정동 중 조건을 만족한 곳은 74곳입니다.\n1. 송파구 잠실6동(평균 표고 11.29 m, 평균 배수능력 31.95 mm/h, 사건 침수 면적 비율 61.4%)\n2. 용산구 이촌2동(평균 표고 6.398 m, 평균 배수능력 68.23 mm/h, 사건 침수 면적 비율 59.4%)\n3. 구로구 구로4동(평균 표고 15.08 m, 평균 배수능력 23.63 mm/h, 사건 침수 면적 비율 57.9%)\n4. 송파구 가락1동(평균 표고 13.88 m, 평균 배수능력 33.34 mm/h, 사건 침수 면적 비율 52.9%)\n5. 영등포구 대림2동(평균 표고 13.78 m, 평균 배수능력 42.32 mm/h, 사건 침수 면적 비율 50.6%)\n6. 서초구 반포본동(평균 표고 9.793 m, 평균 배수능력 76.95 mm/h, 사건 침수 면적 비율 49.6%)\n7. 구로구 구로1동(평균 표고 8.989 m, 평균 배수능력 26.54 mm/h, 사건 침수 면적 비율 48.3%)\n8. 구로구 신도림동(평균 표고 8.536 m, 평균 배수능력 32.75 mm/h, 사건 침수 면적 비율 44.6%)\n9. 구로구 개봉2동(평균 표고 19.39 m, 평균 배수능력 35.72 mm/h, 사건 침수 면적 비율 43.4%)\n10. 구로구 구로5동(평균 표고 12.32 m, 평균 배수능력 44.63 mm/h, 사건 침수 면적 비율 41.5%)",
+  "solar_requests": [
+    {
+      "seconds": 5.08,
+      "tool_calls": [
+        "plan_regional"
+      ],
+      "usage": {
+        "prompt_tokens": 6875,
+        "completion_tokens": 160,
+        "total_tokens": 7035,
+        "prompt_tokens_details": {
+          "cached_tokens": 6400,
+          "audio_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "audio_tokens": 0,
+          "accepted_prediction_tokens": 0,
+          "rejected_prediction_tokens": 0
+        }
+      }
+    }
+  ],
+  "checks": {
+    "plan": true,
+    "result_status": true,
+    "evidence": true,
+    "map": true,
+    "chart": true,
+    "answer_statements_rejected": 0,
+    "answer_requirement": null
+  },
+  "budget": {
+    "requests": 4
+  },
+  "recorded_at": "2026-12-01T12:36:20+0900"
+}
