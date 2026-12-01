@@ -19,7 +19,7 @@ from rasterio.warp import transform
 
 from . import comparison, drainage, history, regions
 from .data import CELL_M, read_elevation
-from .simulation import BLOCK_CELLS
+from .simulation import BLOCK_CELLS, block_ids
 
 KST = timezone(timedelta(hours=9))
 CELL_AREA_M2 = CELL_M ** 2
@@ -123,11 +123,9 @@ def _elevation(dataset, grid_transform, shape, crs):
 
 
 @lru_cache(maxsize=4)
-def _blocks(valid_bytes, shape):
+def _blocks(valid_bytes, shape, size):
     valid = np.frombuffer(valid_bytes, dtype=bool).reshape(shape)
-    rows, cols = np.nonzero(valid)
-    block_cols = -(-shape[1] // BLOCK_CELLS)
-    raw = (rows // BLOCK_CELLS) * block_cols + cols // BLOCK_CELLS
+    rows, cols, raw, block_cols = block_ids(valid, size)
     ids, index = np.unique(raw, return_inverse=True)
     cell_block = np.full(shape, -1, dtype=np.int32)
     cell_block[rows, cols] = index.ravel()
@@ -251,8 +249,13 @@ class RunData:
                     "source": "저장 프레임을 한 번씩 읽은 집계" + ("" if every == 1 else f"({every}구간마다 저장한 표본)")}
         return self.cached("persistence", load)
 
+    @property
+    def block_size(self):
+        # Runs saved before the block size became a setting used 16x16 blocks.
+        return int(self.info.get("block_cells") or BLOCK_CELLS)
+
     def blocks(self):
-        return _blocks(self.valid.tobytes(), self.valid.shape)
+        return _blocks(self.valid.tobytes(), self.valid.shape, self.block_size)
 
     def lonlat(self, cell):
         x, y = self.affine * (cell[1], cell[0])
@@ -273,8 +276,9 @@ class RunData:
     def block_geometry(self, index):
         ids, _, block_cols = self.blocks()
         block_row, block_col = divmod(int(ids[index]), block_cols)
-        corners = [(block_row * BLOCK_CELLS + r, block_col * BLOCK_CELLS + c)
-                   for r, c in ((0, 0), (0, BLOCK_CELLS), (BLOCK_CELLS, BLOCK_CELLS), (BLOCK_CELLS, 0), (0, 0))]
+        size = self.block_size
+        corners = [(block_row * size + r, block_col * size + c)
+                   for r, c in ((0, 0), (0, size), (size, size), (size, 0), (0, 0))]
         xs, ys = zip(*(self.affine * (c, r) for r, c in corners))
         lons, lats = transform(self.crs, "EPSG:4326", list(xs), list(ys))
         return {"type": "Polygon", "coordinates": [[[round(a, 6), round(b, 6)] for a, b in zip(lons, lats)]]}
@@ -474,7 +478,7 @@ class Session:
             return run.depth(index) - reference.depth(match)
         if variable == "block_state":
             _, cell_block, _ = run.blocks()
-            return np.where(cell_block >= 0, run.block_state(index)[np.maximum(cell_block, 0)], -1)
+            return np.where(cell_block >= 0, run.block_state(index).astype(np.int16)[np.maximum(cell_block, 0)], -1)
         raise AnalysisError("변수는 " + ", ".join(SPATIAL_VARIABLES) + " 중 하나입니다.")
 
     def region_gauges(self, region):
@@ -697,6 +701,60 @@ def series_summary(values, times, offset, unit, threshold=None):
 
 # Tools -----------------------------------------------------------------------------------------
 
+def run_settings(info):
+    """Calculation settings of a stored run. Stream consumer runs store no dashboard settings, so the same keys are
+    read from the recorded grid and conditions."""
+    settings = dict(info.get("settings") or {})
+    grid = info.get("map") or {}
+    conditions = info.get("conditions") or {}
+    settings.setdefault("bounds", grid.get("bounds"))
+    settings.setdefault("drainage", grid.get("drainage_source"))
+    settings.setdefault("drain_mm_h", grid.get("default_drain_mm_h"))
+    settings.setdefault("boundary", conditions.get("boundary"))
+    settings.setdefault("threads", conditions.get("threads") or info.get("threads_requested"))
+    settings.setdefault("drainage_scale", info.get("drainage_scale", (grid.get("drainage") or {}).get("drainage_scale", 1.0)))
+    settings["block_cells"] = int(info.get("block_cells") or BLOCK_CELLS)
+    return settings
+
+
+def comparable_runs(run, limit=16):
+    """Completed runs of the same input window and area, one per distinct setting (the newest), including this run.
+    Each Optimized row carries its reduction against the Reference of the same physical conditions, so a question
+    about a changed setting can be answered without opening each run."""
+    scenario = run.info["scenario"]
+    latest = {}
+    for path in sorted(run.root.glob("*/run.json"), key=lambda p: p.stat().st_mtime, reverse=True):
+        try:
+            info = run.info if path.parent.name == run.id else json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        other = info.get("scenario") or {}
+        if (info.get("status") != "completed" or (other.get("start"), other.get("end")) != (scenario.get("start"), scenario.get("end"))
+                or (info.get("map") or {}).get("bounds") != run.info["map"]["bounds"]):
+            continue
+        settings = run_settings(info)
+        optimized = info.get("mode") == "optimized"
+        physics = (settings["drainage"], settings["drain_mm_h"], settings["drainage_scale"], settings["boundary"], settings["threads"])
+        key = (info.get("mode"), physics, settings["block_cells"] if optimized else None)
+        if key not in latest or path.parent.name == run.id:
+            latest[key] = (path.parent.name, info, settings, physics)
+    references = {physics: number(info.get("calculation_seconds"))
+                  for (mode, physics, _), (_, info, _, _) in latest.items() if mode == "reference"}
+    rows = []
+    for (mode, physics, block), (run_id, info, settings, _) in latest.items():
+        seconds = number(info.get("calculation_seconds"))
+        reference = references.get(physics) if mode == "optimized" else None
+        rows.append({"run_id": run_id[:8], "this_run": run_id == run.id, "mode": mode,
+                     "drainage_scale": settings["drainage_scale"], "block_cells": block, "threads": settings["threads"],
+                     "calculation_s": seconds,
+                     "step_weighted_active_block_ratio": number(info.get("step_weighted_active_block_ratio",
+                                                                         info.get("active_block_ratio")), 3),
+                     "time_reduction_vs_reference": number(1 - seconds / reference, 3) if reference and seconds else None,
+                     "event_max_depth_m": number(info.get("maximum_depth_m"))})
+    rows.sort(key=lambda r: (-r["drainage_scale"], r["threads"] or 0, r["mode"] != "reference", r["block_cells"] or 0))
+    return rows[:limit]
+
+
 def describe_dataset(session, args):
     run = session.run
     info = run.info
@@ -706,41 +764,36 @@ def describe_dataset(session, args):
             reference = {"run_id": info["reference_id"], "completed": run.reference().info.get("status") == "completed"}
         except (AnalysisError, FileNotFoundError):
             reference = {"run_id": info["reference_id"], "completed": False}
-    variables = {"spatial": {key: f"{text} [{unit}]" for key, (unit, text) in SPATIAL_VARIABLES.items()},
-                 "temporal": {key: f"{text} [{unit}]" for key, (unit, text, _) in TEMPORAL_VARIABLES.items()}}
+    variables = {"spatial": {key: f"[{unit}] {text}" for key, (unit, text) in SPATIAL_VARIABLES.items()},
+                 "temporal": {key: f"[{unit}] {text}" for key, (unit, text, _) in TEMPORAL_VARIABLES.items()}}
     if run.mode != "optimized":
         variables["spatial"].pop("block_state")
         variables["temporal"].pop("active_block_share")
     if not info.get("reference_id"):
         variables["spatial"].pop("depth_difference")
-    settings = info.get("settings") or {}
+    settings = run_settings(info)
     result = {
         "run": {"run_id": run.id, "label": run.label(), "mode": run.mode, "status": info.get("status"),
                 "scenario": info["scenario"]["title"], "settings": settings,
-                "drainage_source": info["map"].get("drainage_source")},
+                "drainage_source": info["map"].get("drainage_source"),
+                "drainage_meaning": "시설 제원 추정 배수능력 x drainage_scale (서울 밖은 drain_mm_h 가정값). 실제 배수량이 아님"},
         "frames": {"count": len(run.frames), "first": kst(run.times[0]) if run.times else None,
                    "last": kst(run.times[-1]) if run.times else None,
                    "current": session.time_label(session.frame_index) if session.frame_index is not None else None,
                    "meaning": "각 프레임은 10분 입력 구간의 종료 시각 수심 스냅샷이며 강우는 그 구간의 누적값입니다."},
-        "grid": {"cell_m": CELL_M, "valid_cells": int(run.valid.sum()), "block_cells": f"{BLOCK_CELLS}x{BLOCK_CELLS}",
+        "grid": {"cell_m": CELL_M, "valid_cells": int(run.valid.sum()), "block_cells": f"{run.block_size}x{run.block_size}",
                  "block_count": int(run.blocks()[0].size), "tile_m": 100, "crs": run.crs},
         "event_maximum_available": (run.directory / "maximum.npz").is_file(),
         "reference": reference,
         "variables": variables,
-        "region_types": ["all", "preset(name: " + ", ".join(PRESETS) + ")", "district(code 또는 name)",
-                         "dong(code 또는 name, 이름이 겹치면 district)", "bbox(bounds)", "point(lon, lat, radius_m)",
-                         "block(ids)", "current_selection(radius_m)", "current_region", "current_view"],
         "admin_regions": admin_summary(run, session),
         "flood_threshold_m": FLOOD_M,
-        "assumptions": [
-            "WCA2D 30m 격자 모의 수심이며 실측 수심이 아닙니다.",
-            "각 셀에 가장 가까운 관측소의 10분 강우를 일정 강도로 적용합니다.",
-            "배수능력은 시설 제원 추정값(서울 밖은 가정값)이며 실제 배수량이 아닙니다.",
-            "하수관망, 도로, 지하공간과 실제 물 이동 경로 기록은 저장되지 않았습니다.",
-            "자치구와 행정동은 2022-07-01 SGIS 행정동 경계를 셀 중심 기준으로 격자에 배정합니다. "
-            "서울 밖 750m 완충 영역 셀은 어느 구에도 속하지 않습니다.",
-        ],
-        "other_runs": saved_runs(run.root, exclude=run.id),
+        "assumptions": "모의 수심이며 실측이 아님. 최근접 관측소 10분 강우를 일정 강도로 적용. 하수관망, 지하공간, 물 이동 경로는 저장되지 않음.",
+        # Same input window and area with other settings: the stored evidence for 'what if a setting changed'.
+        "comparable_runs": comparable_runs(run),
+        "comparable_runs_meaning": "같은 강우 구간과 영역의 완료 실행을 설정 조합마다 하나씩(this_run은 지금 실행). "
+                                   "time_reduction_vs_reference는 같은 배수, 외곽, 스레드 조건의 Reference 대비 계산 시간 단축률(0~1). "
+                                   "block_cells는 Optimized에만 의미가 있다. 값은 실행 하나의 측정이며 반복 측정의 중앙값이 아니다.",
     }
     if run.frames:
         deepest = max(range(len(run.frames)), key=lambda i: run.frames[i]["max_depth_m"])
@@ -767,35 +820,12 @@ def admin_summary(run, session):
     except FileNotFoundError as exc:
         return {"available": False, "reason": str(exc)}
     catalog = regions.catalog()
-    districts = [{"code": item["code"], "name": item["name"], "cells": int(group.cells[i]),
-                  "coverage": coverage(int(group.cells[i]), item["area_m2"])}
-                 for i, item in enumerate(group.items) if group.cells[i]]
-    selected = session.context.get("region")
-    return {"available": True, "source": catalog.source["name"], "reference_date": catalog.source["reference_date"],
-            "districts": districts, "dong_count": len(catalog.items["dong"]),
-            "group_by": ["district", "dong"], "selected": selected,
-            "note": "행정동은 이름이나 10자리 코드로 지정합니다. 목록에 없는 지명에 좌표를 지어내지 않습니다."}
-
-
-def saved_runs(root, exclude=None, limit=10):
-    runs = []
-    for path in sorted(root.glob("*/run.json"), key=lambda p: p.stat().st_mtime, reverse=True):
-        if path.parent.name == exclude:
-            continue
-        try:
-            info = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            continue
-        if info.get("status") != "completed" or info.get("mode") not in ("reference", "optimized"):
-            continue
-        settings = info.get("settings") or {}
-        runs.append({"run_id": path.parent.name, "mode": info["mode"], "scenario": info["scenario"]["id"],
-                     "bounds": info["map"]["bounds"], "drainage": settings.get("drainage", info["map"].get("drainage_source")),
-                     "drain_mm_h": settings.get("drain_mm_h"), "boundary": settings.get("boundary"),
-                     "threads": settings.get("threads"), "reference_id": info.get("reference_id")})
-        if len(runs) >= limit:
-            break
-    return runs
+    partial = [item["name"] for i, item in enumerate(group.items)
+               if group.cells[i] and (coverage(int(group.cells[i]), item["area_m2"]) or 1) < 0.99]
+    return {"available": True, "reference_date": catalog.source["reference_date"],
+            "districts": ", ".join(item["name"] for i, item in enumerate(group.items) if group.cells[i]),
+            "partially_covered_districts": partial, "dong_count": len(catalog.items["dong"]),
+            "selected": session.context.get("region")}
 
 
 def query_region(session, args):
@@ -863,15 +893,18 @@ def aggregate_spatial(session, args):
         target = choice(condition.get("variable", variable), tuple(SPATIAL_VARIABLES), "filter.variable")
         filter_values = values if target == variable else session.values(target, when)
         selected = mask & compare(np.nan_to_num(filter_values, nan=-np.inf), operator, threshold)
-        filter_text = f"{target} {operator} {threshold:g}"
+        filter_text = f"{target} {operator} {threshold:g} {SPATIAL_VARIABLES[target][0]}"
     group = choice(args.get("group_by", "none"), ("none", "block", "district", "dong"), "group_by")
     unit = SPATIAL_VARIABLES[variable][0]
     picked = values[selected]
     result = {
         "region": region.describe(run), "variable": variable, "unit": unit, "time": session.time_label(when),
         "filter": filter_text,
-        "total": {"cells": int(selected.sum()), "area_m2": number(selected.sum() * CELL_AREA_M2),
-                  "share_of_region": number(selected.sum() / region.cells, 3), **stats(picked, ("min", "max", "mean", "sum"))},
+        "total": {"matched_cells": int(selected.sum()), "matched_area_m2": number(selected.sum() * CELL_AREA_M2),
+                  "matched_area_share": number(selected.sum() / region.cells, 3),
+                  **{f"{key}_of_matched": value for key, value in stats(picked, ("min", "max", "mean", "sum")).items()}},
+        "fields": "matched_*: filter를 만족한 셀(필터가 없으면 범위 전체). matched_area_share는 범위 유효 면적 대비 비율(0~1). "
+                  f"*_of_matched 값의 단위는 {unit}.",
     }
     if when == "event_maximum" and variable == "max_depth":
         result["note"] = "사건 최대 수심 기준 면적은 한 번이라도 조건을 충족한 셀의 면적이며 동시 침수 면적이 아닙니다."
@@ -928,8 +961,9 @@ def aggregate_spatial(session, args):
         result["summary"] = (f"{region.label}에서 {filter_text or variable} 셀이 있는 Block {present.size}개, "
                              f"1위 Block {lead['block_id']}({lead['area_m2']} m², 최대 {lead['max']} {unit})")
     else:
-        result["summary"] = (f"{region.label} {variable}: 최대 {result['total']['max']}, 평균 {result['total']['mean']} {unit}"
-                             + (f", 조건 충족 면적 {result['total']['area_m2']} m²" if filter_text else ""))
+        result["summary"] = (f"{region.label} {variable}: 최대 {result['total']['max_of_matched']}, "
+                             f"평균 {result['total']['mean_of_matched']} {unit}"
+                             + (f", 조건({filter_text}) 충족 면적 {result['total']['matched_area_m2']} m²" if filter_text else ""))
     return result
 
 
@@ -942,12 +976,15 @@ def rank_admin(session, region, level, values, selected, unit, variable, when, f
     base = np.bincount(ids[inside], minlength=group.size)
     hit = selected & (ids >= 0)
     count = np.bincount(ids[hit], minlength=group.size)
-    picked = values[hit]
+    # Variable statistics over every valid cell of each region, so one call holds both the filter share and the
+    # region's own value (for example flooded share and event rainfall per district).
+    finite = inside & np.isfinite(values)
+    every = np.bincount(ids[finite], minlength=group.size)
     peak = np.full(group.size, -np.inf)
-    np.maximum.at(peak, ids[hit], picked)
-    total = np.bincount(ids[hit], weights=picked, minlength=group.size)
+    np.maximum.at(peak, ids[finite], values[finite])
+    total = np.bincount(ids[finite], weights=values[finite], minlength=group.size)
     metrics = {"area": count, "count": count, "max": peak, "sum": total,
-               "mean": np.divide(total, count, out=np.zeros(group.size), where=count > 0),
+               "mean": np.divide(total, every, out=np.zeros(group.size), where=every > 0),
                "share": np.divide(count, base, out=np.zeros(group.size), where=base > 0)}
     sort_by = choice(args.get("sort_by", "share" if filter_text else "max"), ("area", "count", "max", "mean", "sum", "share"), "sort_by")
     order = choice(args.get("order", "desc"), ("desc", "asc"), "order")
@@ -963,19 +1000,22 @@ def rank_admin(session, region, level, values, selected, unit, variable, when, f
         item = group.items[i]
         label = item["name"] if level == "district" else f"{item['district_name']} {item['name']}"
         rows.append({"rank": rank, "level": level, "code": item["code"], "label": label,
-                     "cells": int(count[i]), "area_m2": number(count[i] * CELL_AREA_M2),
-                     "share_of_region": number(metrics["share"][i], 3),
-                     "max": number(peak[i]) if count[i] else None, "mean": number(metrics["mean"][i]) if count[i] else None,
+                     "matched_area_m2": number(count[i] * CELL_AREA_M2),
+                     "matched_area_share": number(metrics["share"][i], 3),
+                     f"{variable}_max": number(peak[i]) if every[i] else None,
+                     f"{variable}_mean": number(metrics["mean"][i]) if every[i] else None,
                      "coverage": coverage(int(group.cells[i]), item["area_m2"]), "center": item["center"]})
     result_id = session.store("admin", {"title": f"{region.label} {name}별 {SPATIAL_VARIABLES[variable][1]}",
                                         "unit": unit, "rows": rows, "level": level, "variable": variable, "frame": when})
     lead = rows[0]
     return {"regions": rows, "regions_with_matches": int(present.size), "sort_by": f"{sort_by} {order}",
             "group_by": level, "result_id": result_id,
-            "note": "share_of_region은 조건을 충족한 면적을 그 행정구역의 계산 범위 안 유효 격자 면적으로 나눈 값입니다. "
-                    "coverage가 1보다 작으면 행정구역 일부만 계산 범위에 포함됩니다.",
+            "fields": (f"matched_area_share: 조건({filter_text or '없음'})을 만족한 면적 / 그 행정구역의 계산 범위 안 유효 면적(0~1). "
+                       f"{variable}_max, {variable}_mean: 조건과 무관하게 그 행정구역 전체 셀의 {variable} [{unit}]. "
+                       "sort_by share는 matched_area_share, max와 mean은 행정구역 전체 값 기준. coverage < 1이면 일부만 계산 범위."),
             "summary": (f"{region.label}에서 {filter_text or variable} 기준 {name} {present.size}곳, "
-                        f"1위 {lead['label']}(비율 {lead['share_of_region']}, 면적 {lead['area_m2']} m², 최대 {lead['max']} {unit})")}
+                        f"1위 {lead['label']}(조건 충족 면적 비율 {lead['matched_area_share']}, "
+                        f"{variable} 평균 {lead[f'{variable}_mean']} {unit})")}
 
 
 def _frame_pass(session, regions, start, end, threshold, need_depth, need_blocks):
@@ -1158,11 +1198,12 @@ def compare_runs(session, args):
     if first.id == second.id:
         raise AnalysisError("서로 다른 두 실행을 지정해 주세요.")
     a, b = first.info, second.info
-    keys = ("drainage", "drain_mm_h", "boundary", "threads")
-    settings = {key: [(a.get("settings") or {}).get(key), (b.get("settings") or {}).get(key)] for key in keys}
+    keys = ("drainage", "drain_mm_h", "drainage_scale", "boundary", "threads", "block_cells")
+    settings_a, settings_b = run_settings(a), run_settings(b)
+    settings = {key: [settings_a.get(key), settings_b.get(key)] for key in keys}
     conditions = {
         "same_grid": a["map"]["grid_transform"] == b["map"]["grid_transform"] and a["map"]["grid_shape"] == b["map"]["grid_shape"],
-        "same_scenario": a["scenario"] == b["scenario"],
+        "same_scenario": (a["scenario"].get("start"), a["scenario"].get("end")) == (b["scenario"].get("start"), b["scenario"].get("end")),
         "same_bounds": a["map"]["bounds"] == b["map"]["bounds"],
         "different_settings": {key: pair for key, pair in settings.items() if pair[0] != pair[1]},
         "modes": [a.get("mode"), b.get("mode")],
@@ -1175,7 +1216,12 @@ def compare_runs(session, args):
             "calculation_seconds": [number(a["calculation_seconds"]), number(b["calculation_seconds"])],
             "elapsed_seconds": [number(a.get("elapsed_seconds")), number(b.get("elapsed_seconds"))],
             "outflow_calls": [a.get("cumulative_cell_updates"), b.get("cumulative_cell_updates")],
-            "time_reduction_of_a": number(1 - a["calculation_seconds"] / b["calculation_seconds"], 3),
+            "physical_steps": [a.get("step_count"), b.get("step_count")],
+            "step_weighted_active_block_ratio": [number(a.get("step_weighted_active_block_ratio", a.get("active_block_ratio")), 3),
+                                                 number(b.get("step_weighted_active_block_ratio", b.get("active_block_ratio")), 3)],
+            "time_reduction_vs_own_reference": [number((a.get("performance") or {}).get("time_reduction"), 3),
+                                                number((b.get("performance") or {}).get("time_reduction"), 3)],
+            "time_reduction_of_a_vs_b": number(1 - a["calculation_seconds"] / b["calculation_seconds"], 3),
         }
     common = sorted(set(first.times) & set(second.times))
     if not conditions["same_grid"] or not common:
@@ -1369,10 +1415,10 @@ def visualize_result(session, args):
             actions.append({"type": "show_chart", "chart": {
                 "kind": "bars", "title": artifact["title"], "unit": artifact.get("unit", ""),
                 "value_unit": "ratio" if share else "m2",
-                "value_label": "침수 면적 비율" if share else "조건 충족 면적",
+                "value_label": ("침수 면적 비율" if artifact["kind"] == "regions" else "조건 충족 면적 비율") if share else "조건 충족 면적",
                 "rows": [{"label": row.get("label") or f"Block {row['block_id']}",
-                          "value": row.get("share_of_region", row.get("flooded_share")) if share else row.get("area_m2"),
-                          "detail": row.get("max", row.get("max_depth_m")),
+                          "value": row.get("matched_area_share", row.get("flooded_share")) if share else row.get("area_m2"),
+                          "detail": row.get(f"{artifact.get('variable')}_max", row.get("max", row.get("max_depth_m"))),
                           "center": row.get("center"), "level": row.get("level"), "code": row.get("code")}
                          for row in artifact["rows"]]}})
     if not actions:
@@ -1411,31 +1457,42 @@ def propose_simulation(session, args):
     run = session.run
     if session.proposal:
         raise AnalysisError("이번 분석에서는 실험 제안을 한 번만 할 수 있습니다.")
-    base = dict(run.info.get("settings") or {})
-    if not base:
-        raise AnalysisError("이 실행에는 재사용할 실행 설정이 저장되지 않았습니다.")
+    base = {key: value for key, value in run_settings(run.info).items()
+            if key in ("bounds", "drain_mm_h", "threads", "boundary", "drainage", "drainage_scale")}
     changes = args.get("changes")
     if not isinstance(changes, dict) or not changes:
-        raise AnalysisError("changes에 바꿀 조건(drainage, drain_mm_h, boundary 중)을 지정해 주세요.")
+        raise AnalysisError("changes에 바꿀 조건(drainage, drain_mm_h, drainage_scale, boundary 중)을 지정해 주세요.")
     proposed = dict(base)
     for key, value in changes.items():
         if key == "drainage":
             proposed[key] = choice(value, ("facility", "uniform"), "drainage")
         elif key == "drain_mm_h":
             proposed[key] = bounded(value, 0, 500, "drain_mm_h")
+        elif key == "drainage_scale":
+            proposed[key] = bounded(value, 0.01, 1, "drainage_scale")
         elif key == "boundary":
             proposed[key] = choice(value, ("open", "closed"), "boundary")
         else:
-            raise AnalysisError("현재 엔진에서 바꿀 수 있는 조건은 drainage, drain_mm_h, boundary입니다. "
+            raise AnalysisError("현재 엔진에서 바꿀 수 있는 조건은 drainage, drain_mm_h, drainage_scale, boundary입니다. "
                                 "강우 배율이나 지역별 배수 배율은 지원하지 않습니다.")
+    if proposed.get("drainage_scale", 1) != 1 and proposed.get("drainage") != "facility":
+        raise AnalysisError("drainage_scale은 시설 기반 배수(drainage=facility)에만 적용됩니다.")
     if proposed == base:
         raise AnalysisError("현재 실행과 같은 조건입니다.")
-    for item in saved_runs(run.root, limit=50):
-        same = (item["scenario"] == run.info["scenario"]["id"] and item["bounds"] == list(base["bounds"])
-                and all(item.get(k) == proposed.get(k) for k in ("drainage", "drain_mm_h", "boundary", "threads")))
-        if same:
-            return {"existing_run": item["run_id"], "summary": f"같은 조건의 완료된 실행 {item['run_id'][:6]}이 있어 새 계산이 필요 없습니다.",
-                    "next": "compare_runs로 비교하세요."}
+    scenario = run.info["scenario"]
+    for path in sorted(run.root.glob("*/run.json"), key=lambda p: p.stat().st_mtime, reverse=True):
+        try:
+            info = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        other = run_settings(info)
+        if (info.get("status") == "completed" and info.get("mode") == "optimized"
+                and (info["scenario"].get("start"), info["scenario"].get("end")) == (scenario.get("start"), scenario.get("end"))
+                and other.get("bounds") == base.get("bounds")
+                and all(other.get(k) == proposed.get(k) for k in ("drainage", "drain_mm_h", "drainage_scale", "boundary"))):
+            return {"existing_run": path.parent.name,
+                    "summary": f"같은 조건의 완료된 실행 {path.parent.name[:8]}이 있어 새 계산이 필요 없습니다.",
+                    "next": "compare_runs(run_a=current, run_b=이 ID)로 비교하세요."}
     session.proposal = {
         "purpose": str(args.get("purpose", ""))[:200],
         "scenario_id": run.info["scenario"]["id"], "mode": "optimized",
@@ -1445,8 +1502,16 @@ def propose_simulation(session, args):
         "cells": int(run.valid.sum()), "intervals": len(run.frames),
         "compare_metrics": [str(m)[:60] for m in (args.get("compare_metrics") or [])][:5],
     }
-    return {"status": "사용자 승인 대기", "proposal": session.proposal,
-            "summary": "새 시뮬레이션 1개를 제안했습니다. 사용자가 승인해야 실행됩니다."}
+    result = {"status": "사용자 승인 대기", "proposal": session.proposal,
+              "summary": "새 시뮬레이션 1개를 제안했습니다. 사용자가 승인해야 실행됩니다."}
+    if run.info.get("stream_id"):
+        # Stream runs have no dashboard scenario to restart; the same input is replayed from the command line.
+        start, end = (datetime.fromisoformat(scenario[k].replace("Z", "+00:00")).astimezone(KST).strftime("%Y-%m-%dT%H:%M")
+                      for k in ("start", "end"))
+        result["command"] = (f"python -m antiflood.consumer --mode optimized --drainage-scale {proposed.get('drainage_scale', 1)} ; "
+                             f"python -m antiflood.producer --start {start} --end {end} --speed 0")
+        result["summary"] += " 스트림 실행이라 대시보드 대신 command의 두 명령으로 실행합니다."
+    return result
 
 
 TOOLS = {

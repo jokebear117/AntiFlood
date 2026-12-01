@@ -2,7 +2,8 @@
 
 Run from the repository root with the prepared Python environment:
     python scripts/check-blocks.py
-Rain falls only on the upslope blocks, so water must cross block edges and wake dry blocks.
+Rain falls only on the upslope blocks, so water must cross block edges and wake dry blocks. Every supported block
+size (8, 16, 32 cells) is checked against the same Reference.
 """
 
 from datetime import datetime, timedelta, timezone
@@ -11,11 +12,11 @@ from types import SimpleNamespace
 import numpy as np
 from affine import Affine
 
-from antiflood.simulation import NativeEngine, SimulationSession
+from antiflood.simulation import BLOCK_SIZES, NativeEngine, SimulationSession
 from antiflood.tiles import TileGrid
 
 
-def main():
+def check(size):
     shape = (40, 70)
     valid = np.ones(shape, dtype=bool)
     valid[:3, :5] = False  # Partial blocks along an irregular edge.
@@ -29,8 +30,8 @@ def main():
     gauges[:, :16] = 1
     start = datetime(2022, 8, 8, tzinfo=timezone.utc)
     engine = NativeEngine()
-    reference, optimized = (SimulationSession(grid, tiles, engine, gauges, 2, start, 4, mode)
-                            for mode in ("reference", "optimized"))
+    reference = SimulationSession(grid, tiles, engine, gauges, 2, start, 4, "reference")
+    optimized = SimulationSession(grid, tiles, engine, gauges, 2, start, 4, "optimized", size)
     blocks = optimized.blocks
     downslope = np.unique(blocks.cell_block[np.flatnonzero(valid.ravel() & (np.indices(shape)[1].ravel() >= 32))])
     woke = False
@@ -53,9 +54,14 @@ def main():
     assert woke, "Dry downslope blocks never became active"
     assert optimized.depth.reshape(shape)[:, 32:].max() > 0.001, "Water did not cross block edges"
     metrics = optimized.metrics()
-    print("OK identical depths;", metrics["cumulative_cell_updates"], "of",
+    print(f"OK {size}x{size} identical depths;", metrics["cumulative_cell_updates"], "of",
           metrics["cumulative_cell_updates"] + metrics["skipped_outflow_calls"], "outflow calls and",
           metrics["cumulative_flux_updates"], "flux updates computed")
+
+
+def main():
+    for size in BLOCK_SIZES:
+        check(size)
 
 
 if __name__ == "__main__":

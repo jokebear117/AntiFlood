@@ -240,6 +240,8 @@ class RunSettings(BaseModel):
     threads: int = Field(default=4, ge=1, le=64)
     boundary: Literal["open", "closed"] = "open"
     drainage: Literal["facility", "uniform"] = "facility"
+    # Sensitivity scale on the facility estimate inside Seoul; only meaningful with drainage="facility".
+    drainage_scale: float = Field(default=1, gt=0, le=1, allow_inf_nan=False)
 
 
 class StartRequest(RunSettings):
@@ -249,7 +251,8 @@ class StartRequest(RunSettings):
 
 def prepare_region(settings):
     grid = load_grid(app.state.dataset, bounds=settings.bounds, drain_mm_h=settings.drain_mm_h,
-                     boundary=settings.boundary, use_drain_raster=False, drainage=settings.drainage)
+                     boundary=settings.boundary, use_drain_raster=False, drainage=settings.drainage,
+                     drainage_scale=settings.drainage_scale)
     gauges, mapping = load_gauges(app.state.dataset, grid)
     scenarios = load_scenarios(app.state.dataset, gauges)
     return grid, gauges, mapping, scenarios
@@ -404,7 +407,9 @@ def stream_state():
     keep = ("id", "status", "mode", "queue_capacity", "save_every", "hello", "processed_intervals", "latest",
             "recent", "summary", "error", "missing_policy")
     segments = data.get("segments") or []
-    return {**{key: data.get(key) for key in keep}, "segments": segments[-3:], "segment_count": len(segments)}
+    # Consumers keep only recent segments in stream.json; older ones are in segments.ndjson.
+    return {**{key: data.get(key) for key in keep}, "segments": segments[-3:],
+            "segment_count": data.get("segment_count", len(segments))}
 
 
 @app.get("/api/runs")

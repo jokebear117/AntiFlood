@@ -14,6 +14,7 @@ from .data import CELL_M, ROOT
 from .stream import RainHistory
 
 BLOCK_CELLS = 16
+BLOCK_SIZES = (8, 16, 32)
 MODES = ("reference", "optimized")
 
 
@@ -54,14 +55,22 @@ class NativeEngine:
         self.blocks.restype = integer
 
 
-class BlockGrid:
-    """Fixed 16x16-cell blocks over the valid cells, built once per run."""
+def block_ids(valid, size):
+    """Raw row-major block number of each valid cell and the number of block columns, for size x size blocks."""
+    if size not in BLOCK_SIZES:
+        raise ValueError(f"Block 크기는 {', '.join(map(str, BLOCK_SIZES))} 중 하나여야 합니다.")
+    rows, cols = np.nonzero(valid)
+    block_cols = -(-valid.shape[1] // size)
+    return rows, cols, (rows // size) * block_cols + cols // size, block_cols
 
-    def __init__(self, valid, cell_neighbours):
-        rows, cols = np.nonzero(valid)
+
+class BlockGrid:
+    """Fixed square blocks (16x16 cells by default) over the valid cells, built once per run."""
+
+    def __init__(self, valid, cell_neighbours, size=BLOCK_CELLS):
+        self.size = size
+        rows, cols, raw, block_cols = block_ids(valid, size)
         width = valid.shape[1]
-        block_cols = -(-width // BLOCK_CELLS)
-        raw = (rows // BLOCK_CELLS) * block_cols + cols // BLOCK_CELLS
         cells = (rows * width + cols).astype(np.int32)
         order = np.argsort(raw, kind="stable")
         ids, index, counts = np.unique(raw, return_inverse=True, return_counts=True)
@@ -94,7 +103,8 @@ class BlockGrid:
 
 
 class SimulationSession:
-    def __init__(self, grid, tiles, engine, gauge_map, gauge_count, start, threads, mode="optimized"):
+    def __init__(self, grid, tiles, engine, gauge_map, gauge_count, start, threads, mode="optimized",
+                 block_cells=BLOCK_CELLS):
         if mode not in MODES:
             raise ValueError(f"알 수 없는 계산 모드입니다: {mode}")
         self.grid = grid
@@ -111,12 +121,12 @@ class SimulationSession:
         # rain, drain, boundary outflow (m3), outflow kernel cells, deepest cell (m), active, receiver blocks,
         # cells whose depth took the horizontal flux update
         self.budget = np.zeros(8)
-        self.blocks = BlockGrid(grid.valid, tiles.neighbours)
+        self.blocks = BlockGrid(grid.valid, tiles.neighbours, block_cells)
         self.rain_m3 = self.drain_m3 = self.boundary_outflow_m3 = 0.0
         self.threads = threads
         self.worker_count = 0
-        self.steps = self.outflow_calls = self.flux_updates = self.active_block_steps = 0
-        self.interval_steps = self.interval_active_blocks = 0
+        self.steps = self.outflow_calls = self.flux_updates = self.active_block_steps = self.receiver_block_steps = 0
+        self.interval_steps = self.interval_active_blocks = self.interval_receiver_blocks = 0
         self.last_step_seconds = 0.0
         self.manning = 0.04
         self.time = start
@@ -132,7 +142,7 @@ class SimulationSession:
         self.rain[self.cells] = interval.gauge_mm[self.gauge_map[self.cells]] / (1_000 * self.remaining)
         self.history.add(interval.gauge_mm)
         self.max_rain_rate = self.rain.max()
-        self.interval_steps = self.interval_active_blocks = 0
+        self.interval_steps = self.interval_active_blocks = self.interval_receiver_blocks = 0
 
     def advance_step(self):
         if not self.remaining:
@@ -166,6 +176,9 @@ class SimulationSession:
         active = self.blocks.count if self.mode == "reference" else int(self.budget[5])
         self.active_block_steps += active
         self.interval_active_blocks += active
+        receivers = 0 if self.mode == "reference" else int(self.budget[6])
+        self.receiver_block_steps += receivers
+        self.interval_receiver_blocks += receivers
         self.steps += 1
         self.interval_steps += 1
         self.last_step_seconds = dt
@@ -181,8 +194,14 @@ class SimulationSession:
             "block_count": int(blocks),
             "active_block_count": int(blocks if self.mode == "reference" else self.budget[5]),
             "receiver_block_count": int(0 if self.mode == "reference" else self.budget[6]),
+            "block_cells": self.blocks.size,
+            # Active block-steps of this interval over its steps x blocks: step-weighted within the interval.
             "active_block_ratio": self.interval_active_blocks / (self.interval_steps * blocks)
             if self.interval_steps else None,
+            "interval_active_block_steps": int(self.interval_active_blocks),
+            "interval_receiver_block_steps": int(self.interval_receiver_blocks),
+            "cumulative_active_block_steps": int(self.active_block_steps),
+            "cumulative_receiver_block_steps": int(self.receiver_block_steps),
             "step_count": int(self.steps),
             "cumulative_cell_updates": int(self.outflow_calls),
             "skipped_outflow_calls": int(possible - self.outflow_calls),
@@ -191,7 +210,7 @@ class SimulationSession:
         }
 
     COUNTERS = ("rain_m3", "drain_m3", "boundary_outflow_m3", "steps", "outflow_calls", "flux_updates",
-                "active_block_steps", "worker_count", "last_step_seconds")
+                "active_block_steps", "worker_count", "last_step_seconds", "receiver_block_steps")
 
     def checkpoint(self):
         """Arrays that fully determine the next interval; outflow is rewritten before it is read each step."""
@@ -204,11 +223,14 @@ class SimulationSession:
             "window": window, "hour_mm": self.history.hour_mm, "decay_mm": self.history.decay_mm,
             "counters": np.array([float(getattr(self, name)) for name in self.COUNTERS]),
             "time_unix": np.array(self.time.timestamp()), "mode": np.array(self.mode),
+            "block_cells": np.array(self.blocks.size),
         }
 
     def restore(self, arrays):
         if str(arrays["mode"]) != self.mode or arrays["depth"].shape != self.depth.shape:
             raise ValueError("저장된 상태의 계산 모드 또는 격자가 현재 설정과 다릅니다.")
+        if "block_cells" not in arrays.files or int(arrays["block_cells"]) != self.blocks.size:
+            raise ValueError("저장된 상태의 Block 크기가 현재 설정과 다르거나 기록되지 않았습니다.")
         for name in ("depth", "maximum_depth", "budget"):
             getattr(self, name)[:] = arrays[name]
         self.blocks.state[:] = arrays["block_state"]

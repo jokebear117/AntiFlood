@@ -15,7 +15,7 @@ from rasterio.warp import transform
 
 from . import comparison, history, observed
 from .data import SEOUL_CRS, utc
-from .simulation import BLOCK_CELLS, SimulationSession
+from .simulation import SimulationSession
 
 LOG = logging.getLogger("antiflood.replay")
 CALCULATION = {"reference": "full_grid", "optimized": "zero_flow_block_skipping"}
@@ -178,7 +178,8 @@ class Replay:
         np.save(directory / "valid.npy", self.grid.valid)
         np.save(directory / "gauge_map.npy", self.gauge_map)
         if self.grid.drain_mm_h is not None:
-            np.savez_compressed(directory / "drainage.npz", rate=self.grid.drain_mm_h, source=self.grid.drain_class)
+            np.savez_compressed(directory / "drainage.npz", rate=self.grid.drain_mm_h, source=self.grid.drain_class,
+                                scale=np.float32(self.grid.drainage_scale))
         session = SimulationSession(
             self.grid, self.tiles, self.engine, self.gauge_map, len(self.gauges),
             scenario.start, self.threads, mode,
@@ -189,7 +190,8 @@ class Replay:
             "status": "running",
             "mode": mode,
             "calculation": CALCULATION[mode],
-            "block_cells": BLOCK_CELLS,
+            "block_cells": session.blocks.size,
+            "drainage_scale": self.grid.drainage_scale,
             "conditions": conditions,
             "reference_id": reference.name if reference else None,
             "reference_reused": reference_reused,
@@ -255,7 +257,9 @@ class Replay:
                if key in ("valid_cell_count", "block_count", "step_count",
                           "cumulative_cell_updates", "skipped_outflow_calls",
                           "cumulative_flux_updates", "skipped_flux_updates")},
+            # Step-weighted over the whole run: active block-steps / (steps x blocks).
             active_block_ratio=session.active_block_steps / (session.steps * session.blocks.count),
+            step_weighted_active_block_ratio=session.active_block_steps / (session.steps * session.blocks.count),
             maximum_depth_m=float(maximum.max()),
         )
         if reference:

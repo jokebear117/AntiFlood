@@ -1,8 +1,9 @@
 """Run the Solar analysis agent once per question type on a saved run and keep the full transcript.
 
 Run from the repository root with UPSTAGE_API_KEY in .env (real API calls, a few cents of credit):
-    python scripts/solar-cases.py <optimized run id linked to a Reference>
-Writes docs/results/solar/<case>.json and summary.json. Each case runs once; this is a record of real behaviour,
+    python scripts/solar-cases.py <optimized run id linked to a Reference> [--out final] [case ...]
+Writes docs/results/solar[/<out>]/<case>.json and summary.json. The paraphrased cases (suffix _alt) ask the same
+kind of question in other words, to check that nothing is tied to the wording of the six original questions. Each case runs once; this is a record of real behaviour,
 not a success-rate benchmark. Numbers in each answer are checked against the numbers in that case's tool results.
 """
 
@@ -30,6 +31,11 @@ CASES = {
     "insufficient_evidence": "이 모델이 2022년 8월 8일 강남역의 실제 침수 깊이를 얼마나 정확하게 맞혔는지 알려줘.",
     "drainage_sensitivity": "배수능력에 대한 현재 가정이 최적화 성능에 얼마나 영향을 주는지 확인하고 싶어.",
 }
+PARAPHRASED = {
+    "simple_lookup_alt": "물이 가장 깊게 찼던 순간의 수심과 시각만 알려줘.",
+    "multi_condition_regions_alt": "비는 적게 왔는데 물에 잠긴 면적 비율이 컸던 구가 어디인지 알려줘.",
+    "drainage_sensitivity_alt": "빗물 배수 시설이 추정치의 절반만 작동했다면 계산 속도 개선 효과는 어떻게 달라져?",
+}
 NUMBER = re.compile(r"(?<![\w.])-?\d+(?:,\d{3})*(?:\.\d+)?")
 
 
@@ -49,7 +55,7 @@ def supported(value, pool):
     return False
 
 
-def run_case(name, goal, run_id):
+def run_case(name, goal, run_id, out=OUT):
     load_dotenv(ROOT / ".env")
     session = analysis.Session(ROOT / "outputs/frames", dataset_dir(), run_id, {"layer": "depth"})
     agent = Agent(goal, session)
@@ -84,23 +90,31 @@ def run_case(name, goal, run_id):
         "answer_numbers_checked": len(checked), "answer_numbers_not_in_tool_results": unsupported,
         "recorded_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
     }
-    OUT.mkdir(parents=True, exist_ok=True)
-    (OUT / f"{name}.json").write_text(json.dumps(record, ensure_ascii=False, indent=2, default=str), encoding="utf-8")
+    out.mkdir(parents=True, exist_ok=True)
+    (out / f"{name}.json").write_text(json.dumps(record, ensure_ascii=False, indent=2, default=str), encoding="utf-8")
     return record
 
 
 def main():
+    args = sys.argv[2:]
+    out = OUT
+    if args[:1] == ["--out"]:
+        out, args = OUT / args[1], args[2:]
     run_id = sys.argv[1]
-    only = sys.argv[2:] or list(CASES)
+    cases = {**CASES, **PARAPHRASED}
+    only = args or list(cases)
     summary = []
     for name in only:
-        record = run_case(name, CASES[name], run_id)
+        record = run_case(name, cases[name], run_id, out)
         row = {key: record[key] for key in ("case", "status", "ended_by", "wall_seconds", "requests", "tool_calls",
                                             "usage", "answer_numbers_checked", "answer_numbers_not_in_tool_results")}
         row["tools"] = [step["tool"] for step in record["steps"]]
+        row["tool_errors"] = sum(step["status"] == "error" for step in record["steps"])
+        row["map_actions"] = [a["type"] for a in (record["visualization"] or {}).get("actions", [])]
+        row["proposal"] = bool(record["proposal"])
         summary.append(row)
         print(json.dumps(row, ensure_ascii=False), flush=True)
-    path = OUT / "summary.json"
+    path = out / "summary.json"
     previous = {row["case"]: row for row in json.loads(path.read_text(encoding="utf-8"))} if path.exists() else {}
     previous.update({row["case"]: row for row in summary})
     path.write_text(json.dumps(list(previous.values()), ensure_ascii=False, indent=2), encoding="utf-8")
