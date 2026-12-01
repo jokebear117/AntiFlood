@@ -6,8 +6,8 @@
   <title>AntiFlood | 서울 침수 모의 분석</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/assets/vendor/maplibre-gl.css">
-  <link rel="stylesheet" href="/assets/style.css?v=design-9">
-  <script type="module" src="/assets/app.js?v=design-9"></script>
+  <link rel="stylesheet" href="/assets/style.css?v=design-12">
+  <script type="module" src="/assets/app.js?v=design-12"></script>
 </head>
 <body>
   <header class="top">
@@ -187,13 +187,15 @@
             <div><dt>최적화 방식</dt><dd id="calculation-time">-</dd></div>
           </dl>
 
-          <h3 class="section-title">결과 차이</h3>
-          <dl class="input-stats">
-            <div><dt>수심 차이 (RMSE)</dt><dd id="rmse">-</dd><small id="flood-rmse" hidden></small></div>
-            <div><dt>침수 영역 일치도 (IoU, 5 cm 이상)</dt><dd id="iou">-</dd></div>
-            <div id="max-diff-row" hidden><dt>격자별 최대 차이</dt><dd id="max-diff"></dd></div>
-          </dl>
-          <p class="chart-note">두 계산 방식 사이의 차이입니다. 실제 침수와 비교한 정확도가 아닙니다.</p>
+          <section id="diff-section" aria-labelledby="diff-title">
+            <h3 id="diff-title" class="section-title">결과 차이</h3>
+            <dl id="diff-stats" class="input-stats">
+              <div><dt>수심 차이 (RMSE)</dt><dd id="rmse">-</dd><small id="flood-rmse" hidden></small></div>
+              <div><dt>침수 영역 일치도 (IoU, 5 cm 이상)</dt><dd id="iou">-</dd></div>
+              <div id="max-diff-row" hidden><dt>격자별 최대 차이</dt><dd id="max-diff"></dd></div>
+            </dl>
+            <p id="diff-note" class="chart-note">두 계산 방식 사이의 차이입니다. 실제 침수와 비교한 정확도가 아닙니다.</p>
+          </section>
 
           <div class="chart-heading">
             <h3 class="section-title">시간별 변화</h3>
@@ -211,7 +213,7 @@
             <summary>상세 계산량과 처리 시간</summary>
             <dl class="input-stats">
               <div><dt>계산 격자</dt><dd id="cells">-</dd></div>
-              <div><dt>계산한 영역 비율 (Block)</dt><dd id="blocks">-</dd><small id="block-detail" hidden></small></div>
+              <div><dt>계산한 영역 비율 (Block)</dt><dd id="blocks">-</dd></div>
               <div><dt>물 흐름 계산</dt><dd id="kernel-calls">-</dd><small id="reduction" hidden></small></div>
               <div><dt>격자 간 유량 반영</dt><dd id="flux-calls">-</dd><small id="flux-reduction" hidden></small></div>
               <div><dt>10분 강우 1개 처리 시간</dt><dd id="latency">-</dd></div>

@@ -383,9 +383,6 @@ function renderFrameDetails(frame) {
   const blockFrame = frame?.mode === "optimized" ? frame : undefined;
   el("cells").textContent = frame?.valid_cell_count == null ? "-" : frame.valid_cell_count.toLocaleString("ko-KR") + "개";
   el("blocks").textContent = blockFrame ? percent(blockFrame.active_block_ratio) : frame?.mode === "reference" ? "전체 계산" : "-";
-  el("block-detail").hidden = !blockFrame;
-  el("block-detail").textContent = blockFrame ? "구간 평균. 마지막 단계에서 계산 " + num(blockFrame.active_block_count, 0) +
-    ", 경계 반영 " + num(blockFrame.receiver_block_count, 0) + " / 전체 " + num(blockFrame.block_count, 0) + "개 Block" : "";
   const compactCount = (value) => value == null ? "-" : Number(value).toLocaleString("ko-KR", {notation: "compact", maximumFractionDigits: 2}) + "회";
   el("kernel-calls").textContent = frame ? compactCount(frame.cumulative_cell_updates) : "-";
   el("flux-calls").textContent = frame ? compactCount(frame.cumulative_flux_updates) : "-";
@@ -527,7 +524,11 @@ function renderMetrics(frame) {
   const total = !data && run?.performance ? run.performance : null;
   const summary = data ?? total;
   el("metric-scope").textContent = data ? "현재 모의 시각까지 누적" :
-    total ? "모의 전체 기준 (시간별 비교 기록 없음)" : "두 방식을 비교한 결과를 열면 표시합니다.";
+    total ? "모의 전체" : "두 방식을 비교한 결과를 열면 표시합니다.";
+  // Stream comparisons kept only run totals: say once that depth differences were not recorded instead of a row of blanks.
+  el("diff-stats").hidden = !data;
+  el("diff-note").textContent = data || !total ? "두 계산 방식 사이의 차이입니다. 실제 침수와 비교한 정확도가 아닙니다."
+    : "이 결과에는 시각별 수심 비교 기록이 없습니다.";
   el("reference-time").textContent = seconds(total ? run.reference?.calculation_seconds :
     frame?.mode === "reference" ? own : data?.reference_seconds);
   el("calculation-time").textContent = seconds(total ? run.calculation_seconds : frame?.mode === "optimized" ? own : null);
@@ -536,7 +537,7 @@ function renderMetrics(frame) {
   el("reduction").textContent = "기존 방식보다 " + change(summary?.cell_reduction, "감소", "증가");
   el("flux-reduction").hidden = summary?.flux_reduction == null;
   el("flux-reduction").textContent = "기존 방식보다 " + change(summary?.flux_reduction, "감소", "증가");
-  const noRecord = total ? "기록 없음" : "-";
+  const noRecord = "-";
   el("rmse").textContent = data ? (data.rmse_m * 1000).toFixed(2) + " mm" : noRecord;
   el("flood-rmse").hidden = data?.flood_rmse_m == null;
   el("flood-rmse").textContent = data?.flood_rmse_m == null ? "" :
@@ -559,11 +560,14 @@ function renderTimeBreakdown(frame) {
   el("time-comparison").textContent = !run ? (frame ? "완료 후 표시" : "-") :
     run.reference_id ? seconds(run.comparison_seconds) : "비교 없음";
   el("time-elapsed").textContent = frame ? seconds(run ? run.elapsed_seconds : frame.elapsed_seconds) : "-";
-  const notes = ["계산 시간은 강우 입력, Window 갱신, Block 분류, 물리 계산만 셉니다. 전체 경과는 준비부터 저장 완료까지 걸린 시간이며 일시 정지한 시간을 포함합니다."];
+  const notes = ["계산 시간은 강우 입력, Window 갱신, Block 분류, 물리 계산만 셉니다."];
+  if (el("time-elapsed").textContent !== "-") notes.push("전체 경과는 준비부터 저장 완료까지 걸린 시간이며 일시 정지한 시간을 포함합니다.");
   if (run?.reference_reused === true) notes.push("기존 방식은 같은 조건으로 저장된 결과를 다시 써서 이번에는 계산하지 않았습니다.");
   else if (run?.reference_reused === false && run.reference?.elapsed_seconds != null)
     notes.push("기존 방식을 먼저 계산했고, 그 전체 경과는 " + seconds(run.reference.elapsed_seconds, 1) + "입니다.");
   el("elapsed-note").textContent = frame ? notes.join(" ") : "";
+  // Runs saved without these totals (stream replays) leave the rows out rather than showing an empty value.
+  for (const id of ["time-storage", "time-comparison", "time-elapsed"]) el(id).parentElement.hidden = el(id).textContent === "-";
 }
 
 function addKey(target, label, color) {
@@ -1027,35 +1031,37 @@ function renderSeries() {
   const {stream, reference} = seriesByMode();
   const n = timeline.length;
   const index = new Map(timeline.map((item, i) => [item.time, i]));
-  const left = 34, right = 366, top = 8, bottom = 96;
+  // Rain (mm) and depth (m) get their own panels on one time axis instead of two scales in one plot.
+  const left = 58, right = 396, rainTop = 6, rainBottom = 52, top = 68, bottom = 150;
   const x = (i) => left + (right - left) * (i + .5) / n;
   const rainMax = Math.max(5, ...timeline.map(item => item.rain_max_mm));
   const depthMax = Math.max(.05, ...[...stream, ...reference].map(item => item.max_depth_m));
-  const yRain = (value) => bottom - (bottom - top) * value / rainMax;
+  const yRain = (value) => rainBottom - (rainBottom - rainTop) * value / rainMax;
   const yDepth = (value) => bottom - (bottom - top) * value / depthMax;
-  const svg = chartFrame(`시간별 최대 10분 강우량 ${num(rainMax)} mm, 최대 모의 수심 ${num(depthMax, 2)} m`, 116);
-  for (const v of [0, rainMax / 2, rainMax]) {
+  const svg = chartFrame(`시간별 최대 10분 강우량 ${num(rainMax)} mm, 최대 모의 수심 ${num(depthMax, 2)} m`, 172);
+  for (const v of [0, rainMax]) {
     svgElement(svg, "line", {x1: left, x2: right, y1: yRain(v), y2: yRain(v), stroke: tone.grid});
-    svgElement(svg, "text", {x: left - 4, y: yRain(v) + 3, fill: tone.axis, "font-size": 14, "text-anchor": "end"}, num(v));
+    svgElement(svg, "text", {x: left - 6, y: yRain(v) + 4, fill: tone.axis, "font-size": 12, "text-anchor": "end"}, `${num(v)} mm`);
   }
-  for (const v of [depthMax / 2, depthMax]) {
-    svgElement(svg, "text", {x: right + 4, y: yDepth(v) + 3, fill: tone.depth, "font-size": 14}, num(v, 2));
+  for (const v of [0, depthMax / 2, depthMax]) {
+    svgElement(svg, "line", {x1: left, x2: right, y1: yDepth(v), y2: yDepth(v), stroke: tone.grid});
+    svgElement(svg, "text", {x: left - 6, y: yDepth(v) + 4, fill: tone.axis, "font-size": 12, "text-anchor": "end"}, `${num(v, 2)} m`);
   }
   const width = Math.max(.6, (right - left) / n - .6);
   timeline.forEach((item, i) => {
     const mean = item.rain_interval_mm.reduce((a, b) => a + b, 0) / item.rain_interval_mm.length;
-    svgElement(svg, "rect", {x: x(i) - width / 2, y: yRain(item.rain_max_mm), width, height: bottom - yRain(item.rain_max_mm), fill: tone.rain});
-    svgElement(svg, "rect", {x: x(i) - width / 2, y: yRain(mean), width, height: bottom - yRain(mean), fill: tone.rainMean});
+    svgElement(svg, "rect", {x: x(i) - width / 2, y: yRain(item.rain_max_mm), width, height: rainBottom - yRain(item.rain_max_mm), fill: tone.rain});
+    svgElement(svg, "rect", {x: x(i) - width / 2, y: yRain(mean), width, height: rainBottom - yRain(mean), fill: tone.rainMean});
   });
   for (const [series, color, dash] of [[reference, tone.reference, "4 3"], [stream, tone.depth, ""]]) {
     const points = series.filter(item => index.has(item.time))
       .map(item => [x(index.get(item.time)), yDepth(item.max_depth_m)].join(",")).join(" ");
     if (points) svgElement(svg, "polyline", {points, fill: "none", stroke: color, "stroke-width": 1.8, "stroke-dasharray": dash});
   }
-  cursor(svg, x, top, bottom);
-  svgElement(svg, "text", {x: left, y: 110, fill: tone.axis, "font-size": 14}, formatTime(timeline[0].time));
-  svgElement(svg, "text", {x: right, y: 110, fill: tone.axis, "font-size": 14, "text-anchor": "end"}, formatTime(timeline.at(-1).time));
-  const hit = svgElement(svg, "rect", {x: left, y: top - 4, width: right - left, height: bottom - top + 4, fill: "transparent", class: "series-hit"});
+  cursor(svg, x, rainTop + 4, bottom);
+  svgElement(svg, "text", {x: left, y: 168, fill: tone.axis, "font-size": 12}, formatTime(timeline[0].time));
+  svgElement(svg, "text", {x: right, y: 168, fill: tone.axis, "font-size": 12, "text-anchor": "end"}, formatTime(timeline.at(-1).time));
+  const hit = svgElement(svg, "rect", {x: left, y: rainTop, width: right - left, height: bottom - rainTop, fill: "transparent", class: "series-hit"});
   svgElement(hit, "title", {}, "누르면 그 시각으로 이동");
   hit.addEventListener("click", (event) => {
     const box = svg.getBoundingClientRect();
@@ -1066,8 +1072,8 @@ function renderSeries() {
     void selectFrame(i);
   });
   target.append(svg, chartKey([
-    ["최대 10분 강우량 (mm)", tone.rain], ["관측소 평균 (mm)", tone.rainMean],
-    ["최적화 방식 최대 수심 (m)", tone.depth], ["기존 방식 최대 수심 (m)", tone.reference],
+    ["최대 10분 강우량", tone.rain], ["관측소 평균", tone.rainMean],
+    ["최적화 방식 최대 수심", tone.depth], ...(reference.length ? [["기존 방식 최대 수심", tone.reference]] : []),
   ]));
 }
 
@@ -1080,7 +1086,7 @@ function renderLatency() {
   const {stream, reference} = seriesByMode();
   const n = timeline.length;
   const index = new Map(timeline.map((item, i) => [item.time, i]));
-  const left = 34, right = 366, top = 8, bottom = 80;
+  const left = 58, right = 362, top = 8, bottom = 80;
   const x = (i) => left + (right - left) * (i + .5) / n;
   const maxSeconds = Math.max(.01, ...[...stream, ...reference].map(item => item.update_latency_seconds));
   const y = (value) => bottom - (bottom - top) * value / maxSeconds;
@@ -1090,11 +1096,11 @@ function renderLatency() {
     const xs = share.map(item => x(index.get(item.time)));
     const points = share.map((item, i) => [xs[i], bottom - (bottom - top) * item.active_block_ratio].join(","));
     svgElement(svg, "polygon", {points: [`${xs[0]},${bottom}`, ...points, `${xs.at(-1)},${bottom}`].join(" "), fill: tone.active, "fill-opacity": .35});
-    svgElement(svg, "text", {x: right + 4, y: top + 3, fill: tone.extra, "font-size": 14}, "100%");
+    svgElement(svg, "text", {x: right + 4, y: top + 4, fill: tone.axis, "font-size": 12}, "100%");
   }
   for (const v of [0, maxSeconds / 2, maxSeconds]) {
     svgElement(svg, "line", {x1: left, x2: right, y1: y(v), y2: y(v), stroke: tone.grid});
-    svgElement(svg, "text", {x: left - 4, y: y(v) + 3, fill: tone.axis, "font-size": 14, "text-anchor": "end"}, num(v, 2));
+    svgElement(svg, "text", {x: left - 6, y: y(v) + 4, fill: tone.axis, "font-size": 12, "text-anchor": "end"}, `${num(v, 2)}초`);
   }
   for (const [series, color, dash] of [[reference, tone.reference, "4 3"], [stream, tone.depth, ""]]) {
     const points = series.filter(item => index.has(item.time))
@@ -1102,7 +1108,7 @@ function renderLatency() {
     if (points) svgElement(svg, "polyline", {points, fill: "none", stroke: color, "stroke-width": 1.6, "stroke-dasharray": dash});
   }
   cursor(svg, x, top, bottom);
-  svgElement(svg, "text", {x: left, y: 102, fill: tone.axis, "font-size": 14}, "10분 강우 1개를 처리하는 데 걸린 시간 (초)");
+  svgElement(svg, "text", {x: left, y: 100, fill: tone.axis, "font-size": 12}, "10분 강우 1개를 처리하는 데 걸린 시간");
   target.append(svg, chartKey([
     ["최적화 방식", tone.depth], ["기존 방식", tone.reference], ...(share.length ? [["계산한 영역 비율", tone.active]] : []),
   ]));
@@ -1464,6 +1470,8 @@ function placeResult(open) {
   const result = el("agent-result");
   (open ? el("report-body") : el("agent-status").parentElement).insertBefore(result, open ? null : el("agent-proposal"));
   el("report").hidden = !open;
+  // The map's time and peak values say nothing about a result read in the wide view.
+  document.body.classList.toggle("report-open", open);
   el("toggle-report").textContent = open ? "지도 옆에 보기" : "넓게 보기";
   result.classList.toggle("wide", open);
   if (analysisResult?.result) renderAgentResult(analysisResult.result, analysisResult.visualization?.run_id ?? analysisResult.result.run_id, analysisResult);
@@ -1644,15 +1652,14 @@ function renderAgentResult(result, resultRun, state) {
   const sortMax = Math.max(...sortValues, 1e-9);
   const element = document.createElement("table");
   const head = element.createTHead().insertRow();
-  // Beside the map only the name, the ranked value and the times fit; the wide view shows every column.
-  const columns = result.table.columns.filter(column => !column.key.endsWith("_censored") &&
-    (reportOpen || column.unit == null || column.key === sortKey || (!sortKey && column === result.table.columns.find(c => c.unit != null))));
-  if (result.table.rows.some(row => row.rank != null) && !columns.some(c => c.key === "group")) columns.unshift({key: "rank", label: ""});
+  // Every column the plan computed is something the question asked for, so none is dropped beside the map; the table scrolls instead.
+  const columns = result.table.columns.filter(column => !column.key.endsWith("_censored"));
+  const ranked = result.table.rows.some(row => row.rank != null) && !columns.some(c => c.key === "group");
   for (const column of columns) {
     const th = document.createElement("th");
     th.scope = "col";
     th.textContent = column.label;
-    if (column.unit != null || column.key === "rank") th.className = "number";
+    if (column.unit != null) th.className = "number";
     if (column.key === sortKey) th.classList.add("sorted");
     head.append(th);
   }
@@ -1661,9 +1668,14 @@ function renderAgentResult(result, resultRun, state) {
     const tr = body.insertRow();
     for (const column of columns) {
       const cell = tr.insertCell();
-      const text = column.key === "rank" ? String(row.rank) : cellText(row, column);
-      if (column.unit != null || column.key === "rank") cell.className = "number";
-      if (column.key === "rank") cell.classList.add("rank");
+      const text = cellText(row, column);
+      if (column.unit != null) cell.className = "number";
+      if (column.key === "label" && ranked && row.rank != null) {
+        const rank = document.createElement("span");
+        rank.className = "rank";
+        rank.textContent = row.rank;
+        cell.append(rank);
+      }
       if (column.key === "label" && row.level && regionFeature(row.code)) {
         const button = document.createElement("button");
         button.type = "button";
@@ -1687,7 +1699,7 @@ function renderAgentResult(result, resultRun, state) {
         bar.setAttribute("aria-hidden", "true");
         cell.append(bar, text);
       } else {
-        cell.textContent = text;
+        cell.append(text);
       }
     }
   }
@@ -1744,17 +1756,42 @@ function renderAgentCharts(charts, chartRun, hasTable) {
 
 const seriesColors = () => [tone.depth, tone.select, tone.active, tone.rainMean, tone.extra, tone.reference];
 
-function renderAgentChart(chart, chartRun) {
-  const target = el("agent-chart");
-  if (!chart) return;
+function chartFigure(title) {
   const figure = document.createElement("figure");
   figure.className = "agent-chart";
   const heading = document.createElement("figcaption");
-  heading.textContent = chart.title;
+  heading.textContent = title;
   figure.append(heading);
-  target.append(figure);
+  el("agent-chart").append(figure);
+  return figure;
+}
+
+// A line that stops where a value is missing instead of bridging the gap.
+function brokenLine(svg, points, attrs) {
+  let d = "";
+  let open = false;
+  for (const point of points) {
+    if (!point) { open = false; continue; }
+    d += `${open ? "L" : "M"}${point[0].toFixed(1)},${point[1].toFixed(1)}`;
+    open = true;
+  }
+  if (d) svgElement(svg, "path", {d, fill: "none", "stroke-linejoin": "round", ...attrs});
+}
+
+// Series of one unit share a figure; different units never share an axis.
+function unitGroups(series) {
+  const groups = new Map();
+  for (const item of series) groups.set(item.unit, [...(groups.get(item.unit) ?? []), item]);
+  return [...groups].slice(0, 4);
+}
+const metricName = (label) => label.replace(/\s*\(.*\)$/, "").replace(/,.*$/, "");
+const groupTitle = (members) => [...new Set(members.map(series => metricName(series.label)))].join(", ");
+
+function renderAgentChart(chart, chartRun) {
+  if (!chart) return;
   const sameRun = chartRun === shownRunId();
-  if (chart.kind === "xy") return renderXyChart(figure, chart);
+  if (chart.kind === "xy") return renderXyChart(chart);
+  const figure = chart.kind === "series" ? null : chartFigure(chart.title);
   if (chart.kind === "scatter") return renderScatterChart(figure, chart);
   if (chart.kind === "bars") {
     const maximum = Math.max(...chart.rows.map(row => row.value ?? 0), 1e-9);
@@ -1775,89 +1812,95 @@ function renderAgentChart(chart, chartRun) {
     }
     return;
   }
-  const groups = new Map();
-  for (const series of chart.series) groups.set(series.unit, [...(groups.get(series.unit) ?? []), series]);
+  const n = chart.times.length;
+  const stamps = chart.times.map(time => Date.parse(time));
+  const timed = stamps.every(Number.isFinite) && stamps.at(-1) > stamps[0];
+  const steps = stamps.slice(1).map((t, i) => t - stamps[i]).sort((a, b) => a - b);
+  const usual = steps[Math.floor(steps.length / 2)] || 0;
+  const left = 58, right = 392, top = 10, bottom = 104;
+  // Stored times are not always evenly spaced, so x follows the clock; a jump well past the usual step is a gap.
+  const x = (i) => left + (right - left) * (timed ? (stamps[i] - stamps[0]) / (stamps.at(-1) - stamps[0]) : i / Math.max(1, n - 1));
+  const gapAfter = (i) => timed && usual > 0 && i + 1 < n && stamps[i + 1] - stamps[i] > usual * 2.5;
+  const groups = unitGroups(chart.series);
   const colors = seriesColors();
   let colorIndex = 0;
-  for (const [unit, members] of [...groups].slice(0, 3)) {
-    const n = chart.times.length;
-    const left = 44, right = 392, top = 10, bottom = 104;
+  for (const [unit, members] of groups) {
+    const figure = chartFigure(groups.length > 1 ? `${groupTitle(members)} 변화` : chart.title);
     const values = members.flatMap(series => series.values).filter(value => value != null);
     const maximum = Math.max(...values, 1e-9);
-    const x = (i) => left + (right - left) * i / Math.max(1, n - 1);
     const y = (value) => bottom - (bottom - top) * value / maximum;
     const svg = chartFrame(`${members.map(series => series.label).join(", ")} 시간 변화, 최대 ${formatValue(maximum, unit)}`, 126);
     for (const v of [0, maximum / 2, maximum]) {
       svgElement(svg, "line", {x1: left, x2: right, y1: y(v), y2: y(v), stroke: tone.grid});
-      svgElement(svg, "text", {x: left - 6, y: y(v) + 4, fill: tone.axis, "font-size": 11, "text-anchor": "end"}, formatValue(v, unit));
+      svgElement(svg, "text", {x: left - 6, y: y(v) + 4, fill: tone.axis, "font-size": 12, "text-anchor": "end"}, formatValue(v, unit));
     }
     const keys = [];
     const marks = new Set();
     for (const series of members) {
       const color = colors[colorIndex++ % colors.length];
-      const points = series.values.map((v, i) => v == null ? null : `${x(i)},${y(v)}`).filter(Boolean).join(" ");
-      svgElement(svg, "polyline", {points, fill: "none", stroke: color, "stroke-width": 1.6, "stroke-linejoin": "round"});
-      if (Number.isInteger(series.mark)) {
+      const points = [];
+      series.values.forEach((v, i) => {
+        points.push(v == null ? null : [x(i), y(v)]);
+        if (gapAfter(i)) points.push(null);
+      });
+      brokenLine(svg, points, {stroke: color, "stroke-width": 1.6});
+      if (Number.isInteger(series.mark) && series.values[series.mark] != null) {
         marks.add(series.mark);
-        svgElement(svg, "circle", {cx: x(series.mark), cy: y(series.values[series.mark] ?? 0), r: 3, fill: tone.background, stroke: color, "stroke-width": 1.5});
+        svgElement(svg, "circle", {cx: x(series.mark), cy: y(series.values[series.mark]), r: 3, fill: tone.background, stroke: color, "stroke-width": 1.5});
       }
-      keys.push([members.length > 1 || groups.size > 1 ? series.label : `${series.label} (${unit})`, color]);
+      keys.push([series.label, color]);
     }
     for (const mark of marks) svgElement(svg, "line", {x1: x(mark), x2: x(mark), y1: top, y2: bottom, stroke: tone.axis, "stroke-dasharray": "2 3"});
     if (marks.size && chart.mark_label) {
-      svgElement(svg, "text", {x: x(Math.min(...marks)) - 4, y: top + 8, fill: tone.axis, "font-size": 11, "text-anchor": "end"}, chart.mark_label);
+      svgElement(svg, "text", {x: x(Math.min(...marks)) - 4, y: top + 8, fill: tone.axis, "font-size": 12, "text-anchor": "end"}, chart.mark_label);
     }
     const current = sameRun ? chart.frame_ids.indexOf(shownFrame?.id) : -1;
     if (current >= 0) svgElement(svg, "line", {x1: x(current), x2: x(current), y1: top - 4, y2: bottom, stroke: tone.cursor});
-    svgElement(svg, "text", {x: left, y: 120, fill: tone.axis, "font-size": 11}, formatTime(chart.times[0]));
-    svgElement(svg, "text", {x: right, y: 120, fill: tone.axis, "font-size": 11, "text-anchor": "end"}, formatTime(chart.times.at(-1)));
+    svgElement(svg, "text", {x: left, y: 122, fill: tone.axis, "font-size": 12}, formatTime(chart.times[0]));
+    svgElement(svg, "text", {x: right, y: 122, fill: tone.axis, "font-size": 12, "text-anchor": "end"}, formatTime(chart.times.at(-1)));
     if (sameRun) {
       const hit = svgElement(svg, "rect", {x: left, y: top - 4, width: right - left, height: bottom - top + 4, fill: "transparent", class: "series-hit"});
-      const label = document.createElementNS("http://www.w3.org/2000/svg", "title");
-      label.textContent = "누르면 지도를 그 시각으로 옮깁니다";
-      hit.append(label);
+      svgElement(hit, "title", {}, "누르면 지도를 그 시각으로 옮깁니다");
       hit.addEventListener("click", (event) => {
         const box = svg.getBoundingClientRect();
-        const i = Math.round(((event.clientX - box.left) / box.width * 400 - left) / (right - left) * (n - 1));
-        selectFrameById(chart.frame_ids[Math.min(n - 1, Math.max(0, i))]);
+        const px = (event.clientX - box.left) / box.width * 400;
+        let nearest = 0;
+        for (let i = 1; i < n; i++) if (Math.abs(x(i) - px) < Math.abs(x(nearest) - px)) nearest = i;
+        selectFrameById(chart.frame_ids[nearest]);
       });
     }
     figure.append(svg, chartKey(keys));
   }
 }
 
-function renderXyChart(target, chart) {
+// Experiment conditions (threads, Block size) are categories, so they are spaced evenly and labelled.
+function renderXyChart(chart) {
   const labels = chart.x.values;
-  const groups = new Map();
-  for (const series of chart.series) groups.set(series.unit, [...(groups.get(series.unit) ?? []), series]);
   const colors = seriesColors();
   let colorIndex = 0;
-  for (const [unit, members] of [...groups].slice(0, 3)) {
-    const left = 52, right = 388, top = 10, bottom = 74;
+  for (const [unit, members] of unitGroups(chart.series)) {
+    const figure = chartFigure(`${chart.x.label}별 ${groupTitle(members)}`);
+    const left = 58, right = 384, top = 10, bottom = 92;
     const values = members.flatMap(series => series.values).filter(value => value != null);
     const low = Math.min(0, ...values), high = Math.max(...values, 1e-9);
     const x = (i) => labels.length < 2 ? (left + right) / 2 : left + (right - left) * i / (labels.length - 1);
     const y = (value) => bottom - (bottom - top) * (value - low) / (high - low || 1);
-    const svg = chartFrame(`${chart.x.label}별 ${members.map(series => series.label).join(", ")}`, 96);
-    for (const v of [low, high]) {
+    const svg = chartFrame(`${chart.x.label}별 ${members.map(series => series.label).join(", ")}`, 116);
+    for (const v of [low, (low + high) / 2, high]) {
       svgElement(svg, "line", {x1: left, x2: right, y1: y(v), y2: y(v), stroke: tone.grid});
-      svgElement(svg, "text", {x: left - 4, y: y(v) + 4, fill: tone.axis, "font-size": 11, "text-anchor": "end"}, formatValue(v, unit));
+      svgElement(svg, "text", {x: left - 6, y: y(v) + 4, fill: tone.axis, "font-size": 12, "text-anchor": "end"}, formatValue(v, unit));
     }
-    labels.forEach((label, i) => svgElement(svg, "text", {x: x(i), y: 92, fill: tone.axis, "font-size": 11, "text-anchor": "middle"}, String(label)));
+    labels.forEach((label, i) => svgElement(svg, "text", {x: x(i), y: 110, fill: tone.axis, "font-size": 12, "text-anchor": "middle"}, String(label)));
     const keys = [];
     for (const series of members) {
       const color = colors[colorIndex++ % colors.length];
-      const points = series.values.map((v, i) => v == null ? null : [x(i), y(v)]).filter(Boolean);
-      svgElement(svg, "polyline", {points: points.map(p => p.join(",")).join(" "), fill: "none", stroke: color, "stroke-width": 1.8});
-      for (const [px, py] of points) svgElement(svg, "circle", {cx: px, cy: py, r: 3, fill: color});
+      const points = series.values.map((v, i) => v == null ? null : [x(i), y(v)]);
+      brokenLine(svg, points, {stroke: color, "stroke-width": 1.8});
+      for (const point of points) if (point) svgElement(svg, "circle", {cx: point[0], cy: point[1], r: 3, fill: color});
       keys.push([series.label, color]);
     }
-    target.append(svg, chartKey(keys));
+    figure.append(svg, chartKey(keys));
   }
-  const note = document.createElement("p");
-  note.className = "chart-note";
-  note.textContent = `가로축 ${chart.x.label}`;
-  target.append(note);
 }
 
 function renderScatterChart(target, chart) {

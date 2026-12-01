@@ -182,6 +182,36 @@ def main():
     check("kept experiment first sentence", checked["answer"]["text"] == lead, True)
     check("rejected table reread", len(checked["rejected"]), 1)
 
+    # What the question names but the plan left out: added when computable, otherwise reported, never silently lost.
+    goal = "비가 그친 뒤에도 침수가 오래 남은 행정동 5곳을 찾아 수심 변화와 배수능력을 보여줘."
+    raw = {"type": "regional", "group_by": "dong", "selection": "rank_all", "metrics": ["post_rain_flood_h"],
+           "sort": {"metric": "post_rain_flood_h", "order": "desc"}, "limit": 10,
+           "asks": [{"text": "강우 종료 후 침수 지속", "kind": "value", "metrics": ["post_rain_flood_h"]},
+                    {"text": "수심 변화", "kind": "series", "metrics": ["max_depth_m"]}]}
+    plan = analysis_plan.validate(session, raw, goal)
+    check("named drainage added", "drainage_mean_mm_h" in plan["metrics"], True)
+    check("asked count applied", plan["limit"], 5)
+    check("depth series kept", plan.get("series_metric") == "max_depth_m", True)
+    raw = {"type": "run_summary", "metrics": ["calculation_seconds"]}
+    plan = analysis_plan.validate(session, raw, "계산 시간을 시각화해줘")
+    check("'시각화' is not a time question", plan["gaps"] == [], True)
+    raw = {"type": "run_summary", "metrics": ["max_depth_m"]}
+    try:
+        analysis_plan.validate(session, raw, "최대 수심은 언제였어?")
+        check("doubt sent back on first plan", 0, 1)
+    except analysis_plan.PlanErrors as exc:
+        check("doubt sent back on first plan", exc.retry, True)
+    plan = analysis_plan.validate(session, raw, "최대 수심은 언제였어?", final=True)
+    check("final plan runs with the doubt as a gap", [gap["text"] for gap in plan["gaps"]] == ["질문한 시각이나 시간 변화"], True)
+    result = analysis_executor.execute(session, plan)
+    check("gap reported as unanswered", any(not item["done"] and item["text"] == "질문한 시각이나 시간 변화" for item in result["coverage"]), True)
+    raw = {"type": "regional", "group_by": "dong", "selection": "rank_all", "metrics": ["event_flooded_share"]}
+    plan = analysis_plan.validate(session, raw, "강남구 행정동 중 침수 비율이 높은 3곳", final=True)
+    check("unscoped district reported", [gap["text"] for gap in plan["gaps"]] == ["강남구"], True)
+    raw = {"type": "regional", "group_by": "district", "selection": "rank_all", "metrics": ["event_flooded_share"]}
+    plan = analysis_plan.validate(session, raw, "강남구와 서초구의 침수 비율을 비교해줘")
+    check("district named in a district table is covered", plan["gaps"] == [], True)
+
     # Invalid plans are stopped before execution.
     for name, raw in {"frame metric over the whole event": {"type": "regional", "metrics": ["flooded_share"], "time": {"type": "full_event"}},
                       "unknown metric": {"type": "regional", "metrics": ["rainfall"]},

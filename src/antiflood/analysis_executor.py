@@ -155,6 +155,8 @@ def coverage(result):
             reason = "관계를 볼 두 지표를 정하지 못했습니다."
         items.append({"text": ask["text"], "done": not reason and data["status"] not in ("insufficient_data", "unsupported"),
                       "reason": reason})
+    # Parts of the question the plan could not take on, found by validation; each says why in plain words.
+    items += [{"text": gap["text"], "done": False, "reason": gap["reason"]} for gap in result.plan.get("gaps") or []]
     data["coverage"] = items
 
 
@@ -1000,9 +1002,9 @@ def experiment_direction(result):
     if not x_column or len(ordered) < 2:
         return f"{(result.get('scope') or {}).get('title', '실험')} 기록을 비교했습니다."
     other_conditions = [c for c in table["columns"] if c.get("unit") is None and c["key"] != x]
-    contexts = {tuple(row.get(c["key"]) for c in other_conditions) for row in ordered}
+    contexts = list(dict.fromkeys(tuple(row.get(c["key"]) for c in other_conditions) for row in ordered))
     if len(contexts) > 1:
-        return f"{x_column['label']}별 결과를 " + ", ".join(c["label"] for c in other_conditions) + "별로 나눠 비교했습니다."
+        return split_direction(table, x_column, other_conditions, contexts, ordered)
     ordered.sort(key=lambda row: row[x])
     first, last = ordered[0], ordered[-1]
     parts = []
@@ -1019,6 +1021,38 @@ def experiment_direction(result):
                   for text in parts[:-1]]
     return f"{josa(x_column['label'], '을', '를')} {first[x]}에서 {ro(str(last[x]))} 바꾸면 " + ", ".join(parts[:-1]) + \
         (", " if len(parts) > 1 else "") + parts[-1] + "."
+
+
+EVENT_NAMES = {"extreme": "극한 호우", "localized": "국지 호우", "widespread_long": "광역 장시간 호우", "weak": "약한 비", "dry": "무강우"}
+
+
+def split_direction(table, x_column, others, contexts, rows):
+    """When the compared condition was recorded under several other conditions (rain events, say), the direction of
+    the first metric in each, so the reader sees whether the effect agrees or reverses. Directions only, no values."""
+    x = x_column["key"]
+    column = next((c for c in table["columns"] if c.get("unit") is not None and not c["key"].endswith("|change")), None)
+    if column is None:
+        return f"{x_column['label']}별 결과를 " + ", ".join(c["label"] for c in others) + "별로 나눠 비교했습니다."
+    moves = {}
+    span = None
+    for context in contexts:
+        members = sorted((r for r in rows if tuple(r.get(c["key"]) for c in others) == context and r.get(column["key"]) is not None),
+                         key=lambda r: r[x])
+        if len(members) < 2:
+            continue
+        a, b = members[0][column["key"]], members[-1][column["key"]]
+        verb = "줄었습니다" if b < a else "늘었습니다" if b > a else "변하지 않았습니다"
+        name = ", ".join(EVENT_NAMES.get(v, str(v)) for v in context if v is not None)
+        moves.setdefault(verb, []).append(name)
+        span = span or (members[0][x], members[-1][x])
+    if not moves or span is None:
+        return f"{x_column['label']}별 기록을 비교했습니다."
+    clauses = [f"{', '.join(names)}에서는 {verb}" for verb, names in moves.items()]
+    if len(clauses) > 1:
+        clauses[:-1] = [c.replace("줄었습니다", "줄었고").replace("늘었습니다", "늘었고").replace("변하지 않았습니다", "변하지 않았고")
+                        for c in clauses[:-1]]
+    return (f"{josa(x_column['label'], '을', '를')} {span[0]}에서 {ro(str(span[1]))} 바꾸면 {josa(column['label'], '은', '는')} "
+            + ", ".join(clauses) + ".")
 
 
 def row_text(row, columns):

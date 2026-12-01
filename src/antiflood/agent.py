@@ -228,7 +228,7 @@ class Analysis:
             step.update(status="done" if raw is not None else "error", summary=plan_label(raw))
             check = self.step("계획 검증", "validation")
             try:
-                plan = analysis_plan.validate(self.session, raw, self.goal)
+                plan = analysis_plan.validate(self.session, raw, self.goal, final=attempt == MAX_REPLANS)
                 check.update(status="done", summary="허용된 연산, 지표, 범위, 시각 확인" +
                              (f". 서버 보정: {' '.join(plan['notes'])}" if plan["notes"] else ""))
                 break
@@ -241,8 +241,9 @@ class Analysis:
                                    "run_id": self.session.run.id, "errors": exc.errors, "evidence": [], "charts": [], "map_actions": [],
                                    "conditions": [], "limitations": [], "steps": [],
                                    "message": " ".join(e["message"] for e in exc.errors)}
+                    # Validator messages name plan fields; they stay in the result, the reader gets a plain sentence.
                     self.answer = self.result["message"] if status != "invalid_plan" else (
-                        "질문을 실행 가능한 분석 계획으로 바꾸지 못했습니다. " + self.result["message"])
+                        "질문을 분석으로 옮기지 못했습니다. 지역 이름, 지표, 시각을 더 구체적으로 적어 주세요.")
                     self.ended_by = status
                     self.status = "completed"
                     return

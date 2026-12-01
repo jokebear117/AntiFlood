@@ -1,0 +1,786 @@
+{
+  "case": "block_size_event",
+  "question": "Block 크기에 따라 극한 호우와 국지성 호우에서 계산 시간 단축률이 어떻게 달라졌어?",
+  "run_id": "00068f3409834941b21e6d1b39ba826e",
+  "model": "solar-mini4",
+  "status": "completed",
+  "result_status": "completed",
+  "ended_by": "plan_completed",
+  "error": null,
+  "requests": 2,
+  "usage": {
+    "prompt_tokens": 10080,
+    "completion_tokens": 596
+  },
+  "total_tokens": 10676,
+  "timings": {
+    "solar_seconds": 16.59,
+    "python_seconds": 0.0,
+    "total_seconds": 16.61
+  },
+  "plan": {
+    "raw": {
+      "about": "Block 크기별 극한/국지성 호우 계산 시간 단축률",
+      "asks": [
+        {
+          "kind": "value",
+          "metrics": [
+            "speedup",
+            "runtime_reduction_pct"
+          ],
+          "text": "Block 크기별 계산 시간 단축률"
+        },
+        {
+          "kind": "value",
+          "metrics": [
+            "active_block_ratio_interval_mean"
+          ],
+          "text": "Block 크기별 활성 Block 비율"
+        }
+      ],
+      "experiment": "block_size",
+      "explain": true,
+      "metrics": [
+        "speedup",
+        "runtime_reduction_pct",
+        "active_block_ratio_interval_mean",
+        "calculation_seconds"
+      ],
+      "x": "block_cells",
+      "type": "experiment"
+    }
+  },
+  "steps": [
+    {
+      "stage": "solar",
+      "label": "분석 계획 생성 (Solar)",
+      "status": "done",
+      "summary": "experiment, block_size, 지표 속도 배율, 계산 시간 단축률, 활성 Block 비율(구간 평균), 계산 시간"
+    },
+    {
+      "stage": "validation",
+      "label": "계획 검증",
+      "status": "done",
+      "summary": "허용된 연산, 지표, 범위, 시각 확인"
+    },
+    {
+      "stage": "analysis",
+      "label": "Block 크기 실험 기록 조회",
+      "status": "done",
+      "summary": "11개 기록 중 8개 조건 행, 지표 3개"
+    },
+    {
+      "stage": "solar",
+      "label": "결과 해석 (Solar)",
+      "status": "done",
+      "summary": "근거 ID를 붙인 답변 수신"
+    },
+    {
+      "stage": "verification",
+      "label": "답변 근거 확인",
+      "status": "error",
+      "summary": "수치 24개 확인, 근거와 맞지 않는 문장 4개 제외"
+    }
+  ],
+  "result": {
+    "version": 2,
+    "status": "completed",
+    "analysis_type": "experiment",
+    "run_id": "00068f3409834941b21e6d1b39ba826e",
+    "scope": {
+      "experiment": "block_size",
+      "title": "Block 크기",
+      "fixed_conditions": {
+        "threads": 4,
+        "drainage_scale": 1.0
+      },
+      "region": "서울 전역 계산 범위",
+      "time": "실험 기록"
+    },
+    "conditions": [
+      "고정 조건: threads 4, drainage_scale 1.0"
+    ],
+    "metrics": [
+      {
+        "id": "runtime_reduction_pct",
+        "label": "계산 시간 단축률",
+        "unit": "%",
+        "description": "(1 - Optimized 시간 / Reference 시간) x 100",
+        "caution": null
+      },
+      {
+        "id": "active_block_ratio_interval_mean",
+        "label": "활성 Block 비율(구간 평균)",
+        "unit": "ratio",
+        "description": "10분 구간별 활성 Block 비율의 단순 평균",
+        "caution": "단계 수가 많은 호우 구간의 비중이 단계 가중 값보다 작다."
+      },
+      {
+        "id": "calculation_seconds",
+        "label": "계산 시간",
+        "unit": "s",
+        "description": "물리 계산에 쓴 시간(구간 단위면 그 10분 입력 하나)",
+        "caution": "결과 저장, 비교, 지도 렌더링 시간은 포함하지 않는다."
+      }
+    ],
+    "table": {
+      "columns": [
+        {
+          "key": "event",
+          "label": "강우 사건"
+        },
+        {
+          "key": "block_cells",
+          "label": "Block 한 변 셀 수"
+        },
+        {
+          "key": "runtime_reduction_pct|optimized",
+          "label": "계산 시간 단축률 (Optimized)",
+          "unit": "%"
+        },
+        {
+          "key": "active_block_ratio_interval_mean|optimized",
+          "label": "활성 Block 비율(구간 평균) (Optimized)",
+          "unit": "ratio"
+        },
+        {
+          "key": "calculation_seconds|reference",
+          "label": "계산 시간 (Reference)",
+          "unit": "s"
+        },
+        {
+          "key": "calculation_seconds|optimized",
+          "label": "계산 시간 (Optimized)",
+          "unit": "s"
+        }
+      ],
+      "rows": [
+        {
+          "event": "extreme",
+          "block_cells": 8,
+          "runtime_reduction_pct|optimized": 37.14,
+          "active_block_ratio_interval_mean|optimized": 0.1595,
+          "calculation_seconds|optimized": 96.93
+        },
+        {
+          "event": "localized",
+          "block_cells": 8,
+          "runtime_reduction_pct|optimized": 76.89,
+          "active_block_ratio_interval_mean|optimized": 0.008955,
+          "calculation_seconds|optimized": 2.703
+        },
+        {
+          "event": "extreme",
+          "block_cells": 16,
+          "runtime_reduction_pct|optimized": 34.24,
+          "active_block_ratio_interval_mean|optimized": 0.2313,
+          "calculation_seconds|optimized": 101.4
+        },
+        {
+          "event": "localized",
+          "block_cells": 16,
+          "runtime_reduction_pct|optimized": 81.15,
+          "active_block_ratio_interval_mean|optimized": 0.01547,
+          "calculation_seconds|optimized": 2.204
+        },
+        {
+          "event": "extreme",
+          "block_cells": 32,
+          "runtime_reduction_pct|optimized": 28.12,
+          "active_block_ratio_interval_mean|optimized": 0.3251,
+          "calculation_seconds|optimized": 110.9
+        },
+        {
+          "event": "localized",
+          "block_cells": 32,
+          "runtime_reduction_pct|optimized": 80.72,
+          "active_block_ratio_interval_mean|optimized": 0.02562,
+          "calculation_seconds|optimized": 2.256
+        },
+        {
+          "event": "extreme",
+          "block_cells": null,
+          "calculation_seconds|reference": 154.2
+        },
+        {
+          "event": "localized",
+          "block_cells": null,
+          "calculation_seconds|reference": 11.7
+        }
+      ],
+      "shown_rows": 8,
+      "total_rows": 8,
+      "x_key": "block_cells"
+    },
+    "counts": {
+      "total": 8,
+      "matched": 8
+    },
+    "evidence": [
+      {
+        "id": "E1",
+        "metric": "runtime_reduction_pct",
+        "label": "계산 시간 단축률",
+        "value": 37.14,
+        "unit": "%",
+        "display": "37.1%",
+        "subject": "강우 사건 extreme, Block 한 변 셀 수 8, Optimized",
+        "experiment": "block_size",
+        "conditions": {
+          "event": "extreme",
+          "block_cells": 8,
+          "mode": "optimized"
+        },
+        "source": "block-size/summary.json"
+      },
+      {
+        "id": "E2",
+        "metric": "active_block_ratio_interval_mean",
+        "label": "활성 Block 비율(구간 평균)",
+        "value": 0.1595,
+        "unit": "ratio",
+        "display": "16.0%",
+        "subject": "강우 사건 extreme, Block 한 변 셀 수 8, Optimized",
+        "experiment": "block_size",
+        "conditions": {
+          "event": "extreme",
+          "block_cells": 8,
+          "mode": "optimized"
+        },
+        "source": "block-size/summary.json"
+      },
+      {
+        "id": "E3",
+        "metric": "calculation_seconds",
+        "label": "계산 시간",
+        "value": 96.93,
+        "unit": "s",
+        "display": "96.93초",
+        "subject": "강우 사건 extreme, Block 한 변 셀 수 8, Optimized",
+        "experiment": "block_size",
+        "conditions": {
+          "event": "extreme",
+          "block_cells": 8,
+          "mode": "optimized"
+        },
+        "range": [
+          96.400976,
+          98.438257
+        ],
+        "source": "block-size/summary.json"
+      },
+      {
+        "id": "E4",
+        "metric": "runtime_reduction_pct",
+        "label": "계산 시간 단축률",
+        "value": 76.89,
+        "unit": "%",
+        "display": "76.9%",
+        "subject": "강우 사건 localized, Block 한 변 셀 수 8, Optimized",
+        "experiment": "block_size",
+        "conditions": {
+          "event": "localized",
+          "block_cells": 8,
+          "mode": "optimized"
+        },
+        "source": "block-size/summary.json"
+      },
+      {
+        "id": "E5",
+        "metric": "active_block_ratio_interval_mean",
+        "label": "활성 Block 비율(구간 평균)",
+        "value": 0.008955,
+        "unit": "ratio",
+        "display": "0.9%",
+        "subject": "강우 사건 localized, Block 한 변 셀 수 8, Optimized",
+        "experiment": "block_size",
+        "conditions": {
+          "event": "localized",
+          "block_cells": 8,
+          "mode": "optimized"
+        },
+        "source": "block-size/summary.json"
+      },
+      {
+        "id": "E6",
+        "metric": "calculation_seconds",
+        "label": "계산 시간",
+        "value": 2.703,
+        "unit": "s",
+        "display": "2.703초",
+        "subject": "강우 사건 localized, Block 한 변 셀 수 8, Optimized",
+        "experiment": "block_size",
+        "conditions": {
+          "event": "localized",
+          "block_cells": 8,
+          "mode": "optimized"
+        },
+        "range": [
+          2.689508,
+          2.785649
+        ],
+        "source": "block-size/summary.json"
+      },
+      {
+        "id": "E7",
+        "metric": "runtime_reduction_pct",
+        "label": "계산 시간 단축률",
+        "value": 34.24,
+        "unit": "%",
+        "display": "34.2%",
+        "subject": "강우 사건 extreme, Block 한 변 셀 수 16, Optimized",
+        "experiment": "block_size",
+        "conditions": {
+          "event": "extreme",
+          "block_cells": 16,
+          "mode": "optimized"
+        },
+        "source": "block-size/summary.json"
+      },
+      {
+        "id": "E8",
+        "metric": "active_block_ratio_interval_mean",
+        "label": "활성 Block 비율(구간 평균)",
+        "value": 0.2313,
+        "unit": "ratio",
+        "display": "23.1%",
+        "subject": "강우 사건 extreme, Block 한 변 셀 수 16, Optimized",
+        "experiment": "block_size",
+        "conditions": {
+          "event": "extreme",
+          "block_cells": 16,
+          "mode": "optimized"
+        },
+        "source": "block-size/summary.json"
+      },
+      {
+        "id": "E9",
+        "metric": "calculation_seconds",
+        "label": "계산 시간",
+        "value": 101.4,
+        "unit": "s",
+        "display": "101.4초",
+        "subject": "강우 사건 extreme, Block 한 변 셀 수 16, Optimized",
+        "experiment": "block_size",
+        "conditions": {
+          "event": "extreme",
+          "block_cells": 16,
+          "mode": "optimized"
+        },
+        "range": [
+          100.488158,
+          102.148902
+        ],
+        "source": "block-size/summary.json"
+      },
+      {
+        "id": "E10",
+        "metric": "runtime_reduction_pct",
+        "label": "계산 시간 단축률",
+        "value": 81.15,
+        "unit": "%",
+        "display": "81.2%",
+        "subject": "강우 사건 localized, Block 한 변 셀 수 16, Optimized",
+        "experiment": "block_size",
+        "conditions": {
+          "event": "localized",
+          "block_cells": 16,
+          "mode": "optimized"
+        },
+        "source": "block-size/summary.json"
+      },
+      {
+        "id": "E11",
+        "metric": "active_block_ratio_interval_mean",
+        "label": "활성 Block 비율(구간 평균)",
+        "value": 0.01547,
+        "unit": "ratio",
+        "display": "1.5%",
+        "subject": "강우 사건 localized, Block 한 변 셀 수 16, Optimized",
+        "experiment": "block_size",
+        "conditions": {
+          "event": "localized",
+          "block_cells": 16,
+          "mode": "optimized"
+        },
+        "source": "block-size/summary.json"
+      },
+      {
+        "id": "E12",
+        "metric": "calculation_seconds",
+        "label": "계산 시간",
+        "value": 2.204,
+        "unit": "s",
+        "display": "2.204초",
+        "subject": "강우 사건 localized, Block 한 변 셀 수 16, Optimized",
+        "experiment": "block_size",
+        "conditions": {
+          "event": "localized",
+          "block_cells": 16,
+          "mode": "optimized"
+        },
+        "range": [
+          2.19415,
+          2.229426
+        ],
+        "source": "block-size/summary.json"
+      },
+      {
+        "id": "E13",
+        "metric": "runtime_reduction_pct",
+        "label": "계산 시간 단축률",
+        "value": 28.12,
+        "unit": "%",
+        "display": "28.1%",
+        "subject": "강우 사건 extreme, Block 한 변 셀 수 32, Optimized",
+        "experiment": "block_size",
+        "conditions": {
+          "event": "extreme",
+          "block_cells": 32,
+          "mode": "optimized"
+        },
+        "source": "block-size/summary.json"
+      },
+      {
+        "id": "E14",
+        "metric": "active_block_ratio_interval_mean",
+        "label": "활성 Block 비율(구간 평균)",
+        "value": 0.3251,
+        "unit": "ratio",
+        "display": "32.5%",
+        "subject": "강우 사건 extreme, Block 한 변 셀 수 32, Optimized",
+        "experiment": "block_size",
+        "conditions": {
+          "event": "extreme",
+          "block_cells": 32,
+          "mode": "optimized"
+        },
+        "source": "block-size/summary.json"
+      },
+      {
+        "id": "E15",
+        "metric": "calculation_seconds",
+        "label": "계산 시간",
+        "value": 110.9,
+        "unit": "s",
+        "display": "110.9초",
+        "subject": "강우 사건 extreme, Block 한 변 셀 수 32, Optimized",
+        "experiment": "block_size",
+        "conditions": {
+          "event": "extreme",
+          "block_cells": 32,
+          "mode": "optimized"
+        },
+        "range": [
+          109.498828,
+          110.97821
+        ],
+        "source": "block-size/summary.json"
+      },
+      {
+        "id": "E16",
+        "metric": "runtime_reduction_pct",
+        "label": "계산 시간 단축률",
+        "value": 80.72,
+        "unit": "%",
+        "display": "80.7%",
+        "subject": "강우 사건 localized, Block 한 변 셀 수 32, Optimized",
+        "experiment": "block_size",
+        "conditions": {
+          "event": "localized",
+          "block_cells": 32,
+          "mode": "optimized"
+        },
+        "source": "block-size/summary.json"
+      },
+      {
+        "id": "E17",
+        "metric": "active_block_ratio_interval_mean",
+        "label": "활성 Block 비율(구간 평균)",
+        "value": 0.02562,
+        "unit": "ratio",
+        "display": "2.6%",
+        "subject": "강우 사건 localized, Block 한 변 셀 수 32, Optimized",
+        "experiment": "block_size",
+        "conditions": {
+          "event": "localized",
+          "block_cells": 32,
+          "mode": "optimized"
+        },
+        "source": "block-size/summary.json"
+      },
+      {
+        "id": "E18",
+        "metric": "calculation_seconds",
+        "label": "계산 시간",
+        "value": 2.256,
+        "unit": "s",
+        "display": "2.256초",
+        "subject": "강우 사건 localized, Block 한 변 셀 수 32, Optimized",
+        "experiment": "block_size",
+        "conditions": {
+          "event": "localized",
+          "block_cells": 32,
+          "mode": "optimized"
+        },
+        "range": [
+          2.210641,
+          2.326878
+        ],
+        "source": "block-size/summary.json"
+      },
+      {
+        "id": "E19",
+        "metric": "calculation_seconds",
+        "label": "계산 시간",
+        "value": 154.2,
+        "unit": "s",
+        "display": "154.2초",
+        "subject": "강우 사건 extreme, Reference",
+        "experiment": "block_size",
+        "conditions": {
+          "event": "extreme",
+          "block_cells": null,
+          "mode": "reference"
+        },
+        "range": [
+          153.707226,
+          158.013393
+        ],
+        "source": "block-size/summary.json"
+      },
+      {
+        "id": "E20",
+        "metric": "calculation_seconds",
+        "label": "계산 시간",
+        "value": 11.7,
+        "unit": "s",
+        "display": "11.7초",
+        "subject": "강우 사건 localized, Reference",
+        "experiment": "block_size",
+        "conditions": {
+          "event": "localized",
+          "block_cells": null,
+          "mode": "reference"
+        },
+        "range": [
+          11.657844,
+          11.872909
+        ],
+        "source": "block-size/summary.json"
+      }
+    ],
+    "charts": [
+      {
+        "kind": "xy",
+        "title": "Block 크기",
+        "x": {
+          "label": "Block 한 변 셀 수",
+          "values": [
+            8,
+            16,
+            32
+          ]
+        },
+        "series": [
+          {
+            "label": "계산 시간 단축률 (Optimized), 강우 사건 extreme",
+            "unit": "%",
+            "values": [
+              37.14,
+              34.24,
+              28.12
+            ]
+          },
+          {
+            "label": "활성 Block 비율(구간 평균) (Optimized), 강우 사건 extreme",
+            "unit": "ratio",
+            "values": [
+              0.1595,
+              0.2313,
+              0.3251
+            ]
+          },
+          {
+            "label": "계산 시간 (Optimized), 강우 사건 extreme",
+            "unit": "s",
+            "values": [
+              96.93,
+              101.4,
+              110.9
+            ]
+          },
+          {
+            "label": "계산 시간 단축률 (Optimized), 강우 사건 localized",
+            "unit": "%",
+            "values": [
+              76.89,
+              81.15,
+              80.72
+            ]
+          },
+          {
+            "label": "활성 Block 비율(구간 평균) (Optimized), 강우 사건 localized",
+            "unit": "ratio",
+            "values": [
+              0.008955,
+              0.01547,
+              0.02562
+            ]
+          },
+          {
+            "label": "계산 시간 (Optimized), 강우 사건 localized",
+            "unit": "s",
+            "values": [
+              2.703,
+              2.204,
+              2.256
+            ]
+          }
+        ]
+      }
+    ],
+    "map_actions": [],
+    "comparisons": [
+      {
+        "comparison_type": "algorithm_equivalence",
+        "same_physical_conditions": true,
+        "pairs": "같은 사건의 Reference와 각 Block 크기 Optimized",
+        "bitwise_equal": true,
+        "meaning": "Block 크기와 무관하게 수심이 같은지 본 구현 일치 검증"
+      }
+    ],
+    "limitations": [
+      "활성 Block 비율(구간 평균): 단계 수가 많은 호우 구간의 비중이 단계 가중 값보다 작다.",
+      "계산 시간: 결과 저장, 비교, 지도 렌더링 시간은 포함하지 않는다.",
+      "계산 시간은 세 번 측정한 중앙값이다. Reference는 Block을 쓰지 않으므로 Block 크기와 무관하다.",
+      "실험 기록은 정해진 사건과 측정 환경의 결과이며 다른 강우 조건에 그대로 일반화하지 않습니다."
+    ],
+    "notes": [],
+    "assumptions": [],
+    "missing": {},
+    "steps": [
+      {
+        "stage": "analysis",
+        "label": "Block 크기 실험 기록 조회",
+        "status": "done",
+        "summary": "11개 기록 중 8개 조건 행, 지표 3개"
+      }
+    ],
+    "timings": {
+      "python_seconds": 0.0
+    },
+    "experiment": {
+      "id": "block_size",
+      "title": "Block 크기",
+      "description": "8x8, 16x16, 32x32 Block으로 극한 호우와 국지성 호우를 계산해 Block 관리 비용과 건너뛴 계산의 균형을 본 실험",
+      "sources": [
+        "block-size/summary.json"
+      ]
+    },
+    "coverage": [
+      {
+        "text": "Block 크기별 계산 시간 단축률",
+        "done": true,
+        "reason": null
+      },
+      {
+        "text": "Block 크기별 활성 Block 비율",
+        "done": true,
+        "reason": null
+      }
+    ],
+    "view": "report"
+  },
+  "interpretation": {
+    "answer": null,
+    "insights": [],
+    "caveats": [],
+    "rejected": [
+      {
+        "text": "Block 크기가 커질수록 극한 호우에서는 계산 시간 단축률이 37.1%에서 34.2%, 28.1%로 낮아졌고, 국지성 호우에서는 76.9%에서 81.2%, 80.7%로 높아졌습니다.",
+        "problems": [
+          "표의 수치를 다시 나열한 문장"
+        ]
+      },
+      {
+        "text": "극한 호우는 Block이 커질수록 활성 Block 비율이 16.0%에서 23.1%, 32.5%로 높아져 계산 시간 단축률이 낮아졌고, 국지성 호우는 활성 Block 비율이 0.9%에서 1.5%, 2.6%로 낮아 계산 시간 단축률이 높아졌습니다.",
+        "problems": [
+          "표의 수치를 다시 나열한 문장",
+          "상관을 원인으로 단정한 문장"
+        ]
+      },
+      {
+        "text": "극한 호우에서는 Block이 커질수록 활성 Block 비율이 16.0%→23.1%→32.5%로 높아져 계산 시간 단축률이 37.1%→34.2%→28.1%로 낮아졌습니다.",
+        "problems": [
+          "표의 수치를 다시 나열한 문장"
+        ]
+      },
+      {
+        "text": "국지성 호우에서는 Block이 커질수록 활성 Block 비율이 0.9%→1.5%→2.6%로 낮아져 계산 시간 단축률이 76.9%→81.2%→80.7%로 높아졌습니다.",
+        "problems": [
+          "표의 수치를 다시 나열한 문장"
+        ]
+      }
+    ],
+    "numbers_checked": 24
+  },
+  "answer": "Block 한 변 셀 수별 결과를 강우 사건별로 나눠 비교했습니다.",
+  "solar_requests": [
+    {
+      "seconds": 6.81,
+      "tool_calls": [
+        "plan_experiment"
+      ],
+      "usage": {
+        "prompt_tokens": 8250,
+        "completion_tokens": 134,
+        "total_tokens": 8384,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "audio_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "audio_tokens": 0,
+          "accepted_prediction_tokens": 0,
+          "rejected_prediction_tokens": 0
+        }
+      }
+    },
+    {
+      "seconds": 9.78,
+      "tool_calls": [
+        "submit_answer"
+      ],
+      "usage": {
+        "prompt_tokens": 1830,
+        "completion_tokens": 462,
+        "total_tokens": 2292,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "audio_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "audio_tokens": 0,
+          "accepted_prediction_tokens": 0,
+          "rejected_prediction_tokens": 0
+        }
+      }
+    }
+  ],
+  "checks": {
+    "plan": true,
+    "result_status": true,
+    "evidence": true,
+    "map": null,
+    "chart": true,
+    "answer_statements_rejected": 4,
+    "answer_requirement": null
+  },
+  "budget": {
+    "requests": 4
+  },
+  "recorded_at": "2026-12-01T21:48:18+0900"
+}
