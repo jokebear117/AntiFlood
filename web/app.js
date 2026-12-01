@@ -28,7 +28,7 @@ const statusLabels = {
   completed: "계산 완료", error: "오류",
 };
 const actionLabels = {start: "모의 시작", pause: "일시 정지", resume: "계속 계산"};
-const pointHint = "지도에서 지점을 누르면 그 지점의 모의 수심과 배수능력을 표시합니다.";
+const pointHint = "지도에서 지점을 누르면 그 지점의 수심과 배수능력을 표시합니다.";
 const dateFormat = new Intl.DateTimeFormat("ko-KR", {
   timeZone: "Asia/Seoul", month: "long", day: "numeric",
   hour: "2-digit", minute: "2-digit", hourCycle: "h23",
@@ -198,7 +198,7 @@ function areaName(bounds) {
 }
 const runKind = (run) => run.reference_id ? "두 방식 비교" : modeName(run.mode);
 const runTitle = (run) => `${areaName(run.map.bounds)}, ${runKind(run)}`;
-const runStatusNames = {completed:"완료",stopped:"중단",interrupted:"서버 종료로 중단",running:"계산 중",streaming:"스트림 수신 중",paused:"일시 정지",error:"오류",archived:"이전 기록"};
+const runStatusNames = {completed:"완료",stopped:"중단",interrupted:"서버 종료로 중단",running:"계산 중",streaming:"강우 입력 수신 중",paused:"일시 정지",error:"오류",archived:"이전 기록"};
 
 async function refreshHistory() {
   historyRuns = await api("/api/runs");
@@ -550,7 +550,7 @@ function renderMetrics(frame) {
   el("latency").textContent = frame?.update_latency_seconds == null ? "-" : num(frame.update_latency_seconds, 2) + "초";
   el("total-performance").textContent = data && run?.performance ? "모의 전체 기준으로는 계산 시간 " +
     change(run.performance.time_reduction, "단축", "늘어남") + " (" + num(run.performance.speedup, 2) + "배 속도), 물 흐름 계산 " +
-    change(run.performance.cell_reduction, "감소", "증가") + ", 격자 간 유량 반영 " + change(run.performance.flux_reduction, "감소", "증가") + "입니다." : "";
+    change(run.performance.cell_reduction, "감소", "증가") + ", 격자 사이로 물을 옮긴 계산 " + change(run.performance.flux_reduction, "감소", "증가") + "입니다." : "";
   renderTimeBreakdown(frame);
 }
 
@@ -562,7 +562,7 @@ function renderTimeBreakdown(frame) {
   el("time-comparison").textContent = !run ? (frame ? "완료 후 표시" : "-") :
     run.reference_id ? seconds(run.comparison_seconds) : "비교 없음";
   el("time-elapsed").textContent = frame ? seconds(run ? run.elapsed_seconds : frame.elapsed_seconds) : "-";
-  const notes = ["계산 시간은 강우 입력, Window 갱신, Block 분류, 물리 계산만 셉니다."];
+  const notes = ["계산 시간에는 강우 반영, 강우 요약 갱신, 블록 분류, 물 흐름 계산만 들어갑니다."];
   if (el("time-elapsed").textContent !== "-") notes.push("전체 경과는 준비부터 저장 완료까지 걸린 시간이며 일시 정지한 시간을 포함합니다.");
   if (run?.reference_reused === true) notes.push("기존 방식은 같은 조건으로 저장된 결과를 다시 써서 이번에는 계산하지 않았습니다.");
   else if (run?.reference_reused === false && run.reference?.elapsed_seconds != null)
@@ -729,10 +729,10 @@ function renderWindows(frame, indices) {
   };
   for (const v of [0,maximum/2,maximum]) {
     element("line",{x1:52,x2:355,y1:y(v),y2:y(v),stroke:tone.grid});
-    element("text",{x:46,y:y(v)+4,fill:tone.axis,"font-size":12,"text-anchor":"end"},`${num(v)} mm`);
+    element("text",{x:46,y:y(v)+4,fill:tone.axis,"font-size":13,"text-anchor":"end"},`${num(v)} mm`);
   }
-  element("text",{x:52,y:107,fill:tone.axis,"font-size":12},formatTime(source[0]?.time));
-  element("text",{x:355,y:107,fill:tone.axis,"font-size":12,"text-anchor":"end"},formatTime(source.at(-1)?.time));
+  element("text",{x:52,y:107,fill:tone.axis,"font-size":13},formatTime(source[0]?.time));
+  element("text",{x:355,y:107,fill:tone.axis,"font-size":13,"text-anchor":"end"},formatTime(source.at(-1)?.time));
   const i = source.findIndex(item => item.id === frame.id);
   if (i >= 0) element("line",{x1:x(i),x2:x(i),y1:10,y2:91,stroke:tone.cursor,"stroke-dasharray":"3 3"});
   const legend = document.createElement("div");
@@ -765,13 +765,13 @@ async function showPoint(point, frame = shownFrame) {
     const result = await api("/api/frames/" + frame.id + "/point?" + search);
     if (version !== pointVersion) return;
     const ref = result.reference_depth_m;
-    el("point-reading").textContent = `모의 수심 ${num(result.depth_m*1000, 1)} mm` +
+    el("point-reading").textContent = `수심 ${num(result.depth_m*1000, 1)} mm` +
       (frame.mode !== "reference" && ref != null ? ` (기존 방식 ${num(ref*1000, 1)} mm)` : "") + (drainLine ? "\n" + drainLine : "");
     const blockState = {active: "물 흐름 계산", receiver: "경계에서 들어오는 물만 반영",
       skipped: "물 흐름 계산 생략"}[result.block_state];
     el("point").textContent =
       "Tile " + result.tile_id + ", " + modeName(frame.mode) +
-      (blockState ? "\nBlock " + result.block_id + ": " + blockState + " (" + formatTime(result.time) + " 직전 계산 단계)" : "") +
+      (blockState ? "\n블록 " + result.block_id + ": " + blockState + " (" + formatTime(result.time) + " 직전 계산 단계)" : "") +
       (result.rain_interval_mm == null ? "" :
       "\n관측소 강우량: 10분 " + num(result.rain_interval_mm) + " mm, 최근 60분 " + num(result.sliding_mm) +
       " mm, 감쇠 누적 " + num(result.decaying_mm) + " mm") +
@@ -945,7 +945,7 @@ function renderScale() {
   const drainage = layer === "drainage";
   const bins = drainage ? (metadata.drainage_legend ?? []).map(bin => ({min: bin.min_mm_h, rgb: bin.rgb}))
     : metadata.legend.map(bin => ({min: bin.min_m, rgb: bin.rgb}));
-  el("legend-title").textContent = drainage ? "유효 배수능력 (mm/h)" : "모의 수심 (cm)";
+  el("legend-title").textContent = drainage ? "유효 배수능력 (mm/h)" : "수심 (cm)";
   el("legend-note").textContent = drainage ? "시설 자료 추정값, 회색은 가정값" : "1 mm 미만은 표시하지 않음";
   el("legend-note").hidden = !drainage;
   el("legend-title").title = drainage ? "시설 자료로 추정한 배수능력" : "1 mm 미만은 표시하지 않음";
@@ -1040,14 +1040,14 @@ function renderSeries() {
   const depthMax = Math.max(.05, ...[...stream, ...reference].map(item => item.max_depth_m));
   const yRain = (value) => rainBottom - (rainBottom - rainTop) * value / rainMax;
   const yDepth = (value) => bottom - (bottom - top) * value / depthMax;
-  const svg = chartFrame(`시간별 최대 10분 강우량 ${num(rainMax)} mm, 최대 모의 수심 ${num(depthMax, 2)} m`, 172);
+  const svg = chartFrame(`시간별 최대 10분 강우량 ${num(rainMax)} mm, 물이 가장 깊게 쌓인 곳의 수심 ${num(depthMax, 2)} m`, 172);
   for (const v of [0, rainMax]) {
     svgElement(svg, "line", {x1: left, x2: right, y1: yRain(v), y2: yRain(v), stroke: tone.grid});
-    svgElement(svg, "text", {x: left - 6, y: yRain(v) + 4, fill: tone.axis, "font-size": 12, "text-anchor": "end"}, `${num(v)} mm`);
+    svgElement(svg, "text", {x: left - 6, y: yRain(v) + 4, fill: tone.axis, "font-size": 13, "text-anchor": "end"}, `${num(v)} mm`);
   }
   for (const v of [0, depthMax / 2, depthMax]) {
     svgElement(svg, "line", {x1: left, x2: right, y1: yDepth(v), y2: yDepth(v), stroke: tone.grid});
-    svgElement(svg, "text", {x: left - 6, y: yDepth(v) + 4, fill: tone.axis, "font-size": 12, "text-anchor": "end"}, `${num(v, 2)} m`);
+    svgElement(svg, "text", {x: left - 6, y: yDepth(v) + 4, fill: tone.axis, "font-size": 13, "text-anchor": "end"}, `${num(v, 2)} m`);
   }
   const width = Math.max(.6, (right - left) / n - .6);
   timeline.forEach((item, i) => {
@@ -1061,8 +1061,8 @@ function renderSeries() {
     if (points) svgElement(svg, "polyline", {points, fill: "none", stroke: color, "stroke-width": 1.8, "stroke-dasharray": dash});
   }
   cursor(svg, x, rainTop + 4, bottom);
-  svgElement(svg, "text", {x: left, y: 168, fill: tone.axis, "font-size": 12}, formatTime(timeline[0].time));
-  svgElement(svg, "text", {x: right, y: 168, fill: tone.axis, "font-size": 12, "text-anchor": "end"}, formatTime(timeline.at(-1).time));
+  svgElement(svg, "text", {x: left, y: 168, fill: tone.axis, "font-size": 13}, formatTime(timeline[0].time));
+  svgElement(svg, "text", {x: right, y: 168, fill: tone.axis, "font-size": 13, "text-anchor": "end"}, formatTime(timeline.at(-1).time));
   const hit = svgElement(svg, "rect", {x: left, y: rainTop, width: right - left, height: bottom - rainTop, fill: "transparent", class: "series-hit"});
   svgElement(hit, "title", {}, "누르면 그 시각으로 이동");
   hit.addEventListener("click", (event) => {
@@ -1098,11 +1098,11 @@ function renderLatency() {
     const xs = share.map(item => x(index.get(item.time)));
     const points = share.map((item, i) => [xs[i], bottom - (bottom - top) * item.active_block_ratio].join(","));
     svgElement(svg, "polygon", {points: [`${xs[0]},${bottom}`, ...points, `${xs.at(-1)},${bottom}`].join(" "), fill: tone.active, "fill-opacity": .35});
-    svgElement(svg, "text", {x: right + 4, y: top + 4, fill: tone.axis, "font-size": 12}, "100%");
+    svgElement(svg, "text", {x: right + 4, y: top + 4, fill: tone.axis, "font-size": 13}, "100%");
   }
   for (const v of [0, maxSeconds / 2, maxSeconds]) {
     svgElement(svg, "line", {x1: left, x2: right, y1: y(v), y2: y(v), stroke: tone.grid});
-    svgElement(svg, "text", {x: left - 6, y: y(v) + 4, fill: tone.axis, "font-size": 12, "text-anchor": "end"}, `${num(v, 2)}초`);
+    svgElement(svg, "text", {x: left - 6, y: y(v) + 4, fill: tone.axis, "font-size": 13, "text-anchor": "end"}, `${num(v, 2)}초`);
   }
   for (const [series, color, dash] of [[reference, tone.reference, "4 3"], [stream, tone.depth, ""]]) {
     const points = series.filter(item => index.has(item.time))
@@ -1110,7 +1110,7 @@ function renderLatency() {
     if (points) svgElement(svg, "polyline", {points, fill: "none", stroke: color, "stroke-width": 1.6, "stroke-dasharray": dash});
   }
   cursor(svg, x, top, bottom);
-  svgElement(svg, "text", {x: left, y: 100, fill: tone.axis, "font-size": 12}, "10분 강우 1개를 처리하는 데 걸린 시간");
+  svgElement(svg, "text", {x: left, y: 100, fill: tone.axis, "font-size": 13}, "10분 강우 1개를 처리하는 데 걸린 시간");
   target.append(svg, chartKey([
     ["최적화 방식", tone.depth], ["기존 방식", tone.reference], ...(share.length ? [["계산한 영역 비율", tone.active]] : []),
   ]));
@@ -1220,7 +1220,7 @@ async function initMap() {
   map.addControl(new AttributionControl({compact: true}), "bottom-right");
   map.on("error", (event) => {
     if (event.sourceId === "osm") {
-      mapMessage("도로 지도를 불러오지 못했습니다. 지형과 모의 수심은 계속 볼 수 있습니다.");
+      mapMessage("도로 지도를 불러오지 못했습니다. 지형과 수심은 계속 볼 수 있습니다.");
     } else if (event.sourceId === "dem") {
       mapMessage("지형을 불러오지 못했습니다. 로컬 서버 상태를 확인하세요.");
     } else {
@@ -1596,9 +1596,9 @@ const eventNames = {extreme: "극한", localized: "국지", widespread_long: "�
 const fixedConditionNames = {
   event: (value) => `강우 사건 ${eventNames[value] ?? value}`,
   threads: (value) => `CPU 스레드 ${value}개`,
-  block_cells: (value) => `Block ${value}×${value} 격자`,
+  block_cells: (value) => `블록 ${value}×${value} 격자`,
   drainage_scale: (value) => `배수 보정계수 ${value}`,
-  queue: (value) => `Queue 크기 ${value}`,
+  queue: (value) => `대기열 크기 ${value}`,
 };
 
 function selectFrameById(frameId) {
@@ -1838,7 +1838,7 @@ function renderAgentChart(chart, chartRun) {
     const svg = chartFrame(`${members.map(series => series.label).join(", ")} 시간 변화, 최대 ${formatValue(maximum, unit)}`, 126);
     for (const v of [0, maximum / 2, maximum]) {
       svgElement(svg, "line", {x1: left, x2: right, y1: y(v), y2: y(v), stroke: tone.grid});
-      svgElement(svg, "text", {x: left - 6, y: y(v) + 4, fill: tone.axis, "font-size": 12, "text-anchor": "end"}, axisValue(v, unit));
+      svgElement(svg, "text", {x: left - 6, y: y(v) + 4, fill: tone.axis, "font-size": 13, "text-anchor": "end"}, axisValue(v, unit));
     }
     const keys = [];
     const marks = new Set();
@@ -1858,12 +1858,12 @@ function renderAgentChart(chart, chartRun) {
     }
     for (const mark of marks) svgElement(svg, "line", {x1: x(mark), x2: x(mark), y1: top, y2: bottom, stroke: tone.axis, "stroke-dasharray": "2 3"});
     if (marks.size && chart.mark_label) {
-      svgElement(svg, "text", {x: x(Math.min(...marks)) - 4, y: top + 8, fill: tone.axis, "font-size": 12, "text-anchor": "end"}, chart.mark_label);
+      svgElement(svg, "text", {x: x(Math.min(...marks)) - 4, y: top + 8, fill: tone.axis, "font-size": 13, "text-anchor": "end"}, chart.mark_label);
     }
     const current = sameRun ? chart.frame_ids.indexOf(shownFrame?.id) : -1;
     if (current >= 0) svgElement(svg, "line", {x1: x(current), x2: x(current), y1: top - 4, y2: bottom, stroke: tone.cursor});
-    svgElement(svg, "text", {x: left, y: 122, fill: tone.axis, "font-size": 12}, formatTime(chart.times[0]));
-    svgElement(svg, "text", {x: right, y: 122, fill: tone.axis, "font-size": 12, "text-anchor": "end"}, formatTime(chart.times.at(-1)));
+    svgElement(svg, "text", {x: left, y: 122, fill: tone.axis, "font-size": 13}, formatTime(chart.times[0]));
+    svgElement(svg, "text", {x: right, y: 122, fill: tone.axis, "font-size": 13, "text-anchor": "end"}, formatTime(chart.times.at(-1)));
     if (sameRun) {
       const hit = svgElement(svg, "rect", {x: left, y: top - 4, width: right - left, height: bottom - top + 4, fill: "transparent", class: "series-hit"});
       svgElement(hit, "title", {}, "누르면 지도를 그 시각으로 옮깁니다");
@@ -1894,9 +1894,9 @@ function renderXyChart(chart) {
     const svg = chartFrame(`${chart.x.label}별 ${members.map(series => series.label).join(", ")}`, 116);
     for (const v of [low, (low + high) / 2, high]) {
       svgElement(svg, "line", {x1: left, x2: right, y1: y(v), y2: y(v), stroke: tone.grid});
-      svgElement(svg, "text", {x: left - 6, y: y(v) + 4, fill: tone.axis, "font-size": 12, "text-anchor": "end"}, axisValue(v, unit));
+      svgElement(svg, "text", {x: left - 6, y: y(v) + 4, fill: tone.axis, "font-size": 13, "text-anchor": "end"}, axisValue(v, unit));
     }
-    labels.forEach((label, i) => svgElement(svg, "text", {x: x(i), y: 110, fill: tone.axis, "font-size": 12, "text-anchor": "middle"}, String(label)));
+    labels.forEach((label, i) => svgElement(svg, "text", {x: x(i), y: 110, fill: tone.axis, "font-size": 13, "text-anchor": "middle"}, String(label)));
     const keys = [];
     for (const series of members) {
       const color = colors[colorIndex++ % colors.length];
@@ -1920,10 +1920,10 @@ function renderScatterChart(target, chart) {
   const svg = chartFrame(`${chart.x.label}와 ${chart.y.label}의 산점도, ${points.length}곳`, 176);
   svgElement(svg, "line", {x1: left, x2: right, y1: bottom, y2: bottom, stroke: tone.grid});
   svgElement(svg, "line", {x1: left, x2: left, y1: top, y2: bottom, stroke: tone.grid});
-  svgElement(svg, "text", {x: left, y: 170, fill: tone.axis, "font-size": 12}, axisValue(x0, chart.x.unit));
-  svgElement(svg, "text", {x: right, y: 170, fill: tone.axis, "font-size": 12, "text-anchor": "end"}, axisValue(x1, chart.x.unit));
-  svgElement(svg, "text", {x: left - 4, y: bottom, fill: tone.axis, "font-size": 12, "text-anchor": "end"}, axisValue(y0, chart.y.unit));
-  svgElement(svg, "text", {x: left - 4, y: top + 10, fill: tone.axis, "font-size": 12, "text-anchor": "end"}, axisValue(y1, chart.y.unit));
+  svgElement(svg, "text", {x: left, y: 170, fill: tone.axis, "font-size": 13}, axisValue(x0, chart.x.unit));
+  svgElement(svg, "text", {x: right, y: 170, fill: tone.axis, "font-size": 13, "text-anchor": "end"}, axisValue(x1, chart.x.unit));
+  svgElement(svg, "text", {x: left - 4, y: bottom, fill: tone.axis, "font-size": 13, "text-anchor": "end"}, axisValue(y0, chart.y.unit));
+  svgElement(svg, "text", {x: left - 4, y: top + 10, fill: tone.axis, "font-size": 13, "text-anchor": "end"}, axisValue(y1, chart.y.unit));
   const groupNames = [...new Set(points.map(p => p.group).filter(Boolean))];
   const colors = [tone.select, tone.depth, tone.extra, tone.active];
   for (const point of [...points].sort((a, b) => Boolean(a.group) - Boolean(b.group))) {
@@ -2473,7 +2473,7 @@ function renderRegionDetail() {
   }
   // The four values that answer "how badly did it flood here and why"; the rest stay in the CSV export.
   for (const [label, value, title] of [
-    ["최대 모의 수심", metres(row.max_depth_m), `평균 ${metres(row.mean_depth_m)}`],
+    ["물이 가장 깊게 쌓인 곳의 수심", metres(row.max_depth_m), `평균 ${metres(row.mean_depth_m)}`],
     [`침수 면적 (${num(regionThreshold * 100)} cm 이상)`, `${area(row.flooded_area_m2)}, ${pct(row.flooded_share)}`, ""],
     [stats.rain === "사건 누적 강우" ? "누적 강우량" : "10분 강우량", row.rain_mm == null ? "자료 없음" : num(row.rain_mm) + " mm", "면적 가중 평균"],
     ["평균 배수능력", row.drainage_mean_mm_h == null ? "자료 없음" : num(row.drainage_mean_mm_h) + " mm/h",
@@ -2539,7 +2539,7 @@ function renderRegionSeries() {
     const y = (v) => panel.y1 - (panel.y1 - panel.y0) * v / panel.max;
     for (const v of [0, panel.max]) {
       svgElement(svg, "line", {x1: left, x2: right, y1: y(v), y2: y(v), stroke: tone.grid});
-      svgElement(svg, "text", {x: left - 6, y: y(v) + 4, fill: tone.axis, "font-size": 12, "text-anchor": "end"}, panel.label(v));
+      svgElement(svg, "text", {x: left - 6, y: y(v) + 4, fill: tone.axis, "font-size": 13, "text-anchor": "end"}, panel.label(v));
     }
     if (panel.bars) {
       const width = Math.max(.6, (right - left) / n - .4);
@@ -2552,8 +2552,8 @@ function renderRegionSeries() {
   }
   const current = data.frame_ids.indexOf(frames[frameIndex]?.id);
   if (current >= 0) svgElement(svg, "line", {x1: x(current), x2: x(current), y1: 4, y2: 172, stroke: tone.cursor, "stroke-width": 1.2});
-  svgElement(svg, "text", {x: left, y: 188, fill: tone.axis, "font-size": 12}, formatTime(data.times[0]));
-  svgElement(svg, "text", {x: right, y: 188, fill: tone.axis, "font-size": 12, "text-anchor": "end"}, formatTime(data.times.at(-1)));
+  svgElement(svg, "text", {x: left, y: 188, fill: tone.axis, "font-size": 13}, formatTime(data.times[0]));
+  svgElement(svg, "text", {x: right, y: 188, fill: tone.axis, "font-size": 13, "text-anchor": "end"}, formatTime(data.times.at(-1)));
   const hit = svgElement(svg, "rect", {x: left, y: 4, width: right - left, height: 168, fill: "transparent", class: "series-hit"});
   hit.addEventListener("click", (event) => {
     const box = svg.getBoundingClientRect();
@@ -2562,7 +2562,7 @@ function renderRegionSeries() {
     if (index >= 0) stepFrame(index);
   });
   svgElement(hit, "title", {}, "누르면 그 시각으로 이동");
-  target.append(svg, chartKey([["최대 모의 수심", tone.depth], [`침수 비율 (${num(regionThreshold * 100)} cm 이상)`, tone.select],
+  target.append(svg, chartKey([["물이 가장 깊게 쌓인 곳의 수심", tone.depth], [`침수 비율 (${num(regionThreshold * 100)} cm 이상)`, tone.select],
     ["10분 강우량", tone.rainMean]]));
   const known = depth.map((v, i) => [v, i]).filter(([v]) => v != null);
   const peak = known.length ? known.reduce((a, b) => (b[0] > a[0] ? b : a))[1] : -1;
@@ -2809,17 +2809,17 @@ function renderStream(stream) {
     ["계산 방식과 전송 속도", `${modeName(stream.mode === "optimized" ? "optimized" : "reference")}, ${speed}`],
     ["받아서 계산한 구간", `${stream.processed_intervals ?? 0} / ${hello.interval_count ?? "-"}`],
     ["마지막으로 받은 강우 시각", latest.interval_start ? formatTime(latest.interval_start) : "-"],
-    ["대기 중인 입력 (Queue)", latest.queue_length_after_put != null ? `${latest.queue_length_after_put} / ${stream.queue_capacity}` : "-"],
+    ["처리를 기다리는 입력", latest.queue_length_after_put != null ? `${latest.queue_length_after_put} / ${stream.queue_capacity}` : "-"],
     ["최근 구간 계산 시간", streamSeconds(latest.calculation_seconds, 3)],
     [paced ? "예정 도착부터 결과 공개까지" : "수신부터 결과 공개까지", streamSeconds(e2e)],
-    ["전송 지연 (Backpressure)", paced ? streamSeconds(latest.sent_at - latest.scheduled_at) : "해당 없음"],
+    ["수신기가 밀려 전송이 늦어진 시간", paced ? streamSeconds(latest.sent_at - latest.scheduled_at) : "해당 없음"],
     ["입력 속도 / 처리 속도", stream.recent ? `${stream.recent.input_rate_per_s.toFixed(2)} / ${stream.recent.throughput_per_s.toFixed(2)} 구간/초` : "-"],
     ["침수 면적 (5 cm 이상)", latest.flooded_km2 != null ? `${latest.flooded_km2.toFixed(2)} km²` : "-"],
     ["그중 최근 60분 비가 없던 곳", latest.flooded_after_rain_km2 != null ? `${latest.flooded_after_rain_km2.toFixed(2)} km²` : "-"],
     ["빠진 관측소를 대신한 곳", latest.substituted?.length ? latest.substituted.join(", ") : "없음"],
     ["관측 누락으로 나눈 횟수", `${Math.max(0, (stream.segment_count || 1) - 1)}회`],
   ];
-  if (summary.deadline_miss_rate != null) rows.push(["처리 기한을 넘긴 비율", `${(summary.deadline_miss_rate * 100).toFixed(1)}%`]);
+  if (summary.deadline_miss_rate != null) rows.push(["제시간에 처리하지 못한 입력의 비율", `${(summary.deadline_miss_rate * 100).toFixed(1)}%`]);
   el("stream-metrics").replaceChildren(...rows.map(([name, value]) => {
     const row = document.createElement("div");
     const term = document.createElement("dt");

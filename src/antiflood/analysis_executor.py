@@ -594,7 +594,7 @@ def timeseries(session, plan, result, cancelled):
         result.evidence(name, series[-1], subject, time=analysis.kst(times[-1]), label=f"마지막 저장 시각의 {metric_label(name)}")
         if name == "max_depth_m" and (run.directory / "maximum.npz").is_file() and (start, end) == (0, len(run.frames) - 1):
             result.evidence(name, float(np.max(run.maximum()[region.mask])), subject, time="사건 전체(모든 계산 단계)",
-                            label="사건 최대 모의 수심(셀별 최대 수심 배열, 시각 없음)")
+                            label="사건 중 물이 가장 깊게 쌓인 곳의 수심(셀별 최대 수심 배열, 시각 없음)")
             result.limit("최대 수심의 시각은 10분 저장 시각 기준입니다. 모든 계산 단계에서 기록한 사건 최대 수심은 저장 시각 사이에 생겼을 수 있어 "
                          "저장 시각의 최고값보다 클 수 있습니다.")
         if name in ("max_depth_m", "mean_depth_m"):
@@ -742,8 +742,8 @@ def run_comparison(session, plan, result, cancelled):
     if isinstance(event, dict):
         result.evidence("event_flooded_area_m2", event["flooded_area_m2"][0], subject_a)
         result.evidence("event_flooded_area_m2", event["flooded_area_m2"][1], subject_b)
-        result.evidence("max_depth_m", event["max_depth_m"][0], subject_a, label="사건 최대 모의 수심")
-        result.evidence("max_depth_m", event["max_depth_m"][1], subject_b, label="사건 최대 모의 수심")
+        result.evidence("max_depth_m", event["max_depth_m"][0], subject_a, label="사건 중 물이 가장 깊게 쌓인 곳의 수심")
+        result.evidence("max_depth_m", event["max_depth_m"][1], subject_b, label="사건 중 물이 가장 깊게 쌓인 곳의 수심")
     result.describe_metrics(["calculation_seconds", "event_flooded_area_m2", "max_depth_m"])
     result.data["conditions"].append(f"{subject_a}와 {subject_b} 비교: " + ("물리 조건 같음" if kind["same_physical_conditions"]
                                                                        else "바뀐 조건 " + ", ".join(kind["changed_parameters"])))
