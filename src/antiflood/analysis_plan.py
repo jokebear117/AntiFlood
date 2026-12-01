@@ -84,13 +84,13 @@ TOOL_FIELDS = {
                    ("about", "explain", "asks", "metrics")),
     "experiment": ("plan_experiment", "기록된 연구 실험의 조건별 결과 비교",
                    ("about", "explain", "asks", "experiment", "metrics", "where", "x", "baseline", "condition", "sort", "sort_limit"),
-                   ("about", "explain", "asks", "experiment", "metrics")),
+                   ("about", "explain", "asks", "experiment", "metrics", "x")),
     "run_summary": ("plan_run_summary", "지금 실행 전체 하나의 값(계산 시간, 속도 배율, 단축률, 활성 Block 비율, 사건 최대 수심, 침수흔적도 중첩). "
                     "시각을 묻거나 특정 시각, 지역의 값에는 쓰지 않는다", ("about", "explain", "asks", "metrics"),
-                    ("about", "explain", "metrics")),
+                    ("about", "explain", "asks", "metrics")),
     "run_comparison": ("plan_run_comparison", "지금 실행과 연결된 Reference(또는 다른 저장 실행)의 수심 일치도(RMSE, IoU)와 사건 결과 비교. "
                        "구간별 성능 원인은 plan_timeseries, 배수, Block, 스레드의 영향은 plan_experiment",
-                       ("about", "explain", "compare_with"), ("about", "explain")),
+                       ("about", "explain", "asks", "compare_with"), ("about", "explain", "asks")),
     "simulation_proposal": ("propose_simulation", "저장 결과와 실험 기록으로 답할 수 없는 설정 변화 질문에 새 계산 1개를 제안",
                             ("about", "changes", "purpose"), ("about", "changes", "purpose")),
     "unsupported": ("plan_unsupported", "저장 자료로 답할 수 없는 질문", ("about", "reason"), ("about", "reason")),
@@ -163,6 +163,15 @@ def validate(session, raw, goal=None):
     does not name is dropped; planners copy such names from the prompt's examples."""
     if not isinstance(raw, dict):
         raise PlanErrors([error("SCHEMA", "분석 계획은 JSON 객체여야 합니다.")])
+    if raw.get("type") == "experiment" and goal:
+        raw = requested_experiment_metrics(raw, goal)
+    region = raw.get("region") if isinstance(raw.get("region"), dict) else {}
+    if raw.get("type") == "regional" and raw.get("group_by") == "dong":
+        # An empty optional region does not narrow a district/dong table. Keep an actual selected region intact.
+        empty_current = region.get("type") == "current_region" and not (session and session.context.get("region"))
+        redundant_district = region.get("type") == "district" and not region.get("name") and raw.get("within")
+        if empty_current or redundant_district:
+            raw = {k: v for k, v in raw.items() if k != "region"}
     dropped = None
     if raw.get("within") and unasked_place(raw["within"], goal, session):
         dropped = raw["within"]
@@ -179,6 +188,18 @@ def validate(session, raw, goal=None):
             "intent": str(raw.get("about") or raw.get("intent") or "")[:200], "notes": [],
             "assumptions": [str(a)[:160] for a in (raw.get("assumptions") or [])[:4] if isinstance(a, str)]}
     errors = []
+    if goal and kind == "experiment" and not raw.get("x"):
+        errors.append(error("MISSING_AXIS", "비교할 조건 x를 지정하세요. 질문에서 바꾼 조건을 가로축으로 사용합니다."))
+    if goal and kind in ("run_summary", "run_comparison"):
+        if re.search(r"언제|몇\s*시(?!간)|시각|시간대|순간|\d+\s*시(?!간)|10분\s*구간", goal):
+            errors.append(error("TIME_SCOPE", "질문한 시각이나 구간별 변화는 실행 전체 값으로 답할 수 없습니다. 시간 변화 분석(plan_timeseries)을 사용하세요."))
+        if kind == "run_comparison" and not re.search(r"Reference|Optimized|기존\s*방식|최적화|두\s*(실행|계산|방식)|다른\s*실행", goal, re.I):
+            errors.append(error("COMPARISON_SCOPE", "질문은 두 실행의 비교가 아닙니다. 요청한 지표를 지역 또는 시간 변화 분석으로 계산하세요."))
+    if goal and kind == "regional":
+        if raw.get("selection") == "rank_all" and re.search(r"(많|적|높|낮|작|크|컸)[^?.]{0,20}(인데|는데|이면서|이거나)", goal):
+            errors.append(error("MISSING_CONDITION", "질문의 조건이 빠졌습니다. 조건을 selection_condition에 표현하고 selection=filters를 사용하세요."))
+        if raw.get("groups") and re.search(r"이거나|또는", goal) and not re.search(r"각각|묶음|그룹", goal):
+            errors.append(error("CONDITION_LOGIC", "또는 조건은 별도 그룹이 아니라 selection_condition에서 or로 이어 한 목록으로 계산하세요."))
     extra = sorted(key for key in OPERATIONS - USES[kind] if raw.get(key) not in (None, "", [], {}))
     if extra:
         errors.append(error("FIELD_NOT_FOR_TYPE", f"type={kind}에서는 {', '.join(extra)}을(를) 쓰지 않습니다. "
@@ -199,6 +220,32 @@ def validate(session, raw, goal=None):
     return plan
 
 
+def requested_experiment_metrics(raw, goal):
+    """Keep explicit metric requests from being expanded to the experiment catalogue's other performance measures."""
+    mentions = {
+        "calculation_seconds": r"계산\s*시간|연산\s*시간|calculation|runtime",
+        "speedup": r"배율|배속|몇\s*배|speedup",
+        "runtime_reduction_pct": r"단축|절감|개선\s*효과|reduction",
+        "active_block_ratio_step_weighted": r"활성\s*Block|활성\s*블록|계산.*영역.*비율",
+        "end_to_end_latency_p95_s": r"지연|latency|P95",
+        "deadline_miss_ratio": r"기한|마감|deadline",
+        "throughput_per_s": r"처리량|throughput",
+    }
+    asked = {name for name, pattern in mentions.items() if re.search(pattern, goal, re.I)}
+    # Broad questions about performance still let the planner choose relevant measures.
+    if not asked or re.search(r"성능|효율|performance|지표.*모두", goal, re.I):
+        return raw
+    keep = lambda name: name not in mentions or name in asked
+    asks = []
+    for item in raw.get("asks") or []:
+        if not isinstance(item, dict):
+            continue
+        names = [name for name in item.get("metrics") or [] if keep(name)]
+        if names or not item.get("metrics"):
+            asks.append(dict(item, metrics=names))
+    return dict(raw, metrics=[name for name in raw.get("metrics") or [] if keep(name)], asks=asks)
+
+
 SCOPE = {"regional": "region", "timeseries": "series", "run_summary": "run", "experiment": "experiment"}
 SERIES_METRICS = ("max_depth_m", "mean_depth_m", "flooded_area_m2", "flooded_share")
 
@@ -216,6 +263,7 @@ def requirements(raw, plan):
         names = [m for m in (item.get("metrics") or []) if isinstance(m, str)]
         ask = {"text": str(item["text"]).strip()[:60], "kind": kind, "metrics": [], "unavailable": None}
         if scope is None:
+            ask["metrics"] = names
             asks.append(ask)
             continue
         for name in names:
@@ -571,7 +619,7 @@ def run_summary(session, raw, plan, errors):
 
 def experiment(session, raw, plan, errors):
     name = raw.get("experiment")
-    if name not in experiment_data.LOADERS:
+    if name not in experiment_data.LOADERS or (raw.get("x") and raw["x"] not in experiment_data.load(name).conditions):
         # A missing name is filled in only when the named condition keys belong to exactly one experiment.
         keys = {raw.get("x")} | set(raw.get("where") or {}) if isinstance(raw.get("where") or {}, dict) else {raw.get("x")}
         keys = {k for k in keys if k and k != "mode"}

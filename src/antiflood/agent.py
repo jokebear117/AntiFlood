@@ -86,6 +86,7 @@ INTERPRETER = """너는 AntiFlood의 연구 분석 에이전트다. 서버가 Py
 - caveats: 0~2개. 이 결과가 입증하지 못하는 것, 계산하지 못한 요청 항목과 그 이유. 모의값이라는 일반적인 한계는 화면에 따로 있으니 반복하지 않는다.
 - 좋은 예: '구로4동은 침수가 가장 오래 남았지만 최대 수심은 구로1동보다 낮습니다. 최대 수심만으로는 침수가 얼마나 오래 갈지 판단하기 어렵습니다.' 나쁜 예: '구로4동은 지속 시간이 3.1시간이며 최대 수심은 1.07 m입니다. 개봉2동은 ...'
 - 함께 나타난 경향은 '함께 나타났다', '관련이 보인다'까지만 쓴다. 배수능력이 낮아서 침수가 길었다처럼 원인을 단정하지 않는다. 상관계수가 있으면 그 크기와 지역 수로 판단한다.
+- 기록이 끝나 지속 시간을 끝까지 잴 수 없으면 '이상' 또는 '기록 내 하한'으로 표현한다. 실제 지속 시간의 순위를 확정하지 않는다. 하한으로 계산한 상관도 하한 사이의 관계라고 밝힌다.
 - 모의 결과를 실제 관측처럼 쓰지 않는다. Reference와 Optimized의 일치도는 실제 예측 정확도가 아니다. 사건 침수 면적은 동시에 침수된 면적이 아니다. 값이 없는 것과 0인 것을 구분한다.
 - '기록이 끝날 때까지 줄지 않음'이 붙은 지속 시간은 실제로는 더 길다. 그런 지역끼리는 지속 시간 순위를 비교하지 않는다.
 - 요청 항목 중 못 한 것이 있으면 caveats에 그 항목과 이유를 짧게 쓴다.
@@ -209,6 +210,8 @@ class Analysis:
             LOG.warning("Solar analysis failed (%s)", type(exc).__name__)
             self.finish("failed", "Solar 응답을 처리하지 못했습니다. 네트워크와 모델 설정을 확인해 주세요.", "failed")
         finally:
+            if self.answer:
+                self.answer = plain(self.answer)
             self.timings["total_seconds"] = round(monotonic() - self.started, 2)
 
     def _run(self, request):
@@ -453,6 +456,16 @@ def check_answer(answer, result, goal):
             problems.append("표의 수치를 다시 나열한 문장")
         if CAUSAL.search(text) and not NEGATED.search(text):
             problems.append("상관을 원인으로 단정한 문장")
+        bounded = bool(re.search(r"이상|하한|최소|적어도", text))
+        if not bounded and any(e.get("censored") and e["metric"] == "post_rain_flood_h"
+                               and any(unit in ("h", "시간") and supported(n, unit, e) for n, unit in values) for e in pool):
+            problems.append("기록 내 하한을 확정 지속 시간으로 표현한 문장")
+        if not bounded and any(e.get("censored") and e["metric"] in ("pearson_r", "spearman_r") for e in cited):
+            problems.append("지속 시간 하한의 상관을 실제 지속 시간의 상관으로 표현한 문장")
+        if not bounded and (result.get("table") or {}).get("sort_key") == "post_rain_flood_h" \
+                and any(row.get("post_rain_censored") for row in result["table"]["rows"]) \
+                and re.search(r"가장.*길|상위|오래 남은 행정동은", text):
+            problems.append("기록 내 하한 순위를 실제 지속 시간 순위로 표현한 문장")
         if unsupported:
             problems.append("근거에 없는 수치 " + ", ".join(unsupported))
         if values:
@@ -463,7 +476,7 @@ def check_answer(answer, result, goal):
         if problems:
             rejected.append({"text": text, "problems": problems})
             return None
-        return text
+        return plain(text)
 
     lead = answer.get("answer")
     if isinstance(lead, str):

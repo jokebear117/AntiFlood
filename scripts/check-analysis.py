@@ -12,7 +12,7 @@ import sys
 
 import numpy as np
 
-from antiflood import analysis, analysis_executor, analysis_plan, regions
+from antiflood import agent, analysis, analysis_executor, analysis_plan, regions
 from antiflood.data import ROOT, dataset_dir
 
 failures = []
@@ -82,6 +82,39 @@ def main():
         check(f"강남구 rank {row['rank']} code", row["code"], code) if row["code"] == code else check(f"강남구 rank {row['rank']} code", 0, 1)
         check(f"강남구 rank {row['rank']} after-rain mean", row["after_rain_duration_mean_h"], value, 1e-3)
 
+    # Independently count flooded cells and area-weighted rain for the post-rain ranking.
+    post_result = run(session, {"type": "regional", "group_by": "dong", "time": {"type": "full_event"},
+                                "metrics": ["post_rain_flood_h", "rain_end_flooded_area_m2", "post_rain_remaining_share"],
+                                "sort": {"metric": "post_rain_flood_h", "order": "desc"}, "limit": 5})
+    masks = [regions.region_mask(run_data, "dong", row["code"]) for row in post_result["table"]["rows"]]
+    counts = [[] for _ in masks]
+    for i in range(len(run_data.frames)):
+        depth = np.asarray(run_data.depth(i))
+        for mask, series in zip(masks, counts):
+            series.append(int((depth[mask] >= 0.05).sum()))
+    for row, mask, series in zip(post_result["table"]["rows"], masks, counts):
+        rain_series = np.array([np.asarray(f["rain_interval_mm"])[gauges[mask]].mean() for f in run_data.frames])
+        cumulative = rain_series.cumsum()
+        end = next(i for i, value in enumerate(cumulative) if value >= cumulative[-1] * .95)
+        below = next((i for i in range(end, len(series)) if series[i] <= series[end] * .1), None)
+        stop = below if below is not None else len(series) - 1
+        duration = (analysis.parse_time(run_data.frames[stop]["time"]) - analysis.parse_time(run_data.frames[end]["time"])).total_seconds() / 3600
+        check(f"{row['label']} post-rain duration", row["post_rain_flood_h"], duration, 1e-3)
+        check(f"{row['label']} rain-end area", row["rain_end_flooded_area_m2"], series[end] * 900)
+        check(f"{row['label']} remaining share", row["post_rain_remaining_share"], series[-1] / series[end], 1e-3)
+        check(f"{row['label']} censored", row["post_rain_censored"], below is None)
+
+    # A valid first sentence must survive an unsupported or repetitive second sentence.
+    evidence = post_result["evidence"]
+    duration = next(e for e in evidence if e["metric"] == "post_rain_flood_h" and e.get("censored"))
+    lead = "기록이 끝나 실제 지속 시간 순위는 확정할 수 없습니다."
+    raw_answer = {"answer": lead + f" 지속 시간은 {duration['display']}입니다.", "answer_evidence_ids": [duration["id"]]}
+    checked = agent.check_answer(raw_answer, post_result, "침수 지속 시간을 알려줘")
+    check("kept valid first sentence", checked["answer"]["text"] == lead, True)
+    check("rejected unqualified duration", len(checked["rejected"]), 1)
+    raw_answer["answer"] = f"지속 시간은 {duration['display']} 이상입니다."
+    check("kept duration lower bound", agent.check_answer(raw_answer, post_result, "")['answer'] is not None, True)
+
     # Seoul event and simultaneous flooded areas.
     result = run(session, {"type": "regional", "group_by": "none", "metrics": ["event_flooded_area_m2", "peak_simultaneous_flooded_area_m2"]})
     seoul = regions.run_index(run_data, "district") >= 0
@@ -126,6 +159,28 @@ def main():
             source = table[(row["threads"], mode)]
             check(f"threads {row['threads']} {mode} deadline", row[f"deadline_miss_ratio|{mode}"], float(source["deadline_miss_rate"]), 1e-3)
             check(f"threads {row['threads']} {mode} e2e p95", row[f"end_to_end_latency_p95_s|{mode}"], float(source["e2e_p95_s"]), 1e-3)
+
+    # Preserve both modes and only the explicitly requested experiment metrics, including asks.
+    goal = "CPU 스레드 수를 바꾸면 Reference와 Optimized의 계산 시간과 속도 배율이 어떻게 달라져?"
+    raw = {"type": "experiment", "experiment": "resource_scaling", "x": "threads", "where": {"mode": "optimized"},
+           "metrics": ["calculation_seconds", "speedup", "end_to_end_latency_p95_s", "deadline_miss_ratio", "throughput_per_s"],
+           "asks": [{"text": "계산 시간", "kind": "series", "metrics": ["calculation_seconds"]},
+                    {"text": "속도 배율", "kind": "series", "metrics": ["speedup"]},
+                    {"text": "지연", "kind": "series", "metrics": ["end_to_end_latency_p95_s"]}]}
+    plan = analysis_plan.validate(session, raw, goal)
+    result = analysis_executor.execute(session, plan)
+    check("explicit metrics only", set(plan["metrics"]) == {"calculation_seconds", "speedup"}, True)
+    check("no unrelated asks", len(plan["asks"]), 2)
+    keys = {c["key"] for c in result["table"]["columns"]}
+    check("both experiment modes", {"calculation_seconds|reference", "calculation_seconds|optimized"} <= keys, True)
+    check("speedup chart retained", any(s["unit"] == "x" for c in result["charts"] for s in c.get("series", [])), True)
+    check("natural experiment units", " s" not in analysis_executor.experiment_direction(result), True)
+    lead = "스레드 수를 늘리면 두 방식 모두 계산 시간이 줄어듭니다."
+    raw_answer = {"answer": lead + " Reference는 150.8초에서 59.08초로, Optimized는 121.4초에서 42.71초로 감소합니다.",
+                  "answer_evidence_ids": [e["id"] for e in result["evidence"]]}
+    checked = agent.check_answer(raw_answer, result, goal)
+    check("kept experiment first sentence", checked["answer"]["text"] == lead, True)
+    check("rejected table reread", len(checked["rejected"]), 1)
 
     # Invalid plans are stopped before execution.
     for name, raw in {"frame metric over the whole event": {"type": "regional", "metrics": ["flooded_share"], "time": {"type": "full_event"}},

@@ -47,6 +47,8 @@ def display(value, unit):
         return f"{value:.0f}분"
     if unit == "h":
         return f"{value:.1f}시간"
+    if unit == "s":
+        return f"{number(value)}초"
     return f"{number(value)} {unit}"
 
 
@@ -137,7 +139,7 @@ def execute(session, plan, cancelled=lambda: False):
 def coverage(result):
     """For every item the question asked, whether the result answers it and, if not, why."""
     data = result.data
-    computed = {m["id"] for m in data["metrics"]}
+    computed = {m["id"] for m in data["metrics"]} | {e["metric"] for e in data["evidence"]}
     has_series = any(c["kind"] in ("series", "xy") for c in data["charts"])
     has_relation = any(e["metric"] in ("pearson_r", "spearman_r") for e in data["evidence"]) or any(
         c["kind"] in ("scatter", "xy") for c in data["charts"])
@@ -388,13 +390,28 @@ def regional(session, plan, result, cancelled):
         result.data["status"] = "partial"
     if plan.get("correlate"):
         correlation(result, [columns[n][base] for n in plan["correlate"]], plan["correlate"], f"{scope_label}")
+        if "post_rain_flood_h" in plan["correlate"] and rm.details["post_rain"]["censored"][base].any():
+            result.data["conditions"] = [text.replace(metric_label("post_rain_flood_h"), "강우 종료 후 침수 지속의 기록 내 하한")
+                                         for text in result.data["conditions"]]
+            for evidence in result.data["evidence"]:
+                if evidence["metric"] in ("pearson_r", "spearman_r"):
+                    evidence["censored"] = True
+                    evidence["label"] += " (지속 시간은 기록 내 하한)"
+            result.limit("지속 시간을 끝까지 잴 수 없는 지역이 포함되어 산점도와 상관계수는 기록 내 하한을 비교합니다. 실제 지속 시간 사이의 관계는 확정할 수 없습니다.")
     if plan.get("series_metric") and tables and level in regions.LEVELS:
         region_series_summary(session, plan, result, groups, [i for i, _ in highlight][:SERIES_ROWS], cancelled)
     charts_for_regions(session, plan, result, groups, base, columns, shown_names, tables, highlight, sort)
+    if rm.details.get("post_rain") is not None and rm.details["post_rain"]["censored"][base].any():
+        for chart in result.data["charts"]:
+            if chart["kind"] == "scatter":
+                for axis in ("x", "y"):
+                    if chart[axis]["label"] == metric_label("post_rain_flood_h"):
+                        chart[axis]["label"] += " (기록 내 하한)"
     if plan.get("within"):
         result.limit(f"{plan['within']['name']} 안의 행정동만 비교했습니다.")
     result.limit("행정구역 통계는 계산 범위 안의 유효 격자만 집계합니다. 계산 범위에 일부만 들어간 구역은 그 부분만 집계합니다.")
-    result.limit("수심은 모의값이며 실측이 아닙니다.")
+    if not any("실측" in text for text in result.data["limitations"]):
+        result.limit("수심은 모의값이며 실측이 아닙니다.")
     if any(c["op"] in ("top_pct", "bottom_pct") for c in plan["filters"] + [c for g in plan["groups"] for c in g["filters"]]):
         result.limit("'많다', '적다' 같은 상대 표현은 분석 대상 전체의 상위 또는 하위 백분위로 정한 분석상의 선택이며 위험 등급이 아닙니다. "
                      "경계값과 같은 값은 포함합니다.")
@@ -931,6 +948,8 @@ def summary_text(result):
                 f"{c['label']} {display(row.get(c['key']), c['unit'])}" for c in metric_columns[:3]) + ".")
         elif table["rows"]:
             first = table["rows"][0]
+            if table.get("sort_key") == "post_rain_flood_h" and any(row.get("post_rain_censored") for row in table["rows"]):
+                return "표는 기록에서 확인한 지속 시간의 하한순입니다. 침수가 해소되기 전에 기록이 끝난 지역이 있어 실제 지속 시간 순위는 확정할 수 없습니다."
             sort_column = next((c for c in metric_columns if c["key"] == table.get("sort_key")), None)
             filtered = result["conditions"] and counts.get("matched") != counts.get("total")
             lines.append((f"{scope.get('region')} 중 {counts.get('matched')}곳이 조건을 만족합니다. " if filtered else "") +
@@ -980,6 +999,11 @@ def experiment_direction(result):
     ordered = [r for r in rows if r.get(x) is not None]
     if not x_column or len(ordered) < 2:
         return f"{(result.get('scope') or {}).get('title', '실험')} 기록을 비교했습니다."
+    other_conditions = [c for c in table["columns"] if c.get("unit") is None and c["key"] != x]
+    contexts = {tuple(row.get(c["key"]) for c in other_conditions) for row in ordered}
+    if len(contexts) > 1:
+        return f"{x_column['label']}별 결과를 " + ", ".join(c["label"] for c in other_conditions) + "별로 나눠 비교했습니다."
+    ordered.sort(key=lambda row: row[x])
     first, last = ordered[0], ordered[-1]
     parts = []
     for column in [c for c in table["columns"] if c.get("unit") is not None and not c["key"].endswith("|change")][:2]:
@@ -991,6 +1015,8 @@ def experiment_direction(result):
                      else f"{josa(column['label'], '은', '는')} {verb}")
     if not parts:
         return f"{x_column['label']}별 기록을 비교했습니다."
+    parts[:-1] = [text.replace("줄었습니다", "줄었고").replace("늘었습니다", "늘었고").replace("같았습니다", "같았고")
+                  for text in parts[:-1]]
     return f"{josa(x_column['label'], '을', '를')} {first[x]}에서 {ro(str(last[x]))} 바꾸면 " + ", ".join(parts[:-1]) + \
         (", " if len(parts) > 1 else "") + parts[-1] + "."
 
