@@ -388,11 +388,7 @@ function renderFrameDetails(frame) {
     ", 경계 반영 " + num(blockFrame.receiver_block_count, 0) + " / 전체 " + num(blockFrame.block_count, 0) + "개 Block" : "";
   const compactCount = (value) => value == null ? "-" : Number(value).toLocaleString("ko-KR", {notation: "compact", maximumFractionDigits: 2}) + "회";
   el("kernel-calls").textContent = frame ? compactCount(frame.cumulative_cell_updates) : "-";
-  el("skipped-calls").hidden = frame?.skipped_outflow_calls == null;
-  el("skipped-calls").textContent = "생략 " + compactCount(frame?.skipped_outflow_calls);
   el("flux-calls").textContent = frame ? compactCount(frame.cumulative_flux_updates) : "-";
-  el("skipped-flux").hidden = frame?.skipped_flux_updates == null;
-  el("skipped-flux").textContent = "생략 " + compactCount(frame?.skipped_flux_updates);
   el("workers").textContent = frame ? frame.worker_count.toString() + "개" : "-";
   el("timeline").setAttribute("aria-valuetext", formatTime(frame?.time));
   renderMetrics(frame);
@@ -536,10 +532,10 @@ function renderMetrics(frame) {
     frame?.mode === "reference" ? own : data?.reference_seconds);
   el("calculation-time").textContent = seconds(total ? run.calculation_seconds : frame?.mode === "optimized" ? own : null);
   el("speedup").textContent = change(summary?.time_reduction, "단축", "늘어남");
-  el("speedup-ratio").hidden = summary?.speedup == null;
-  el("speedup-ratio").textContent = summary?.speedup == null ? "" : "기존 방식 대비 " + num(summary.speedup, 2) + "배 속도";
-  el("reduction").textContent = change(summary?.cell_reduction, "감소", "증가");
-  el("flux-reduction").textContent = change(summary?.flux_reduction, "감소", "증가");
+  el("reduction").hidden = summary?.cell_reduction == null;
+  el("reduction").textContent = "기존 방식보다 " + change(summary?.cell_reduction, "감소", "증가");
+  el("flux-reduction").hidden = summary?.flux_reduction == null;
+  el("flux-reduction").textContent = "기존 방식보다 " + change(summary?.flux_reduction, "감소", "증가");
   const noRecord = total ? "기록 없음" : "-";
   el("rmse").textContent = data ? (data.rmse_m * 1000).toFixed(2) + " mm" : noRecord;
   el("flood-rmse").hidden = data?.flood_rmse_m == null;
@@ -945,6 +941,8 @@ function renderScale() {
     : metadata.legend.map(bin => ({min: bin.min_m, rgb: bin.rgb}));
   el("legend-title").textContent = drainage ? "유효 배수능력 (mm/h)" : "모의 수심 (cm)";
   el("legend-note").textContent = drainage ? "시설 자료 추정값, 회색은 가정값" : "1 mm 미만은 표시하지 않음";
+  el("legend-note").hidden = !drainage;
+  el("legend-title").title = drainage ? "시설 자료로 추정한 배수능력" : "1 mm 미만은 표시하지 않음";
   el("legend").closest(".depth-key").hidden = layer === "blocks" || layer === "difference";
   el("legend").replaceChildren();
   bins.forEach((bin, i) => {
@@ -1439,7 +1437,8 @@ function setHighlight(features) {
 }
 
 // Old saved answers carried evidence IDs and list markers inside the text.
-const plainAnswer = (text) => String(text ?? "").replace(/\s*\[(E\d+(,\s*)?)+\]/g, "").replace(/^- /gm, "");
+const plainAnswer = (text) => String(text ?? "").replace(/\s*\[(E\d+(,\s*)?)+\]/g, "").replace(/^- /gm, "")
+  .replace(/(\d)\s*[\u2013\u2014]\s*(?=\d)/g, "$1~").replace(/\s*[\u00b7\u318d\u30fb\u2013\u2014]\s*/g, ", ");
 
 function renderAnswer(state) {
   const target = el("answer");
@@ -1453,7 +1452,7 @@ function renderAnswer(state) {
     if (!text?.trim()) continue;
     const p = document.createElement("p");
     p.className = kind;
-    p.textContent = text.trim();
+    p.textContent = plainAnswer(text).trim();
     target.append(p);
   }
 }
@@ -1482,8 +1481,8 @@ function renderAnalysis(state) {
   el("agent-status").classList.toggle("working", running);
   el("agent-status").textContent = {
     running: workingLabel(state.steps.findLast?.(item => item.status === "running") ?? state.steps.at(-1)),
-    completed: state.saved && !state.saved.run_available ? "원본 결과가 없어 지도에는 표시할 수 없습니다." :
-      resultStatus[state.result?.status] ?? "",
+    completed: state.saved ? `저장된 분석, ${formatTime(state.saved.created_at)}` +
+      (state.saved.run_available ? "" : ". 원본 결과가 없어 지도에는 표시할 수 없습니다.") : resultStatus[state.result?.status] ?? "",
     failed: state.error, cancelled: "분석을 중단했습니다.",
   }[state.status] ?? "";
   const done = !running && Boolean(state.answer);
@@ -1501,7 +1500,7 @@ function renderAnalysis(state) {
     if (previous === "running") {
       el("save-analysis").disabled = false;
       el("save-analysis").textContent = "저장";
-      placeResult(state.result?.view === "report");
+      placeResult(activeMode === "analysis" && state.result?.view === "report");
       requestAnimationFrame(() => aiTouch(el("answer")));
     }
   }
@@ -1600,8 +1599,20 @@ function selectFrameById(frameId) {
 }
 
 // A region named in a result: back to the map, select it and mark it as touched by the AI.
-function showResultRegion(row) {
+async function showResultRegion(row) {
   if (!mapReady || !row.level || !regionFeature(row.code)) return;
+  const resultRun = analysisResult?.result?.run_id ?? analysisResult?.run_id;
+  if (resultRun && resultRun !== shownRunId()) {
+    try {
+      if (!historyRuns.some(run => run.id === resultRun)) await refreshHistory();
+      chooseHistory(resultRun);
+      await openHistory(false);
+      if (resultRun !== shownRunId()) return;
+    } catch (error) {
+      el("agent-status").textContent = error.message;
+      return;
+    }
+  }
   if (reportOpen) placeResult(false);
   selectRegion({level: row.level, code: row.code, label: row.label.replace(/^\d+\.\s*/, "")}, true);
   requestAnimationFrame(() => aiTouch(document.querySelector(".map-area")));
@@ -2010,6 +2021,7 @@ function openPanel(id, focus = true) {
   if (!mode) return;
   if (activeMode !== mode) el("rail-body").scrollTop = 0;
   activeMode = mode;
+  if (mode !== "analysis" && reportOpen) placeResult(false);
   for (const [key, info] of Object.entries(modeInfo)) for (const section of info.sections) el(section).hidden = key !== mode;
   document.querySelectorAll("[data-mode]").forEach(button => {
     const selected = button.dataset.mode === mode;
@@ -2400,9 +2412,7 @@ function renderRegionDetail() {
   el("show-dongs").hidden = regionSelection?.level !== "district";
   if (!regionSelection) return;
   const selection = regionSelection;
-  const levelName = {district: "자치구", dong: "행정동", bbox: "직접 선택한 영역"}[selection.level];
   el("region-name").textContent = selection.label;
-  el("region-parent").textContent = levelName;
   el("region-name").title = selection.code ? `행정구역 코드 ${selection.code}` : "";
   const stats = target.stats ?? {};
   const grid = el("region-stats");
@@ -2440,7 +2450,7 @@ async function loadRegionSeries(run, place) {
   target.dataset.key = key;
   seriesRequest?.abort();
   const controller = seriesRequest = new AbortController();
-  el("region-series-note").textContent = "시간별 변화를 집계하는 중 (결과마다 처음 한 번은 몇 초 걸립니다)";
+  el("region-series-note").textContent = "시간별 변화를 집계하는 중";
   target.classList.add("is-loading");
   try {
     const query = new URLSearchParams({threshold: regionThreshold, ...place});
@@ -2620,7 +2630,9 @@ async function refreshRecords() {
       open.type = "button";
       const meta = document.createElement("span");
       meta.className = "meta";
-      meta.textContent = [formatTime(record.created_at), record.run_label, record.region?.label,
+      const run = historyRuns.find(run => run.id === record.run_id);
+      const label = run ? runTitle(run) : record.run_label?.replace(/ \([0-9a-f]{6}\)$/, "");
+      meta.textContent = [formatTime(record.created_at), label, record.region?.label,
         record.run_available ? null : "원본 실행 없음"].filter(Boolean).join(", ");
       open.append(record.goal, meta);
       open.addEventListener("click", () => openRecord(record.id));
@@ -2663,6 +2675,7 @@ async function openRecord(id) {
       frames_used: record.frame_range, saved: record,
     });
     el("question").value = record.goal;
+    placeResult(record.result?.view === "report");
   } catch (error) {
     el("record-status").textContent = error.message;
   }

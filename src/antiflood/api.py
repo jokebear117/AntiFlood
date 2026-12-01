@@ -266,8 +266,7 @@ def region(settings: RunSettings):
         return {"map":MapRasters(grid, app.state.dataset).metadata(),
                 "scenarios":[item.summary() for item in catalog],
                 "gauges":gauge_list(gauges),
-                "estimated_memory_mb":round(grid.valid.size * 160 / 1_000_000),
-                "warning":"넓은 영역은 계산과 결과 저장에 더 오래 걸립니다." if grid.valid.size > 200_000 else None}
+                "estimated_memory_mb":round(grid.valid.size * 160 / 1_000_000)}
     except (ValueError, OSError, KeyError, StopIteration) as exc:
         raise HTTPException(422, str(exc)) from exc
 
