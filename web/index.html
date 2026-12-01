@@ -6,8 +6,8 @@
   <title>AntiFlood | 서울 침수 모의 분석</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/assets/vendor/maplibre-gl.css">
-  <link rel="stylesheet" href="/assets/style.css?v=design-6">
-  <script type="module" src="/assets/app.js?v=design-6"></script>
+  <link rel="stylesheet" href="/assets/style.css?v=design-7">
+  <script type="module" src="/assets/app.js?v=design-7"></script>
 </head>
 <body>
   <header class="top">
@@ -15,7 +15,7 @@
     <div class="context" aria-label="현재 작업 대상">
       <h2 id="map-title" tabindex="-1">서울 침수 모의</h2>
       <span id="run-chip" class="chip">열린 결과 없음</span>
-      <span id="status" class="status" role="status">자료 불러오는 중</span>
+      <span id="status" class="status" role="status"></span>
     </div>
     <nav class="view-tabs" aria-label="지도 화면">
       <button id="map-view" type="button" aria-pressed="true">단일 지도</button>
@@ -97,7 +97,6 @@
             <span class="result-boundary">계산 범위</span>
             <span class="city-boundary">서울시 경계</span>
             <span class="region-boundary">자치구</span>
-            <span class="terrain-boundary">지형 자료 범위</span>
             <span id="draft-key" class="draft-boundary" hidden>새 계산 범위</span>
           </div>
         </div>
@@ -109,8 +108,6 @@
           <div class="time-readout">
             <h3 id="frame-label" tabindex="-1">지도 시각 <span>KST</span></h3>
             <label class="frame-picker"><strong id="frame-time">저장된 결과 없음</strong><span class="visually-hidden">시각 직접 선택</span><select id="frame-select" aria-label="시각 직접 선택" disabled></select></label>
-            <span id="frame-source" class="frame-source" hidden></span>
-            <span id="header-scenario" class="frame-source"></span>
           </div>
           <div class="time-actions">
             <button id="first" type="button" disabled aria-label="첫 저장 시각" title="첫 저장 시각"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 4.5v11M15 4.5 8.5 10l6.5 5.5z"/></svg></button>
@@ -219,7 +216,7 @@
           </select>
           <div class="region-tools">
             <p id="region-info" role="status">계산 범위를 확인하는 중</p>
-            <button id="select-area" type="button" aria-controls="selection-guide" aria-expanded="false" disabled>지도에서 계산 범위 지정</button>
+            <button id="select-area" type="button" class="link-button" aria-controls="selection-guide" aria-expanded="false" disabled>지도에서 범위 지정</button>
           </div>
         </div>
         <div class="field">
@@ -251,6 +248,7 @@
           </div>
           <label for="boundary">외곽 경계</label>
           <select id="boundary"><option value="open">유출 허용</option><option value="closed">유출 차단</option></select>
+          <p id="region-memory"></p>
         </details>
         <div class="actions run-actions">
           <button id="primary" type="button" class="primary" disabled>계산 시작</button>
@@ -258,9 +256,9 @@
         </div>
         <p id="notice" class="notice" role="alert" hidden></p>
         <div class="run-progress" hidden>
-          <div class="progress-heading"><label for="progress">현재 실행 진행률</label><span id="progress-label">0%</span></div>
+          <div class="progress-heading"><label for="progress">계산 진행</label><span id="progress-label">0%</span></div>
           <progress id="progress" max="1" value="0"></progress>
-          <div class="clock-line"><span>계산한 시각 (KST)</span><time id="computed-time">없음</time></div>
+          <div class="clock-line"><span>계산을 마친 시각</span><time id="computed-time">없음</time></div>
         </div>
         <details id="stream-panel" class="run-settings stream-panel" hidden>
           <summary><span id="stream-title">강우 스트림 수신</span><span id="stream-status" class="summary-status" role="status"></span></summary>
@@ -270,64 +268,66 @@
         </details>
       </section>
 
-      <section id="inputs-panel" class="panel-content section-divider" hidden>
+      <section id="inputs-panel" class="panel-content" hidden>
         <h3 class="section-title">조건과 한계</h3>
-        <dl id="drainage-summary" class="input-stats"></dl>
         <p id="assumptions">지형과 배수 조건을 확인하는 중</p>
-        <dl class="summary">
-          <div><dt>강우 관측 시각 (KST)</dt><dd id="observed">없음</dd></div>
-          <div><dt>사용한 CPU 스레드</dt><dd id="workers">없음</dd></div>
-        </dl>
-        <p id="scope" class="coordinates"></p>
+        <dl id="drainage-summary" class="input-stats"></dl>
         <p id="region-source" class="chart-note"></p>
       </section>
 
       <section id="analysis-panel" class="panel-content" hidden>
-        <label for="analysis-kind">비교 항목</label>
-        <select id="analysis-kind"><option value="rain">강우와 수심</option><option value="performance">계산 성능과 오차</option></select>
-        <div id="analysis-metrics" hidden>
-          <p class="metric-scope">선택 시각까지의 누적값</p>
-          <dl class="perf-core">
-            <div class="perf-times">
-              <div><dt>Reference 계산 시간</dt><dd id="reference-time">미측정</dd></div>
-              <div><dt>Optimized 계산 시간</dt><dd id="calculation-time">미측정</dd></div>
-            </div>
-            <div class="perf-headline"><dt>계산 시간 단축</dt><dd id="speedup">미측정</dd><small id="speedup-ratio" hidden></small></div>
-            <div class="perf-headline"><dt>Reference 대비 수심 RMSE</dt><dd id="rmse">미측정</dd><small id="flood-rmse" hidden></small></div>
-            <div><dt>침수 영역 IoU</dt><dd id="iou">미측정</dd></div>
-            <div><dt>유출 커널 호출 감소</dt><dd id="reduction">미측정</dd></div>
-            <div><dt>수평 유량 반영 감소</dt><dd id="flux-reduction">미측정</dd></div>
-          </dl>
-          <dl class="analysis-metrics">
+        <p id="metric-scope" class="metric-scope">선택 시각까지 누적</p>
+        <dl class="perf-summary">
+          <div class="perf-hero"><dt>계산 시간 단축</dt><dd id="speedup">미측정</dd><small id="speedup-ratio" hidden></small></div>
+          <div><dt>Reference 계산 시간</dt><dd id="reference-time">미측정</dd></div>
+          <div><dt>Optimized 계산 시간</dt><dd id="calculation-time">미측정</dd></div>
+          <div><dt>유출 커널 호출 감소</dt><dd id="reduction">미측정</dd></div>
+          <div><dt>수평 유량 반영 감소</dt><dd id="flux-reduction">미측정</dd></div>
+        </dl>
+
+        <h3 class="section-title">Reference와 모의 수심 일치도</h3>
+        <dl class="perf-summary">
+          <div><dt>수심 RMSE</dt><dd id="rmse">미측정</dd><small id="flood-rmse" hidden></small></div>
+          <div><dt>침수 영역 IoU</dt><dd id="iou">미측정</dd><small>수심 5 cm 이상</small></div>
+        </dl>
+        <p id="performance-chart" class="chart-note"></p>
+        <p class="chart-note">두 계산 방식의 결과가 같은 정도이며 실제 침수 예측 정확도가 아닙니다.</p>
+
+        <div class="charts">
+          <div class="chart-heading">
+            <h3 class="section-title">시각별 변화</h3>
+            <label class="inline-select"><span class="visually-hidden">차트 항목</span><select id="analysis-kind" aria-label="차트 항목"><option value="rain">강우와 최대 수심</option><option value="performance">입력별 계산 시간</option></select></label>
+          </div>
+          <section id="rain-analysis" aria-label="입력 강우와 최대 모의 수심">
+            <div id="time-series" class="chart"></div>
+            <p id="series-note" class="chart-note">계산 결과가 저장되면 시각별 강우와 수심을 표시합니다.</p>
+          </section>
+          <section id="performance-analysis" aria-label="10분 입력별 계산 시간" hidden>
+            <div id="latency-series" class="chart"></div>
+          </section>
+          <p class="chart-note">차트를 누르면 그 시각으로 이동합니다.</p>
+        </div>
+
+        <details class="run-settings perf-details">
+          <summary>세부 계산량과 처리 시간</summary>
+          <dl class="input-stats">
             <div><dt>유효 격자</dt><dd id="cells">없음</dd></div>
             <div><dt>활성 Block 비율</dt><dd id="blocks">없음</dd><small id="block-detail" hidden></small></div>
             <div><dt>유출 커널 호출</dt><dd id="kernel-calls">없음</dd><small id="skipped-calls" hidden></small></div>
             <div><dt>수평 유량 반영</dt><dd id="flux-calls">없음</dd><small id="skipped-flux" hidden></small></div>
-            <div><dt>입력 구간 계산 지연</dt><dd id="latency">미측정</dd></div>
+            <div><dt>10분 입력당 계산 시간</dt><dd id="latency">미측정</dd></div>
+            <div><dt>CPU 스레드</dt><dd id="workers">없음</dd></div>
           </dl>
-          <h3 class="breakdown-title">처리 시간 구성</h3>
-          <dl class="time-breakdown">
+          <h4>처리 시간 구성</h4>
+          <dl class="input-stats">
             <div><dt>계산</dt><dd id="time-calculation">없음</dd></div>
             <div><dt>결과 저장</dt><dd id="time-storage">없음</dd></div>
             <div><dt>결과 비교</dt><dd id="time-comparison">없음</dd></div>
             <div><dt>모드 실행 경과</dt><dd id="time-elapsed">없음</dd></div>
           </dl>
           <p id="elapsed-note" class="chart-note"></p>
-        </div>
-        <div class="charts">
-          <section id="rain-analysis" aria-labelledby="series-title">
-            <h3 id="series-title">입력 강우와 모의 수심</h3>
-            <div id="time-series" class="chart"></div>
-            <p id="series-note" class="chart-note">계산 결과가 저장되면 시각별 강우와 수심을 표시합니다. 차트를 누르면 그 시각으로 이동합니다.</p>
-          </section>
-          <section id="performance-analysis" aria-labelledby="performance-title" hidden>
-            <h3 id="performance-title">계산 성능</h3>
-            <div id="latency-series" class="chart"></div>
-            <div id="performance-chart"></div>
-            <p id="total-performance" class="chart-note"></p>
-          </section>
-        </div>
-        <p class="chart-note">오차 지표는 두 계산 방식의 일치도이며 실측 정확도를 의미하지 않습니다.</p>
+          <p id="total-performance" class="chart-note"></p>
+        </details>
       </section>
 
       <section id="agent-panel" class="panel-content" hidden>
@@ -348,18 +348,25 @@
         </form>
         <details class="agent-examples"><summary>분석 목표 예시</summary><div id="agent-examples"></div></details>
         <p id="agent-status" role="status"></p>
-        <ol id="agent-steps" class="agent-steps" aria-label="실행한 분석 도구"></ol>
         <section id="agent-result" aria-labelledby="agent-result-title" hidden>
           <h3 id="agent-result-title">분석 결과</h3>
           <p id="answer"></p>
+          <dl id="agent-scope" class="agent-scope"></dl>
+          <div id="agent-table" class="agent-table"></div>
           <div id="agent-chart" class="chart"></div>
           <div class="actions agent-view-actions">
-            <button id="apply-view" type="button" hidden>지도에 표시</button>
+            <button id="apply-view" type="button" hidden>지도에서 보기</button>
             <button id="clear-highlight" type="button" hidden>강조 지우기</button>
             <button id="save-analysis" type="button" hidden>분석 저장</button>
           </div>
+          <details id="agent-evidence" class="agent-evidence" hidden><summary>근거</summary><ol></ol></details>
+          <ul id="agent-limits" class="agent-limits"></ul>
           <p id="agent-meta" class="chart-note"></p>
         </section>
+        <details id="agent-trace" class="run-settings agent-trace" hidden>
+          <summary id="agent-trace-title">분석 과정</summary>
+          <ol id="agent-steps" class="agent-steps" aria-label="실행한 분석 도구"></ol>
+        </details>
         <section id="agent-proposal" class="agent-proposal" aria-labelledby="proposal-title" hidden>
           <h3 id="proposal-title">추가 시뮬레이션 제안</h3>
           <p id="proposal-text"></p>
@@ -381,7 +388,7 @@
         <p id="history-info" class="history-info" role="status" hidden></p>
       </section>
 
-      <section id="records-panel" class="panel-content section-divider" hidden>
+      <section id="records-panel" class="panel-content" hidden>
         <h3 class="section-title">저장한 분석</h3>
         <ol id="record-list" class="run-list" aria-label="저장한 분석 목록"></ol>
         <p id="record-status" class="chart-note" role="status">저장한 분석이 없습니다.</p>

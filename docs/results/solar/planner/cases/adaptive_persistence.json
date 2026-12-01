@@ -1,0 +1,2955 @@
+{
+  "case": "adaptive_persistence",
+  "question": "비가 그친 뒤에도 침수가 오래 남은 행정동을 찾고, 왜 그런지 수심 변화와 표고, 배수능력으로 설명해줘.",
+  "run_id": "00068f3409834941b21e6d1b39ba826e",
+  "model": "solar-mini4",
+  "status": "completed",
+  "result_status": "completed",
+  "ended_by": "plan_completed",
+  "error": null,
+  "requests": 2,
+  "usage": {
+    "prompt_tokens": 9342,
+    "completion_tokens": 647
+  },
+  "total_tokens": 9989,
+  "timings": {
+    "solar_seconds": 13.23,
+    "python_seconds": 0.13,
+    "total_seconds": 13.37
+  },
+  "plan": {
+    "raw": {
+      "about": "비가 그친 뒤 침수가 오래 남은 행정동 찾기",
+      "explain": true,
+      "group_by": "dong",
+      "metrics": [
+        "flood_duration_mean_h",
+        "flood_duration_max_h",
+        "after_rain_duration_mean_h",
+        "after_rain_duration_max_h",
+        "max_depth_m",
+        "elevation_mean_m"
+      ],
+      "region": {
+        "type": "seoul"
+      },
+      "selection": "rank_all",
+      "sort": {
+        "metric": "after_rain_duration_mean_h",
+        "order": "desc"
+      },
+      "time": {
+        "type": "full_event"
+      },
+      "limit": 10,
+      "type": "regional"
+    }
+  },
+  "steps": [
+    {
+      "stage": "solar",
+      "label": "분석 계획 생성 (Solar)",
+      "status": "done",
+      "summary": "regional, 행정동별, 지표 평균 침수 지속 시간, 최대 침수 지속 시간, 강우 없는 침수 평균 시간, 강우 없는 침수 최대 시간, 최대 모의 수심, 평균 표고"
+    },
+    {
+      "stage": "validation",
+      "label": "계획 검증",
+      "status": "done",
+      "summary": "허용된 연산, 지표, 범위, 시각 확인"
+    },
+    {
+      "stage": "analysis",
+      "label": "계산 범위 안 서울시 426개 행정동의 지표 6개 계산",
+      "status": "done",
+      "summary": "평균 침수 지속 시간, 최대 침수 지속 시간, 강우 없는 침수 평균 시간, 강우 없는 침수 최대 시간, 최대 모의 수심, 평균 표고"
+    },
+    {
+      "stage": "analysis",
+      "label": "상위 10곳 선택",
+      "status": "done",
+      "summary": "426곳 중 10곳 표시"
+    },
+    {
+      "stage": "solar",
+      "label": "결과 해석 (Solar)",
+      "status": "done",
+      "summary": "근거 ID를 붙인 답변 수신"
+    },
+    {
+      "stage": "verification",
+      "label": "답변 근거 확인",
+      "status": "done",
+      "summary": "수치 14개 확인"
+    }
+  ],
+  "result": {
+    "version": 2,
+    "status": "completed",
+    "analysis_type": "regional",
+    "run_id": "00068f3409834941b21e6d1b39ba826e",
+    "scope": {
+      "region": "계산 범위 안 서울시 426개 행정동",
+      "group_by": "dong",
+      "time": "사건 전체",
+      "threshold_m": 0.05,
+      "within": null
+    },
+    "conditions": [
+      "강우 없는 침수 평균 시간 높은 순"
+    ],
+    "metrics": [
+      {
+        "id": "flood_duration_mean_h",
+        "label": "평균 침수 지속 시간",
+        "unit": "h",
+        "description": "셀마다 수심이 침수 기준 이상이었던 10분 구간 수 x 구간 길이를 범위의 유효 격자 전체로 평균",
+        "caution": "구간 누적 시간이며 한 번의 연속 침수 기간이 아니다. 마른 셀도 0으로 평균에 들어간다."
+      },
+      {
+        "id": "flood_duration_max_h",
+        "label": "최대 침수 지속 시간",
+        "unit": "h",
+        "description": "셀별 침수 누적 시간의 최댓값",
+        "caution": "구간 누적 시간이며 한 번의 연속 침수 기간이 아니다."
+      },
+      {
+        "id": "after_rain_duration_mean_h",
+        "label": "강우 없는 침수 평균 시간",
+        "unit": "h",
+        "description": "셀의 관측소 최근 60분 강우가 0인데 수심이 침수 기준 이상이었던 구간의 누적 시간을 유효 격자 전체로 평균",
+        "caution": "실제 강우 종료 시각부터 연속으로 잰 시간이 아니다. 비가 다시 온 뒤의 구간도 더해진다."
+      },
+      {
+        "id": "after_rain_duration_max_h",
+        "label": "강우 없는 침수 최대 시간",
+        "unit": "h",
+        "description": "위 누적 시간의 셀별 최댓값",
+        "caution": "실제 강우 종료 시각부터 연속으로 잰 시간이 아니다."
+      },
+      {
+        "id": "max_depth_m",
+        "label": "최대 모의 수심",
+        "unit": "m",
+        "description": "범위 안 셀 수심의 최댓값(사건 전체면 셀별 사건 최대 수심의 최댓값)",
+        "caution": "모의값이며 실측 수심이 아니다."
+      },
+      {
+        "id": "elevation_mean_m",
+        "label": "평균 표고",
+        "unit": "m",
+        "description": "FABDEM 30m 표고의 범위 평균",
+        "caution": null
+      }
+    ],
+    "table": {
+      "columns": [
+        {
+          "key": "label",
+          "label": "행정동"
+        },
+        {
+          "key": "flood_duration_mean_h",
+          "label": "평균 침수 지속 시간",
+          "unit": "h"
+        },
+        {
+          "key": "flood_duration_max_h",
+          "label": "최대 침수 지속 시간",
+          "unit": "h"
+        },
+        {
+          "key": "after_rain_duration_mean_h",
+          "label": "강우 없는 침수 평균 시간",
+          "unit": "h"
+        },
+        {
+          "key": "after_rain_duration_max_h",
+          "label": "강우 없는 침수 최대 시간",
+          "unit": "h"
+        },
+        {
+          "key": "max_depth_m",
+          "label": "최대 모의 수심",
+          "unit": "m"
+        },
+        {
+          "key": "elevation_mean_m",
+          "label": "평균 표고",
+          "unit": "m"
+        }
+      ],
+      "rows": [
+        {
+          "code": "1132052200",
+          "label": "도봉구 도봉2동",
+          "level": "dong",
+          "rank": 1,
+          "flood_duration_mean_h": 0.791,
+          "flood_duration_max_h": 18.67,
+          "after_rain_duration_mean_h": 0.4577,
+          "after_rain_duration_max_h": 7.333,
+          "max_depth_m": 4.12,
+          "elevation_mean_m": 28.68
+        },
+        {
+          "code": "1153051000",
+          "label": "구로구 신도림동",
+          "level": "dong",
+          "rank": 2,
+          "flood_duration_mean_h": 4.043,
+          "flood_duration_max_h": 19.0,
+          "after_rain_duration_mean_h": 0.2659,
+          "after_rain_duration_max_h": 1.667,
+          "max_depth_m": 3.564,
+          "elevation_mean_m": 8.536
+        },
+        {
+          "code": "1135070000",
+          "label": "노원구 상계8동",
+          "level": "dong",
+          "rank": 3,
+          "flood_duration_mean_h": 0.4126,
+          "flood_duration_max_h": 13.0,
+          "after_rain_duration_mean_h": 0.2116,
+          "after_rain_duration_max_h": 7.0,
+          "max_depth_m": 1.567,
+          "elevation_mean_m": 24.4
+        },
+        {
+          "code": "1153055000",
+          "label": "구로구 구로4동",
+          "level": "dong",
+          "rank": 4,
+          "flood_duration_mean_h": 6.39,
+          "flood_duration_max_h": 18.83,
+          "after_rain_duration_mean_h": 0.2043,
+          "after_rain_duration_max_h": 0.8333,
+          "max_depth_m": 1.068,
+          "elevation_mean_m": 15.08
+        },
+        {
+          "code": "1171064200",
+          "label": "송파구 문정2동",
+          "level": "dong",
+          "rank": 5,
+          "flood_duration_mean_h": 3.448,
+          "flood_duration_max_h": 18.5,
+          "after_rain_duration_mean_h": 0.2027,
+          "after_rain_duration_max_h": 1.167,
+          "max_depth_m": 6.979,
+          "elevation_mean_m": 15.17
+        },
+        {
+          "code": "1135072000",
+          "label": "노원구 상계10동",
+          "level": "dong",
+          "rank": 6,
+          "flood_duration_mean_h": 0.3451,
+          "flood_duration_max_h": 13.0,
+          "after_rain_duration_mean_h": 0.1665,
+          "after_rain_duration_max_h": 8.0,
+          "max_depth_m": 1.45,
+          "elevation_mean_m": 24.78
+        },
+        {
+          "code": "1153056000",
+          "label": "구로구 구로5동",
+          "level": "dong",
+          "rank": 7,
+          "flood_duration_mean_h": 3.887,
+          "flood_duration_max_h": 19.0,
+          "after_rain_duration_mean_h": 0.1623,
+          "after_rain_duration_max_h": 1.167,
+          "max_depth_m": 3.05,
+          "elevation_mean_m": 12.32
+        },
+        {
+          "code": "1147063000",
+          "label": "양천구 신정2동",
+          "level": "dong",
+          "rank": 8,
+          "flood_duration_mean_h": 1.574,
+          "flood_duration_max_h": 18.83,
+          "after_rain_duration_mean_h": 0.1452,
+          "after_rain_duration_max_h": 1.667,
+          "max_depth_m": 3.509,
+          "elevation_mean_m": 7.44
+        },
+        {
+          "code": "1153075000",
+          "label": "구로구 개봉2동",
+          "level": "dong",
+          "rank": 9,
+          "flood_duration_mean_h": 4.765,
+          "flood_duration_max_h": 18.83,
+          "after_rain_duration_mean_h": 0.1364,
+          "after_rain_duration_max_h": 0.6667,
+          "max_depth_m": 1.35,
+          "elevation_mean_m": 19.39
+        },
+        {
+          "code": "1153052000",
+          "label": "구로구 구로1동",
+          "level": "dong",
+          "rank": 10,
+          "flood_duration_mean_h": 4.061,
+          "flood_duration_max_h": 19.0,
+          "after_rain_duration_mean_h": 0.1172,
+          "after_rain_duration_max_h": 0.8333,
+          "max_depth_m": 5.163,
+          "elevation_mean_m": 8.989
+        }
+      ],
+      "shown_rows": 10,
+      "total_rows": 426
+    },
+    "counts": {
+      "total": 426,
+      "matched": 426
+    },
+    "evidence": [
+      {
+        "id": "E1",
+        "metric": "matched_count",
+        "label": "행정동 수",
+        "value": 426.0,
+        "unit": "count",
+        "display": "426",
+        "subject": "분석 대상",
+        "total": 426
+      },
+      {
+        "id": "E2",
+        "metric": "flood_duration_mean_h",
+        "label": "평균 침수 지속 시간",
+        "value": 0.791,
+        "unit": "h",
+        "display": "0.791 h",
+        "subject": "도봉구 도봉2동",
+        "code": "1132052200",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "셀마다 수심이 침수 기준 이상이었던 10분 구간 수 x 구간 길이를 범위의 유효 격자 전체로 평균"
+      },
+      {
+        "id": "E3",
+        "metric": "flood_duration_max_h",
+        "label": "최대 침수 지속 시간",
+        "value": 18.67,
+        "unit": "h",
+        "display": "18.67 h",
+        "subject": "도봉구 도봉2동",
+        "code": "1132052200",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "셀별 침수 누적 시간의 최댓값"
+      },
+      {
+        "id": "E4",
+        "metric": "after_rain_duration_mean_h",
+        "label": "강우 없는 침수 평균 시간",
+        "value": 0.4577,
+        "unit": "h",
+        "display": "0.4577 h",
+        "subject": "도봉구 도봉2동",
+        "code": "1132052200",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "셀의 관측소 최근 60분 강우가 0인데 수심이 침수 기준 이상이었던 구간의 누적 시간을 유효 격자 전체로 평균"
+      },
+      {
+        "id": "E5",
+        "metric": "after_rain_duration_max_h",
+        "label": "강우 없는 침수 최대 시간",
+        "value": 7.333,
+        "unit": "h",
+        "display": "7.333 h",
+        "subject": "도봉구 도봉2동",
+        "code": "1132052200",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "위 누적 시간의 셀별 최댓값"
+      },
+      {
+        "id": "E6",
+        "metric": "max_depth_m",
+        "label": "최대 모의 수심",
+        "value": 4.12,
+        "unit": "m",
+        "display": "4.12 m",
+        "subject": "도봉구 도봉2동",
+        "code": "1132052200",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "범위 안 셀 수심의 최댓값(사건 전체면 셀별 사건 최대 수심의 최댓값)"
+      },
+      {
+        "id": "E7",
+        "metric": "elevation_mean_m",
+        "label": "평균 표고",
+        "value": 28.68,
+        "unit": "m",
+        "display": "28.68 m",
+        "subject": "도봉구 도봉2동",
+        "code": "1132052200",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "FABDEM 30m 표고의 범위 평균"
+      },
+      {
+        "id": "E8",
+        "metric": "flood_duration_mean_h",
+        "label": "평균 침수 지속 시간",
+        "value": 4.043,
+        "unit": "h",
+        "display": "4.043 h",
+        "subject": "구로구 신도림동",
+        "code": "1153051000",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "셀마다 수심이 침수 기준 이상이었던 10분 구간 수 x 구간 길이를 범위의 유효 격자 전체로 평균"
+      },
+      {
+        "id": "E9",
+        "metric": "flood_duration_max_h",
+        "label": "최대 침수 지속 시간",
+        "value": 19.0,
+        "unit": "h",
+        "display": "19.0 h",
+        "subject": "구로구 신도림동",
+        "code": "1153051000",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "셀별 침수 누적 시간의 최댓값"
+      },
+      {
+        "id": "E10",
+        "metric": "after_rain_duration_mean_h",
+        "label": "강우 없는 침수 평균 시간",
+        "value": 0.2659,
+        "unit": "h",
+        "display": "0.2659 h",
+        "subject": "구로구 신도림동",
+        "code": "1153051000",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "셀의 관측소 최근 60분 강우가 0인데 수심이 침수 기준 이상이었던 구간의 누적 시간을 유효 격자 전체로 평균"
+      },
+      {
+        "id": "E11",
+        "metric": "after_rain_duration_max_h",
+        "label": "강우 없는 침수 최대 시간",
+        "value": 1.667,
+        "unit": "h",
+        "display": "1.667 h",
+        "subject": "구로구 신도림동",
+        "code": "1153051000",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "위 누적 시간의 셀별 최댓값"
+      },
+      {
+        "id": "E12",
+        "metric": "max_depth_m",
+        "label": "최대 모의 수심",
+        "value": 3.564,
+        "unit": "m",
+        "display": "3.564 m",
+        "subject": "구로구 신도림동",
+        "code": "1153051000",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "범위 안 셀 수심의 최댓값(사건 전체면 셀별 사건 최대 수심의 최댓값)"
+      },
+      {
+        "id": "E13",
+        "metric": "elevation_mean_m",
+        "label": "평균 표고",
+        "value": 8.536,
+        "unit": "m",
+        "display": "8.536 m",
+        "subject": "구로구 신도림동",
+        "code": "1153051000",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "FABDEM 30m 표고의 범위 평균"
+      },
+      {
+        "id": "E14",
+        "metric": "flood_duration_mean_h",
+        "label": "평균 침수 지속 시간",
+        "value": 0.4126,
+        "unit": "h",
+        "display": "0.4126 h",
+        "subject": "노원구 상계8동",
+        "code": "1135070000",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "셀마다 수심이 침수 기준 이상이었던 10분 구간 수 x 구간 길이를 범위의 유효 격자 전체로 평균"
+      },
+      {
+        "id": "E15",
+        "metric": "flood_duration_max_h",
+        "label": "최대 침수 지속 시간",
+        "value": 13.0,
+        "unit": "h",
+        "display": "13.0 h",
+        "subject": "노원구 상계8동",
+        "code": "1135070000",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "셀별 침수 누적 시간의 최댓값"
+      },
+      {
+        "id": "E16",
+        "metric": "after_rain_duration_mean_h",
+        "label": "강우 없는 침수 평균 시간",
+        "value": 0.2116,
+        "unit": "h",
+        "display": "0.2116 h",
+        "subject": "노원구 상계8동",
+        "code": "1135070000",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "셀의 관측소 최근 60분 강우가 0인데 수심이 침수 기준 이상이었던 구간의 누적 시간을 유효 격자 전체로 평균"
+      },
+      {
+        "id": "E17",
+        "metric": "after_rain_duration_max_h",
+        "label": "강우 없는 침수 최대 시간",
+        "value": 7.0,
+        "unit": "h",
+        "display": "7.0 h",
+        "subject": "노원구 상계8동",
+        "code": "1135070000",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "위 누적 시간의 셀별 최댓값"
+      },
+      {
+        "id": "E18",
+        "metric": "max_depth_m",
+        "label": "최대 모의 수심",
+        "value": 1.567,
+        "unit": "m",
+        "display": "1.567 m",
+        "subject": "노원구 상계8동",
+        "code": "1135070000",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "범위 안 셀 수심의 최댓값(사건 전체면 셀별 사건 최대 수심의 최댓값)"
+      },
+      {
+        "id": "E19",
+        "metric": "elevation_mean_m",
+        "label": "평균 표고",
+        "value": 24.4,
+        "unit": "m",
+        "display": "24.4 m",
+        "subject": "노원구 상계8동",
+        "code": "1135070000",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "FABDEM 30m 표고의 범위 평균"
+      },
+      {
+        "id": "E20",
+        "metric": "flood_duration_mean_h",
+        "label": "평균 침수 지속 시간",
+        "value": 6.39,
+        "unit": "h",
+        "display": "6.39 h",
+        "subject": "구로구 구로4동",
+        "code": "1153055000",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "셀마다 수심이 침수 기준 이상이었던 10분 구간 수 x 구간 길이를 범위의 유효 격자 전체로 평균"
+      },
+      {
+        "id": "E21",
+        "metric": "flood_duration_max_h",
+        "label": "최대 침수 지속 시간",
+        "value": 18.83,
+        "unit": "h",
+        "display": "18.83 h",
+        "subject": "구로구 구로4동",
+        "code": "1153055000",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "셀별 침수 누적 시간의 최댓값"
+      },
+      {
+        "id": "E22",
+        "metric": "after_rain_duration_mean_h",
+        "label": "강우 없는 침수 평균 시간",
+        "value": 0.2043,
+        "unit": "h",
+        "display": "0.2043 h",
+        "subject": "구로구 구로4동",
+        "code": "1153055000",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "셀의 관측소 최근 60분 강우가 0인데 수심이 침수 기준 이상이었던 구간의 누적 시간을 유효 격자 전체로 평균"
+      },
+      {
+        "id": "E23",
+        "metric": "after_rain_duration_max_h",
+        "label": "강우 없는 침수 최대 시간",
+        "value": 0.8333,
+        "unit": "h",
+        "display": "0.8333 h",
+        "subject": "구로구 구로4동",
+        "code": "1153055000",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "위 누적 시간의 셀별 최댓값"
+      },
+      {
+        "id": "E24",
+        "metric": "max_depth_m",
+        "label": "최대 모의 수심",
+        "value": 1.068,
+        "unit": "m",
+        "display": "1.068 m",
+        "subject": "구로구 구로4동",
+        "code": "1153055000",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "범위 안 셀 수심의 최댓값(사건 전체면 셀별 사건 최대 수심의 최댓값)"
+      },
+      {
+        "id": "E25",
+        "metric": "elevation_mean_m",
+        "label": "평균 표고",
+        "value": 15.08,
+        "unit": "m",
+        "display": "15.08 m",
+        "subject": "구로구 구로4동",
+        "code": "1153055000",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "FABDEM 30m 표고의 범위 평균"
+      },
+      {
+        "id": "E26",
+        "metric": "flood_duration_mean_h",
+        "label": "평균 침수 지속 시간",
+        "value": 3.448,
+        "unit": "h",
+        "display": "3.448 h",
+        "subject": "송파구 문정2동",
+        "code": "1171064200",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "셀마다 수심이 침수 기준 이상이었던 10분 구간 수 x 구간 길이를 범위의 유효 격자 전체로 평균"
+      },
+      {
+        "id": "E27",
+        "metric": "flood_duration_max_h",
+        "label": "최대 침수 지속 시간",
+        "value": 18.5,
+        "unit": "h",
+        "display": "18.5 h",
+        "subject": "송파구 문정2동",
+        "code": "1171064200",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "셀별 침수 누적 시간의 최댓값"
+      },
+      {
+        "id": "E28",
+        "metric": "after_rain_duration_mean_h",
+        "label": "강우 없는 침수 평균 시간",
+        "value": 0.2027,
+        "unit": "h",
+        "display": "0.2027 h",
+        "subject": "송파구 문정2동",
+        "code": "1171064200",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "셀의 관측소 최근 60분 강우가 0인데 수심이 침수 기준 이상이었던 구간의 누적 시간을 유효 격자 전체로 평균"
+      },
+      {
+        "id": "E29",
+        "metric": "after_rain_duration_max_h",
+        "label": "강우 없는 침수 최대 시간",
+        "value": 1.167,
+        "unit": "h",
+        "display": "1.167 h",
+        "subject": "송파구 문정2동",
+        "code": "1171064200",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "위 누적 시간의 셀별 최댓값"
+      },
+      {
+        "id": "E30",
+        "metric": "max_depth_m",
+        "label": "최대 모의 수심",
+        "value": 6.979,
+        "unit": "m",
+        "display": "6.979 m",
+        "subject": "송파구 문정2동",
+        "code": "1171064200",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "범위 안 셀 수심의 최댓값(사건 전체면 셀별 사건 최대 수심의 최댓값)"
+      },
+      {
+        "id": "E31",
+        "metric": "elevation_mean_m",
+        "label": "평균 표고",
+        "value": 15.17,
+        "unit": "m",
+        "display": "15.17 m",
+        "subject": "송파구 문정2동",
+        "code": "1171064200",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "FABDEM 30m 표고의 범위 평균"
+      },
+      {
+        "id": "E32",
+        "metric": "flood_duration_mean_h",
+        "label": "평균 침수 지속 시간",
+        "value": 0.3451,
+        "unit": "h",
+        "display": "0.3451 h",
+        "subject": "노원구 상계10동",
+        "code": "1135072000",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "셀마다 수심이 침수 기준 이상이었던 10분 구간 수 x 구간 길이를 범위의 유효 격자 전체로 평균"
+      },
+      {
+        "id": "E33",
+        "metric": "flood_duration_max_h",
+        "label": "최대 침수 지속 시간",
+        "value": 13.0,
+        "unit": "h",
+        "display": "13.0 h",
+        "subject": "노원구 상계10동",
+        "code": "1135072000",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "셀별 침수 누적 시간의 최댓값"
+      },
+      {
+        "id": "E34",
+        "metric": "after_rain_duration_mean_h",
+        "label": "강우 없는 침수 평균 시간",
+        "value": 0.1665,
+        "unit": "h",
+        "display": "0.1665 h",
+        "subject": "노원구 상계10동",
+        "code": "1135072000",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "셀의 관측소 최근 60분 강우가 0인데 수심이 침수 기준 이상이었던 구간의 누적 시간을 유효 격자 전체로 평균"
+      },
+      {
+        "id": "E35",
+        "metric": "after_rain_duration_max_h",
+        "label": "강우 없는 침수 최대 시간",
+        "value": 8.0,
+        "unit": "h",
+        "display": "8.0 h",
+        "subject": "노원구 상계10동",
+        "code": "1135072000",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "위 누적 시간의 셀별 최댓값"
+      },
+      {
+        "id": "E36",
+        "metric": "max_depth_m",
+        "label": "최대 모의 수심",
+        "value": 1.45,
+        "unit": "m",
+        "display": "1.45 m",
+        "subject": "노원구 상계10동",
+        "code": "1135072000",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "범위 안 셀 수심의 최댓값(사건 전체면 셀별 사건 최대 수심의 최댓값)"
+      },
+      {
+        "id": "E37",
+        "metric": "elevation_mean_m",
+        "label": "평균 표고",
+        "value": 24.78,
+        "unit": "m",
+        "display": "24.78 m",
+        "subject": "노원구 상계10동",
+        "code": "1135072000",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "FABDEM 30m 표고의 범위 평균"
+      },
+      {
+        "id": "E38",
+        "metric": "flood_duration_mean_h",
+        "label": "평균 침수 지속 시간",
+        "value": 3.887,
+        "unit": "h",
+        "display": "3.887 h",
+        "subject": "구로구 구로5동",
+        "code": "1153056000",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "셀마다 수심이 침수 기준 이상이었던 10분 구간 수 x 구간 길이를 범위의 유효 격자 전체로 평균"
+      },
+      {
+        "id": "E39",
+        "metric": "flood_duration_max_h",
+        "label": "최대 침수 지속 시간",
+        "value": 19.0,
+        "unit": "h",
+        "display": "19.0 h",
+        "subject": "구로구 구로5동",
+        "code": "1153056000",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "셀별 침수 누적 시간의 최댓값"
+      },
+      {
+        "id": "E40",
+        "metric": "after_rain_duration_mean_h",
+        "label": "강우 없는 침수 평균 시간",
+        "value": 0.1623,
+        "unit": "h",
+        "display": "0.1623 h",
+        "subject": "구로구 구로5동",
+        "code": "1153056000",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "셀의 관측소 최근 60분 강우가 0인데 수심이 침수 기준 이상이었던 구간의 누적 시간을 유효 격자 전체로 평균"
+      },
+      {
+        "id": "E41",
+        "metric": "after_rain_duration_max_h",
+        "label": "강우 없는 침수 최대 시간",
+        "value": 1.167,
+        "unit": "h",
+        "display": "1.167 h",
+        "subject": "구로구 구로5동",
+        "code": "1153056000",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "위 누적 시간의 셀별 최댓값"
+      },
+      {
+        "id": "E42",
+        "metric": "max_depth_m",
+        "label": "최대 모의 수심",
+        "value": 3.05,
+        "unit": "m",
+        "display": "3.05 m",
+        "subject": "구로구 구로5동",
+        "code": "1153056000",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "범위 안 셀 수심의 최댓값(사건 전체면 셀별 사건 최대 수심의 최댓값)"
+      },
+      {
+        "id": "E43",
+        "metric": "elevation_mean_m",
+        "label": "평균 표고",
+        "value": 12.32,
+        "unit": "m",
+        "display": "12.32 m",
+        "subject": "구로구 구로5동",
+        "code": "1153056000",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "FABDEM 30m 표고의 범위 평균"
+      },
+      {
+        "id": "E44",
+        "metric": "flood_duration_mean_h",
+        "label": "평균 침수 지속 시간",
+        "value": 1.574,
+        "unit": "h",
+        "display": "1.574 h",
+        "subject": "양천구 신정2동",
+        "code": "1147063000",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "셀마다 수심이 침수 기준 이상이었던 10분 구간 수 x 구간 길이를 범위의 유효 격자 전체로 평균"
+      },
+      {
+        "id": "E45",
+        "metric": "flood_duration_max_h",
+        "label": "최대 침수 지속 시간",
+        "value": 18.83,
+        "unit": "h",
+        "display": "18.83 h",
+        "subject": "양천구 신정2동",
+        "code": "1147063000",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "셀별 침수 누적 시간의 최댓값"
+      },
+      {
+        "id": "E46",
+        "metric": "after_rain_duration_mean_h",
+        "label": "강우 없는 침수 평균 시간",
+        "value": 0.1452,
+        "unit": "h",
+        "display": "0.1452 h",
+        "subject": "양천구 신정2동",
+        "code": "1147063000",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "셀의 관측소 최근 60분 강우가 0인데 수심이 침수 기준 이상이었던 구간의 누적 시간을 유효 격자 전체로 평균"
+      },
+      {
+        "id": "E47",
+        "metric": "after_rain_duration_max_h",
+        "label": "강우 없는 침수 최대 시간",
+        "value": 1.667,
+        "unit": "h",
+        "display": "1.667 h",
+        "subject": "양천구 신정2동",
+        "code": "1147063000",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "위 누적 시간의 셀별 최댓값"
+      },
+      {
+        "id": "E48",
+        "metric": "max_depth_m",
+        "label": "최대 모의 수심",
+        "value": 3.509,
+        "unit": "m",
+        "display": "3.509 m",
+        "subject": "양천구 신정2동",
+        "code": "1147063000",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "범위 안 셀 수심의 최댓값(사건 전체면 셀별 사건 최대 수심의 최댓값)"
+      },
+      {
+        "id": "E49",
+        "metric": "elevation_mean_m",
+        "label": "평균 표고",
+        "value": 7.44,
+        "unit": "m",
+        "display": "7.44 m",
+        "subject": "양천구 신정2동",
+        "code": "1147063000",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "FABDEM 30m 표고의 범위 평균"
+      },
+      {
+        "id": "E50",
+        "metric": "flood_duration_mean_h",
+        "label": "평균 침수 지속 시간",
+        "value": 4.765,
+        "unit": "h",
+        "display": "4.765 h",
+        "subject": "구로구 개봉2동",
+        "code": "1153075000",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "셀마다 수심이 침수 기준 이상이었던 10분 구간 수 x 구간 길이를 범위의 유효 격자 전체로 평균"
+      },
+      {
+        "id": "E51",
+        "metric": "flood_duration_max_h",
+        "label": "최대 침수 지속 시간",
+        "value": 18.83,
+        "unit": "h",
+        "display": "18.83 h",
+        "subject": "구로구 개봉2동",
+        "code": "1153075000",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "셀별 침수 누적 시간의 최댓값"
+      },
+      {
+        "id": "E52",
+        "metric": "after_rain_duration_mean_h",
+        "label": "강우 없는 침수 평균 시간",
+        "value": 0.1364,
+        "unit": "h",
+        "display": "0.1364 h",
+        "subject": "구로구 개봉2동",
+        "code": "1153075000",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "셀의 관측소 최근 60분 강우가 0인데 수심이 침수 기준 이상이었던 구간의 누적 시간을 유효 격자 전체로 평균"
+      },
+      {
+        "id": "E53",
+        "metric": "after_rain_duration_max_h",
+        "label": "강우 없는 침수 최대 시간",
+        "value": 0.6667,
+        "unit": "h",
+        "display": "0.6667 h",
+        "subject": "구로구 개봉2동",
+        "code": "1153075000",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "위 누적 시간의 셀별 최댓값"
+      },
+      {
+        "id": "E54",
+        "metric": "max_depth_m",
+        "label": "최대 모의 수심",
+        "value": 1.35,
+        "unit": "m",
+        "display": "1.35 m",
+        "subject": "구로구 개봉2동",
+        "code": "1153075000",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "범위 안 셀 수심의 최댓값(사건 전체면 셀별 사건 최대 수심의 최댓값)"
+      },
+      {
+        "id": "E55",
+        "metric": "elevation_mean_m",
+        "label": "평균 표고",
+        "value": 19.39,
+        "unit": "m",
+        "display": "19.39 m",
+        "subject": "구로구 개봉2동",
+        "code": "1153075000",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "FABDEM 30m 표고의 범위 평균"
+      },
+      {
+        "id": "E56",
+        "metric": "flood_duration_mean_h",
+        "label": "평균 침수 지속 시간",
+        "value": 4.061,
+        "unit": "h",
+        "display": "4.061 h",
+        "subject": "구로구 구로1동",
+        "code": "1153052000",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "셀마다 수심이 침수 기준 이상이었던 10분 구간 수 x 구간 길이를 범위의 유효 격자 전체로 평균"
+      },
+      {
+        "id": "E57",
+        "metric": "flood_duration_max_h",
+        "label": "최대 침수 지속 시간",
+        "value": 19.0,
+        "unit": "h",
+        "display": "19.0 h",
+        "subject": "구로구 구로1동",
+        "code": "1153052000",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "셀별 침수 누적 시간의 최댓값"
+      },
+      {
+        "id": "E58",
+        "metric": "after_rain_duration_mean_h",
+        "label": "강우 없는 침수 평균 시간",
+        "value": 0.1172,
+        "unit": "h",
+        "display": "0.1172 h",
+        "subject": "구로구 구로1동",
+        "code": "1153052000",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "셀의 관측소 최근 60분 강우가 0인데 수심이 침수 기준 이상이었던 구간의 누적 시간을 유효 격자 전체로 평균"
+      },
+      {
+        "id": "E59",
+        "metric": "after_rain_duration_max_h",
+        "label": "강우 없는 침수 최대 시간",
+        "value": 0.8333,
+        "unit": "h",
+        "display": "0.8333 h",
+        "subject": "구로구 구로1동",
+        "code": "1153052000",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "위 누적 시간의 셀별 최댓값"
+      },
+      {
+        "id": "E60",
+        "metric": "max_depth_m",
+        "label": "최대 모의 수심",
+        "value": 5.163,
+        "unit": "m",
+        "display": "5.163 m",
+        "subject": "구로구 구로1동",
+        "code": "1153052000",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "범위 안 셀 수심의 최댓값(사건 전체면 셀별 사건 최대 수심의 최댓값)"
+      },
+      {
+        "id": "E61",
+        "metric": "elevation_mean_m",
+        "label": "평균 표고",
+        "value": 8.989,
+        "unit": "m",
+        "display": "8.989 m",
+        "subject": "구로구 구로1동",
+        "code": "1153052000",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "FABDEM 30m 표고의 범위 평균"
+      }
+    ],
+    "charts": [
+      {
+        "kind": "bars",
+        "title": "강우 없는 침수 평균 시간",
+        "unit": "h",
+        "rows": [
+          {
+            "label": "도봉구 도봉2동",
+            "value": 0.4577,
+            "level": "dong",
+            "code": "1132052200"
+          },
+          {
+            "label": "구로구 신도림동",
+            "value": 0.2659,
+            "level": "dong",
+            "code": "1153051000"
+          },
+          {
+            "label": "노원구 상계8동",
+            "value": 0.2116,
+            "level": "dong",
+            "code": "1135070000"
+          },
+          {
+            "label": "구로구 구로4동",
+            "value": 0.2043,
+            "level": "dong",
+            "code": "1153055000"
+          },
+          {
+            "label": "송파구 문정2동",
+            "value": 0.2027,
+            "level": "dong",
+            "code": "1171064200"
+          },
+          {
+            "label": "노원구 상계10동",
+            "value": 0.1665,
+            "level": "dong",
+            "code": "1135072000"
+          },
+          {
+            "label": "구로구 구로5동",
+            "value": 0.1623,
+            "level": "dong",
+            "code": "1153056000"
+          },
+          {
+            "label": "양천구 신정2동",
+            "value": 0.1452,
+            "level": "dong",
+            "code": "1147063000"
+          },
+          {
+            "label": "구로구 개봉2동",
+            "value": 0.1364,
+            "level": "dong",
+            "code": "1153075000"
+          },
+          {
+            "label": "구로구 구로1동",
+            "value": 0.1172,
+            "level": "dong",
+            "code": "1153052000"
+          }
+        ]
+      }
+    ],
+    "map_actions": [
+      {
+        "type": "highlight",
+        "features": [
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "MultiPolygon",
+              "coordinates": [
+                [
+                  [
+                    [
+                      127.050777,
+                      37.687022
+                    ],
+                    [
+                      127.050944,
+                      37.68673
+                    ],
+                    [
+                      127.05107,
+                      37.686512
+                    ],
+                    [
+                      127.051182,
+                      37.686317
+                    ],
+                    [
+                      127.051438,
+                      37.685792
+                    ],
+                    [
+                      127.051916,
+                      37.684811
+                    ],
+                    [
+                      127.052021,
+                      37.68387
+                    ],
+                    [
+                      127.052006,
+                      37.683663
+                    ],
+                    [
+                      127.051861,
+                      37.682468
+                    ],
+                    [
+                      127.051824,
+                      37.682422
+                    ],
+                    [
+                      127.051492,
+                      37.682004
+                    ],
+                    [
+                      127.05094,
+                      37.680154
+                    ],
+                    [
+                      127.049135,
+                      37.67312
+                    ],
+                    [
+                      127.049081,
+                      37.672783
+                    ],
+                    [
+                      127.049058,
+                      37.672637
+                    ],
+                    [
+                      127.049,
+                      37.6721
+                    ],
+                    [
+                      127.048973,
+                      37.671852
+                    ],
+                    [
+                      127.048933,
+                      37.67123
+                    ],
+                    [
+                      127.048933,
+                      37.671203
+                    ],
+                    [
+                      127.048823,
+                      37.669093
+                    ],
+                    [
+                      127.043647,
+                      37.669816
+                    ],
+                    [
+                      127.044335,
+                      37.673447
+                    ],
+                    [
+                      127.045582,
+                      37.680786
+                    ],
+                    [
+                      127.045591,
+                      37.680845
+                    ],
+                    [
+                      127.045608,
+                      37.680962
+                    ],
+                    [
+                      127.045843,
+                      37.68252
+                    ],
+                    [
+                      127.045876,
+                      37.682743
+                    ],
+                    [
+                      127.045883,
+                      37.682788
+                    ],
+                    [
+                      127.046043,
+                      37.684855
+                    ],
+                    [
+                      127.046052,
+                      37.684977
+                    ],
+                    [
+                      127.046,
+                      37.685489
+                    ],
+                    [
+                      127.045777,
+                      37.687684
+                    ],
+                    [
+                      127.045393,
+                      37.690535
+                    ],
+                    [
+                      127.045378,
+                      37.690641
+                    ],
+                    [
+                      127.045085,
+                      37.692442
+                    ],
+                    [
+                      127.048205,
+                      37.693914
+                    ],
+                    [
+                      127.04912,
+                      37.693522
+                    ],
+                    [
+                      127.049371,
+                      37.692912
+                    ],
+                    [
+                      127.050065,
+                      37.690454
+                    ],
+                    [
+                      127.050095,
+                      37.690348
+                    ],
+                    [
+                      127.050127,
+                      37.690112
+                    ],
+                    [
+                      127.050122,
+                      37.689846
+                    ],
+                    [
+                      127.050084,
+                      37.689608
+                    ],
+                    [
+                      127.050033,
+                      37.689294
+                    ],
+                    [
+                      127.050018,
+                      37.689199
+                    ],
+                    [
+                      127.050004,
+                      37.688768
+                    ],
+                    [
+                      127.050027,
+                      37.688507
+                    ],
+                    [
+                      127.050052,
+                      37.68822
+                    ],
+                    [
+                      127.050061,
+                      37.688184
+                    ],
+                    [
+                      127.050142,
+                      37.687884
+                    ],
+                    [
+                      127.050256,
+                      37.687698
+                    ],
+                    [
+                      127.050351,
+                      37.687543
+                    ],
+                    [
+                      127.050386,
+                      37.687486
+                    ],
+                    [
+                      127.050446,
+                      37.687389
+                    ],
+                    [
+                      127.050777,
+                      37.687022
+                    ]
+                  ]
+                ]
+              ]
+            },
+            "properties": {
+              "label": "1. 도봉구 도봉2동",
+              "level": "dong",
+              "code": "1132052200"
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "MultiPolygon",
+              "coordinates": [
+                [
+                  [
+                    [
+                      126.89297,
+                      37.509461
+                    ],
+                    [
+                      126.895139,
+                      37.508152
+                    ],
+                    [
+                      126.893856,
+                      37.507478
+                    ],
+                    [
+                      126.891423,
+                      37.507514
+                    ],
+                    [
+                      126.89105,
+                      37.507877
+                    ],
+                    [
+                      126.889993,
+                      37.508163
+                    ],
+                    [
+                      126.885454,
+                      37.505493
+                    ],
+                    [
+                      126.882917,
+                      37.50376
+                    ],
+                    [
+                      126.881976,
+                      37.503584
+                    ],
+                    [
+                      126.88173,
+                      37.503653
+                    ],
+                    [
+                      126.881374,
+                      37.503896
+                    ],
+                    [
+                      126.881321,
+                      37.503932
+                    ],
+                    [
+                      126.881233,
+                      37.503993
+                    ],
+                    [
+                      126.880136,
+                      37.504932
+                    ],
+                    [
+                      126.878416,
+                      37.504924
+                    ],
+                    [
+                      126.878336,
+                      37.504956
+                    ],
+                    [
+                      126.878135,
+                      37.505037
+                    ],
+                    [
+                      126.877774,
+                      37.505184
+                    ],
+                    [
+                      126.877538,
+                      37.505283
+                    ],
+                    [
+                      126.877029,
+                      37.505497
+                    ],
+                    [
+                      126.873479,
+                      37.508523
+                    ],
+                    [
+                      126.878458,
+                      37.514282
+                    ],
+                    [
+                      126.879473,
+                      37.516772
+                    ],
+                    [
+                      126.881733,
+                      37.515815
+                    ],
+                    [
+                      126.888522,
+                      37.512665
+                    ],
+                    [
+                      126.889628,
+                      37.512086
+                    ],
+                    [
+                      126.890289,
+                      37.511668
+                    ],
+                    [
+                      126.890445,
+                      37.511558
+                    ],
+                    [
+                      126.890675,
+                      37.511332
+                    ],
+                    [
+                      126.890792,
+                      37.511202
+                    ],
+                    [
+                      126.890899,
+                      37.511082
+                    ],
+                    [
+                      126.891187,
+                      37.510696
+                    ],
+                    [
+                      126.891216,
+                      37.510656
+                    ],
+                    [
+                      126.891748,
+                      37.509869
+                    ],
+                    [
+                      126.89297,
+                      37.509461
+                    ]
+                  ]
+                ]
+              ]
+            },
+            "properties": {
+              "label": "2. 구로구 신도림동",
+              "level": "dong",
+              "code": "1153051000"
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "MultiPolygon",
+              "coordinates": [
+                [
+                  [
+                    [
+                      127.056237,
+                      37.67052
+                    ],
+                    [
+                      127.05768,
+                      37.664191
+                    ],
+                    [
+                      127.058025,
+                      37.663739
+                    ],
+                    [
+                      127.058695,
+                      37.661211
+                    ],
+                    [
+                      127.058702,
+                      37.661184
+                    ],
+                    [
+                      127.052779,
+                      37.661671
+                    ],
+                    [
+                      127.051471,
+                      37.661805
+                    ],
+                    [
+                      127.051325,
+                      37.663652
+                    ],
+                    [
+                      127.051266,
+                      37.663975
+                    ],
+                    [
+                      127.051127,
+                      37.664359
+                    ],
+                    [
+                      127.051048,
+                      37.664574
+                    ],
+                    [
+                      127.050847,
+                      37.664954
+                    ],
+                    [
+                      127.050608,
+                      37.665315
+                    ],
+                    [
+                      127.050062,
+                      37.666106
+                    ],
+                    [
+                      127.049791,
+                      37.66646
+                    ],
+                    [
+                      127.049758,
+                      37.666503
+                    ],
+                    [
+                      127.049717,
+                      37.666557
+                    ],
+                    [
+                      127.049666,
+                      37.666624
+                    ],
+                    [
+                      127.049288,
+                      37.667373
+                    ],
+                    [
+                      127.049277,
+                      37.6674
+                    ],
+                    [
+                      127.049013,
+                      37.668069
+                    ],
+                    [
+                      127.048887,
+                      37.668743
+                    ],
+                    [
+                      127.048823,
+                      37.669093
+                    ],
+                    [
+                      127.048933,
+                      37.671203
+                    ],
+                    [
+                      127.056237,
+                      37.67052
+                    ]
+                  ]
+                ]
+              ]
+            },
+            "properties": {
+              "label": "3. 노원구 상계8동",
+              "level": "dong",
+              "code": "1135070000"
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "MultiPolygon",
+              "coordinates": [
+                [
+                  [
+                    [
+                      126.89537,
+                      37.492104
+                    ],
+                    [
+                      126.895397,
+                      37.492032
+                    ],
+                    [
+                      126.891749,
+                      37.489741
+                    ],
+                    [
+                      126.889522,
+                      37.488272
+                    ],
+                    [
+                      126.889154,
+                      37.48802
+                    ],
+                    [
+                      126.888352,
+                      37.487443
+                    ],
+                    [
+                      126.888017,
+                      37.487116
+                    ],
+                    [
+                      126.886467,
+                      37.485296
+                    ],
+                    [
+                      126.88621,
+                      37.484975
+                    ],
+                    [
+                      126.886053,
+                      37.484983
+                    ],
+                    [
+                      126.885568,
+                      37.486091
+                    ],
+                    [
+                      126.885524,
+                      37.486196
+                    ],
+                    [
+                      126.88481,
+                      37.487897
+                    ],
+                    [
+                      126.884445,
+                      37.48893
+                    ],
+                    [
+                      126.884072,
+                      37.490516
+                    ],
+                    [
+                      126.884116,
+                      37.490533
+                    ],
+                    [
+                      126.88419,
+                      37.490563
+                    ],
+                    [
+                      126.88481,
+                      37.49042
+                    ],
+                    [
+                      126.885202,
+                      37.49033
+                    ],
+                    [
+                      126.88552,
+                      37.490243
+                    ],
+                    [
+                      126.886041,
+                      37.490161
+                    ],
+                    [
+                      126.887988,
+                      37.489929
+                    ],
+                    [
+                      126.889659,
+                      37.492091
+                    ],
+                    [
+                      126.890411,
+                      37.493207
+                    ],
+                    [
+                      126.888819,
+                      37.495286
+                    ],
+                    [
+                      126.893526,
+                      37.497724
+                    ],
+                    [
+                      126.894546,
+                      37.494322
+                    ],
+                    [
+                      126.89537,
+                      37.492104
+                    ]
+                  ]
+                ]
+              ]
+            },
+            "properties": {
+              "label": "4. 구로구 구로4동",
+              "level": "dong",
+              "code": "1153055000"
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "MultiPolygon",
+              "coordinates": [
+                [
+                  [
+                    [
+                      127.121083,
+                      37.488998
+                    ],
+                    [
+                      127.124167,
+                      37.482366
+                    ],
+                    [
+                      127.124685,
+                      37.481543
+                    ],
+                    [
+                      127.125069,
+                      37.480932
+                    ],
+                    [
+                      127.125339,
+                      37.480384
+                    ],
+                    [
+                      127.125405,
+                      37.480235
+                    ],
+                    [
+                      127.125779,
+                      37.479388
+                    ],
+                    [
+                      127.126485,
+                      37.477533
+                    ],
+                    [
+                      127.12703,
+                      37.475941
+                    ],
+                    [
+                      127.126898,
+                      37.473505
+                    ],
+                    [
+                      127.126589,
+                      37.468851
+                    ],
+                    [
+                      127.125773,
+                      37.469205
+                    ],
+                    [
+                      127.125067,
+                      37.468901
+                    ],
+                    [
+                      127.123827,
+                      37.466299
+                    ],
+                    [
+                      127.122293,
+                      37.465214
+                    ],
+                    [
+                      127.122363,
+                      37.465451
+                    ],
+                    [
+                      127.122403,
+                      37.465596
+                    ],
+                    [
+                      127.122424,
+                      37.46586
+                    ],
+                    [
+                      127.122298,
+                      37.466764
+                    ],
+                    [
+                      127.122182,
+                      37.467517
+                    ],
+                    [
+                      127.121514,
+                      37.468819
+                    ],
+                    [
+                      127.120538,
+                      37.470378
+                    ],
+                    [
+                      127.119605,
+                      37.471682
+                    ],
+                    [
+                      127.1188,
+                      37.472796
+                    ],
+                    [
+                      127.11459,
+                      37.478525
+                    ],
+                    [
+                      127.111695,
+                      37.48244
+                    ],
+                    [
+                      127.11109,
+                      37.482895
+                    ],
+                    [
+                      127.111035,
+                      37.482935
+                    ],
+                    [
+                      127.111098,
+                      37.482941
+                    ],
+                    [
+                      127.11139,
+                      37.483049
+                    ],
+                    [
+                      127.11174,
+                      37.48318
+                    ],
+                    [
+                      127.111978,
+                      37.483319
+                    ],
+                    [
+                      127.112177,
+                      37.483436
+                    ],
+                    [
+                      127.112276,
+                      37.483539
+                    ],
+                    [
+                      127.111563,
+                      37.484558
+                    ],
+                    [
+                      127.110192,
+                      37.486879
+                    ],
+                    [
+                      127.10814,
+                      37.48931
+                    ],
+                    [
+                      127.118435,
+                      37.492516
+                    ],
+                    [
+                      127.121083,
+                      37.488998
+                    ]
+                  ]
+                ]
+              ]
+            },
+            "properties": {
+              "label": "5. 송파구 문정2동",
+              "level": "dong",
+              "code": "1171064200"
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "MultiPolygon",
+              "coordinates": [
+                [
+                  [
+                    [
+                      127.065685,
+                      37.661396
+                    ],
+                    [
+                      127.065505,
+                      37.66062
+                    ],
+                    [
+                      127.065326,
+                      37.659852
+                    ],
+                    [
+                      127.065296,
+                      37.659735
+                    ],
+                    [
+                      127.065212,
+                      37.6594
+                    ],
+                    [
+                      127.06466,
+                      37.659216
+                    ],
+                    [
+                      127.062891,
+                      37.658962
+                    ],
+                    [
+                      127.062601,
+                      37.658929
+                    ],
+                    [
+                      127.061584,
+                      37.657397
+                    ],
+                    [
+                      127.061716,
+                      37.655973
+                    ],
+                    [
+                      127.061347,
+                      37.655882
+                    ],
+                    [
+                      127.061065,
+                      37.655813
+                    ],
+                    [
+                      127.060817,
+                      37.65577
+                    ],
+                    [
+                      127.060432,
+                      37.655706
+                    ],
+                    [
+                      127.054182,
+                      37.654482
+                    ],
+                    [
+                      127.052435,
+                      37.658162
+                    ],
+                    [
+                      127.051551,
+                      37.660657
+                    ],
+                    [
+                      127.051471,
+                      37.661805
+                    ],
+                    [
+                      127.052779,
+                      37.661671
+                    ],
+                    [
+                      127.058702,
+                      37.661184
+                    ],
+                    [
+                      127.058695,
+                      37.661211
+                    ],
+                    [
+                      127.058025,
+                      37.663739
+                    ],
+                    [
+                      127.058039,
+                      37.664583
+                    ],
+                    [
+                      127.061107,
+                      37.665087
+                    ],
+                    [
+                      127.06162,
+                      37.665171
+                    ],
+                    [
+                      127.061875,
+                      37.665193
+                    ],
+                    [
+                      127.062218,
+                      37.665161
+                    ],
+                    [
+                      127.062427,
+                      37.665127
+                    ],
+                    [
+                      127.062509,
+                      37.665105
+                    ],
+                    [
+                      127.062628,
+                      37.665073
+                    ],
+                    [
+                      127.063156,
+                      37.664891
+                    ],
+                    [
+                      127.06333,
+                      37.66483
+                    ],
+                    [
+                      127.063427,
+                      37.664796
+                    ],
+                    [
+                      127.063205,
+                      37.66278
+                    ],
+                    [
+                      127.063135,
+                      37.662401
+                    ],
+                    [
+                      127.063053,
+                      37.661952
+                    ],
+                    [
+                      127.062999,
+                      37.66189
+                    ],
+                    [
+                      127.06295,
+                      37.661569
+                    ],
+                    [
+                      127.062927,
+                      37.661389
+                    ],
+                    [
+                      127.063537,
+                      37.661391
+                    ],
+                    [
+                      127.064233,
+                      37.661392
+                    ],
+                    [
+                      127.065685,
+                      37.661396
+                    ]
+                  ]
+                ]
+              ]
+            },
+            "properties": {
+              "label": "6. 노원구 상계10동",
+              "level": "dong",
+              "code": "1135072000"
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "MultiPolygon",
+              "coordinates": [
+                [
+                  [
+                    [
+                      126.893856,
+                      37.507478
+                    ],
+                    [
+                      126.893685,
+                      37.504415
+                    ],
+                    [
+                      126.893404,
+                      37.503135
+                    ],
+                    [
+                      126.893344,
+                      37.502573
+                    ],
+                    [
+                      126.893339,
+                      37.502517
+                    ],
+                    [
+                      126.893332,
+                      37.50231
+                    ],
+                    [
+                      126.893323,
+                      37.502021
+                    ],
+                    [
+                      126.89331,
+                      37.501513
+                    ],
+                    [
+                      126.893324,
+                      37.50118
+                    ],
+                    [
+                      126.893326,
+                      37.501124
+                    ],
+                    [
+                      126.893444,
+                      37.498413
+                    ],
+                    [
+                      126.893451,
+                      37.498254
+                    ],
+                    [
+                      126.893526,
+                      37.497724
+                    ],
+                    [
+                      126.888819,
+                      37.495286
+                    ],
+                    [
+                      126.887223,
+                      37.497173
+                    ],
+                    [
+                      126.884696,
+                      37.499057
+                    ],
+                    [
+                      126.884372,
+                      37.499178
+                    ],
+                    [
+                      126.884339,
+                      37.499192
+                    ],
+                    [
+                      126.884157,
+                      37.499267
+                    ],
+                    [
+                      126.884125,
+                      37.499282
+                    ],
+                    [
+                      126.884065,
+                      37.49931
+                    ],
+                    [
+                      126.883984,
+                      37.49935
+                    ],
+                    [
+                      126.883851,
+                      37.499426
+                    ],
+                    [
+                      126.883748,
+                      37.499488
+                    ],
+                    [
+                      126.883617,
+                      37.499584
+                    ],
+                    [
+                      126.883563,
+                      37.499626
+                    ],
+                    [
+                      126.883527,
+                      37.499654
+                    ],
+                    [
+                      126.883503,
+                      37.499675
+                    ],
+                    [
+                      126.883469,
+                      37.499704
+                    ],
+                    [
+                      126.880823,
+                      37.502026
+                    ],
+                    [
+                      126.87982,
+                      37.503016
+                    ],
+                    [
+                      126.881233,
+                      37.503993
+                    ],
+                    [
+                      126.881321,
+                      37.503932
+                    ],
+                    [
+                      126.881374,
+                      37.503896
+                    ],
+                    [
+                      126.88173,
+                      37.503653
+                    ],
+                    [
+                      126.881976,
+                      37.503584
+                    ],
+                    [
+                      126.882917,
+                      37.50376
+                    ],
+                    [
+                      126.885454,
+                      37.505493
+                    ],
+                    [
+                      126.889993,
+                      37.508163
+                    ],
+                    [
+                      126.89105,
+                      37.507877
+                    ],
+                    [
+                      126.891423,
+                      37.507514
+                    ],
+                    [
+                      126.893856,
+                      37.507478
+                    ]
+                  ]
+                ]
+              ]
+            },
+            "properties": {
+              "label": "7. 구로구 구로5동",
+              "level": "dong",
+              "code": "1153056000"
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "MultiPolygon",
+              "coordinates": [
+                [
+                  [
+                    [
+                      126.879823,
+                      37.522195
+                    ],
+                    [
+                      126.879805,
+                      37.521381
+                    ],
+                    [
+                      126.879473,
+                      37.516772
+                    ],
+                    [
+                      126.878458,
+                      37.514282
+                    ],
+                    [
+                      126.878397,
+                      37.514295
+                    ],
+                    [
+                      126.876958,
+                      37.514602
+                    ],
+                    [
+                      126.871764,
+                      37.515904
+                    ],
+                    [
+                      126.870001,
+                      37.518494
+                    ],
+                    [
+                      126.870042,
+                      37.518614
+                    ],
+                    [
+                      126.870232,
+                      37.519163
+                    ],
+                    [
+                      126.87067,
+                      37.521005
+                    ],
+                    [
+                      126.871052,
+                      37.522637
+                    ],
+                    [
+                      126.871158,
+                      37.52313
+                    ],
+                    [
+                      126.874454,
+                      37.522666
+                    ],
+                    [
+                      126.879823,
+                      37.522195
+                    ]
+                  ]
+                ]
+              ]
+            },
+            "properties": {
+              "label": "8. 양천구 신정2동",
+              "level": "dong",
+              "code": "1147063000"
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "MultiPolygon",
+              "coordinates": [
+                [
+                  [
+                    [
+                      126.86419,
+                      37.494006
+                    ],
+                    [
+                      126.868193,
+                      37.495526
+                    ],
+                    [
+                      126.868306,
+                      37.495104
+                    ],
+                    [
+                      126.86704,
+                      37.492955
+                    ],
+                    [
+                      126.863092,
+                      37.490959
+                    ],
+                    [
+                      126.861701,
+                      37.49077
+                    ],
+                    [
+                      126.858738,
+                      37.49017
+                    ],
+                    [
+                      126.855409,
+                      37.489964
+                    ],
+                    [
+                      126.85102,
+                      37.489851
+                    ],
+                    [
+                      126.850973,
+                      37.489852
+                    ],
+                    [
+                      126.850474,
+                      37.489896
+                    ],
+                    [
+                      126.848142,
+                      37.490459
+                    ],
+                    [
+                      126.848285,
+                      37.493885
+                    ],
+                    [
+                      126.84862,
+                      37.495213
+                    ],
+                    [
+                      126.850765,
+                      37.495728
+                    ],
+                    [
+                      126.853268,
+                      37.495852
+                    ],
+                    [
+                      126.855506,
+                      37.495423
+                    ],
+                    [
+                      126.856162,
+                      37.495278
+                    ],
+                    [
+                      126.857855,
+                      37.494842
+                    ],
+                    [
+                      126.85833,
+                      37.49449
+                    ],
+                    [
+                      126.858617,
+                      37.494335
+                    ],
+                    [
+                      126.85929,
+                      37.494201
+                    ],
+                    [
+                      126.863192,
+                      37.493962
+                    ],
+                    [
+                      126.86419,
+                      37.494006
+                    ]
+                  ]
+                ]
+              ]
+            },
+            "properties": {
+              "label": "9. 구로구 개봉2동",
+              "level": "dong",
+              "code": "1153075000"
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "MultiPolygon",
+              "coordinates": [
+                [
+                  [
+                    [
+                      126.880153,
+                      37.487344
+                    ],
+                    [
+                      126.880659,
+                      37.485969
+                    ],
+                    [
+                      126.878102,
+                      37.486293
+                    ],
+                    [
+                      126.877371,
+                      37.485959
+                    ],
+                    [
+                      126.877084,
+                      37.485838
+                    ],
+                    [
+                      126.876341,
+                      37.485606
+                    ],
+                    [
+                      126.875519,
+                      37.485478
+                    ],
+                    [
+                      126.875322,
+                      37.485448
+                    ],
+                    [
+                      126.874742,
+                      37.485382
+                    ],
+                    [
+                      126.875152,
+                      37.486485
+                    ],
+                    [
+                      126.875286,
+                      37.488533
+                    ],
+                    [
+                      126.87278,
+                      37.488804
+                    ],
+                    [
+                      126.870046,
+                      37.491918
+                    ],
+                    [
+                      126.869653,
+                      37.492517
+                    ],
+                    [
+                      126.869612,
+                      37.493401
+                    ],
+                    [
+                      126.868908,
+                      37.4951
+                    ],
+                    [
+                      126.868306,
+                      37.495104
+                    ],
+                    [
+                      126.868193,
+                      37.495526
+                    ],
+                    [
+                      126.868028,
+                      37.497062
+                    ],
+                    [
+                      126.868411,
+                      37.496443
+                    ],
+                    [
+                      126.871206,
+                      37.496964
+                    ],
+                    [
+                      126.871833,
+                      37.497276
+                    ],
+                    [
+                      126.87291,
+                      37.497813
+                    ],
+                    [
+                      126.87332,
+                      37.497991
+                    ],
+                    [
+                      126.875097,
+                      37.498669
+                    ],
+                    [
+                      126.878348,
+                      37.49981
+                    ],
+                    [
+                      126.880164,
+                      37.500084
+                    ],
+                    [
+                      126.880124,
+                      37.500008
+                    ],
+                    [
+                      126.879866,
+                      37.499397
+                    ],
+                    [
+                      126.87977,
+                      37.499065
+                    ],
+                    [
+                      126.879737,
+                      37.49894
+                    ],
+                    [
+                      126.879713,
+                      37.498852
+                    ],
+                    [
+                      126.879681,
+                      37.49869
+                    ],
+                    [
+                      126.879672,
+                      37.498644
+                    ],
+                    [
+                      126.879635,
+                      37.498435
+                    ],
+                    [
+                      126.879612,
+                      37.498273
+                    ],
+                    [
+                      126.879592,
+                      37.498066
+                    ],
+                    [
+                      126.879579,
+                      37.497907
+                    ],
+                    [
+                      126.879571,
+                      37.497803
+                    ],
+                    [
+                      126.879566,
+                      37.497723
+                    ],
+                    [
+                      126.879569,
+                      37.497498
+                    ],
+                    [
+                      126.879573,
+                      37.497314
+                    ],
+                    [
+                      126.87958,
+                      37.497177
+                    ],
+                    [
+                      126.879583,
+                      37.497124
+                    ],
+                    [
+                      126.879593,
+                      37.497029
+                    ],
+                    [
+                      126.879851,
+                      37.494638
+                    ],
+                    [
+                      126.880005,
+                      37.492514
+                    ],
+                    [
+                      126.879986,
+                      37.492222
+                    ],
+                    [
+                      126.879981,
+                      37.492153
+                    ],
+                    [
+                      126.87982,
+                      37.491324
+                    ],
+                    [
+                      126.879915,
+                      37.4899
+                    ],
+                    [
+                      126.880009,
+                      37.488508
+                    ],
+                    [
+                      126.880134,
+                      37.487401
+                    ],
+                    [
+                      126.880153,
+                      37.487344
+                    ]
+                  ]
+                ]
+              ]
+            },
+            "properties": {
+              "label": "10. 구로구 구로1동",
+              "level": "dong",
+              "code": "1153052000"
+            }
+          }
+        ]
+      },
+      {
+        "type": "fit_bounds",
+        "bounds": [
+          126.848142,
+          37.465214,
+          127.12703,
+          37.693914
+        ],
+        "label": "강조한 지역"
+      },
+      {
+        "type": "set_layer",
+        "layer": "depth"
+      }
+    ],
+    "comparisons": [],
+    "limitations": [
+      "평균 침수 지속 시간: 구간 누적 시간이며 한 번의 연속 침수 기간이 아니다. 마른 셀도 0으로 평균에 들어간다.",
+      "최대 침수 지속 시간: 구간 누적 시간이며 한 번의 연속 침수 기간이 아니다.",
+      "강우 없는 침수 평균 시간: 실제 강우 종료 시각부터 연속으로 잰 시간이 아니다. 비가 다시 온 뒤의 구간도 더해진다.",
+      "강우 없는 침수 최대 시간: 실제 강우 종료 시각부터 연속으로 잰 시간이 아니다.",
+      "최대 모의 수심: 모의값이며 실측 수심이 아니다.",
+      "사건 전체 지표로 고른 지역은 같은 시각에 함께 침수되었다는 뜻이 아닙니다. 지도 강조는 시각과 무관합니다.",
+      "행정구역 통계는 계산 범위 안의 유효 격자만 집계합니다. coverage가 1보다 작으면 일부만 계산한 구역입니다.",
+      "수심은 모의값이며 실측이 아닙니다."
+    ],
+    "notes": [],
+    "assumptions": [],
+    "missing": {},
+    "steps": [
+      {
+        "stage": "analysis",
+        "label": "계산 범위 안 서울시 426개 행정동의 지표 6개 계산",
+        "status": "done",
+        "summary": "평균 침수 지속 시간, 최대 침수 지속 시간, 강우 없는 침수 평균 시간, 강우 없는 침수 최대 시간, 최대 모의 수심, 평균 표고"
+      },
+      {
+        "stage": "analysis",
+        "label": "상위 10곳 선택",
+        "status": "done",
+        "summary": "426곳 중 10곳 표시"
+      }
+    ],
+    "timings": {
+      "python_seconds": 0.13
+    }
+  },
+  "interpretation": {
+    "conclusion": {
+      "text": "비가 그친 뒤에도 침수가 오래 남은 행정동은 도봉구 도봉2동입니다. 강우 없는 침수 평균 시간이 0.4577 h로 가장 길고, 최대 침수 지속 시간이 18.67 h이며, 최대 모의 수심은 4.12 m, 평균 표고는 28.68 m입니다.",
+      "evidence_ids": [
+        "E2",
+        "E4",
+        "E6",
+        "E7"
+      ]
+    },
+    "findings": [
+      {
+        "text": "도봉구 도봉2동의 강우 없는 침수 평균 시간은 0.4577 h로, 분석 대상 426개 행정동 중 가장 높습니다.",
+        "evidence_ids": [
+          "E2",
+          "E4"
+        ]
+      },
+      {
+        "text": "도봉구 도봉2동의 최대 침수 지속 시간은 18.67 h이고 강우 없는 침수 최대 시간은 7.333 h입니다.",
+        "evidence_ids": [
+          "E3",
+          "E4"
+        ]
+      },
+      {
+        "text": "도봉구 도봉2동의 최대 모의 수심은 4.12 m이고 평균 표고는 28.68 m입니다.",
+        "evidence_ids": [
+          "E6",
+          "E7"
+        ]
+      },
+      {
+        "text": "구로구 신도림동의 강우 없는 침수 평균 시간은 0.2659 h로 도봉2동보다 짧습니다.",
+        "evidence_ids": [
+          "E8",
+          "E10"
+        ]
+      }
+    ],
+    "explanations": [
+      {
+        "text": "도봉2동은 강우 없는 침수 평균 시간이 0.4577 h로 다른 지역보다 길어 비가 그친 뒤에도 침수 상태가 오래 유지된 것으로 추정됩니다.",
+        "evidence_ids": [
+          "E2",
+          "E4"
+        ]
+      },
+      {
+        "text": "최대 모의 수심 4.12 m와 평균 표고 28.68 m는 침수 깊이와 지형적 특성을 보여주지만, 이 수치만으로 오래 남은 원인을 단정할 수는 없습니다.",
+        "evidence_ids": [
+          "E6",
+          "E7"
+        ]
+      }
+    ],
+    "limitations": [
+      "평균 침수 지속 시간은 구간 누적 시간이며 한 번의 연속 침수 기간이 아닙니다.",
+      "강우 없는 침수 평균 시간은 실제 강우 종료 시각부터 연속으로 잰 시간이 아니며, 비가 다시 온 뒤의 구간도 더해집니다.",
+      "최대 모의 수심은 모의값이며 실측 수심이 아닙니다.",
+      "사건 전체 지표로 고른 지역은 같은 시각에 함께 침수되었다는 뜻이 아닙니다."
+    ],
+    "rejected": [],
+    "numbers_checked": 14
+  },
+  "answer": "비가 그친 뒤에도 침수가 오래 남은 행정동은 도봉구 도봉2동입니다. 강우 없는 침수 평균 시간이 0.4577 h로 가장 길고, 최대 침수 지속 시간이 18.67 h이며, 최대 모의 수심은 4.12 m, 평균 표고는 28.68 m입니다. [E2, E4, E6, E7]\n\n- 도봉구 도봉2동의 강우 없는 침수 평균 시간은 0.4577 h로, 분석 대상 426개 행정동 중 가장 높습니다. [E2, E4]\n- 도봉구 도봉2동의 최대 침수 지속 시간은 18.67 h이고 강우 없는 침수 최대 시간은 7.333 h입니다. [E3, E4]\n- 도봉구 도봉2동의 최대 모의 수심은 4.12 m이고 평균 표고는 28.68 m입니다. [E6, E7]\n- 구로구 신도림동의 강우 없는 침수 평균 시간은 0.2659 h로 도봉2동보다 짧습니다. [E8, E10]\n\n가능한 설명\n- 도봉2동은 강우 없는 침수 평균 시간이 0.4577 h로 다른 지역보다 길어 비가 그친 뒤에도 침수 상태가 오래 유지된 것으로 추정됩니다. [E2, E4]\n- 최대 모의 수심 4.12 m와 평균 표고 28.68 m는 침수 깊이와 지형적 특성을 보여주지만, 이 수치만으로 오래 남은 원인을 단정할 수는 없습니다. [E6, E7]\n\n한계\n- 평균 침수 지속 시간은 구간 누적 시간이며 한 번의 연속 침수 기간이 아닙니다.\n- 강우 없는 침수 평균 시간은 실제 강우 종료 시각부터 연속으로 잰 시간이 아니며, 비가 다시 온 뒤의 구간도 더해집니다.\n- 최대 모의 수심은 모의값이며 실측 수심이 아닙니다.\n- 사건 전체 지표로 고른 지역은 같은 시각에 함께 침수되었다는 뜻이 아닙니다.",
+  "solar_requests": [
+    {
+      "seconds": 5.27,
+      "tool_calls": [
+        "plan_regional"
+      ],
+      "usage": {
+        "prompt_tokens": 6867,
+        "completion_tokens": 143,
+        "total_tokens": 7010,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "audio_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "audio_tokens": 0,
+          "accepted_prediction_tokens": 0,
+          "rejected_prediction_tokens": 0
+        }
+      }
+    },
+    {
+      "seconds": 7.96,
+      "tool_calls": [
+        "submit_answer"
+      ],
+      "usage": {
+        "prompt_tokens": 2475,
+        "completion_tokens": 504,
+        "total_tokens": 2979,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "audio_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "audio_tokens": 0,
+          "accepted_prediction_tokens": 0,
+          "rejected_prediction_tokens": 0
+        }
+      }
+    }
+  ],
+  "checks": {
+    "plan": false,
+    "result_status": true,
+    "evidence": true,
+    "map": true,
+    "chart": true,
+    "answer_statements_rejected": 0,
+    "answer_requirement": null
+  },
+  "budget": {
+    "requests": 4
+  },
+  "recorded_at": "2026-12-01T12:34:55+0900"
+}

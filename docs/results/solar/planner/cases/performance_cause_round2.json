@@ -1,0 +1,340 @@
+{
+  "case": "performance_cause",
+  "question": "Optimized가 Reference보다 크게 빨라지지 않은 시간대를 찾아 이유를 분석해줘.",
+  "run_id": "00068f3409834941b21e6d1b39ba826e",
+  "model": "solar-mini4",
+  "status": "completed",
+  "result_status": "completed",
+  "ended_by": "plan_completed",
+  "error": null,
+  "requests": 2,
+  "usage": {
+    "prompt_tokens": 8058,
+    "completion_tokens": 544
+  },
+  "total_tokens": 8602,
+  "timings": {
+    "solar_seconds": 13.56,
+    "python_seconds": 0.889,
+    "total_seconds": 15.18
+  },
+  "plan": {
+    "raw": {
+      "about": "Optimized와 Reference의 시간대별 속도 비교",
+      "compare_with": "reference",
+      "explain": true,
+      "type": "run_comparison"
+    }
+  },
+  "steps": [
+    {
+      "stage": "solar",
+      "label": "분석 계획 생성 (Solar)",
+      "status": "done",
+      "summary": "run_comparison"
+    },
+    {
+      "stage": "validation",
+      "label": "계획 검증",
+      "status": "done",
+      "summary": "허용된 연산, 지표, 범위, 시각 확인"
+    },
+    {
+      "stage": "analysis",
+      "label": "두 저장 실행 비교",
+      "status": "done",
+      "summary": "00068f vs caf597: 최대 RMSE 0.0 m, 최소 IoU 1.0"
+    },
+    {
+      "stage": "solar",
+      "label": "결과 해석 (Solar)",
+      "status": "done",
+      "summary": "근거 ID를 붙인 답변 수신"
+    },
+    {
+      "stage": "verification",
+      "label": "답변 근거 확인",
+      "status": "done",
+      "summary": "수치 16개 확인"
+    }
+  ],
+  "result": {
+    "version": 2,
+    "status": "completed",
+    "analysis_type": "run_comparison",
+    "run_id": "00068f3409834941b21e6d1b39ba826e",
+    "scope": {
+      "region": "계산 영역 전체",
+      "time": "사건 전체"
+    },
+    "conditions": [
+      "서울 전역 / Optimized (00068f)와 서울 전역 / Reference (caf597) 비교: 물리 조건 같음"
+    ],
+    "metrics": [
+      {
+        "id": "calculation_seconds",
+        "label": "계산 시간",
+        "unit": "s",
+        "description": "물리 계산에 쓴 시간(구간 단위면 그 10분 입력 하나)",
+        "caution": "결과 저장, 비교, 지도 렌더링 시간은 포함하지 않는다."
+      },
+      {
+        "id": "event_flooded_area_m2",
+        "label": "사건 침수 면적",
+        "unit": "m2",
+        "description": "사건 중 한 번이라도 침수 기준 이상이었던 면적",
+        "caution": "동시에 침수된 면적이 아니다."
+      },
+      {
+        "id": "max_depth_m",
+        "label": "최대 모의 수심",
+        "unit": "m",
+        "description": "범위 안 셀 수심의 최댓값(사건 전체면 셀별 사건 최대 수심의 최댓값)",
+        "caution": "모의값이며 실측 수심이 아니다."
+      }
+    ],
+    "table": null,
+    "counts": {},
+    "evidence": [
+      {
+        "id": "E1",
+        "metric": "calculation_seconds",
+        "label": "계산 시간",
+        "value": 102.8,
+        "unit": "s",
+        "display": "102.8 s",
+        "subject": "서울 전역 / Optimized (00068f)",
+        "run_id": "00068f3409834941b21e6d1b39ba826e"
+      },
+      {
+        "id": "E2",
+        "metric": "calculation_seconds",
+        "label": "계산 시간",
+        "value": 153.4,
+        "unit": "s",
+        "display": "153.4 s",
+        "subject": "서울 전역 / Reference (caf597)",
+        "run_id": "caf597bbe15848aca79a74ae7383fdc0"
+      },
+      {
+        "id": "E3",
+        "metric": "runtime_reduction_pct",
+        "label": "서울 전역 / Reference (caf597) 대비 서울 전역 / Optimized (00068f)의 계산 시간 단축률",
+        "value": 33.0,
+        "unit": "%",
+        "display": "33.0%",
+        "subject": "두 실행 비교"
+      },
+      {
+        "id": "E4",
+        "metric": "max_rmse_m",
+        "label": "저장 시각별 수심 RMSE 최댓값(두 계산의 일치도)",
+        "value": 0.0,
+        "unit": "m",
+        "display": "0.0 m",
+        "subject": "두 실행 비교",
+        "frames": 3
+      },
+      {
+        "id": "E5",
+        "metric": "min_iou",
+        "label": "저장 시각별 침수 영역 IoU 최솟값(두 계산의 일치도)",
+        "value": 1.0,
+        "unit": "",
+        "display": "1.0 ",
+        "subject": "두 실행 비교"
+      },
+      {
+        "id": "E6",
+        "metric": "event_flooded_area_m2",
+        "label": "사건 침수 면적",
+        "value": 85110000.0,
+        "unit": "m2",
+        "display": "85.1 km²",
+        "subject": "서울 전역 / Optimized (00068f)"
+      },
+      {
+        "id": "E7",
+        "metric": "event_flooded_area_m2",
+        "label": "사건 침수 면적",
+        "value": 85110000.0,
+        "unit": "m2",
+        "display": "85.1 km²",
+        "subject": "서울 전역 / Reference (caf597)"
+      },
+      {
+        "id": "E8",
+        "metric": "max_depth_m",
+        "label": "사건 최대 모의 수심",
+        "value": 9.66,
+        "unit": "m",
+        "display": "9.66 m",
+        "subject": "서울 전역 / Optimized (00068f)"
+      },
+      {
+        "id": "E9",
+        "metric": "max_depth_m",
+        "label": "사건 최대 모의 수심",
+        "value": 9.66,
+        "unit": "m",
+        "display": "9.66 m",
+        "subject": "서울 전역 / Reference (caf597)"
+      }
+    ],
+    "charts": [],
+    "map_actions": [],
+    "comparisons": [
+      {
+        "comparison_type": "algorithm_equivalence",
+        "same_physical_conditions": true,
+        "reference_run_id": "caf597bbe15848aca79a74ae7383fdc0",
+        "optimized_run_id": "00068f3409834941b21e6d1b39ba826e",
+        "changed_parameters": [
+          "mode"
+        ],
+        "meaning": "같은 물리 조건의 두 계산이 같은 수심을 내는지 본 구현 일치도이며 예측 정확도가 아닙니다."
+      }
+    ],
+    "limitations": [
+      "계산 시간: 결과 저장, 비교, 지도 렌더링 시간은 포함하지 않는다.",
+      "사건 침수 면적: 동시에 침수된 면적이 아니다.",
+      "최대 모의 수심: 모의값이며 실측 수심이 아니다.",
+      "RMSE와 IoU는 두 계산 결과의 일치도이며 실제 침수 예측 정확도가 아닙니다."
+    ],
+    "notes": [],
+    "assumptions": [],
+    "missing": {},
+    "steps": [
+      {
+        "stage": "analysis",
+        "label": "두 저장 실행 비교",
+        "status": "done",
+        "summary": "00068f vs caf597: 최대 RMSE 0.0 m, 최소 IoU 1.0"
+      }
+    ],
+    "timings": {
+      "python_seconds": 0.889
+    }
+  },
+  "interpretation": {
+    "conclusion": {
+      "text": "Optimized가 Reference보다 크게 빨라지지 않은 시간대는 사건 전체 계산 시간 기준 102.8 s 대 153.4 s로, 단축률이 33.0%에 그쳐 큰 속도 향상이 나타나지 않았습니다.",
+      "evidence_ids": [
+        "E1",
+        "E2",
+        "E3"
+      ]
+    },
+    "findings": [
+      {
+        "text": "서울 전역 / Optimized (00068f) 계산 시간은 102.8 s, 서울 전역 / Reference (caf597) 계산 시간은 153.4 s이며, Reference 대비 단축률은 33.0%입니다.",
+        "evidence_ids": [
+          "E1",
+          "E2",
+          "E3"
+        ]
+      },
+      {
+        "text": "저장 시각별 수심 RMSE 최댓값은 0.0 m, 저장 시각별 침수 영역 IoU 최솟값은 1.0으로 두 계산의 일치도가 매우 높습니다.",
+        "evidence_ids": [
+          "E4",
+          "E5"
+        ]
+      },
+      {
+        "text": "사건 침수 면적은 두 실행 모두 85.1 km², 사건 최대 모의 수심은 두 실행 모두 9.66 m로 동일합니다.",
+        "evidence_ids": [
+          "E6",
+          "E7",
+          "E8",
+          "E9"
+        ]
+      }
+    ],
+    "explanations": [
+      {
+        "text": "두 실행의 계산 시간 차이가 102.8 s와 153.4 s로 33.0% 단축에 불과해, Optimized가 Reference보다 크게 빨라졌다고 보기 어렵습니다.",
+        "evidence_ids": [
+          "E1",
+          "E2",
+          "E3"
+        ]
+      },
+      {
+        "text": "수심 RMSE 최댓값 0.0 m, 침수 영역 IoU 최솟값 1.0, 사건 침수 면적 85.1 km², 사건 최대 모의 수심 9.66 m로 두 실행의 물리 결과가 일치하므로, 속도 차이는 물리 결과 차이가 아니라 계산 방식 차이에서 비롯된 것으로 추정됩니다.",
+        "evidence_ids": [
+          "E4",
+          "E5",
+          "E6",
+          "E7",
+          "E8",
+          "E9"
+        ]
+      }
+    ],
+    "limitations": [
+      "계산 시간에는 결과 저장, 비교, 지도 렌더링 시간이 포함되지 않습니다.",
+      "사건 침수 면적은 동시에 침수된 면적이 아니며, 최대 모의 수심은 모의값이고 실측 수심이 아닙니다. RMSE와 IoU는 두 계산 결과의 일치도이며 실제 침수 예측 정확도가 아닙니다."
+    ],
+    "rejected": [],
+    "numbers_checked": 16
+  },
+  "answer": "Optimized가 Reference보다 크게 빨라지지 않은 시간대는 사건 전체 계산 시간 기준 102.8 s 대 153.4 s로, 단축률이 33.0%에 그쳐 큰 속도 향상이 나타나지 않았습니다. [E1, E2, E3]\n\n- 서울 전역 / Optimized (00068f) 계산 시간은 102.8 s, 서울 전역 / Reference (caf597) 계산 시간은 153.4 s이며, Reference 대비 단축률은 33.0%입니다. [E1, E2, E3]\n- 저장 시각별 수심 RMSE 최댓값은 0.0 m, 저장 시각별 침수 영역 IoU 최솟값은 1.0으로 두 계산의 일치도가 매우 높습니다. [E4, E5]\n- 사건 침수 면적은 두 실행 모두 85.1 km², 사건 최대 모의 수심은 두 실행 모두 9.66 m로 동일합니다. [E6, E7, E8, E9]\n\n가능한 설명\n- 두 실행의 계산 시간 차이가 102.8 s와 153.4 s로 33.0% 단축에 불과해, Optimized가 Reference보다 크게 빨라졌다고 보기 어렵습니다. [E1, E2, E3]\n- 수심 RMSE 최댓값 0.0 m, 침수 영역 IoU 최솟값 1.0, 사건 침수 면적 85.1 km², 사건 최대 모의 수심 9.66 m로 두 실행의 물리 결과가 일치하므로, 속도 차이는 물리 결과 차이가 아니라 계산 방식 차이에서 비롯된 것으로 추정됩니다. [E4, E5, E6, E7, E8, E9]\n\n한계\n- 계산 시간에는 결과 저장, 비교, 지도 렌더링 시간이 포함되지 않습니다.\n- 사건 침수 면적은 동시에 침수된 면적이 아니며, 최대 모의 수심은 모의값이고 실측 수심이 아닙니다. RMSE와 IoU는 두 계산 결과의 일치도이며 실제 침수 예측 정확도가 아닙니다.",
+  "solar_requests": [
+    {
+      "seconds": 0.78,
+      "tool_calls": [
+        "plan_run_comparison"
+      ],
+      "usage": {
+        "prompt_tokens": 6801,
+        "completion_tokens": 34,
+        "total_tokens": 6835,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "audio_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "audio_tokens": 0,
+          "accepted_prediction_tokens": 0,
+          "rejected_prediction_tokens": 0
+        }
+      }
+    },
+    {
+      "seconds": 12.78,
+      "tool_calls": [
+        "submit_answer"
+      ],
+      "usage": {
+        "prompt_tokens": 1257,
+        "completion_tokens": 510,
+        "total_tokens": 1767,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "audio_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "audio_tokens": 0,
+          "accepted_prediction_tokens": 0,
+          "rejected_prediction_tokens": 0
+        }
+      }
+    }
+  ],
+  "checks": {
+    "plan": false,
+    "result_status": true,
+    "evidence": true,
+    "map": null,
+    "chart": null,
+    "answer_statements_rejected": 0,
+    "answer_requirement": null
+  },
+  "budget": {
+    "requests": 4
+  },
+  "recorded_at": "2026-12-01T12:39:59+0900"
+}

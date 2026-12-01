@@ -1,0 +1,888 @@
+{
+  "case": "drainage_sensitivity",
+  "question": "배수능력에 대한 현재 가정이 최적화 성능에 얼마나 영향을 주는지 확인하고 싶어.",
+  "run_id": "00068f3409834941b21e6d1b39ba826e",
+  "model": "solar-mini4",
+  "status": "completed",
+  "result_status": "completed",
+  "ended_by": "plan_completed",
+  "error": null,
+  "requests": 2,
+  "usage": {
+    "prompt_tokens": 8414,
+    "completion_tokens": 778
+  },
+  "total_tokens": 9192,
+  "timings": {
+    "solar_seconds": 17.76,
+    "python_seconds": 0.002,
+    "total_seconds": 17.77
+  },
+  "plan": {
+    "raw": {
+      "about": "배수능력 가정이 최적화 성능에 미치는 영향",
+      "experiment": "drainage_sensitivity",
+      "explain": true,
+      "metrics": [
+        "calculation_seconds",
+        "speedup",
+        "runtime_reduction_pct",
+        "active_block_ratio_step_weighted",
+        "event_flooded_area_m2",
+        "max_depth_m"
+      ],
+      "where": {
+        "mode": "optimized"
+      },
+      "x": "drainage_scale",
+      "type": "experiment"
+    }
+  },
+  "steps": [
+    {
+      "stage": "solar",
+      "label": "분석 계획 생성 (Solar)",
+      "status": "done",
+      "summary": "experiment, drainage_sensitivity, 지표 계산 시간, 속도 배율, 계산 시간 단축률, 활성 Block 비율(단계 가중), 사건 침수 면적, 최대 모의 수심"
+    },
+    {
+      "stage": "validation",
+      "label": "계획 검증",
+      "status": "done",
+      "summary": "허용된 연산, 지표, 범위, 시각 확인"
+    },
+    {
+      "stage": "analysis",
+      "label": "배수능력 민감도 실험 기록 조회",
+      "status": "done",
+      "summary": "8개 기록 중 4개 조건 행, 지표 6개"
+    },
+    {
+      "stage": "solar",
+      "label": "결과 해석 (Solar)",
+      "status": "done",
+      "summary": "근거 ID를 붙인 답변 수신"
+    },
+    {
+      "stage": "verification",
+      "label": "답변 근거 확인",
+      "status": "done",
+      "summary": "수치 35개 확인"
+    }
+  ],
+  "result": {
+    "version": 2,
+    "status": "completed",
+    "analysis_type": "experiment",
+    "run_id": "00068f3409834941b21e6d1b39ba826e",
+    "scope": {
+      "experiment": "drainage_sensitivity",
+      "title": "배수능력 민감도",
+      "fixed_conditions": {
+        "event": "extreme",
+        "threads": 4,
+        "block_cells": 16,
+        "scale_1_source": "extreme 16x16 and Reference runs of the block-size experiment"
+      },
+      "region": "서울 전역 계산 범위",
+      "time": "실험 기록"
+    },
+    "conditions": [
+      "계산 방식 optimized",
+      "고정 조건: event extreme, threads 4, block_cells 16"
+    ],
+    "metrics": [
+      {
+        "id": "calculation_seconds",
+        "label": "계산 시간",
+        "unit": "s",
+        "description": "물리 계산에 쓴 시간(구간 단위면 그 10분 입력 하나)",
+        "caution": "결과 저장, 비교, 지도 렌더링 시간은 포함하지 않는다."
+      },
+      {
+        "id": "speedup",
+        "label": "속도 배율",
+        "unit": "x",
+        "description": "Reference 계산 시간 / Optimized 계산 시간",
+        "caution": "1보다 크면 Optimized가 빠르다."
+      },
+      {
+        "id": "runtime_reduction_pct",
+        "label": "계산 시간 단축률",
+        "unit": "%",
+        "description": "(1 - Optimized 시간 / Reference 시간) x 100",
+        "caution": null
+      },
+      {
+        "id": "active_block_ratio_step_weighted",
+        "label": "활성 Block 비율(단계 가중)",
+        "unit": "ratio",
+        "description": "물리 단계마다의 활성 Block 수를 단계 수로 가중한 비율(구간 단위면 그 구간 안의 단계 가중)",
+        "caution": null
+      },
+      {
+        "id": "event_flooded_area_m2",
+        "label": "사건 침수 면적",
+        "unit": "m2",
+        "description": "사건 중 한 번이라도 침수 기준 이상이었던 면적",
+        "caution": "동시에 침수된 면적이 아니다."
+      },
+      {
+        "id": "max_depth_m",
+        "label": "최대 모의 수심",
+        "unit": "m",
+        "description": "범위 안 셀 수심의 최댓값(사건 전체면 셀별 사건 최대 수심의 최댓값)",
+        "caution": "모의값이며 실측 수심이 아니다."
+      }
+    ],
+    "table": {
+      "columns": [
+        {
+          "key": "drainage_scale",
+          "label": "배수 보정계수"
+        },
+        {
+          "key": "calculation_seconds|optimized",
+          "label": "계산 시간 (Optimized)",
+          "unit": "s"
+        },
+        {
+          "key": "speedup|optimized",
+          "label": "속도 배율 (Optimized)",
+          "unit": "x"
+        },
+        {
+          "key": "runtime_reduction_pct|optimized",
+          "label": "계산 시간 단축률 (Optimized)",
+          "unit": "%"
+        },
+        {
+          "key": "active_block_ratio_step_weighted|optimized",
+          "label": "활성 Block 비율(단계 가중) (Optimized)",
+          "unit": "ratio"
+        },
+        {
+          "key": "event_flooded_area_m2|common",
+          "label": "사건 침수 면적",
+          "unit": "m2"
+        },
+        {
+          "key": "max_depth_m|common",
+          "label": "최대 모의 수심",
+          "unit": "m"
+        }
+      ],
+      "rows": [
+        {
+          "drainage_scale": 0.25,
+          "calculation_seconds|optimized": 221.4,
+          "speedup|optimized": 1.06,
+          "runtime_reduction_pct|optimized": 5.637,
+          "active_block_ratio_step_weighted|optimized": 0.748,
+          "event_flooded_area_m2|common": 188800000.0,
+          "max_depth_m|common": 12.08
+        },
+        {
+          "drainage_scale": 0.5,
+          "calculation_seconds|optimized": 169.2,
+          "speedup|optimized": 1.156,
+          "runtime_reduction_pct|optimized": 13.49,
+          "active_block_ratio_step_weighted|optimized": 0.6274,
+          "event_flooded_area_m2|common": 146300000.0,
+          "max_depth_m|common": 11.33
+        },
+        {
+          "drainage_scale": 0.75,
+          "calculation_seconds|optimized": 125.8,
+          "speedup|optimized": 1.34,
+          "runtime_reduction_pct|optimized": 25.4,
+          "active_block_ratio_step_weighted|optimized": 0.4664,
+          "event_flooded_area_m2|common": 110100000.0,
+          "max_depth_m|common": 10.43
+        },
+        {
+          "drainage_scale": 1.0,
+          "calculation_seconds|optimized": 101.4,
+          "speedup|optimized": 1.521,
+          "runtime_reduction_pct|optimized": 34.24,
+          "active_block_ratio_step_weighted|optimized": 0.3737,
+          "event_flooded_area_m2|common": 85110000.0,
+          "max_depth_m|common": 9.66
+        }
+      ],
+      "shown_rows": 4,
+      "total_rows": 4
+    },
+    "counts": {
+      "total": 4,
+      "matched": 4
+    },
+    "evidence": [
+      {
+        "id": "E1",
+        "metric": "calculation_seconds",
+        "label": "계산 시간",
+        "value": 221.4,
+        "unit": "s",
+        "display": "221.4 s",
+        "subject": "배수 보정계수 0.25, Optimized",
+        "experiment": "drainage_sensitivity",
+        "conditions": {
+          "drainage_scale": 0.25,
+          "mode": "optimized"
+        },
+        "range": [
+          220.214226,
+          221.790962
+        ],
+        "runs": 3,
+        "source": "drainage-sensitivity/summary.json"
+      },
+      {
+        "id": "E2",
+        "metric": "speedup",
+        "label": "속도 배율",
+        "value": 1.06,
+        "unit": "x",
+        "display": "1.06배",
+        "subject": "배수 보정계수 0.25, Optimized",
+        "experiment": "drainage_sensitivity",
+        "conditions": {
+          "drainage_scale": 0.25,
+          "mode": "optimized"
+        },
+        "runs": 3,
+        "source": "drainage-sensitivity/summary.json"
+      },
+      {
+        "id": "E3",
+        "metric": "runtime_reduction_pct",
+        "label": "계산 시간 단축률",
+        "value": 5.637,
+        "unit": "%",
+        "display": "5.6%",
+        "subject": "배수 보정계수 0.25, Optimized",
+        "experiment": "drainage_sensitivity",
+        "conditions": {
+          "drainage_scale": 0.25,
+          "mode": "optimized"
+        },
+        "runs": 3,
+        "source": "drainage-sensitivity/summary.json"
+      },
+      {
+        "id": "E4",
+        "metric": "active_block_ratio_step_weighted",
+        "label": "활성 Block 비율(단계 가중)",
+        "value": 0.748,
+        "unit": "ratio",
+        "display": "74.8%",
+        "subject": "배수 보정계수 0.25, Optimized",
+        "experiment": "drainage_sensitivity",
+        "conditions": {
+          "drainage_scale": 0.25,
+          "mode": "optimized"
+        },
+        "runs": 3,
+        "source": "drainage-sensitivity/summary.json"
+      },
+      {
+        "id": "E5",
+        "metric": "event_flooded_area_m2",
+        "label": "사건 침수 면적",
+        "value": 188800000.0,
+        "unit": "m2",
+        "display": "189 km²",
+        "subject": "배수 보정계수 0.25",
+        "experiment": "drainage_sensitivity",
+        "conditions": {
+          "drainage_scale": 0.25,
+          "mode": "common"
+        },
+        "source": "drainage-sensitivity/summary.json"
+      },
+      {
+        "id": "E6",
+        "metric": "max_depth_m",
+        "label": "최대 모의 수심",
+        "value": 12.08,
+        "unit": "m",
+        "display": "12.08 m",
+        "subject": "배수 보정계수 0.25",
+        "experiment": "drainage_sensitivity",
+        "conditions": {
+          "drainage_scale": 0.25,
+          "mode": "common"
+        },
+        "source": "drainage-sensitivity/summary.json"
+      },
+      {
+        "id": "E7",
+        "metric": "calculation_seconds",
+        "label": "계산 시간",
+        "value": 169.2,
+        "unit": "s",
+        "display": "169.2 s",
+        "subject": "배수 보정계수 0.5, Optimized",
+        "experiment": "drainage_sensitivity",
+        "conditions": {
+          "drainage_scale": 0.5,
+          "mode": "optimized"
+        },
+        "range": [
+          168.370103,
+          169.882337
+        ],
+        "runs": 3,
+        "source": "drainage-sensitivity/summary.json"
+      },
+      {
+        "id": "E8",
+        "metric": "speedup",
+        "label": "속도 배율",
+        "value": 1.156,
+        "unit": "x",
+        "display": "1.16배",
+        "subject": "배수 보정계수 0.5, Optimized",
+        "experiment": "drainage_sensitivity",
+        "conditions": {
+          "drainage_scale": 0.5,
+          "mode": "optimized"
+        },
+        "runs": 3,
+        "source": "drainage-sensitivity/summary.json"
+      },
+      {
+        "id": "E9",
+        "metric": "runtime_reduction_pct",
+        "label": "계산 시간 단축률",
+        "value": 13.49,
+        "unit": "%",
+        "display": "13.5%",
+        "subject": "배수 보정계수 0.5, Optimized",
+        "experiment": "drainage_sensitivity",
+        "conditions": {
+          "drainage_scale": 0.5,
+          "mode": "optimized"
+        },
+        "runs": 3,
+        "source": "drainage-sensitivity/summary.json"
+      },
+      {
+        "id": "E10",
+        "metric": "active_block_ratio_step_weighted",
+        "label": "활성 Block 비율(단계 가중)",
+        "value": 0.6274,
+        "unit": "ratio",
+        "display": "62.7%",
+        "subject": "배수 보정계수 0.5, Optimized",
+        "experiment": "drainage_sensitivity",
+        "conditions": {
+          "drainage_scale": 0.5,
+          "mode": "optimized"
+        },
+        "runs": 3,
+        "source": "drainage-sensitivity/summary.json"
+      },
+      {
+        "id": "E11",
+        "metric": "event_flooded_area_m2",
+        "label": "사건 침수 면적",
+        "value": 146300000.0,
+        "unit": "m2",
+        "display": "146 km²",
+        "subject": "배수 보정계수 0.5",
+        "experiment": "drainage_sensitivity",
+        "conditions": {
+          "drainage_scale": 0.5,
+          "mode": "common"
+        },
+        "source": "drainage-sensitivity/summary.json"
+      },
+      {
+        "id": "E12",
+        "metric": "max_depth_m",
+        "label": "최대 모의 수심",
+        "value": 11.33,
+        "unit": "m",
+        "display": "11.33 m",
+        "subject": "배수 보정계수 0.5",
+        "experiment": "drainage_sensitivity",
+        "conditions": {
+          "drainage_scale": 0.5,
+          "mode": "common"
+        },
+        "source": "drainage-sensitivity/summary.json"
+      },
+      {
+        "id": "E13",
+        "metric": "calculation_seconds",
+        "label": "계산 시간",
+        "value": 125.8,
+        "unit": "s",
+        "display": "125.8 s",
+        "subject": "배수 보정계수 0.75, Optimized",
+        "experiment": "drainage_sensitivity",
+        "conditions": {
+          "drainage_scale": 0.75,
+          "mode": "optimized"
+        },
+        "range": [
+          125.289418,
+          126.006197
+        ],
+        "runs": 3,
+        "source": "drainage-sensitivity/summary.json"
+      },
+      {
+        "id": "E14",
+        "metric": "speedup",
+        "label": "속도 배율",
+        "value": 1.34,
+        "unit": "x",
+        "display": "1.34배",
+        "subject": "배수 보정계수 0.75, Optimized",
+        "experiment": "drainage_sensitivity",
+        "conditions": {
+          "drainage_scale": 0.75,
+          "mode": "optimized"
+        },
+        "runs": 3,
+        "source": "drainage-sensitivity/summary.json"
+      },
+      {
+        "id": "E15",
+        "metric": "runtime_reduction_pct",
+        "label": "계산 시간 단축률",
+        "value": 25.4,
+        "unit": "%",
+        "display": "25.4%",
+        "subject": "배수 보정계수 0.75, Optimized",
+        "experiment": "drainage_sensitivity",
+        "conditions": {
+          "drainage_scale": 0.75,
+          "mode": "optimized"
+        },
+        "runs": 3,
+        "source": "drainage-sensitivity/summary.json"
+      },
+      {
+        "id": "E16",
+        "metric": "active_block_ratio_step_weighted",
+        "label": "활성 Block 비율(단계 가중)",
+        "value": 0.4664,
+        "unit": "ratio",
+        "display": "46.6%",
+        "subject": "배수 보정계수 0.75, Optimized",
+        "experiment": "drainage_sensitivity",
+        "conditions": {
+          "drainage_scale": 0.75,
+          "mode": "optimized"
+        },
+        "runs": 3,
+        "source": "drainage-sensitivity/summary.json"
+      },
+      {
+        "id": "E17",
+        "metric": "event_flooded_area_m2",
+        "label": "사건 침수 면적",
+        "value": 110100000.0,
+        "unit": "m2",
+        "display": "110 km²",
+        "subject": "배수 보정계수 0.75",
+        "experiment": "drainage_sensitivity",
+        "conditions": {
+          "drainage_scale": 0.75,
+          "mode": "common"
+        },
+        "source": "drainage-sensitivity/summary.json"
+      },
+      {
+        "id": "E18",
+        "metric": "max_depth_m",
+        "label": "최대 모의 수심",
+        "value": 10.43,
+        "unit": "m",
+        "display": "10.43 m",
+        "subject": "배수 보정계수 0.75",
+        "experiment": "drainage_sensitivity",
+        "conditions": {
+          "drainage_scale": 0.75,
+          "mode": "common"
+        },
+        "source": "drainage-sensitivity/summary.json"
+      },
+      {
+        "id": "E19",
+        "metric": "calculation_seconds",
+        "label": "계산 시간",
+        "value": 101.4,
+        "unit": "s",
+        "display": "101.4 s",
+        "subject": "배수 보정계수 1, Optimized",
+        "experiment": "drainage_sensitivity",
+        "conditions": {
+          "drainage_scale": 1.0,
+          "mode": "optimized"
+        },
+        "range": [
+          100.488158,
+          102.148902
+        ],
+        "runs": 3,
+        "source": "drainage-sensitivity/summary.json"
+      },
+      {
+        "id": "E20",
+        "metric": "speedup",
+        "label": "속도 배율",
+        "value": 1.521,
+        "unit": "x",
+        "display": "1.52배",
+        "subject": "배수 보정계수 1, Optimized",
+        "experiment": "drainage_sensitivity",
+        "conditions": {
+          "drainage_scale": 1.0,
+          "mode": "optimized"
+        },
+        "runs": 3,
+        "source": "drainage-sensitivity/summary.json"
+      },
+      {
+        "id": "E21",
+        "metric": "runtime_reduction_pct",
+        "label": "계산 시간 단축률",
+        "value": 34.24,
+        "unit": "%",
+        "display": "34.2%",
+        "subject": "배수 보정계수 1, Optimized",
+        "experiment": "drainage_sensitivity",
+        "conditions": {
+          "drainage_scale": 1.0,
+          "mode": "optimized"
+        },
+        "runs": 3,
+        "source": "drainage-sensitivity/summary.json"
+      },
+      {
+        "id": "E22",
+        "metric": "active_block_ratio_step_weighted",
+        "label": "활성 Block 비율(단계 가중)",
+        "value": 0.3737,
+        "unit": "ratio",
+        "display": "37.4%",
+        "subject": "배수 보정계수 1, Optimized",
+        "experiment": "drainage_sensitivity",
+        "conditions": {
+          "drainage_scale": 1.0,
+          "mode": "optimized"
+        },
+        "runs": 3,
+        "source": "drainage-sensitivity/summary.json"
+      },
+      {
+        "id": "E23",
+        "metric": "event_flooded_area_m2",
+        "label": "사건 침수 면적",
+        "value": 85110000.0,
+        "unit": "m2",
+        "display": "85.1 km²",
+        "subject": "배수 보정계수 1",
+        "experiment": "drainage_sensitivity",
+        "conditions": {
+          "drainage_scale": 1.0,
+          "mode": "common"
+        },
+        "source": "drainage-sensitivity/summary.json"
+      },
+      {
+        "id": "E24",
+        "metric": "max_depth_m",
+        "label": "최대 모의 수심",
+        "value": 9.66,
+        "unit": "m",
+        "display": "9.66 m",
+        "subject": "배수 보정계수 1",
+        "experiment": "drainage_sensitivity",
+        "conditions": {
+          "drainage_scale": 1.0,
+          "mode": "common"
+        },
+        "source": "drainage-sensitivity/summary.json"
+      }
+    ],
+    "charts": [
+      {
+        "kind": "xy",
+        "title": "배수능력 민감도",
+        "x": {
+          "label": "배수 보정계수",
+          "values": [
+            0.25,
+            0.5,
+            0.75,
+            1.0
+          ]
+        },
+        "series": [
+          {
+            "label": "계산 시간 (Optimized)",
+            "unit": "s",
+            "values": [
+              221.4,
+              169.2,
+              125.8,
+              101.4
+            ]
+          },
+          {
+            "label": "속도 배율 (Optimized)",
+            "unit": "x",
+            "values": [
+              1.06,
+              1.156,
+              1.34,
+              1.521
+            ]
+          },
+          {
+            "label": "계산 시간 단축률 (Optimized)",
+            "unit": "%",
+            "values": [
+              5.637,
+              13.49,
+              25.4,
+              34.24
+            ]
+          },
+          {
+            "label": "활성 Block 비율(단계 가중) (Optimized)",
+            "unit": "ratio",
+            "values": [
+              0.748,
+              0.6274,
+              0.4664,
+              0.3737
+            ]
+          },
+          {
+            "label": "사건 침수 면적",
+            "unit": "m2",
+            "values": [
+              188800000.0,
+              146300000.0,
+              110100000.0,
+              85110000.0
+            ]
+          },
+          {
+            "label": "최대 모의 수심",
+            "unit": "m",
+            "values": [
+              12.08,
+              11.33,
+              10.43,
+              9.66
+            ]
+          }
+        ]
+      }
+    ],
+    "map_actions": [],
+    "comparisons": [
+      {
+        "comparison_type": "scenario_difference",
+        "same_physical_conditions": false,
+        "changed_parameters": [
+          "drainage_scale"
+        ],
+        "meaning": "배수 가정이 다른 모의 상태의 차이이며 계산 오차가 아니다"
+      }
+    ],
+    "limitations": [
+      "계산 시간: 결과 저장, 비교, 지도 렌더링 시간은 포함하지 않는다.",
+      "속도 배율: 1보다 크면 Optimized가 빠르다.",
+      "사건 침수 면적: 동시에 침수된 면적이 아니다.",
+      "최대 모의 수심: 모의값이며 실측 수심이 아니다.",
+      "보정계수 1.0의 값은 Block 크기 실험의 극한 호우 16x16과 Reference 실행에서 가져왔다.",
+      "계산 시간은 세 번 측정한 중앙값이다.",
+      "한 극한 호우 사건과 한 측정 환경의 결과다.",
+      "실험 기록은 정해진 사건과 측정 환경의 결과이며 다른 강우 조건에 그대로 일반화하지 않습니다."
+    ],
+    "notes": [],
+    "assumptions": [],
+    "missing": {},
+    "steps": [
+      {
+        "stage": "analysis",
+        "label": "배수능력 민감도 실험 기록 조회",
+        "status": "done",
+        "summary": "8개 기록 중 4개 조건 행, 지표 6개"
+      }
+    ],
+    "timings": {
+      "python_seconds": 0.001
+    },
+    "experiment": {
+      "id": "drainage_sensitivity",
+      "title": "배수능력 민감도",
+      "description": "시설 기반 배수능력에 보정계수를 곱해 같은 극한 호우를 다시 계산하고, 배수 가정이 계산 효율과 침수 상태에 주는 영향을 본 실험",
+      "sources": [
+        "drainage-sensitivity/summary.json"
+      ]
+    }
+  },
+  "interpretation": {
+    "conclusion": {
+      "text": "배수 보정계수를 0.25에서 1로 높이면 계산 시간이 221.4초에서 101.4초로 줄고, 계산 시간 단축률은 5.6%에서 34.2%로 커진다.",
+      "evidence_ids": [
+        "E1",
+        "E7",
+        "E13",
+        "E19"
+      ]
+    },
+    "findings": [
+      {
+        "text": "배수 보정계수 0.25, Optimized의 계산 시간은 221.4초이고, 1, Optimized는 101.4초이다.",
+        "evidence_ids": [
+          "E1",
+          "E7",
+          "E13",
+          "E19"
+        ]
+      },
+      {
+        "text": "계산 시간 단축률은 0.25에서 5.6%, 0.5에서 13.5%, 0.75에서 25.4%, 1에서 34.2%이다.",
+        "evidence_ids": [
+          "E3",
+          "E9",
+          "E15",
+          "E21"
+        ]
+      },
+      {
+        "text": "사건 침수 면적은 0.25에서 189 km², 0.5에서 146 km², 0.75에서 110 km², 1에서 85.1 km²이다.",
+        "evidence_ids": [
+          "E5",
+          "E11",
+          "E17",
+          "E23"
+        ]
+      },
+      {
+        "text": "최대 모의 수심은 0.25에서 12.08 m, 0.5에서 11.33 m, 0.75에서 10.43 m, 1에서 9.66 m이다.",
+        "evidence_ids": [
+          "E6",
+          "E12",
+          "E18",
+          "E24"
+        ]
+      }
+    ],
+    "explanations": [
+      {
+        "text": "배수 보정계수가 커질수록 계산 시간이 짧아지고 단축률이 커지는 경향이 보인다.",
+        "evidence_ids": [
+          "E1",
+          "E7",
+          "E13",
+          "E19"
+        ]
+      },
+      {
+        "text": "배수 보정계수가 커질수록 사건 침수 면적은 189 km²에서 85.1 km²로 줄어든다.",
+        "evidence_ids": [
+          "E5",
+          "E11",
+          "E17",
+          "E23"
+        ]
+      },
+      {
+        "text": "배수 보정계수가 커질수록 최대 모의 수심은 12.08 m에서 9.66 m로 줄어든다.",
+        "evidence_ids": [
+          "E6",
+          "E12",
+          "E18",
+          "E24"
+        ]
+      },
+      {
+        "text": "배수 보정계수가 커질수록 활성 Block 비율(단계 가중)은 74.8%에서 37.4%로 낮아진다.",
+        "evidence_ids": [
+          "E4",
+          "E10",
+          "E16",
+          "E22"
+        ]
+      }
+    ],
+    "limitations": [
+      "계산 시간: 결과 저장, 비교, 지도 렌더링 시간은 포함하지 않는다.",
+      "사건 침수 면적: 동시에 침수된 면적이 아니다.",
+      "최대 모의 수심: 모의값이며 실측 수심이 아니다.",
+      "보정계수 1.0의 값은 Block 크기 실험의 극한 호우 16x16과 Reference 실행에서 가져왔다."
+    ],
+    "rejected": [],
+    "numbers_checked": 35
+  },
+  "answer": "배수 보정계수를 0.25에서 1로 높이면 계산 시간이 221.4초에서 101.4초로 줄고, 계산 시간 단축률은 5.6%에서 34.2%로 커진다. [E1, E7, E13, E19]\n\n- 배수 보정계수 0.25, Optimized의 계산 시간은 221.4초이고, 1, Optimized는 101.4초이다. [E1, E7, E13, E19]\n- 계산 시간 단축률은 0.25에서 5.6%, 0.5에서 13.5%, 0.75에서 25.4%, 1에서 34.2%이다. [E3, E9, E15, E21]\n- 사건 침수 면적은 0.25에서 189 km², 0.5에서 146 km², 0.75에서 110 km², 1에서 85.1 km²이다. [E5, E11, E17, E23]\n- 최대 모의 수심은 0.25에서 12.08 m, 0.5에서 11.33 m, 0.75에서 10.43 m, 1에서 9.66 m이다. [E6, E12, E18, E24]\n\n가능한 설명\n- 배수 보정계수가 커질수록 계산 시간이 짧아지고 단축률이 커지는 경향이 보인다. [E1, E7, E13, E19]\n- 배수 보정계수가 커질수록 사건 침수 면적은 189 km²에서 85.1 km²로 줄어든다. [E5, E11, E17, E23]\n- 배수 보정계수가 커질수록 최대 모의 수심은 12.08 m에서 9.66 m로 줄어든다. [E6, E12, E18, E24]\n- 배수 보정계수가 커질수록 활성 Block 비율(단계 가중)은 74.8%에서 37.4%로 낮아진다. [E4, E10, E16, E22]\n\n한계\n- 계산 시간: 결과 저장, 비교, 지도 렌더링 시간은 포함하지 않는다.\n- 사건 침수 면적: 동시에 침수된 면적이 아니다.\n- 최대 모의 수심: 모의값이며 실측 수심이 아니다.\n- 보정계수 1.0의 값은 Block 크기 실험의 극한 호우 16x16과 Reference 실행에서 가져왔다.",
+  "solar_requests": [
+    {
+      "seconds": 7.02,
+      "tool_calls": [
+        "plan_experiment"
+      ],
+      "usage": {
+        "prompt_tokens": 6800,
+        "completion_tokens": 93,
+        "total_tokens": 6893,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "audio_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "audio_tokens": 0,
+          "accepted_prediction_tokens": 0,
+          "rejected_prediction_tokens": 0
+        }
+      }
+    },
+    {
+      "seconds": 10.74,
+      "tool_calls": [
+        "submit_answer"
+      ],
+      "usage": {
+        "prompt_tokens": 1614,
+        "completion_tokens": 685,
+        "total_tokens": 2299,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "audio_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "audio_tokens": 0,
+          "accepted_prediction_tokens": 0,
+          "rejected_prediction_tokens": 0
+        }
+      }
+    }
+  ],
+  "checks": {
+    "plan": true,
+    "result_status": true,
+    "evidence": true,
+    "map": null,
+    "chart": true,
+    "answer_statements_rejected": 0,
+    "answer_requirement": null
+  },
+  "budget": {
+    "requests": 4
+  },
+  "recorded_at": "2026-12-01T12:40:17+0900"
+}

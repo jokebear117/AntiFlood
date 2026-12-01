@@ -569,10 +569,11 @@ def save_analysis(analysis_id: str):
         "frame_id": run.frames[session.frame_index]["id"] if session.frame_index is not None else None,
         "frame_range": f"{analysis.kst(run.times[0])} ~ {analysis.kst(run.times[-1])} ({len(run.times)}개)" if run.times else None,
         "region": session.context.get("region"), "selection_bounds": session.context.get("selection_bounds"),
-        "point": session.context.get("point"), "model": os.getenv("UPSTAGE_MODEL", "solar-mini4"),
-        "answer": job.answer, "ended_by": job.ended_by,
-        "steps": [{k: step.get(k) for k in ("tool", "label", "level", "status", "summary")} for step in job.steps],
-        "results": session.artifacts, "visualization": session.actions, "budget": state["budget"],
+        "point": session.context.get("point"), "model": state["model"], "format": 2,
+        "answer": job.answer, "ended_by": job.ended_by, "interpretation": job.interpretation, "plan": job.plan,
+        "steps": [{k: step.get(k) for k in ("stage", "label", "status", "summary")} for step in job.steps],
+        "result": job.result, "visualization": state["visualization"], "budget": state["budget"],
+        "usage": job.usage, "timings": job.timings,
     }
     job.saved_id = history.save_analysis(app.state.frame_root, json.loads(json.dumps(record, default=str)))
     return {"id": job.saved_id}

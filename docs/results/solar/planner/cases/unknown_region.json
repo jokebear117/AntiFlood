@@ -1,0 +1,339 @@
+{
+  "case": "unknown_region",
+  "question": "성남시 판교동의 사건 침수 면적 비율을 알려줘.",
+  "run_id": "00068f3409834941b21e6d1b39ba826e",
+  "model": "solar-mini4",
+  "status": "completed",
+  "result_status": "completed",
+  "ended_by": "plan_completed",
+  "error": null,
+  "requests": 1,
+  "usage": {
+    "prompt_tokens": 6853,
+    "completion_tokens": 92
+  },
+  "total_tokens": 6945,
+  "timings": {
+    "solar_seconds": 2.33,
+    "python_seconds": 0.124,
+    "total_seconds": 2.47
+  },
+  "plan": {
+    "raw": {
+      "about": "성남시 판교동 사건 침수 면적 비율",
+      "explain": false,
+      "group_by": "dong",
+      "metrics": [
+        "event_flooded_share"
+      ],
+      "region": {
+        "type": "district"
+      },
+      "selection": "rank_all",
+      "sort": {
+        "metric": "event_flooded_share",
+        "order": "desc"
+      },
+      "limit": 1,
+      "type": "regional"
+    }
+  },
+  "steps": [
+    {
+      "stage": "solar",
+      "label": "분석 계획 생성 (Solar)",
+      "status": "done",
+      "summary": "regional, 행정동별, 지표 사건 침수 면적 비율"
+    },
+    {
+      "stage": "validation",
+      "label": "계획 검증",
+      "status": "done",
+      "summary": "허용된 연산, 지표, 범위, 시각 확인"
+    },
+    {
+      "stage": "analysis",
+      "label": "계산 범위 안 서울시 426개 행정동의 지표 1개 계산",
+      "status": "done",
+      "summary": "사건 침수 면적 비율"
+    },
+    {
+      "stage": "analysis",
+      "label": "상위 1곳 선택",
+      "status": "done",
+      "summary": "426곳 중 1곳 표시"
+    }
+  ],
+  "result": {
+    "version": 2,
+    "status": "completed",
+    "analysis_type": "regional",
+    "run_id": "00068f3409834941b21e6d1b39ba826e",
+    "scope": {
+      "region": "계산 범위 안 서울시 426개 행정동",
+      "group_by": "dong",
+      "time": "사건 전체",
+      "threshold_m": 0.05,
+      "within": null
+    },
+    "conditions": [
+      "사건 침수 면적 비율 높은 순"
+    ],
+    "metrics": [
+      {
+        "id": "event_flooded_share",
+        "label": "사건 침수 면적 비율",
+        "unit": "ratio",
+        "description": "사건 중 한 번이라도 침수 기준 이상이었던 유효 격자의 면적 비율",
+        "caution": "동시에 침수된 비율이 아니다."
+      }
+    ],
+    "table": {
+      "columns": [
+        {
+          "key": "label",
+          "label": "행정동"
+        },
+        {
+          "key": "event_flooded_share",
+          "label": "사건 침수 면적 비율",
+          "unit": "ratio"
+        }
+      ],
+      "rows": [
+        {
+          "code": "1162069500",
+          "label": "관악구 신림동",
+          "level": "dong",
+          "rank": 1,
+          "event_flooded_share": 0.6655
+        }
+      ],
+      "shown_rows": 1,
+      "total_rows": 426
+    },
+    "counts": {
+      "total": 426,
+      "matched": 426
+    },
+    "evidence": [
+      {
+        "id": "E1",
+        "metric": "matched_count",
+        "label": "행정동 수",
+        "value": 426.0,
+        "unit": "count",
+        "display": "426",
+        "subject": "분석 대상",
+        "total": 426
+      },
+      {
+        "id": "E2",
+        "metric": "event_flooded_share",
+        "label": "사건 침수 면적 비율",
+        "value": 0.6655,
+        "unit": "ratio",
+        "display": "66.5%",
+        "subject": "관악구 신림동",
+        "code": "1162069500",
+        "level": "dong",
+        "time": "사건 전체",
+        "aggregation": "사건 중 한 번이라도 침수 기준 이상이었던 유효 격자의 면적 비율"
+      }
+    ],
+    "charts": [
+      {
+        "kind": "bars",
+        "title": "사건 침수 면적 비율",
+        "unit": "ratio",
+        "rows": [
+          {
+            "label": "관악구 신림동",
+            "value": 0.6655,
+            "level": "dong",
+            "code": "1162069500"
+          }
+        ]
+      }
+    ],
+    "map_actions": [
+      {
+        "type": "highlight",
+        "features": [
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "MultiPolygon",
+              "coordinates": [
+                [
+                  [
+                    [
+                      126.93491,
+                      37.486397
+                    ],
+                    [
+                      126.934201,
+                      37.484837
+                    ],
+                    [
+                      126.926661,
+                      37.483834
+                    ],
+                    [
+                      126.926181,
+                      37.483781
+                    ],
+                    [
+                      126.925156,
+                      37.484625
+                    ],
+                    [
+                      126.92329,
+                      37.48648
+                    ],
+                    [
+                      126.923259,
+                      37.486523
+                    ],
+                    [
+                      126.923235,
+                      37.486558
+                    ],
+                    [
+                      126.922924,
+                      37.487
+                    ],
+                    [
+                      126.92234,
+                      37.487828
+                    ],
+                    [
+                      126.922153,
+                      37.488092
+                    ],
+                    [
+                      126.921654,
+                      37.488534
+                    ],
+                    [
+                      126.920954,
+                      37.489028
+                    ],
+                    [
+                      126.920025,
+                      37.489362
+                    ],
+                    [
+                      126.919787,
+                      37.489444
+                    ],
+                    [
+                      126.918891,
+                      37.489562
+                    ],
+                    [
+                      126.924301,
+                      37.489965
+                    ],
+                    [
+                      126.927335,
+                      37.489537
+                    ],
+                    [
+                      126.93491,
+                      37.486397
+                    ]
+                  ]
+                ]
+              ]
+            },
+            "properties": {
+              "label": "1. 관악구 신림동",
+              "level": "dong",
+              "code": "1162069500"
+            }
+          }
+        ]
+      },
+      {
+        "type": "fit_bounds",
+        "bounds": [
+          126.918891,
+          37.483781,
+          126.93491,
+          37.489965
+        ],
+        "label": "강조한 지역"
+      },
+      {
+        "type": "set_layer",
+        "layer": "depth"
+      }
+    ],
+    "comparisons": [],
+    "limitations": [
+      "사건 침수 면적 비율: 동시에 침수된 비율이 아니다.",
+      "사건 전체 지표로 고른 지역은 같은 시각에 함께 침수되었다는 뜻이 아닙니다. 지도 강조는 시각과 무관합니다.",
+      "행정구역 통계는 계산 범위 안의 유효 격자만 집계합니다. coverage가 1보다 작으면 일부만 계산한 구역입니다.",
+      "수심은 모의값이며 실측이 아닙니다."
+    ],
+    "notes": [],
+    "assumptions": [],
+    "missing": {},
+    "steps": [
+      {
+        "stage": "analysis",
+        "label": "계산 범위 안 서울시 426개 행정동의 지표 1개 계산",
+        "status": "done",
+        "summary": "사건 침수 면적 비율"
+      },
+      {
+        "stage": "analysis",
+        "label": "상위 1곳 선택",
+        "status": "done",
+        "summary": "426곳 중 1곳 표시"
+      }
+    ],
+    "timings": {
+      "python_seconds": 0.124
+    }
+  },
+  "interpretation": {},
+  "answer": "계산 범위 안 서울시 426개 행정동 중 426곳을 비교했습니다.\n1. 관악구 신림동(사건 침수 면적 비율 66.5%)",
+  "solar_requests": [
+    {
+      "seconds": 2.33,
+      "tool_calls": [
+        "plan_regional"
+      ],
+      "usage": {
+        "prompt_tokens": 6853,
+        "completion_tokens": 92,
+        "total_tokens": 6945,
+        "prompt_tokens_details": {
+          "cached_tokens": 6400,
+          "audio_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "audio_tokens": 0,
+          "accepted_prediction_tokens": 0,
+          "rejected_prediction_tokens": 0
+        }
+      }
+    }
+  ],
+  "checks": {
+    "plan": true,
+    "result_status": false,
+    "evidence": true,
+    "map": true,
+    "chart": true,
+    "answer_statements_rejected": 0,
+    "answer_requirement": null
+  },
+  "budget": {
+    "requests": 4
+  },
+  "recorded_at": "2026-12-01T12:37:51+0900"
+}

@@ -145,7 +145,8 @@ async function previewRegion(fit=true) {
     if (catalog.some(item => item.id === previousScenario)) el("scenario").value = previousScenario;
     regionReady = true;
     el("workspace-alert").hidden = true;
-    el("region-info").textContent = `셀 ${data.map.valid_cell_count.toLocaleString("ko-KR")}개\n메모리 약 ${data.estimated_memory_mb} MB${data.warning ? "\n"+data.warning : ""}`;
+    el("region-info").textContent = `유효 격자 ${data.map.valid_cell_count.toLocaleString("ko-KR")}개${data.warning ? `\n${data.warning}` : ""}`;
+    el("region-memory").textContent = `예상 메모리 약 ${data.estimated_memory_mb} MB`;
     if (!archivedRun && !replayState.run_id) {
       metadata = {...metadata, ...data.map};
       renderMapMetadata();
@@ -320,8 +321,8 @@ function renderState(state) {
   replayState = state;
   const status = el("status");
   const active = ["running","paused"].includes(state.status);
-  const label = archivedRun && !active ? "저장 결과" :
-    (state.mode && active ? modeName(state.mode) + " " : "") + (statusLabels[state.status] || statusLabels.idle);
+  const label = active ? (state.mode ? modeName(state.mode) + " " : "") + statusLabels[state.status] :
+    state.status === "error" ? statusLabels.error : "";
   if (status.textContent !== label) status.textContent = label;
   status.dataset.status = state.status;
   el("live").hidden = !archivedRun || !state.run_id;
@@ -348,7 +349,7 @@ function renderFrameDetails(frame) {
   el("optimized-title").querySelector("small").textContent = legacyMode(frame?.mode)
     ? "이전 알고리즘 결과" : "Zero-flow Block Skipping";
   el("frame-time").textContent = frame ? formatTime(frame.time) : "저장된 결과 없음";
-  el("depth").textContent = frame ? `${frame.max_depth_m.toFixed(3)} m` : "없음";
+  el("depth").textContent = frame ? `${frame.max_depth_m.toFixed(2)} m` : "없음";
   el("rain").textContent = frame ? `${frame.rain_max_mm.toFixed(1)} mm` : "없음";
   const blockFrame = frame?.mode === "optimized" ? frame : undefined;
   el("cells").textContent = frame?.valid_cell_count == null ? "없음" : frame.valid_cell_count.toLocaleString("ko-KR") + "개";
@@ -363,8 +364,7 @@ function renderFrameDetails(frame) {
   el("flux-calls").textContent = frame ? compactCount(frame.cumulative_flux_updates) : "없음";
   el("skipped-flux").hidden = frame?.skipped_flux_updates == null;
   el("skipped-flux").textContent = "생략 " + compactCount(frame?.skipped_flux_updates);
-  el("workers").textContent = frame ? frame.worker_count.toString() : "없음";
-  el("observed").textContent = formatTime(frame?.rain_observed_at);
+  el("workers").textContent = frame ? frame.worker_count.toString() + "개" : "없음";
   el("timeline").setAttribute("aria-valuetext", formatTime(frame?.time));
   renderMetrics(frame);
   renderAgentContext();
@@ -397,7 +397,6 @@ function resetTimeline(id) {
   referenceFrames = [];
   currentRun = undefined;
   stopPlayback();
-  el("header-scenario").textContent = "";
   frameIndex = -1;
   follow = true;
   setHighlight([]);
@@ -408,9 +407,6 @@ function resetTimeline(id) {
 
 function updateTimeline() {
   const slider = el("timeline");
-  const source = el("frame-source");
-  source.hidden = !archivedRun && !runId;
-  source.textContent = archivedRun ? "저장된 실행" : "현재 실행";
   const timeline = timelineFrames();
   slider.max = Math.max(0, timeline.length - 1);
   slider.value = Math.max(frameIndex, 0);
@@ -449,7 +445,6 @@ async function setRun(run) {
   if (run.id !== runId) return;
   currentRun = run;
   referenceFrames = reference || [];
-  el("header-scenario").textContent = "강우 " + run.scenario.title;
   renderMetrics(shownFrame);
   renderRunChip();
   scheduleRegionStats();
@@ -501,26 +496,32 @@ const seconds = (value, digits = 2) => value == null ? "미측정" : num(value, 
 function renderMetrics(frame) {
   const data = frame?.comparison;
   const own = frame?.calculation_seconds;
-  el("reference-time").textContent = seconds(frame?.mode === "reference" ? own : data?.reference_seconds);
-  el("calculation-time").textContent = seconds(frame?.mode === "optimized" ? own : null);
-  el("speedup").textContent = percent(data?.time_reduction);
-  el("speedup-ratio").hidden = data?.speedup == null;
-  el("speedup-ratio").textContent = data?.speedup == null ? "" : "처리 속도 " + num(data.speedup, 2) + "배";
-  el("reduction").textContent = percent(data?.cell_reduction);
-  el("flux-reduction").textContent = percent(data?.flux_reduction);
-  el("rmse").textContent = data ? (data.rmse_m * 1000).toFixed(2) + " mm" : "미측정";
+  const run = currentRun?.reference_id && currentRun.status === "completed" ? currentRun : null;
+  // Stream comparisons store no per-time comparison, so the run totals stand in for them.
+  const total = !data && run?.performance ? run.performance : null;
+  const summary = data ?? total;
+  el("metric-scope").textContent = data ? "선택 시각까지 누적" :
+    total ? "실행 전체 기준. 이 실행은 시각별 비교를 저장하지 않았습니다." : "두 모드를 비교한 결과를 열면 단축률과 일치도를 표시합니다.";
+  el("reference-time").textContent = seconds(total ? run.reference?.calculation_seconds :
+    frame?.mode === "reference" ? own : data?.reference_seconds);
+  el("calculation-time").textContent = seconds(total ? run.calculation_seconds : frame?.mode === "optimized" ? own : null);
+  el("speedup").textContent = percent(summary?.time_reduction);
+  el("speedup-ratio").hidden = summary?.speedup == null;
+  el("speedup-ratio").textContent = summary?.speedup == null ? "" : "처리 속도 " + num(summary.speedup, 2) + "배";
+  el("reduction").textContent = percent(summary?.cell_reduction);
+  el("flux-reduction").textContent = percent(summary?.flux_reduction);
+  const noRecord = total ? "기록 없음" : "미측정";
+  el("rmse").textContent = data ? (data.rmse_m * 1000).toFixed(2) + " mm" : noRecord;
   el("flood-rmse").hidden = data?.flood_rmse_m == null;
   el("flood-rmse").textContent = data?.flood_rmse_m == null ? "" :
-    "침수 영역 " + num(data.flood_rmse_m * 1000, 2) + " mm";
-  el("iou").textContent = !data ? "미측정" : data.iou == null ? "침수 없음" : percent(data.iou);
+    "침수 영역 안 " + num(data.flood_rmse_m * 1000, 2) + " mm";
+  el("iou").textContent = !data ? noRecord : data.iou == null ? "침수 없음" : percent(data.iou);
   el("latency").textContent = frame?.update_latency_seconds == null ? "미측정" : num(frame.update_latency_seconds, 2) + "초";
-  el("performance-chart").textContent = data
-    ? "선택 시각의 수심 최대 차이 " + (data.max_abs_m == null ? "미측정" : num(data.max_abs_m * 1000, 3) + " mm") + "."
-    : "두 모드의 같은 시각 결과가 저장되면 누적 계산량을 비교합니다.";
-  const total = currentRun?.performance;
-  el("total-performance").textContent = total ? "전체 실행 기준 계산 시간 단축 " + percent(total.time_reduction) +
-    " (" + num(total.speedup, 2) + "배), 유출 커널 호출 감소 " + percent(total.cell_reduction) +
-    ", 수평 유량 반영 감소 " + percent(total.flux_reduction) + ". 단축률이 음수이면 Reference보다 느립니다." : "";
+  el("performance-chart").textContent = data?.max_abs_m == null ? "" :
+    "선택 시각의 격자별 수심 차이는 최대 " + num(data.max_abs_m * 1000, 3) + " mm입니다.";
+  el("total-performance").textContent = data && run?.performance ? "실행 전체 기준으로는 계산 시간 " + percent(run.performance.time_reduction) +
+    " 단축 (" + num(run.performance.speedup, 2) + "배), 유출 커널 호출 " + percent(run.performance.cell_reduction) +
+    " 감소, 수평 유량 반영 " + percent(run.performance.flux_reduction) + " 감소입니다. 단축률이 음수이면 Reference보다 느립니다." : "";
   renderTimeBreakdown(frame);
 }
 
@@ -860,8 +861,6 @@ async function command(operation, startBody) {
 }
 
 function renderMapMetadata() {
-  const [west, south, east, north] = metadata.bounds;
-  el("scope").textContent = `계산 범위 ${south.toFixed(3)}–${north.toFixed(3)}°N, ${west.toFixed(3)}–${east.toFixed(3)}°E`;
   const summary = metadata.drainage;
   const outside = summary?.cells?.assumed ?? metadata.drainage_fallback_cells;
   const drain = {
@@ -1047,7 +1046,7 @@ function renderLatency() {
   const x = (i) => left + (right - left) * (i + .5) / n;
   const maxSeconds = Math.max(.01, ...[...stream, ...reference].map(item => item.update_latency_seconds));
   const y = (value) => bottom - (bottom - top) * value / maxSeconds;
-  const svg = chartFrame(`10분 입력당 갱신 시간, 최대 ${num(maxSeconds, 2)}초`, 98);
+  const svg = chartFrame(`10분 입력당 갱신 시간, 최대 ${num(maxSeconds, 2)}초`, 106);
   const share = stream.filter(item => index.has(item.time) && item.mode === "optimized" && item.active_block_ratio != null);
   if (share.length) {
     const xs = share.map(item => x(index.get(item.time)));
@@ -1065,7 +1064,7 @@ function renderLatency() {
     if (points) svgElement(svg, "polyline", {points, fill: "none", stroke: color, "stroke-width": 1.6, "stroke-dasharray": dash});
   }
   cursor(svg, x, top, bottom);
-  svgElement(svg, "text", {x: left, y: 94, fill: tone.axis, "font-size": 14}, "10분 입력 하나를 반영하는 데 걸린 시간 (초)");
+  svgElement(svg, "text", {x: left, y: 102, fill: tone.axis, "font-size": 14}, "10분 입력 하나를 반영하는 데 걸린 시간 (초)");
   target.append(svg, chartKey([
     ["Optimized", tone.depth], ["Reference", tone.reference], ...(share.length ? [["활성 Block 비율", tone.active]] : []),
   ]));
@@ -1306,16 +1305,35 @@ let highlight = emptyHighlight;
 let analysisId;
 let analysisResult;
 const agentExamples = [
-  "서울 전역에서 침수 면적 비율이 높은 5개 구를 찾아 강우와 배수 조건을 비교해줘.",
-  "선택한 지역에서 침수 면적 비율이 높은 행정동을 찾고 시간별 변화를 분석해줘.",
-  "이번 호우에서 침수가 집중된 지역을 찾아 특성을 분석해줘.",
-  "최대 침수 면적이 발생한 시점을 찾아 지도에 표시해줘.",
-  "배수능력이 낮은 지역과 침수 집중 지역의 관계를 분석해줘.",
-  "Reference와 Optimized의 성능 차이를 분석해줘.",
-  "최적화 효과가 가장 낮았던 입력 구간을 찾아줘.",
+  "누적 강우가 많았는데 침수 면적 비율이 낮았던 구와 그 반대인 구를 찾아 표고와 배수능력을 비교해줘.",
+  "비가 그친 뒤에도 침수가 오래 남은 행정동 5곳을 찾고 수심 변화와 배수능력을 함께 보여줘.",
+  "배수 보정계수에 따라 활성 Block 비율과 계산 시간 단축률이 어떻게 달라졌어?",
+  "서울시 전체에서 한 번이라도 침수된 면적과 동시에 침수된 최대 면적을 비교해줘.",
+  "Optimized가 Reference보다 크게 빨라지지 않은 10분 구간을 찾아줘.",
+  "선택한 구의 행정동 중 사건 침수 면적 비율이 높은 곳을 알려줘.",
 ];
 const shownRunId = () => archivedRun?.id ?? currentRun?.id ?? runId;
 const stepStatus = {running: "진행 중", done: "완료", error: "오류", skipped: "실행 안 함"};
+const stepStage = {solar: "Solar", validation: "계획 검증", analysis: "Python 계산", verification: "답변 확인"};
+const resultStatus = {
+  no_matches: "조건을 만족한 결과가 없습니다. 조건은 자동으로 완화하지 않았습니다.",
+  insufficient_data: "필요한 저장 자료가 없어 분석을 끝내지 못했습니다.",
+  unsupported: "저장 자료로 답할 수 없는 질문입니다.",
+  invalid_plan: "질문을 실행 가능한 분석 계획으로 바꾸지 못했습니다.",
+  partial: "일부 지표는 계산하지 못했습니다.",
+};
+
+function formatValue(value, unit) {
+  if (value == null || Number.isNaN(value)) return "값 없음";
+  if (unit === "ratio") return pct(value);
+  if (unit === "%") return num(value, 1) + "%";
+  if (unit === "%p") return (value > 0 ? "+" : "") + num(value, 1) + "%p";
+  if (unit === "m") return metres(value);
+  if (unit === "m2") return area(value);
+  if (unit === "x") return num(value, 2) + "배";
+  if (unit === "count") return num(value, 0);
+  return num(value, 3) + (unit ? " " + unit : "");
+}
 
 function renderAgentContext() {
   const run = archivedRun ?? currentRun;
@@ -1347,24 +1365,31 @@ function setHighlight(features) {
 }
 
 function renderAnalysis(state) {
+  const previous = analysisResult?.status;
   analysisResult = state;
   const running = state.status === "running";
   el("ask").disabled = running || !health?.agent_ready;
   el("cancel-analysis").hidden = !running;
-  const ended = state.ended_by === "budget" ? " 분석 예산이 끝나 확보한 결과로 답했습니다." : "";
   el("agent-status").textContent = {
-    running: "분석 중. 실제 실행한 작업만 아래에 표시합니다.",
+    running: "분석하는 중",
     completed: state.saved ? `${formatTime(state.saved.created_at)}에 저장한 분석입니다. Solar를 다시 호출하지 않았습니다.` +
-      (state.saved.run_available ? "" : " 원본 실행 결과가 없어 지도에는 다시 표시할 수 없습니다.") : "분석을 마쳤습니다." + ended,
+      (state.saved.run_available ? "" : " 원본 실행 결과가 없어 지도에는 다시 표시할 수 없습니다.") :
+      state.ended_by === "budget" ? "분석 한도에 도달해 그때까지 확보한 결과로 답했습니다." : resultStatus[state.result?.status] ?? "",
     failed: state.error, cancelled: "분석을 중단했습니다.",
   }[state.status] ?? "";
+  const trace = el("agent-trace");
+  trace.hidden = !state.steps.length;
+  if (running) trace.open = true;
+  else if (previous === "running") trace.open = false;
+  el("agent-trace-title").textContent = `분석 과정 (Solar 요청 ${state.budget.requests[0]}회` +
+    (state.budget.tool_calls ? `, 분석 도구 ${state.budget.tool_calls[0]}회)` : ")");
   el("agent-steps").replaceChildren(...state.steps.map(step => {
     const item = document.createElement("li");
     item.dataset.status = step.status;
     const title = document.createElement("strong");
     title.textContent = step.label;
     const status = document.createElement("span");
-    status.textContent = (step.level ? `Level ${step.level}, ` : "") + stepStatus[step.status];
+    status.textContent = (stepStage[step.stage] ? `${stepStage[step.stage]}, ` : "") + stepStatus[step.status];
     item.append(title, status);
     if (step.summary) {
       const summary = document.createElement("p");
@@ -1375,17 +1400,20 @@ function renderAnalysis(state) {
   }));
   el("agent-result").hidden = !state.answer;
   el("answer").textContent = state.answer ?? "";
-  const chart = state.visualization?.actions.find(action => action.type === "show_chart")?.chart;
-  renderAgentChart(chart, state.visualization?.run_id);
+  const chartRun = state.visualization?.run_id ?? state.result?.run_id ?? state.run_id;
+  const legacy = state.visualization?.actions.find(action => action.type === "show_chart")?.chart;
+  renderAgentCharts(state.result?.charts ?? (legacy ? [legacy] : []), chartRun);
+  renderAgentResult(state.result, chartRun);
   el("apply-view").hidden = !state.visualization;
-  el("apply-view").textContent = state.visualization?.run_id === shownRunId() ? "지도에 다시 표시" : "분석한 실행 열고 표시";
+  el("apply-view").textContent = state.visualization?.run_id === shownRunId() ? "지도에서 보기" : "분석한 실행 열고 보기";
   el("save-analysis").hidden = state.status !== "completed" || !state.answer || Boolean(state.saved);
   if (state.status === "running") { el("save-analysis").disabled = false; el("save-analysis").textContent = "분석 저장"; }
-  const tokens = state.usage.prompt_tokens + state.usage.completion_tokens;
-  el("agent-meta").textContent = `${state.run_label} 기준, 저장 시각 ${state.frames_used}` + (typeof state.frames_used === "number" ? "개" : "") +
-    (state.frame ? `, 기준 시각 ${state.frame}` : "") + `. Solar 요청 ${state.budget.requests[0]}/${state.budget.requests[1]}회, ` +
-    `분석 도구 ${state.budget.tool_calls[0]}/${state.budget.tool_calls[1]}회` + (tokens ? `, 토큰 ${tokens.toLocaleString("ko-KR")}` : "") +
-    ". 수치는 모의 결과를 분석한 값입니다.";
+  const tokens = (state.usage?.prompt_tokens ?? 0) + (state.usage?.completion_tokens ?? 0);
+  const timings = state.timings ?? state.saved?.timings;
+  el("agent-meta").textContent = `${state.run_label}` + (state.frame ? `, ${state.frame} 기준` : "") +
+    (tokens ? `. 토큰 ${tokens.toLocaleString("ko-KR")}` : "") +
+    (timings?.total_seconds ? `, Solar ${num(timings.solar_seconds, 1)}초, Python ${num(timings.python_seconds, 1)}초` : "") +
+    ". 수치는 저장된 모의 결과와 실험 기록에서 Python이 계산한 값입니다.";
   const proposal = state.proposal;
   el("agent-proposal").hidden = !proposal || state.status === "running";
   if (proposal) {
@@ -1412,14 +1440,20 @@ async function pollAnalysis(id) {
     if (id !== analysisId) return;
     renderAnalysis(state);
     if (state.status !== "running") {
-      if (state.visualization?.run_id === shownRunId()) await applyVisualization(state.visualization);
+      // Only the highlight is applied on its own; moving the camera or the time waits for "지도에서 보기".
+      if (state.visualization?.run_id === shownRunId()) await applyVisualization(state.visualization, false);
       return;
     }
     await new Promise(resolve => setTimeout(resolve, 700));
   }
 }
 
-async function applyVisualization(visualization) {
+async function applyVisualization(visualization, move = true) {
+  if (!move) {
+    const marked = visualization.actions.find(action => action.type === "highlight");
+    if (marked) setHighlight(marked.features);
+    return;
+  }
   if (visualization.run_id !== shownRunId()) {
     if (!historyRuns.some(run => run.id === visualization.run_id)) await refreshHistory();
     chooseHistory(visualization.run_id);
@@ -1444,14 +1478,115 @@ async function applyVisualization(visualization) {
   }
 }
 
+function renderAgentResult(result, resultRun) {
+  const scope = el("agent-scope");
+  const table = el("agent-table");
+  const evidence = el("agent-evidence");
+  scope.replaceChildren();
+  table.replaceChildren();
+  el("agent-limits").replaceChildren();
+  evidence.hidden = !result?.evidence?.length;
+  evidence.querySelector("ol").replaceChildren();
+  if (!result) return;
+  const entries = [["범위", result.scope?.region], ["시각", result.scope?.time], ...(result.conditions ?? []).map(text => ["조건", text]),
+    ...(result.assumptions ?? []).map(text => ["가정", text]), ...(result.notes ?? []).map(text => ["서버 보정", text]),
+    ...Object.entries(result.missing ?? {}).map(([metric, text]) => ["계산 못 함", `${metric}: ${text}`])];
+  for (const [term, text] of entries) {
+    if (!text) continue;
+    const row = document.createElement("div");
+    const dt = document.createElement("dt");
+    dt.textContent = term;
+    const dd = document.createElement("dd");
+    dd.textContent = text;
+    row.append(dt, dd);
+    scope.append(row);
+  }
+  if (result.table?.rows?.length) {
+    const element = document.createElement("table");
+    const head = element.createTHead().insertRow();
+    for (const column of result.table.columns) {
+      const th = document.createElement("th");
+      th.scope = "col";
+      th.textContent = column.label;
+      if (column.unit != null) th.className = "number";
+      head.append(th);
+    }
+    const body = element.createTBody();
+    for (const row of result.table.rows) {
+      const tr = body.insertRow();
+      result.table.columns.forEach((column, i) => {
+        const cell = tr.insertCell();
+        const value = row[column.key];
+        const text = column.unit != null ? formatValue(value, column.unit) : value == null ? "" : String(value);
+        if (column.unit != null) cell.className = "number";
+        const level = row.level;
+        if (i === result.table.columns.findIndex(c => c.key === "label") && level && regionFeature(row.code)) {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "link-button";
+          button.textContent = text;
+          button.addEventListener("click", () => mapReady && selectRegion({level, code: row.code, label: row.label}, true));
+          cell.append(button);
+        } else if (column.key === "time" && row.frame_id && resultRun === shownRunId()) {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "link-button";
+          button.textContent = text;
+          button.addEventListener("click", () => {
+            const index = frames.findIndex(frame => frame.id === row.frame_id);
+            if (index < 0) return;
+            stopPlayback();
+            follow = false;
+            void selectFrame(index);
+          });
+          cell.append(button);
+        } else {
+          cell.textContent = text;
+        }
+      });
+    }
+    table.append(element);
+    if (result.table.total_rows > result.table.shown_rows) {
+      const note = document.createElement("p");
+      note.className = "chart-note";
+      note.textContent = `${result.table.total_rows}개 중 ${result.table.shown_rows}개를 표시했습니다.`;
+      table.append(note);
+    }
+  }
+  evidence.querySelector("ol").replaceChildren(...result.evidence.map(item => {
+    const li = document.createElement("li");
+    li.textContent = `${item.id} ${item.subject}: ${item.label} ${item.display}` + (item.time ? ` (${item.time})` : "");
+    return li;
+  }));
+  if (result.evidence_omitted) evidence.querySelector("summary").textContent = `근거 (해석에는 앞 ${result.evidence.length - result.evidence_omitted}개 사용)`;
+  else evidence.querySelector("summary").textContent = `근거 ${result.evidence.length}개`;
+  el("agent-limits").replaceChildren(...(result.limitations ?? []).slice(0, 6).map(text => {
+    const li = document.createElement("li");
+    li.textContent = text;
+    return li;
+  }));
+}
+
+function renderAgentCharts(charts, chartRun) {
+  el("agent-chart").replaceChildren();
+  for (const chart of charts) renderAgentChart(chart, chartRun);
+}
+
 function renderAgentChart(chart, chartRun) {
   const target = el("agent-chart");
-  target.replaceChildren();
   if (!chart) return;
   const heading = document.createElement("h4");
   heading.textContent = chart.title;
   target.append(heading);
   const sameRun = chartRun === shownRunId();
+  if (chart.kind === "xy") {
+    renderXyChart(target, chart);
+    return;
+  }
+  if (chart.kind === "scatter") {
+    renderScatterChart(target, chart);
+    return;
+  }
   if (chart.kind === "bars") {
     const maximum = Math.max(...chart.rows.map(row => row.value ?? 0), 1e-9);
     for (const row of chart.rows) {
@@ -1463,8 +1598,8 @@ function renderAgentChart(chart, chartRun) {
       const label = document.createElement("span");
       label.textContent = row.label;
       const value = document.createElement("span");
-      value.textContent = (chart.value_unit === "ratio" ? pct(row.value) : chart.value_unit === "m2" ? area(row.value) : num(row.value, 3)) +
-        (row.detail == null ? "" : `, 최대 ${metres(row.detail)}`);
+      value.textContent = (chart.unit != null ? formatValue(row.value, chart.unit) : chart.value_unit === "ratio" ? pct(row.value)
+        : chart.value_unit === "m2" ? area(row.value) : num(row.value, 3)) + (row.detail == null ? "" : `, 최대 ${metres(row.detail)}`);
       button.append(label, bar, value);
       button.title = chart.value_label ?? "";
       button.disabled = !(row.center || row.code);
@@ -1489,7 +1624,7 @@ function renderAgentChart(chart, chartRun) {
     const svg = chartFrame(`${members.map(series => series.label).join(", ")} 시계열, 최대 ${num(maximum, 3)} ${unit}`, 92);
     for (const v of [0, maximum]) {
       svgElement(svg, "line", {x1: left, x2: right, y1: y(v), y2: y(v), stroke: tone.grid});
-      svgElement(svg, "text", {x: left - 4, y: y(v) + 4, fill: tone.axis, "font-size": 13, "text-anchor": "end"}, num(v, 3));
+      svgElement(svg, "text", {x: left - 4, y: y(v) + 4, fill: tone.axis, "font-size": 14, "text-anchor": "end"}, num(v, 3));
     }
     const keys = [];
     for (const series of members) {
@@ -1500,8 +1635,8 @@ function renderAgentChart(chart, chartRun) {
     }
     const current = sameRun ? chart.frame_ids.indexOf(shownFrame?.id) : -1;
     if (current >= 0) svgElement(svg, "line", {x1: x(current), x2: x(current), y1: top - 4, y2: bottom, stroke: tone.cursor});
-    svgElement(svg, "text", {x: left, y: 88, fill: tone.axis, "font-size": 13}, formatTime(chart.times[0]));
-    svgElement(svg, "text", {x: right, y: 88, fill: tone.axis, "font-size": 13, "text-anchor": "end"}, formatTime(chart.times.at(-1)));
+    svgElement(svg, "text", {x: left, y: 88, fill: tone.axis, "font-size": 14}, formatTime(chart.times[0]));
+    svgElement(svg, "text", {x: right, y: 88, fill: tone.axis, "font-size": 14, "text-anchor": "end"}, formatTime(chart.times.at(-1)));
     if (sameRun) {
       const hit = svgElement(svg, "rect", {x: left, y: top - 4, width: right - left, height: bottom - top + 4, fill: "transparent", class: "series-hit"});
       hit.addEventListener("click", (event) => {
@@ -1511,7 +1646,7 @@ function renderAgentChart(chart, chartRun) {
         if (index < 0) return;
         stopPlayback();
         follow = false;
-        void selectFrame(index).then(() => renderAgentChart(chart, chartRun));
+        void selectFrame(index).then(() => analysisResult && renderAnalysis(analysisResult));
       });
     }
     target.append(svg, chartKey(keys));
@@ -1522,6 +1657,72 @@ function renderAgentChart(chart, chartRun) {
     note.textContent = "차트를 누르면 그 시각으로 지도를 옮깁니다.";
     target.append(note);
   }
+}
+
+function renderXyChart(target, chart) {
+  const labels = chart.x.values;
+  const groups = new Map();
+  for (const series of chart.series) groups.set(series.unit, [...(groups.get(series.unit) ?? []), series]);
+  const colors = [tone.depth, tone.extra, tone.reference, tone.rainMean, tone.active];
+  let colorIndex = 0;
+  for (const [unit, members] of [...groups].slice(0, 3)) {
+    const left = 48, right = 380, top = 10, bottom = 74;
+    const values = members.flatMap(series => series.values).filter(value => value != null);
+    const low = Math.min(0, ...values), high = Math.max(...values, 1e-9);
+    const x = (i) => labels.length < 2 ? (left + right) / 2 : left + (right - left) * i / (labels.length - 1);
+    const y = (value) => bottom - (bottom - top) * (value - low) / (high - low || 1);
+    const svg = chartFrame(`${chart.x.label}별 ${members.map(series => series.label).join(", ")}`, 96);
+    for (const v of [low, high]) {
+      svgElement(svg, "line", {x1: left, x2: right, y1: y(v), y2: y(v), stroke: tone.grid});
+      svgElement(svg, "text", {x: left - 4, y: y(v) + 4, fill: tone.axis, "font-size": 14, "text-anchor": "end"}, formatValue(v, unit));
+    }
+    labels.forEach((label, i) => svgElement(svg, "text", {x: x(i), y: 92, fill: tone.axis, "font-size": 14, "text-anchor": "middle"}, String(label)));
+    const keys = [];
+    for (const series of members) {
+      const color = colors[colorIndex++ % colors.length];
+      const points = series.values.map((v, i) => v == null ? null : [x(i), y(v)]).filter(Boolean);
+      svgElement(svg, "polyline", {points: points.map(p => p.join(",")).join(" "), fill: "none", stroke: color, "stroke-width": 1.8});
+      for (const [px, py] of points) svgElement(svg, "circle", {cx: px, cy: py, r: 3, fill: color});
+      keys.push([series.label, color]);
+    }
+    target.append(svg, chartKey(keys));
+  }
+  const note = document.createElement("p");
+  note.className = "chart-note";
+  note.textContent = `가로축: ${chart.x.label}`;
+  target.append(note);
+}
+
+function renderScatterChart(target, chart) {
+  const points = chart.points;
+  if (!points.length) return;
+  const left = 48, right = 380, top = 10, bottom = 150;
+  const xs = points.map(p => p.x), ys = points.map(p => p.y);
+  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  const x = (v) => left + (right - left) * (v - x0) / (x1 - x0 || 1);
+  const y = (v) => bottom - (bottom - top) * (v - y0) / (y1 - y0 || 1);
+  const svg = chartFrame(`${chart.x.label}와 ${chart.y.label}의 산점도, ${points.length}곳`, 176);
+  svgElement(svg, "line", {x1: left, x2: right, y1: bottom, y2: bottom, stroke: tone.grid});
+  svgElement(svg, "line", {x1: left, x2: left, y1: top, y2: bottom, stroke: tone.grid});
+  svgElement(svg, "text", {x: left, y: 170, fill: tone.axis, "font-size": 14}, formatValue(x0, chart.x.unit));
+  svgElement(svg, "text", {x: right, y: 170, fill: tone.axis, "font-size": 14, "text-anchor": "end"}, formatValue(x1, chart.x.unit));
+  svgElement(svg, "text", {x: left - 4, y: bottom, fill: tone.axis, "font-size": 14, "text-anchor": "end"}, formatValue(y0, chart.y.unit));
+  svgElement(svg, "text", {x: left - 4, y: top + 10, fill: tone.axis, "font-size": 14, "text-anchor": "end"}, formatValue(y1, chart.y.unit));
+  const groupNames = [...new Set(points.map(p => p.group).filter(Boolean))];
+  const colors = [tone.select, tone.depth, tone.extra, tone.active];
+  for (const point of [...points].sort((a, b) => Boolean(a.group) - Boolean(b.group))) {
+    const color = point.group ? colors[groupNames.indexOf(point.group) % colors.length] : tone.reference;
+    const dot = svgElement(svg, "circle", {cx: x(point.x), cy: y(point.y), r: point.group ? 4.5 : 3, fill: color, "fill-opacity": point.group ? 1 : .55});
+    const title = document.createElementNS("http://www.w3.org/2000/svg", "title");
+    title.textContent = `${point.label}: ${chart.x.label} ${formatValue(point.x, chart.x.unit)}, ${chart.y.label} ${formatValue(point.y, chart.y.unit)}`;
+    dot.append(title);
+    if (point.level && regionFeature(point.code)) {
+      dot.style.cursor = "pointer";
+      dot.addEventListener("click", () => mapReady && selectRegion({level: point.level, code: point.code, label: point.label}, true));
+    }
+  }
+  target.append(svg, chartKey([[`가로 ${chart.x.label}, 세로 ${chart.y.label}`, tone.reference],
+    ...groupNames.map((name, i) => [name, colors[i % colors.length]])]));
 }
 
 el("agent-examples").replaceChildren(...agentExamples.map(text => {
@@ -1756,7 +1957,6 @@ el("analysis-kind").addEventListener("change", () => {
   const performance = el("analysis-kind").value === "performance";
   el("rain-analysis").hidden = performance;
   el("performance-analysis").hidden = !performance;
-  el("analysis-metrics").hidden = !performance;
 });
 el("retry-region").addEventListener("click", () => previewRegion(false));
 
@@ -2041,8 +2241,8 @@ function renderRegionDetail() {
   const selection = regionSelection;
   const levelName = {district: "자치구", dong: "행정동", bbox: "사각형 영역"}[selection.level];
   el("region-name").textContent = selection.label;
-  el("region-parent").textContent = selection.bounds
-    ? `${levelName}, ${selection.bounds.map(v => v.toFixed(3)).join(", ")}` : `${levelName}, 코드 ${selection.code}`;
+  el("region-parent").textContent = levelName;
+  el("region-name").title = selection.code ? `행정구역 코드 ${selection.code}` : "";
   const stats = target.stats ?? {};
   const grid = el("region-stats");
   grid.replaceChildren();
@@ -2114,23 +2314,23 @@ function renderRegionSeries() {
   for (const v of [0, depthMax / 2, depthMax]) {
     const y = bottom - (bottom - top) * v / depthMax;
     svgElement(svg, "line", {x1: left, x2: right, y1: y, y2: y, stroke: tone.grid});
-    svgElement(svg, "text", {x: left - 4, y: y + 4, fill: tone.depth, "font-size": 12, "text-anchor": "end"}, num(v, 2));
+    svgElement(svg, "text", {x: left - 4, y: y + 4, fill: tone.depth, "font-size": 14, "text-anchor": "end"}, num(v, 2));
   }
-  svgElement(svg, "text", {x: right + 4, y: top + 8, fill: tone.select, "font-size": 12}, pct(shareMax, 0));
+  svgElement(svg, "text", {x: right + 4, y: top + 8, fill: tone.select, "font-size": 14}, pct(shareMax, 0));
   const width = Math.max(.6, (right - left) / n - .4);
   rain.forEach((v, i) => {
     const h = (rainBottom - rainTop) * v / rainMax;
     svgElement(svg, "rect", {x: x(i) - width / 2, y: rainBottom - h, width, height: h, fill: tone.rainMean});
   });
-  svgElement(svg, "text", {x: left - 4, y: rainTop + 8, fill: tone.rainMean, "font-size": 12, "text-anchor": "end"}, num(rainMax));
+  svgElement(svg, "text", {x: left - 4, y: rainTop + 8, fill: tone.rainMean, "font-size": 14, "text-anchor": "end"}, num(rainMax));
   const shareArea = [`${x(0)},${bottom}`, ...share.map((v, i) => `${x(i)},${bottom - (bottom - top) * v / shareMax}`), `${x(n - 1)},${bottom}`];
   svgElement(svg, "polyline", {points: shareArea.slice(1, -1).join(" "), fill: "none", stroke: tone.select, "stroke-width": 1.5});
   svgElement(svg, "polyline", {points: depth.map((v, i) => `${x(i)},${bottom - (bottom - top) * v / depthMax}`).join(" "),
     fill: "none", stroke: tone.depth, "stroke-width": 1.8});
   const current = data.frame_ids.indexOf(frames[frameIndex]?.id);
   if (current >= 0) svgElement(svg, "line", {x1: x(current), x2: x(current), y1: top - 4, y2: rainBottom, stroke: tone.cursor, "stroke-width": 1.2});
-  svgElement(svg, "text", {x: left, y: 152, fill: tone.axis, "font-size": 12}, formatTime(data.times[0]));
-  svgElement(svg, "text", {x: right, y: 152, fill: tone.axis, "font-size": 12, "text-anchor": "end"}, formatTime(data.times.at(-1)));
+  svgElement(svg, "text", {x: left, y: 152, fill: tone.axis, "font-size": 14}, formatTime(data.times[0]));
+  svgElement(svg, "text", {x: right, y: 152, fill: tone.axis, "font-size": 14, "text-anchor": "end"}, formatTime(data.times.at(-1)));
   const hit = svgElement(svg, "rect", {x: left, y: top - 4, width: right - left, height: rainBottom - top + 4, fill: "transparent", class: "series-hit"});
   hit.addEventListener("click", (event) => {
     const box = svg.getBoundingClientRect();
@@ -2263,8 +2463,8 @@ async function refreshRecords() {
       const markdown = document.createElement("button");
       markdown.type = "button";
       markdown.className = "row-action";
-      markdown.textContent = "MD";
-      markdown.title = markdown.ariaLabel = "Markdown으로 내보내기";
+      markdown.textContent = "Markdown";
+      markdown.title = markdown.ariaLabel = "Markdown 파일로 내보내기";
       markdown.addEventListener("click", () => download(`/api/analyses/${record.id}/export.md`, el("record-status")));
       const remove = document.createElement("button");
       remove.type = "button";
@@ -2292,8 +2492,9 @@ async function openRecord(id) {
     openPanel("analysis", false);
     renderAnalysis({
       status: "completed", goal: record.goal, steps: record.steps, answer: record.answer, ended_by: record.ended_by,
+      result: record.result ?? null, timings: record.timings, run_id: record.run_id,
       visualization: record.run_available ? record.visualization : null, proposal: null, budget: record.budget,
-      usage: {prompt_tokens: 0, completion_tokens: 0}, run_label: record.run_label, frame: record.frame,
+      usage: record.usage ?? {prompt_tokens: 0, completion_tokens: 0}, run_label: record.run_label, frame: record.frame,
       frames_used: record.frame_range, saved: record,
     });
     el("question").value = record.goal;
