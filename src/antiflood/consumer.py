@@ -189,7 +189,8 @@ class StreamConsumer:
         self.receiver_counts_before = {}
         self.session = self.directory = None
         self.frame_index = 0
-        self.digest = sha256()
+        # Both describe the open segment only and are reset when a segment opens.
+        self.fingerprint = None
         self.calculation = 0.0
         self.began = time.time()
 
@@ -231,6 +232,8 @@ class StreamConsumer:
     def open_segment(self, start):
         self.session = self.new_session(start)
         self.frame_index = 0
+        self.calculation = 0.0
+        self.fingerprint = ""
         self.directory = None
         self.persistence = FloodPersistence(self.grid.valid.size, len(self.gauges))
         if self.args.save_every:
@@ -269,7 +272,7 @@ class StreamConsumer:
             "rainfall_distribution": "nearest_station; constant_within_observed_interval; nearest reporting gauge for "
                                      f"at most {MAX_SUBSTITUTED_GAUGES} missing gauges",
             "engine": "CADDIES outflowWCA2Dv1", "manning": 0.04, "threads_requested": self.args.threads,
-            "save_every": self.args.save_every, "conditions": {"input_sha256": self.digest.hexdigest(),
+            "save_every": self.args.save_every, "conditions": {"input_sha256": self.fingerprint,
                                                                "bounds": list(self.grid.wgs_bounds),
                                                                "boundary": self.grid.boundary_mode, "threads": self.args.threads},
         }
@@ -317,7 +320,7 @@ class StreamConsumer:
             "next_interval_start": utc(self.session.time), "frame_index": self.frame_index,
             "run_id": self.directory.name if self.directory else None, "segment": self.segment,
             "recent_segments": list(self.recent_segments), "segment_count": self.segment_count,
-            "calculation_seconds": self.calculation, "stats": self.stats.state(),
+            "calculation_seconds": self.calculation, "input_sha256": self.fingerprint, "stats": self.stats.state(),
             "receiver_counts": {k: self.receiver_counts_before.get(k, 0) + v for k, v in self.receiver.counts.items()},
             # Lines written after this point are recomputed on resume, so the files are cut back to these sizes.
             "metrics_bytes": self.file_size("metrics.ndjson"), "segments_bytes": self.file_size("segments.ndjson"),
@@ -349,6 +352,8 @@ class StreamConsumer:
                 os.truncate(self.out / name, size)
         self.frame_index = state["frame_index"]
         self.calculation = state["calculation_seconds"]
+        # Checkpoints written before the fingerprint was saved cannot continue it, so the resumed run records none.
+        self.fingerprint = state.get("input_sha256")
         self.directory = self.frame_root / state["run_id"] if state["run_id"] else None
         if self.directory:
             # Frames published after the checkpoint are recomputed and overwritten.
@@ -373,8 +378,10 @@ class StreamConsumer:
             raise StreamError("수신 구간이 계산 상태의 시각과 이어지지 않습니다.")
         interval = RainInterval(item["start"], item["end"], item["start"] + (item["end"] - item["start"]) * 0.9,
                                 filled, substituted)
-        self.digest.update(utc(interval.start).encode())
-        self.digest.update(memoryview(np.ascontiguousarray(filled)).cast("B"))
+        if self.fingerprint is not None:
+            # A hash chain, so a checkpoint can carry the fingerprint as one string across a resume.
+            self.fingerprint = sha256(self.fingerprint.encode() + utc(interval.start).encode()
+                                      + memoryview(np.ascontiguousarray(filled)).cast("B")).hexdigest()
         started = time.perf_counter()
         session = self.session
         session.set_rain(interval)
@@ -383,7 +390,8 @@ class StreamConsumer:
         latency = time.perf_counter() - started
         self.calculation += latency
         counted = time.perf_counter()
-        flooded, after_rain = self.persistence.add(session.depth, session.gauge_map, filled, session.history.hour_mm)
+        flooded, after_rain = self.persistence.add(session.depth, session.gauge_map, filled,
+                                                     session.history.full_hour_mm())
         counted = time.perf_counter() - counted
         computed = time.time()
         segment = self.segment

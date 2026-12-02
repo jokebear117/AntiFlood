@@ -21,6 +21,7 @@ from rasterio.warp import transform
 from . import comparison, drainage, history, regions
 from .data import CELL_M, read_elevation
 from .simulation import BLOCK_CELLS, block_ids
+from .stream import WINDOW_INTERVALS
 
 KST = timezone(timedelta(hours=9))
 CELL_AREA_M2 = CELL_M ** 2
@@ -209,7 +210,9 @@ class RunData:
                     raise AnalysisError("이 실행에는 Sliding Window 강우가 저장되지 않아 강우 종료 후 침수를 셀 수 없습니다.")
                 flooded = depth >= FLOOD_M
                 dry = np.zeros_like(flooded)
-                dry[known] = np.asarray(frame["sliding_mm"])[gauges[known]] == 0
+                # Same rule as the stream counter: no dry call until six observed intervals fill the window.
+                if (i + 1) * every >= WINDOW_INTERVALS:
+                    dry[known] = np.asarray(frame["sliding_mm"])[gauges[known]] == 0
                 wet += flooded
                 after += flooded & dry
                 rain += frame["rain_interval_mm"]

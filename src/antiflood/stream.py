@@ -23,6 +23,10 @@ class RainHistory:
         self.decay_mm *= DECAY_FACTOR
         self.decay_mm += amount_mm
 
+    def full_hour_mm(self):
+        """The 60-minute sums, or None while fewer than six intervals have been observed."""
+        return self.hour_mm if len(self.window) == WINDOW_INTERVALS else None
+
 
 FLOOD_DEPTH_M = 0.05
 RECENT_INTERVALS = 6
@@ -32,7 +36,8 @@ class FloodPersistence:
     """Exact per-cell counters over every computed interval since the run started (a landmark window).
 
     wet counts intervals ending at or above FLOOD_DEPTH_M; after_rain counts those whose gauge had no rain in the
-    trailing 60-minute Sliding Window; recent keeps the last RECENT_INTERVALS wet flags as bits. Memory stays at
+    trailing 60-minute Sliding Window, only once the window holds six observed intervals of the segment (hour_mm is
+    None before that); recent keeps the last RECENT_INTERVALS wet flags as bits. Memory stays at
     about 13 bytes per cell however long the stream runs. A DGIM summary would need more bits than this exact
     6-bit window, and no analysis here asks for a long sliding window, so none is kept.
     """
@@ -59,8 +64,9 @@ class FloodPersistence:
         wet = depth >= FLOOD_DEPTH_M
         self.wet += wet
         dry = np.zeros_like(wet)
-        known = gauge_map >= 0
-        dry[known] = hour_mm[gauge_map[known]] == 0
+        if hour_mm is not None:
+            known = gauge_map >= 0
+            dry[known] = hour_mm[gauge_map[known]] == 0
         self.after_rain += wet & dry
         self.last_wet[wet] = self.intervals
         self.recent = ((self.recent << 1) | wet).astype(np.uint8) & ((1 << RECENT_INTERVALS) - 1)

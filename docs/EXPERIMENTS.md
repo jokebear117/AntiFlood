@@ -261,6 +261,22 @@ python scripts/stream-experiment.py report
 
 **입증하지 못하는 것.** 실행은 한 번이었다. 요약에 저장된 정수의 자릿수는 입력 길이의 로그에 비례해 늘어나므로, 엄밀히 말해 요약의 바이트 크기는 상수가 아니라 O(log T)다. 디스크의 구간 기록(`metrics.ndjson`)과 Segment 기록은 입력 길이에 비례해 늘어나며, 이는 정확한 분석을 위해 의도한 것이다.
 
+### 보완 검증: 침수 증분 카운터와 저장 프레임 사후 집계
+
+```bash
+python scripts/check-persistence.py outputs/frames/00068f3409834941b21e6d1b39ba826e
+```
+
+**질문.** 소비자는 비가 그친 뒤 남은 침수를 답하려고 전체 수심 프레임 대신 셀마다 13바이트의 카운터(침수 구간 수, 최근 60분 무강우 침수 구간 수, 마지막 침수 구간, 최근 6구간 비트)만 갱신한다([D-46](DECISIONS.md#19-증분-통계와-제외한-스트림-알고리즘)). 이 작은 상태가 전체 프레임을 다시 읽어 센 값과 같은지는 그동안 확인하지 않았다.
+
+**방법.** RQ2 대표 사건 실행 중 수심 프레임을 저장한 첫 반복의 10개 실행(5개 사건 × 두 방식)에서, 저장된 float32 프레임과 프레임별 10분 강우를 처음부터 한 번씩 읽어 같은 4개 값을 다시 계산하고 `persistence.npz`와 셀 단위로 비교했다. 60분 강우 합은 소비자의 누적 합이 아니라 저장된 구간 강우에서 다시 구했다. 새 시뮬레이션은 하지 않았다.
+
+**결과.** 10개 실행 모두 83만 7,154셀의 네 값이 하나도 다르지 않았다. float32 저장값이 5cm 기준과 0.000001m 안에 있던 셀이 극한 사건에서 48개였지만 판정이 갈리지 않았다. 극한 사건 198구간에서 요약 상태는 10.9MB, 같은 질의를 위해 다시 읽어야 하는 수심 프레임은 663MB였다. 사건 시작 후 첫 50분에 무강우 침수로 판정될 셀은 모든 실행에서 0개였다.
+
+**입증하는 것.** 정의한 질의(누적 침수 구간 수, 60분 무강우 침수 구간 수, 마지막 침수 구간, 최근 6구간 패턴)에 대해 고정 크기 요약이 전체 이력과 같은 답을 낸다. 상태는 입력 구간 수와 무관하게 셀당 13바이트다.
+
+**입증하지 못하는 것.** 이 요약으로는 특정 과거 시각의 수심이나 한 번의 연속 침수 기간처럼 정의하지 않은 질의에 답할 수 없다. 비교한 실행은 모두 Segment가 하나였다.
+
 ## Solar 분석 에이전트의 실제 동작
 
 이 절은 도구 반복 호출 구조(커밋 `6ff6de3`까지)의 평가 기록이다. 지금 구조의 평가는 [구조화된 분석 계획 평가](#구조화된-분석-계획-평가)에 있다. 아래 명령은 그 커밋의 `scripts/solar-cases.py` 기준이다.
@@ -418,6 +434,7 @@ python scripts/solar-compare.py
 | 13 | `git worktree add ../antiflood-6ff6de3 6ff6de3`로 이전 구조를 따로 꺼낸 뒤 그 안에서 `python scripts/solar-cases.py <극한 사건 Optimized 실행 ID> --out final` | `docs/results/solar/final/` (Solar API 키 필요, 8~12번 뒤에 실행) | 약 5분 |
 | 14 | `python scripts/check-analysis.py <극한 사건 Optimized 실행 ID>` | 분석 계획 실행기와 독립 계산의 비교 58개 항목, 잘못된 계획 6종의 거부 | 약 1분 |
 | 15 | `python scripts/solar-cases.py <극한 사건 Optimized 실행 ID> --out planner`, 국지 사건 실행에 `--tag localized simple_lookup multi_condition_regions_alt`, `python scripts/solar-compare.py` | `docs/results/solar/planner/` (Solar API 키 필요, 질문당 2~30초) | 약 5분 |
+| 16 | `python scripts/check-persistence.py outputs/frames/<프레임을 저장한 대표 사건 실행 ID>` | 침수 증분 카운터와 저장 프레임 사후 집계의 셀 단위 비교, 요약 상태와 프레임 크기 | 실행당 약 1분 |
 
 측정 환경은 Intel Core Ultra X7 358H(논리 CPU 16개), Windows 11의 WSL2 Ubuntu 24.04.5, Python 3.12.3, NumPy 2.5.5, rasterio 1.5.2, g++ 13.3.0이다. 엔진 바이너리의 SHA-256은 `1cfe2763…`으로 시작한다. 실험은 커밋 `5e6c627` 위의 커밋하지 않은 변경에서 실행했고, 실행 기록마다 Python 소스와 엔진의 SHA-256(`source_sha256`)을 남겼다. 사건별 실험 30개와 입력 주기 실험 10개는 모두 같은 소스 해시 `f9e8f6ce0ed4…`에서 실행했다. 측정 중 사용자 대시보드 서버(`antiflood.api`)가 같은 WSL에서 켜져 있었다. 대기 상태로 CPU를 평균 5% 안팎 썼고 두 모드에 같은 조건이었다. 8~11번 보완 실험은 커밋 `a0dce18`을 꺼낸 별도 worktree에서 커밋하지 않은 변경 없이 실행했고, 실행마다 커밋, 소스와 엔진 해시, 데이터 해시, OS와 CPU, 라이브러리 버전, 명령을 실행 시작 전에 기록했다([D-64](DECISIONS.md#22-지표-정정-고정-크기-스트림-요약-실험-파라미터)). 60개 타이밍 실행 모두 시작과 끝에 전원이 연결되어 있었다.
 
