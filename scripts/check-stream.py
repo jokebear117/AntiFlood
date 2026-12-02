@@ -107,6 +107,7 @@ def main():
         assert all(np.array_equal(a, b) for a, b in zip(received, expected)), "stream depth differs from direct reading"
         assert summary["queue_length_max"] <= 4
         results["stream_equals_direct_bitwise"] = len(expected)
+        uninterrupted_sha = json.loads((output / "frames" / run_id / "run.json").read_text())["conditions"]["input_sha256"]
 
         process = consumer(output, 8802)
         stream_id = json.loads(process.stdout.readline())["stream_id"]
@@ -135,12 +136,15 @@ def main():
         assert resumed["intervals_computed"] == len(expected) == len(lines), (resumed["intervals_computed"], len(lines))
         assert len({line["interval_start"] for line in lines}) == len(lines) and resumed["segments"] == 1
         assert abs(resumed["calculation_seconds"] - sum(line["calculation_seconds"] for line in lines)) < 1e-6
+        resumed_run = json.loads((output / "frames" / run_id / "run.json").read_text())
+        assert resumed_run["conditions"]["input_sha256"] == uninterrupted_sha, "resumed input fingerprint differs"
         results["stop_resume_bitwise"] = {"stopped_after": stopped["intervals_computed"], "resumed_from": resume_kst,
-                                          "statistics_counted_once": resumed["intervals_computed"]}
+                                          "statistics_counted_once": resumed["intervals_computed"],
+                                          "input_fingerprint_continues": True}
 
         assert len(codes) > 4, "the check needs more gauges than the substitution limit"
         full = [[code, "2022-08-08T18:09:00+09:00", "0.5"] for code in codes]
-        process = consumer(output, 8804, "--save-every", "0")
+        process = consumer(output, 8804)
         process.stdout.readline()
         crafted(8804, [{"type": "hello", "start": interval(0, start, [])["interval_start"], "period_seconds": 0},
                        interval(0, start, full), interval(1, start, full[:1]), interval(2, start, full),
@@ -149,7 +153,14 @@ def main():
         assert gap["status"] == "completed" and gap["gap_intervals"] == 1 and gap["segments"] == 2, gap
         closed = (output / "streams" / gap["stream_id"] / "segments.ndjson").read_text().splitlines()
         assert len(closed) == 2 and [json.loads(line)["end_reason"] for line in closed] == ["gap", "end"], closed
-        results["gap_splits_segments"] = {"gap_intervals": gap["gap_intervals"], "segments": gap["segments"]}
+        computed = [json.loads(line) for line in (output / "streams" / gap["stream_id"] / "metrics.ndjson").read_text().splitlines()]
+        computed = [line for line in computed if not line["gap"]]
+        runs = [json.loads((output / "frames" / json.loads(line)["run_id"] / "run.json").read_text()) for line in closed]
+        # Each segment's run describes only its own intervals.
+        assert all(abs(run["calculation_seconds"] - line["calculation_seconds"]) < 1e-9 for run, line in zip(runs, computed))
+        assert runs[0]["conditions"]["input_sha256"] != runs[1]["conditions"]["input_sha256"]
+        results["gap_splits_segments"] = {"gap_intervals": gap["gap_intervals"], "segments": gap["segments"],
+                                          "per_segment_calculation_and_fingerprint": True}
 
         process = consumer(output, 8805, "--save-every", "0")
         stream_id = json.loads(process.stdout.readline())["stream_id"]
