@@ -6,8 +6,8 @@
   <title>AntiFlood</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/assets/vendor/maplibre-gl.css">
-  <link rel="stylesheet" href="/assets/style.css?v=instrument-15">
-  <script type="module" src="/assets/app.js?v=instrument-15"></script>
+  <link rel="stylesheet" href="/assets/style.css?v=refine-1">
+  <script type="module" src="/assets/app.js?v=refine-1"></script>
 </head>
 <body>
   <header class="appbar">
@@ -74,7 +74,10 @@
             <button id="zoom-in" type="button" class="map-button" aria-label="Zoom in" title="Zoom in" disabled><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg></button>
             <button id="zoom-out" type="button" class="map-button" aria-label="Zoom out" title="Zoom out" disabled><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12"/></svg></button>
           </div>
-          <button id="fit" type="button" class="map-button" aria-label="Reset view" title="Reset view" disabled><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 7.5v-4h4M16.5 7.5v-4h-4M3.5 12.5v4h4M16.5 12.5v4h-4"/></svg></button>
+          <div class="map-stack">
+            <button id="fit" type="button" class="map-button" aria-label="Zoom to computed area" title="Zoom to computed area" disabled><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 7.5v-4h4M16.5 7.5v-4h-4M3.5 12.5v4h4M16.5 12.5v4h-4"/></svg></button>
+            <button id="fit-seoul" type="button" class="map-button" aria-label="Show all of Seoul" title="Show all of Seoul" hidden><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M6 3.5 11.5 5l4 3-1 4.5 1.5 3.5-5 .5-4.5-1.5L3.5 11 5 8z"/></svg></button>
+          </div>
         </div>
 
         <div class="legend" hidden>
@@ -100,19 +103,34 @@
 
     <aside id="workspace-panel" class="panel" aria-label="Panel">
       <div id="rail-body" class="panel-body">
-        <section id="setup-panel" class="panel-content" role="tabpanel">
-          <h2 class="panel-title">Simulation</h2>
-          <section id="readouts" class="readouts" aria-labelledby="readout-title" hidden>
-            <h3 id="readout-title" class="section-title">Now</h3>
+        <section id="setup-panel" class="panel-content" role="tabpanel" aria-label="Simulation">
+          <section id="readouts" class="readouts" aria-label="Values at the selected time" hidden>
             <dl>
               <div><dt>Deepest water</dt><dd id="depth" class="metric">-</dd></div>
-              <div><dt>Highest gauge rainfall, 10 min</dt><dd id="rain" class="metric">-</dd></div>
+              <div><dt>Rainfall<small>Wettest gauge, 10 min</small></dt><dd id="rain" class="metric">-</dd></div>
             </dl>
           </section>
 
-          <details class="setup disclosure" id="setup-details" open>
-            <summary id="setup-title">New simulation</summary>
-            <div class="disclosure-body">
+          <section id="run-group" class="run-group" aria-labelledby="progress-title" hidden>
+            <div class="progress-heading"><span id="progress-title">Running</span><span id="progress-label">0%</span></div>
+            <progress id="progress" max="1" value="0"></progress>
+            <p id="computed-time" class="secondary"></p>
+            <div class="actions">
+              <button id="pause" type="button">Pause</button>
+              <button id="reset" type="button">Stop</button>
+            </div>
+          </section>
+
+          <div id="observe-actions" class="actions observe-actions" hidden>
+            <button id="new-run" type="button">New simulation</button>
+          </div>
+          <p id="notice" class="notice" role="alert" hidden></p>
+
+          <section class="setup" id="setup" aria-labelledby="setup-title">
+            <div class="setup-head">
+              <h3 id="setup-title" class="section-title">New simulation</h3>
+              <button id="close-setup" type="button" class="link-button" hidden>Cancel</button>
+            </div>
             <div class="field">
               <label for="area">Area</label>
               <select id="area">
@@ -162,18 +180,10 @@
                 <p id="region-memory" class="secondary"></p>
               </div>
             </details>
-            <div class="run-progress" hidden>
-              <div class="progress-heading"><span id="progress-title">Running</span><span id="progress-label">0%</span></div>
-              <progress id="progress" max="1" value="0"></progress>
-              <p id="computed-time" class="secondary"></p>
-            </div>
             <div class="actions run-actions">
               <button id="primary" type="button" class="primary" disabled>Run simulation</button>
-              <button id="reset" type="button" hidden>Stop</button>
             </div>
-            <p id="notice" class="notice" role="alert" hidden></p>
-            </div>
-          </details>
+          </section>
 
           <details id="stream-panel" class="disclosure" hidden>
             <summary>Rainfall input stream<span id="stream-status" class="summary-status" role="status"></span></summary>
@@ -193,21 +203,29 @@
           </details>
         </section>
 
-        <section id="analysis-panel" class="panel-content" role="tabpanel" hidden>
-          <h2 class="panel-title">Compare</h2>
+        <section id="analysis-panel" class="panel-content" role="tabpanel" aria-label="Compare" hidden>
           <div class="saving">
             <strong id="speedup" class="primary-metric">-</strong>
-            <span class="metric-label">less computation time</span>
+            <span class="saving-text"><span id="saving-label" class="metric-label">less computation time</span><span id="metric-scope" class="saving-scope"></span></span>
           </div>
-          <p id="metric-scope" class="secondary"></p>
+          <p id="compare-empty" class="secondary" hidden>Open a run computed with both methods to compare them.</p>
           <div class="method-bars">
             <div class="method-bar reference"><span class="method-name">Reference</span><span id="reference-time" class="method-value">-</span><span class="bar"><i id="reference-bar"></i></span></div>
             <div class="method-bar optimized"><span class="method-name">Optimized</span><span id="calculation-time" class="method-value">-</span><span class="bar"><i id="optimized-bar"></i></span></div>
           </div>
-          <div class="match">
-            <span id="match-state" class="match-state">Comparison unavailable</span>
-            <span id="match-detail" class="secondary"></span>
-          </div>
+          <details class="match disclosure" id="match">
+            <summary><span id="match-state" class="match-state">Not compared</span></summary>
+            <div class="disclosure-body">
+              <dl id="diff-stats" class="stats">
+                <div><dt>Checked at</dt><dd id="match-time">-</dd></div>
+                <div id="max-diff-row"><dt>Largest difference at one cell</dt><dd id="max-diff">-</dd></div>
+                <div><dt>Depth difference (RMSE)</dt><dd id="rmse">-</dd></div>
+                <div id="flood-rmse-row" hidden><dt>Within flooded cells</dt><dd id="flood-rmse"></dd></div>
+                <div><dt>Overlap of areas flooded 5 cm or more (IoU)</dt><dd id="iou">-</dd></div>
+              </dl>
+              <p id="diff-note" class="secondary">This compares the two methods with each other. It is not flood prediction accuracy.</p>
+            </div>
+          </details>
 
           <div class="view-control">
             <span class="control-label" id="view-label">Map</span>
@@ -218,18 +236,6 @@
             </div>
           </div>
 
-          <details class="disclosure" id="result-details">
-            <summary>Result details</summary>
-            <div class="disclosure-body">
-              <dl id="diff-stats" class="stats">
-                <div><dt>Depth difference (RMSE)</dt><dd id="rmse">-</dd></div>
-                <div id="flood-rmse-row" hidden><dt>Within flooded cells</dt><dd id="flood-rmse"></dd></div>
-                <div><dt>Overlap of areas flooded 5 cm or more (IoU)</dt><dd id="iou">-</dd></div>
-                <div id="max-diff-row" hidden><dt>Largest difference at one cell</dt><dd id="max-diff"></dd></div>
-              </dl>
-              <p id="diff-note" class="secondary">This compares the two methods with each other. It is not flood prediction accuracy.</p>
-            </div>
-          </details>
           <details class="disclosure" id="computation-details">
             <summary>Computation details</summary>
             <div class="disclosure-body">
@@ -256,8 +262,7 @@
           </details>
         </section>
 
-        <section id="explore-panel" class="panel-content" role="tabpanel" hidden>
-          <h2 class="panel-title">Regions</h2>
+        <section id="explore-panel" class="panel-content" role="tabpanel" aria-label="Regions" hidden>
           <div class="segmented" role="group" aria-label="Region level">
             <button type="button" data-level="district" aria-pressed="true">District</button>
             <button type="button" data-level="dong" aria-pressed="false">Neighborhood</button>
@@ -268,7 +273,6 @@
           </div>
           <p id="region-status" class="secondary" role="status"></p>
 
-          <p id="region-empty" class="empty">Click the map to select a region, or open the full list below.</p>
 
           <section id="region-detail" class="region-detail" aria-labelledby="region-name" hidden>
             <div class="detail-heading">
@@ -307,11 +311,13 @@
             </details>
           </section>
 
-          <details class="disclosure" id="region-ranking">
-            <summary><span id="region-list-title">All districts</span></summary>
-            <div class="disclosure-body">
+          <section class="region-ranking" id="region-ranking" aria-labelledby="region-list-title">
+            <div class="list-title">
+              <h3 id="region-list-title">All districts</h3>
+              <button id="region-up" type="button" class="link-button" hidden>All neighborhoods</button>
+            </div>
+            <div>
               <div class="list-heading">
-                <button id="region-up" type="button" class="link-button" hidden>All neighborhoods</button>
                 <select id="region-sort" class="compact-select" aria-label="Sort by">
                   <option value="flooded_share">Flooded share</option><option value="flooded_area_m2">Flooded area</option>
                   <option value="max_depth_m">Deepest water</option><option value="mean_depth_m">Mean depth</option>
@@ -328,21 +334,20 @@
               <p id="export-status" class="secondary" role="status" hidden></p>
               <button id="select-analysis-area" type="button" class="link-button area-link" disabled>Draw an area on the map</button>
             </div>
-          </details>
+          </section>
         </section>
 
-        <section id="agent-panel" class="panel-content" role="tabpanel" hidden>
-          <h2 class="panel-title">Ask a question</h2>
+        <section id="agent-panel" class="panel-content" role="tabpanel" aria-label="Analysis" hidden>
           <p id="agent-availability" class="notice warn" hidden></p>
           <form id="agent-form" class="ask">
-            <textarea id="question" maxlength="500" rows="3" placeholder="Ask about the open result" aria-label="Question" disabled></textarea>
+            <textarea id="question" maxlength="500" rows="3" placeholder="Ask a question" aria-label="Question" disabled></textarea>
             <div class="ask-foot">
               <span id="agent-context" class="ask-context"></span>
               <button id="cancel-analysis" type="button" hidden>Stop</button>
               <button id="ask" type="submit" class="send" aria-label="Send question" title="Send question" disabled><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 16V4M5 9l5-5 5 5"/></svg></button>
             </div>
           </form>
-          <div id="agent-examples" class="examples" aria-label="Example questions"></div>
+          <div id="agent-examples" class="topics" aria-label="Analysis topics"></div>
           <p id="agent-status" class="ask-status" role="status"></p>
           <section id="agent-result" class="agent-result" aria-label="Answer" hidden>
             <div class="result-head">
@@ -374,12 +379,8 @@
           </section>
         </section>
 
-        <section id="history-panel" class="panel-content" role="tabpanel" hidden>
-          <h2 class="panel-title">History</h2>
-          <table class="history-table" aria-label="Saved simulations">
-            <thead><tr><th scope="col">Event</th><th scope="col">Method</th><th scope="col">Status</th></tr></thead>
-            <tbody id="history-list"></tbody>
-          </table>
+        <section id="history-panel" class="panel-content" role="tabpanel" aria-label="History" hidden>
+          <ol id="history-list" class="history-list" aria-label="Saved simulations"></ol>
           <p id="history-info" class="secondary" role="status" hidden></p>
         </section>
         <section id="records-panel" class="panel-content" role="tabpanel" hidden>
@@ -394,8 +395,8 @@
   <footer class="timeline" aria-label="Time">
     <div class="transport">
       <div class="clock">
-        <span id="frame-date" class="clock-date">No simulation open</span>
         <strong id="frame-time" class="clock-time" tabindex="-1">--:--</strong>
+        <span id="frame-date" class="clock-date">No simulation open</span>
       </div>
       <div class="transport-buttons">
         <button id="first" type="button" class="icon-button" disabled aria-label="First time" title="First time"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 4.5v11"/><path class="solid" d="M15 4.5 8 10l7 5.5z"/></svg></button>
@@ -409,7 +410,7 @@
       </div>
     </div>
     <div class="track">
-      <span class="track-label">Highest gauge rainfall, mm per 10 min</span>
+      <span class="track-label">Rainfall at the wettest gauge, mm per 10 min</span>
       <div id="timeline" class="track-chart" role="slider" tabindex="-1" aria-label="Time" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" aria-disabled="true"></div>
     </div>
   </footer>
