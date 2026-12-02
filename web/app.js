@@ -12,6 +12,7 @@ const tone = {
   city: token("--map-city-line", "#683b80"),
   draft: token("--map-draft-line", "#9c4c21"),
   region: token("--map-region-line", "#46525c"),
+  outside: token("--map-outside", "#ffffff"),
   select: token("--map-select", "#c2410c"),
   analysis: token("--map-analysis", "#e0662b"),
   axis: token("--chart-axis", "#526672"),
@@ -182,25 +183,53 @@ function polygon(bounds) {
   const [w,s,e,n] = bounds;
   return {type:"Feature",properties:{},geometry:{type:"Polygon",coordinates:[[[w,s],[e,s],[e,n],[w,n],[w,s]]]}};
 }
-// The area fills the map; the right edge keeps clear of the map controls.
+// The area fills the map, clear of the controls on the right and of the legend, below or beside it, whichever leaves it larger.
 function fitRegion(bounds, duration = 0) {
-  const height = map.getContainer().clientHeight;
-  const edge = Math.min(32, Math.round(height * 0.05));
-  map.fitBounds([[bounds[0],bounds[1]],[bounds[2],bounds[3]]], {padding: {top: edge, bottom: edge, left: edge, right: 64}, duration});
+  const frame = map.getContainer().getBoundingClientRect();
+  const edge = Math.min(32, Math.round(frame.height * 0.05));
+  const base = {top: edge, bottom: edge, left: edge, right: 64};
+  const box = [[bounds[0], bounds[1]], [bounds[2], bounds[3]]];
+  const legend = document.querySelector(".legend");
+  const key = legend && !legend.hidden ? legend.getBoundingClientRect() : null;
+  let padding = base;
+  if (key?.height) {
+    const options = [{...base, top: Math.max(edge, key.bottom - frame.top + 16)}, {...base, left: Math.max(edge, key.right - frame.left + 16)}]
+      .map(option => [option, map.cameraForBounds(box, {padding: option})?.zoom ?? -Infinity]);
+    padding = options[0][1] >= options[1][1] ? options[0][0] : options[1][0];
+  }
+  map.fitBounds(box, {padding, duration});
+  fittedBounds = bounds;
 }
+let fittedBounds;
 function updateDraft(bounds) {
   draftBounds = bounds?.some((value, i) => value !== mapBounds[i]) ? bounds : undefined;
   el("draft-key").hidden = !draftBounds;
   if (mapReady) map.getSource("draft").setData(draftBounds ? polygon(draftBounds) : {type: "FeatureCollection", features: []});
 }
+// Everything outside the computed area is washed out, so "not computed" never reads as "no water".
+function outsideMask(geometry) {
+  const outer = [[120, 30], [135, 30], [135, 45], [120, 45], [120, 30]];
+  const holes = geometry.type === "MultiPolygon" ? geometry.coordinates.map(polygon => polygon[0]) : [geometry.coordinates[0]];
+  return {type: "Feature", properties: {}, geometry: {type: "Polygon", coordinates: [outer, ...holes]}};
+}
+const partialArea = () => presetKey(mapBounds) !== "seoul";
 function updateDomain(bounds, fit=false) {
   mapBounds = bounds;
   updateDraft();
+  el("fit-seoul").hidden = !partialArea();
   if (!mapReady) return;
-  for (const view of readyMaps()) view.getSource("domain").setData(
-    metadata.domain ? {type:"Feature", properties:{}, geometry:metadata.domain} : polygon(bounds),
-  );
+  const domain = metadata.domain ? {type:"Feature", properties:{}, geometry:metadata.domain} : polygon(bounds);
+  for (const view of readyMaps()) {
+    view.getSource("domain").setData(domain);
+    view.getSource("outside")?.setData(outsideMask(domain.geometry));
+  }
   if (fit) fitRegion(bounds);
+}
+// A remembered camera is kept only if it still looks at the computed area at least as closely as fitting it would.
+function cameraShowsArea(center, zoom, bounds) {
+  const fit = map.cameraForBounds([[bounds[0], bounds[1]], [bounds[2], bounds[3]]]);
+  const [lng, lat] = center;
+  return Boolean(fit) && zoom >= fit.zoom - 0.25 && lng >= bounds[0] && lng <= bounds[2] && lat >= bounds[1] && lat <= bounds[3];
 }
 async function previewRegion(fit=true) {
   const version = ++regionVersion;
@@ -257,7 +286,6 @@ function areaName(bounds) {
 }
 const runKind = (run) => run.reference_id ? "Both methods" : modeName(run.mode);
 const runTitle = (run) => `${areaName(run.map.bounds)}, ${runKind(run)}`;
-const runStatusNames = {completed:"Completed",stopped:"Stopped",interrupted:"Interrupted",running:"Running",streaming:"Receiving",paused:"Paused",error:"Failed",archived:"Archived"};
 
 async function refreshHistory() {
   historyRuns = await api("/api/runs");
@@ -266,62 +294,62 @@ async function refreshHistory() {
 }
 
 // A row opens its result on the map; the open row also offers to reuse its settings for a new simulation.
+// Every row reads the same way: area, then the event period, then method and save time. Only an unfinished run carries a status.
+const unfinishedStatus = {stopped: "Stopped", interrupted: "Interrupted", error: "Failed", running: "Running", streaming: "Receiving", paused: "Paused"};
 function renderHistory() {
   const list = el("history-list");
   if (!historyRuns.length) {
-    const row = document.createElement("tr");
-    row.className = "empty-row";
-    const cell = document.createElement("td");
-    cell.colSpan = 3;
-    cell.textContent = "No saved simulations.";
-    row.append(cell);
-    list.replaceChildren(row);
+    const item = document.createElement("li");
+    item.className = "history-empty";
+    item.textContent = "No saved simulations.";
+    list.replaceChildren(item);
     return;
   }
   list.replaceChildren(...historyRuns.map(run => {
-    const row = document.createElement("tr");
+    const item = document.createElement("li");
     const current = run.id === shownRunId();
-    row.classList.toggle("current", current);
-    const first = document.createElement("td");
+    item.className = "history-item" + (current ? " current" : "");
     const open = document.createElement("button");
     open.type = "button";
     open.className = "open";
     open.setAttribute("aria-current", current ? "true" : "false");
-    const event = document.createElement("span");
-    event.className = "event";
-    const start = run.scenario.start && new Date(run.scenario.start);
-    const end = run.scenario.end && new Date(run.scenario.end);
-    const days = start && end ? [dayFormat.format(start), dayFormat.format(end)] : [];
-    event.textContent = (isStream(run.scenario) ? "Stream, " : "") + (!days.length ? periodLabel(run.scenario) :
-      days[0] === days[1] ? days[0] : days[1].startsWith(days[0].split(" ")[0] + " ") ? `${days[0]} to ${days[1].split(" ")[1]}` : `${days[0]} to ${days[1]}`);
-    const meta = document.createElement("span");
-    meta.className = "meta";
-    const partial = run.frame_count === run.scenario.interval_count ? null : `${run.frame_count} of ${run.scenario.interval_count} times`;
-    meta.textContent = [start && end ? `${clockFormat.format(start)} to ${clockFormat.format(end)}` : null, areaName(run.map.bounds),
-      run.map.drainage_source === "facility" ? null : drainageName(run), partial].filter(Boolean).join(", ");
-    // Repeated runs share every setting, so the save time is what tells them apart.
-    const saved = document.createElement("span");
-    saved.className = "meta";
-    saved.textContent = run.updated_at ? `Saved ${formatTime(run.updated_at)}` : "";
     open.title = `Run ${run.id}`;
-    open.append(event, meta, saved);
+    const head = document.createElement("span");
+    head.className = "history-head";
+    const title = document.createElement("span");
+    title.className = "history-title";
+    title.textContent = areaName(run.map.bounds);
+    head.append(title);
+    const status = unfinishedStatus[run.status];
+    if (status || current) {
+      const state = document.createElement("span");
+      state.className = "history-state";
+      state.dataset.status = status ? run.status : "open";
+      state.textContent = status ?? "Open";
+      head.append(state);
+    }
+    const period = document.createElement("span");
+    period.className = "meta";
+    const partial = run.frame_count === run.scenario.interval_count || !run.scenario.interval_count ? null : `${run.frame_count} of ${run.scenario.interval_count} times computed`;
+    period.textContent = [(isStream(run.scenario) ? "Stream, " : "") + periodLabel(run.scenario), partial].filter(Boolean).join(", ");
+    // Repeated runs share every setting, so the save time is what tells them apart.
+    const method = document.createElement("span");
+    method.className = "meta";
+    method.textContent = [run.reference_id ? "Both methods" : modeName(run.mode),
+      run.map.drainage_source === "facility" ? null : drainageName(run),
+      run.updated_at ? `saved ${formatTime(run.updated_at)}` : null].filter(Boolean).join(", ");
+    open.append(head, period, method);
     open.addEventListener("click", () => { historyChoice = run.id; void openHistory(); });
-    first.append(open);
-    const reuse = document.createElement("button");
-    reuse.type = "button";
-    reuse.className = "link-button reuse";
-    reuse.textContent = "Reuse settings";
-    reuse.addEventListener("click", () => reuseRun(run.id));
-    first.append(reuse);
-    const method = document.createElement("td");
-    method.innerHTML = '<span class="cell"></span>';
-    method.firstChild.textContent = run.reference_id ? "Both" : modeName(run.mode);
-    const status = document.createElement("td");
-    status.innerHTML = '<span class="cell status-cell"></span>';
-    status.firstChild.textContent = current ? "Open" : runStatusNames[run.status] ?? run.status;
-    row.append(first, method, status);
-    row.addEventListener("click", (clickEvent) => { if (!clickEvent.target.closest("button")) open.click(); });
-    return row;
+    item.append(open);
+    if (current) {
+      const reuse = document.createElement("button");
+      reuse.type = "button";
+      reuse.className = "link-button reuse";
+      reuse.textContent = "Reuse settings";
+      reuse.addEventListener("click", () => reuseRun(run.id));
+      item.append(reuse);
+    }
+    return item;
   }));
 }
 
@@ -355,8 +383,9 @@ async function openHistory(focus = true, frameId) {
     await selectFrame(restored >= 0 ? restored : frames.length-1);
     if (version !== historyVersion) return;
     renderAgentContext();
-    // With a stored result open, the readouts lead and a new simulation waits behind its heading.
-    el("setup-details").open = false;
+    // With a stored result open, the readouts lead and a new simulation waits behind its button.
+    setupOpen = false;
+    renderSimulationPanel();
     el("history-info").hidden = true;
     renderHistory();
     if (focus) el("frame-time").focus();
@@ -418,55 +447,77 @@ function setAreaSelection(enabled, keepBounds = false, purpose = "compute") {
   renderState(replayState);
 }
 
+// The Simulation panel is in one of three states: a run computing, a result being read, or a new run being set up.
+let setupOpen = false;
+let hasReadout = false;
+const hasSessionState = () => ["running", "paused"].includes(replayState.status);
+function renderSimulationPanel() {
+  const hasSession = hasSessionState();
+  const resultOpen = Boolean(archivedRun || currentRun);
+  const showSetup = !hasSession && (setupOpen || !resultOpen);
+  el("setup").hidden = !showSetup;
+  el("close-setup").hidden = !resultOpen;
+  el("run-group").hidden = !hasSession;
+  el("observe-actions").hidden = hasSession || showSetup;
+  el("readouts").hidden = showSetup || !hasReadout;
+}
+function openSetup(open) {
+  setupOpen = open;
+  if (!open && selecting && selectionPurpose !== "analysis") setAreaSelection(false);
+  updateDraft(open ? selectedBounds : undefined);
+  renderSimulationPanel();
+  el(open ? "area" : "new-run").focus();
+}
+
 function renderState(state) {
   replayState = state;
   const status = el("status");
   const hasSession = ["running","paused"].includes(state.status);
-  const label = hasSession ? `${statusLabels[state.status]} ${Math.round((state.progress || 0) * 100)}%` :
+  const percentDone = `${Math.round((state.progress || 0) * 100)}%`;
+  const label = hasSession ? `${statusLabels[state.status]} ${percentDone}` :
     state.status === "error" ? statusLabels.error : "";
   if (status.textContent !== label) status.textContent = label;
   status.dataset.status = state.status;
+  // The Simulation panel shows the progress itself, so the header repeats it only on the other views.
+  status.classList.toggle("in-panel", hasSession && activeMode === "simulation");
   el("live").hidden = !archivedRun || !state.run_id || archivedRun.id === state.run_id;
   el("live").textContent = hasSession ? "Show running simulation" : "Show latest simulation";
-  const operation = {running: "pause", paused: "resume"}[state.status] || "start";
   const primary = el("primary");
-  primary.dataset.operation = operation;
-  primary.textContent = actionLabels[operation];
-  primary.classList.toggle("primary", operation === "start");
-  primary.disabled = busy || !health?.replay_ready || (operation === "start" && (!regionReady || selecting || !catalog.length));
-  // Progress belongs to the run being computed now; a finished run says so once and stops counting.
-  const progress = document.querySelector(".run-progress");
-  progress.hidden = !state.run_id || (Boolean(archivedRun) && !hasSession);
-  progress.classList.toggle("done", state.status === "completed");
+  primary.disabled = busy || !health?.replay_ready || hasSession || !regionReady || selecting || !catalog.length;
+  const pause = el("pause");
+  pause.dataset.operation = state.status === "paused" ? "resume" : "pause";
+  pause.textContent = actionLabels[pause.dataset.operation];
+  pause.disabled = el("reset").disabled = busy;
   el("progress").value = state.progress || 0;
-  el("progress-title").textContent = state.status === "completed" ? "Completed" :
-    state.status === "running" && !state.simulated_time_utc ? "Preparing simulation" : statusLabels[state.status] ?? "Running";
-  el("progress-label").textContent = state.status === "completed" ? "" : `${Math.round((state.progress || 0)*100)}%`;
-  el("computed-time").textContent = state.simulated_time_utc && state.status !== "completed"
-    ? `Computed up to ${formatTime(state.simulated_time_utc)}` : "";
+  el("progress-title").textContent = state.status === "running" && !state.simulated_time_utc ? "Preparing simulation" : statusLabels[state.status] ?? "Running";
+  el("progress-label").textContent = percentDone;
+  el("computed-time").textContent = state.simulated_time_utc ? `Computed through ${clockText(state.simulated_time_utc)}, ${dayFormat.format(new Date(state.simulated_time_utc))}` : "";
   for (const id of ["area","drain","drainage","threads","boundary","mode"]) el(id).disabled = busy || hasSession;
   el("select-area").hidden = el("area").value !== "custom";
   el("select-area").disabled = busy || hasSession || !mapReady;
   el("scenario").disabled = busy || hasSession || catalog.length === 0;
-  el("reset").hidden = !hasSession;
-  el("reset").disabled = busy;
-  // While a run is computing its settings are locked, so only its progress and controls stay in view.
-  el("setup-panel").classList.toggle("is-running", hasSession);
-  if (hasSession) el("setup-details").open = true;
-  el("setup-title").textContent = hasSession ? "This simulation" : "New simulation";
+  renderSimulationPanel();
   if (state.error) notice(state.error);
   renderTrack();
 }
 
 const clockText = (value) => value ? clockFormat.format(new Date(value)) : "--:--";
+// A reading is drawn as a number with a smaller unit beside it.
+function setMetric(target, value, unit, empty = "-") {
+  if (value == null) { target.textContent = empty; return; }
+  const small = document.createElement("span");
+  small.className = "unit";
+  small.textContent = unit;
+  target.replaceChildren(value, small);
+}
 function renderFrameDetails(frame) {
   el("optimized-title").textContent = referenceOnMain() ? "Reference" : legacyMode(frame?.mode) ? "Earlier algorithm" : "Optimized";
   el("frame-time").textContent = clockText(frame?.time);
   el("frame-date").textContent = frame ? yearDayFormat.format(new Date(frame.time)) : (archivedRun ?? currentRun) ? "Waiting for the first result" : "No simulation open";
-  el("readouts").hidden = !frame;
-  el("readout-title").textContent = frame ? `At ${clockText(frame.time)}, ${dayFormat.format(new Date(frame.time))}` : "Now";
-  el("depth").textContent = frame ? `${frame.max_depth_m.toFixed(2)} m` : "-";
-  el("rain").textContent = frame ? `${frame.rain_max_mm.toFixed(1)} mm` : "-";
+  setMetric(el("depth"), frame ? frame.max_depth_m.toFixed(2) : null, "m");
+  setMetric(el("rain"), frame?.rain_max_mm == null ? null : frame.rain_max_mm.toFixed(1), "mm", frame ? "No data" : "-");
+  hasReadout = Boolean(frame);
+  renderSimulationPanel();
   const blockFrame = frame?.mode === "optimized" ? frame : undefined;
   el("cells").textContent = frame?.valid_cell_count == null ? "-" : frame.valid_cell_count.toLocaleString("en-US");
   el("blocks").textContent = blockFrame ? percent(blockFrame.active_block_ratio) : frame?.mode === "reference" ? "All (Reference)" : "-";
@@ -490,8 +541,7 @@ function removeFrame() {
   for (const view of readyMaps()) setOverlay(view);
   el("window-series").replaceChildren();
   el("window-note").hidden = false;
-  el("reference-empty").hidden = false;
-  el("optimized-empty").hidden = false;
+  el("reference-empty").hidden = el("optimized-empty").hidden = !runId;
   renderFrameDetails(null);
   el("point").textContent = pointHint;
   el("point-panel").hidden = true;
@@ -608,8 +658,7 @@ function renderMetrics(frame) {
   // Stream comparisons store no per-time comparison, so the run totals stand in for them.
   const total = !data && run?.performance ? run.performance : null;
   const summary = data ?? total;
-  el("metric-scope").textContent = data ? `Total computation time up to ${clockText(frame.time)}, ${dayFormat.format(new Date(frame.time))}` :
-    total ? "Total computation time for the whole event" : "Open a run computed with both methods to compare them.";
+  el("metric-scope").textContent = data ? "Up to selected time" : total ? "Whole event" : "";
   const referenceSeconds = total ? run.reference?.calculation_seconds : frame?.mode === "reference" ? own : data?.reference_seconds;
   const optimizedSeconds = total ? run.calculation_seconds : frame?.mode === "optimized" ? own : null;
   el("reference-time").textContent = seconds(referenceSeconds);
@@ -620,8 +669,9 @@ function renderMetrics(frame) {
   el("optimized-bar").style.width = longest && optimizedSeconds != null ? `${100 * optimizedSeconds / longest}%` : "0";
   const reduction = summary?.time_reduction;
   el("speedup").textContent = reduction == null ? "-" : num(Math.abs(reduction) * 100, 0) + "%";
-  el("speedup").nextElementSibling.textContent = reduction != null && reduction < 0 ? "more computation time" : "less computation time";
+  el("saving-label").textContent = reduction != null && reduction < 0 ? "more computation time" : "less computation time";
   el("speedup").parentElement.hidden = reduction == null;
+  el("compare-empty").hidden = reduction != null;
   el("reduction").hidden = summary?.cell_reduction == null;
   el("reduction").textContent = change(summary?.cell_reduction, "fewer than Reference", "more than Reference");
   el("flux-reduction").hidden = summary?.flux_reduction == null;
@@ -634,7 +684,6 @@ function renderMetrics(frame) {
   el("iou").textContent = !data ? noRecord : data.iou == null ? "No flooding" : percent(data.iou);
   el("max-diff-row").hidden = data?.max_abs_m == null;
   el("max-diff").textContent = data?.max_abs_m == null ? "" : num(data.max_abs_m * 1000, 3) + " mm";
-  el("diff-stats").hidden = !data;
   el("diff-note").textContent = data || !total ? "This compares the two methods with each other. It is not flood prediction accuracy."
     : "This run kept only whole-event totals, so depths were not compared time by time.";
   el("latency").textContent = frame?.update_latency_seconds == null ? "-" : seconds(frame.update_latency_seconds);
@@ -644,23 +693,22 @@ function renderMetrics(frame) {
   renderTimeBreakdown(frame);
 }
 
-// "Results match" is claimed only when the largest per-cell difference at this time is exactly zero.
+// "Identical water depths" is claimed only when every grid cell has exactly the same depth at the selected time.
 function renderMatch(frame, data, total) {
   const state = el("match-state");
-  const detail = el("match-detail");
-  const at = frame ? `${clockText(frame.time)}, ${dayFormat.format(new Date(frame.time))}` : "";
-  if (data?.max_abs_m === 0) {
+  el("match").hidden = !data && !total;
+  el("diff-stats").hidden = !data;
+  el("match-time").textContent = frame ? `${clockText(frame.time)}, ${dayFormat.format(new Date(frame.time))}` : "-";
+  const identical = data && (data.max_abs_m === 0 || (data.max_abs_m == null && data.rmse_m === 0));
+  if (identical) {
     state.dataset.state = "match";
-    state.textContent = "Results match";
-    detail.textContent = "Same water depth on every grid cell at this time.";
+    state.textContent = "Identical water depths";
   } else if (data?.max_abs_m > 0 || data?.rmse_m > 0) {
     state.dataset.state = "differ";
-    state.textContent = "Results differ";
-    detail.textContent = data.max_abs_m > 0 ? `Largest difference at one cell: ${num(data.max_abs_m * 1000, 3)} mm at ${at}.` : `Depth difference (RMSE) ${num(data.rmse_m * 1000, 3)} mm at ${at}.`;
+    state.textContent = "Water depths differ";
   } else {
     state.dataset.state = "none";
-    state.textContent = "Comparison unavailable";
-    detail.textContent = total ? "This run saved only whole-event totals, so depths were not compared at each time." : "";
+    state.textContent = "Depths not compared at this time";
   }
 }
 
@@ -1000,6 +1048,7 @@ async function command(operation, startBody) {
     }
     if (state.run_id !== runId || (wasViewingArchive && !archivedRun)) resetTimeline(state.run_id);
     if (operation === "start" && state.run_id && state.status !== "error") {
+      setupOpen = false;
       const run = await api(`/api/runs/${state.run_id}`);
       await setRun(run);
       metadata = {...metadata,...run.map};
@@ -1164,45 +1213,69 @@ function renderTrack() {
   svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
   svg.setAttribute("aria-hidden", "true");
   const left = 28, right = width - 4, top = 8, bottom = height - 24;
-  svgElement(svg, "line", {x1: left, x2: right, y1: bottom + .5, y2: bottom + .5, stroke: token("--control-border", "#c8c8c8")});
-  if (!timeline.length || !(end > start)) {
+  if (!(end > start)) {
+    svgElement(svg, "line", {x1: left, x2: right, y1: bottom + .5, y2: bottom + .5, stroke: tone.axis});
     target.replaceChildren(svg);
     return;
   }
   const x = (t) => left + (right - left) * (t - start) / (end - start);
-  const ceiling = Math.max(5, Math.ceil(Math.max(...timeline.map(item => item.rain_max_mm ?? 0)) / 5) * 5);
+  // A fixed floor keeps the scale still while a run fills in, so early bars never look heavier than they are.
+  const ceiling = Math.max(30, Math.ceil(Math.max(0, ...timeline.map(item => item.rain_max_mm ?? 0)) / 10) * 10);
   const y = (value) => bottom - (bottom - top) * value / ceiling;
+  const defs = svgElement(svg, "defs", {});
+  const hatch = svgElement(defs, "pattern", {id: "track-hatch", width: 6, height: 6, patternUnits: "userSpaceOnUse", patternTransform: "rotate(45)"});
+  svgElement(hatch, "line", {x1: 0, x2: 0, y1: 0, y2: 6, stroke: token("--control-border", "#c8c8c8"), "stroke-width": 1.5});
   svgElement(svg, "line", {x1: left, x2: right, y1: y(ceiling) + .5, y2: y(ceiling) + .5, stroke: tone.grid});
   svgElement(svg, "text", {x: left - 6, y: y(ceiling) + 4, fill: tone.axis, "font-size": 13, "text-anchor": "end"}, num(ceiling, 0));
   svgElement(svg, "text", {x: left - 6, y: bottom + 1, fill: tone.axis, "font-size": 13, "text-anchor": "end"}, "0");
-  // Times with no stored result are drawn as an empty band, never as zero rainfall.
-  const band = (from, to, label) => {
+  // Zero rainfall is the bare baseline; missing records are hatched; times not computed are a plain grey band.
+  const band = (from, to, label, missing) => {
     if (x(to) - x(from) < 1) return;
-    svgElement(svg, "rect", {x: x(from), y: top, width: x(to) - x(from), height: bottom - top, fill: token("--surface", "#f5f5f5")});
-    if (label && x(to) - x(from) > 120) svgElement(svg, "text", {x: (x(from) + x(to)) / 2, y: (top + bottom) / 2 + 5, fill: tone.axis, "font-size": 13, "text-anchor": "middle"}, label);
+    svgElement(svg, "rect", {x: x(from), y: top, width: x(to) - x(from), height: bottom - top, fill: missing ? "url(#track-hatch)" : token("--surface", "#f5f5f5")});
+    if (label && x(to) - x(from) > 120) {
+      const middle = (x(from) + x(to)) / 2;
+      if (missing) svgElement(svg, "rect", {x: middle - 34, y: (top + bottom) / 2 - 10, width: 68, height: 20, fill: token("--canvas", "#fff")});
+      svgElement(svg, "text", {x: middle, y: (top + bottom) / 2 + 5, fill: tone.axis, "font-size": 13, "text-anchor": "middle"}, label);
+    }
   };
-  if (stamps[0] - STEP_MS > start) band(start, stamps[0] - STEP_MS);
-  stamps.forEach((t, i) => { if (i && t - stamps[i - 1] > STEP_MS * 1.5) band(stamps[i - 1], t - STEP_MS, "No data"); });
-  if (stamps.at(-1) < end) band(stamps.at(-1), end, !archivedRun && ["running", "paused"].includes(replayState.status) ? "Not computed yet" : "No result");
+  const running = !archivedRun && ["running", "paused"].includes(replayState.status);
+  if (!stamps.length) band(start, end, running ? "Not computed yet" : "Not computed");
+  else {
+    if (stamps[0] - STEP_MS > start) band(start, stamps[0] - STEP_MS, "Not computed");
+    stamps.forEach((t, i) => { if (i && t - stamps[i - 1] > STEP_MS * 1.5) band(stamps[i - 1], t - STEP_MS, "No data", true); });
+    if (stamps.at(-1) < end) band(stamps.at(-1), end, running ? "Not computed yet" : "Not computed");
+  }
+  svgElement(svg, "line", {x1: left, x2: right, y1: bottom + .5, y2: bottom + .5, stroke: tone.axis});
   // Hour ticks on Seoul time; midnight is labelled with the date.
   const span = (end - start) / HOUR_MS;
   const every = (span <= 12 ? 2 : span <= 30 ? 3 : 6) * HOUR_MS;
   for (let t = Math.ceil((start + KST_MS) / every) * every - KST_MS; t <= end; t += every) {
     const midnight = ((t + KST_MS) % (24 * HOUR_MS)) === 0;
-    svgElement(svg, "line", {x1: x(t), x2: x(t), y1: bottom, y2: bottom + 4, stroke: token("--control-border", "#c8c8c8")});
+    svgElement(svg, "line", {x1: x(t), x2: x(t), y1: bottom, y2: bottom + 5, stroke: tone.axis});
     svgElement(svg, "text", {x: x(t), y: height - 4, fill: midnight ? tone.cursor : tone.axis, "font-size": 13, "text-anchor": "middle"},
       midnight ? dayFormat.format(new Date(t)) : clockFormat.format(new Date(t)));
   }
   const barWidth = Math.max(1, x(start + STEP_MS) - x(start) - 1);
   timeline.forEach((item, i) => {
     const value = item.rain_max_mm;
-    if (value == null || value <= 0) return;
+    if (value == null) {
+      svgElement(svg, "rect", {x: x(stamps[i]) - barWidth, y: top, width: barWidth, height: bottom - top, fill: "url(#track-hatch)"});
+      return;
+    }
+    if (value <= 0) return;
     svgElement(svg, "rect", {x: x(stamps[i]) - barWidth, y: y(value), width: barWidth, height: bottom - y(value), fill: tone.rain});
   });
+  // A reused Reference already covers the whole event, so the part Optimized has not reached is veiled over its bars.
+  const computedEnd = frames.length && frames.length < timeline.length ? Date.parse(frames.at(-1).time) : null;
+  if (computedEnd && computedEnd < end) {
+    svgElement(svg, "rect", {x: x(computedEnd), y: top - 2, width: x(end) - x(computedEnd), height: bottom - top + 2, fill: token("--canvas", "#fff"), "fill-opacity": .78});
+    if (x(end) - x(computedEnd) > 120) svgElement(svg, "text", {x: (x(computedEnd) + x(end)) / 2, y: (top + bottom) / 2 + 5, fill: tone.axis, "font-size": 13, "text-anchor": "middle"}, running ? "Not computed yet" : "Optimized not computed");
+  }
   if (frameIndex >= 0 && stamps[frameIndex] != null) {
-    const cx = x(stamps[frameIndex]) - barWidth / 2;
-    svgElement(svg, "line", {x1: cx, x2: cx, y1: top - 6, y2: bottom, stroke: tone.cursor, "stroke-width": 1.5});
-    svgElement(svg, "circle", {cx, cy: bottom, r: 4.5, fill: token("--canvas", "#fff"), stroke: tone.cursor, "stroke-width": 1.5});
+    const cx = Math.round(x(stamps[frameIndex]) - barWidth / 2) + .5;
+    svgElement(svg, "line", {x1: cx, x2: cx, y1: top - 8, y2: bottom, stroke: tone.cursor, "stroke-width": 2});
+    svgElement(svg, "rect", {x: cx - 4, y: top - 8, width: 8, height: 4, fill: tone.cursor});
+    svgElement(svg, "circle", {cx, cy: bottom, r: 5, fill: token("--canvas", "#fff"), stroke: tone.cursor, "stroke-width": 2});
   }
   target.replaceChildren(svg);
 }
@@ -1317,14 +1390,16 @@ async function initMap() {
           type: "Feature", properties: {},
           geometry: {type: "Polygon", coordinates: [[[west, south], [east, south], [east, north], [west, north], [west, south]]]},
         }},
+        outside: {type: "geojson", data: outsideMask(polygon(metadata.bounds).geometry)},
       },
       layers: [
         {id: "background", type: "background", paint: {"background-color": tone.background}},
         {id: "streets", type: "raster", source: "osm", layout: {visibility: "none"}, paint: {"raster-opacity": .82, "raster-saturation": -.55}},
         {id: "relief", type: "hillshade", source: "dem", paint: {"hillshade-shadow-color": tone.hillShadow, "hillshade-highlight-color": tone.hillHighlight, "hillshade-exaggeration": .1}},
         {id:"coverage-outline",type:"line",source:"coverage",layout:{visibility:"none"},paint:{"line-color":tone.coverage,"line-width":1.5,"line-dasharray":[5,3]}},
-        {id: "domain-outline", type: "line", source: "domain", paint: {"line-color": tone.domain, "line-width": 1.5, "line-dasharray": [3, 2]}},
-        {id:"city-outline",type:"line",source:"city",paint:{"line-color":tone.city,"line-width":1.75}},
+        {id: "outside-fill", type: "fill", source: "outside", paint: {"fill-color": tone.outside, "fill-opacity": .62}},
+        {id: "domain-outline", type: "line", source: "domain", paint: {"line-color": tone.domain, "line-width": 1.25, "line-dasharray": [3, 2]}},
+        {id:"city-outline",type:"line",source:"city",paint:{"line-color":tone.city,"line-width":1.25}},
         {id: "draft-outline", type: "line", source: "draft", paint: {"line-color": tone.draft, "line-width": 2, "line-dasharray": [3, 2]}},
         {id: "pumps", type: "circle", source: "pumps", layout: {visibility: "none"}, paint: {
           "circle-radius": ["interpolate", ["linear"], ["zoom"], 9, 3, 14, 7],
@@ -1338,9 +1413,9 @@ async function initMap() {
           "fill-opacity": 0,
         }},
         {id: "region-dong-line", type: "line", source: "regions", minzoom: 11, filter: ["==", ["get", "level"], "dong"],
-          paint: {"line-color": tone.region, "line-width": .6, "line-opacity": .5}},
+          paint: {"line-color": tone.region, "line-width": .5, "line-opacity": .45}},
         {id: "region-line", type: "line", source: "regions", filter: ["==", ["get", "level"], "district"],
-          paint: {"line-color": tone.region, "line-width": ["interpolate", ["linear"], ["zoom"], 9, .6, 13, 1.4], "line-opacity": .8}},
+          paint: {"line-color": tone.region, "line-width": ["interpolate", ["linear"], ["zoom"], 9, .5, 13, 1], "line-opacity": .7}},
         {id: "selection-fill", type: "fill", source: "selection", paint: {"fill-color": tone.select, "fill-opacity": .06}},
         {id: "selection-line", type: "line", source: "selection", paint: {"line-color": tone.select, "line-width": 2.5}},
         // Areas an answer points at: dashed, so they never read as the user's own solid selection.
@@ -1402,7 +1477,7 @@ async function initMap() {
     el("map-loading").hidden = true;
     updateDomain(mapBounds, true);
     map.jumpTo({pitch: 0});
-    for (const id of ["fit", "zoom-in", "zoom-out", "streets", "gauges", "select-analysis-area"]) el(id).disabled = false;
+    for (const id of ["fit", "fit-seoul", "zoom-in", "zoom-out", "streets", "gauges", "select-analysis-area"]) el(id).disabled = false;
     for (const id of ["region-lines", "region-choropleth"]) el(id).disabled = !regionBoundaries;
     updateGauges();
     renderState(replayState);
@@ -1414,8 +1489,9 @@ async function initMap() {
     updateGauges();
   });
   el("fit").addEventListener("click", () => fitRegion(mapBounds, 400));
-  el("zoom-in").addEventListener("click", () => map.zoomIn({duration: 200}));
-  el("zoom-out").addEventListener("click", () => map.zoomOut({duration: 200}));
+  el("fit-seoul").addEventListener("click", () => fitRegion(presets.seoul, 400));
+  el("zoom-in").addEventListener("click", () => { fittedBounds = undefined; map.zoomIn({duration: 200}); });
+  el("zoom-out").addEventListener("click", () => { fittedBounds = undefined; map.zoomOut({duration: 200}); });
   el("streets").addEventListener("click", () => {
     const enabled = el("streets").getAttribute("aria-pressed") !== "true";
     el("streets").setAttribute("aria-pressed", enabled);
@@ -1423,6 +1499,7 @@ async function initMap() {
     if (!enabled) mapMessage("");
   });
   map.on("moveend", saveUiState);
+  for (const view of [map, referenceMap]) view.on("movestart", (event) => { if (event.originalEvent) fittedBounds = undefined; });
   map.on("click", (event) => {
     if (selecting) {
       if (!firstCorner) {
@@ -1478,7 +1555,10 @@ async function init() {
       if (!replayState.run_id && (remembered || demo)) {
         chooseHistory((remembered || demo).id);
         await openHistory(false, remembered ? savedUi.frameId : undefined);
-        if (remembered && savedUi.center && mapReady) map.jumpTo({center: savedUi.center, zoom: savedUi.zoom});
+        if (remembered && savedUi.center && mapReady && cameraShowsArea(savedUi.center, savedUi.zoom, mapBounds)) {
+          fittedBounds = undefined;
+          map.jumpTo({center: savedUi.center, zoom: savedUi.zoom});
+        }
       }
       window.setInterval(poll, 700);
     }
@@ -1492,8 +1572,11 @@ async function init() {
   }
 }
 
-el("primary").addEventListener("click", () => command(el("primary").dataset.operation));
+el("primary").addEventListener("click", () => command("start"));
+el("pause").addEventListener("click", () => command(el("pause").dataset.operation));
 el("reset").addEventListener("click", () => command("reset"));
+el("new-run").addEventListener("click", () => openSetup(true));
+el("close-setup").addEventListener("click", () => openSetup(false));
 el("drainage").addEventListener("change", () => {
   el("drain-label").textContent = drainageLabels[el("drainage").value];
 });
@@ -1511,11 +1594,36 @@ const emptyHighlight = {type: "FeatureCollection", features: []};
 let highlight = emptyHighlight;
 let analysisId;
 let analysisResult;
-const agentExamples = [
-  "Which five neighborhoods stayed flooded longest after the rain stopped? Show their depth over time and drainage capacity.",
-  "Which districts had heavy total rainfall but a low flooded share, and which the opposite?",
-  "Find the 10 minute intervals where Optimized was not much faster than Reference.",
+// A topic fills in its full question; it is offered only when the open result has the data to answer it.
+const agentTopics = [
+  {label: "Neighborhoods slowest to drain", needs: () => Boolean(regionBoundaries),
+    question: "Which five neighborhoods stayed flooded longest after the rain stopped? Show their depth over time and drainage capacity."},
+  {label: "Rainfall against flooded share", needs: (run) => Boolean(regionBoundaries) && presetKey(run.map.bounds) === "seoul",
+    question: "Which districts had heavy total rainfall but a low flooded share, and which the opposite?"},
+  {label: "Smallest time savings", needs: () => hasReference(),
+    question: "Find the 10 minute intervals where Optimized was not much faster than Reference."},
 ];
+let topicKey;
+function renderTopics() {
+  const run = archivedRun ?? currentRun;
+  const topics = run && health?.agent_ready ? agentTopics.filter(topic => topic.needs(run)) : [];
+  const key = topics.map(topic => topic.label).join("|");
+  if (key === topicKey) return;
+  topicKey = key;
+  el("agent-examples").replaceChildren(...topics.map(topic => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = topic.label;
+    button.title = topic.question;
+    button.addEventListener("click", () => {
+      const question = el("question");
+      question.value = topic.question;
+      question.focus();
+      question.setSelectionRange(question.value.length, question.value.length);
+    });
+    return button;
+  }));
+}
 const shownRunId = () => archivedRun?.id ?? currentRun?.id ?? runId;
 const resultStatus = {
   no_matches: "No result meets the conditions. The conditions were not relaxed.",
@@ -1552,6 +1660,7 @@ function renderAgentContext() {
     regionSelection?.label, selectedPoint && "selected point"].filter(Boolean) : [];
   el("agent-context").textContent = parts.length ? "About " + parts.join(", ") : "Answers use the result open on the map";
   el("agent-context").title = parts.length ? "The question is answered for this context" : "";
+  renderTopics();
 }
 
 function analysisContext() {
@@ -1715,6 +1824,7 @@ async function applyVisualization(visualization, move = true) {
     else if (action.type === "highlight") setHighlight(action.features);
     else if (action.type === "fit_bounds" && mapReady) {
       const [w, s, e, n] = action.bounds;
+      fittedBounds = undefined;
       map.fitBounds([[w, s], [e, n]], {padding: fitPadding(60), maxZoom: 15, duration: 600});
     }
   }
@@ -2076,16 +2186,6 @@ function renderScatterChart(target, chart) {
     ...groupNames.map((name, i) => [name === "조건 충족" ? "Regions in the table" : displayText(name), colors[i % colors.length]])]));
 }
 
-el("agent-examples").replaceChildren(...agentExamples.map(text => {
-  const button = document.createElement("button");
-  button.type = "button";
-  button.textContent = text;
-  button.addEventListener("click", () => {
-    el("question").value = text;
-    el("agent-form").requestSubmit();
-  });
-  return button;
-}));
 el("agent-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   const goal = el("question").value.trim();
@@ -2159,7 +2259,8 @@ async function reuseRun(id) {
   const run = historyRuns.find(item => item.id === id);
   if (!run || ["running", "paused"].includes(replayState.status)) return;
   openPanel("simulation");
-  el("setup-details").open = true;
+  setupOpen = true;
+  renderSimulationPanel();
   const config = run.settings || {bounds:run.map.bounds,drain_mm_h:run.map.default_drain_mm_h,threads:run.threads_requested,boundary:run.map.boundary};
   selectedBounds=config.bounds;
   el("drain").value=config.drain_mm_h;
@@ -2214,6 +2315,7 @@ function openPanel(id, focus = true) {
   });
   // Two maps side by side belong to the comparison task; every other task uses the single Optimized map.
   applyCompareView();
+  el("status").classList.toggle("in-panel", hasSessionState() && mode === "simulation");
   if (mode === "explore") scheduleRegionStats(0);
   if (mode === "results") { void refreshHistory().catch(() => {}); void refreshRecords(); }
   if (id === "model-info") {
@@ -2223,12 +2325,16 @@ function openPanel(id, focus = true) {
   if (focus) document.querySelector(`[data-mode="${mode}"]`).focus();
   saveUiState();
 }
-// The camera carries over between one map and two; only the layout changes.
+// One map and two side by side show the same ground: the visible area is kept while the map width changes.
 function setCompare(enabled) {
   if (enabled === compareView) return;
   compareView = enabled;
+  const before = map?.getContainer().clientWidth;
   el("map-pair").classList.toggle("single", !enabled);
   resizeMaps();
+  // A fitted area is fitted again; a view the user set keeps its width of ground.
+  if (mapReady && fittedBounds) fitRegion(fittedBounds);
+  else if (mapReady && before) map.setZoom(map.getZoom() + Math.log2(map.getContainer().clientWidth / before));
   if (enabled && mapReady) referenceMap.jumpTo({center: map.getCenter(), zoom: map.getZoom(), bearing: map.getBearing(), pitch: map.getPitch()});
   if (mapReady) void selectFrame(frameIndex, true);
 }
@@ -2238,7 +2344,6 @@ function applyCompareView() {
   const comparing = activeMode === "comparison";
   const both = hasReference();
   setCompare(comparing && compareChoice === "split" && both);
-  el("map-pair").classList.toggle("labelled", comparing);
   el("optimized-title").textContent = referenceOnMain() ? "Reference" : legacyMode(shownFrame?.mode) ? "Earlier algorithm" : "Optimized";
   document.querySelectorAll("[data-view]").forEach(button => {
     button.setAttribute("aria-pressed", String(button.dataset.view === (both ? compareChoice : "optimized")));
@@ -2284,7 +2389,7 @@ document.addEventListener("keydown", event => {
       openPanel(analysisArea ? "explore-panel" : "setup-panel", false);
       return;
     }
-    document.querySelectorAll(".map-tools[open], .export-menu[open]").forEach(menu => { menu.open = false; });
+    document.querySelectorAll("#map-tools[open], .export-menu[open]").forEach(menu => { menu.open = false; });
     return;
   }
   const typing = event.target.closest?.("input, select, textarea, [contenteditable]");
@@ -2296,7 +2401,7 @@ document.addEventListener("keydown", event => {
 });
 // Open menus close when the user clicks anywhere else.
 document.addEventListener("pointerdown", (event) => {
-  document.querySelectorAll(".map-tools[open], .export-menu[open]").forEach(menu => {
+  document.querySelectorAll("#map-tools[open], .export-menu[open]").forEach(menu => {
     if (!menu.contains(event.target)) menu.open = false;
   });
 });
@@ -2396,6 +2501,8 @@ const sortFormats = {
   drainage_mean_mm_h: (row) => row.drainage_mean_mm_h == null ? "Not available" : num(row.drainage_mean_mm_h) + " mm/h",
   code: (row) => pct(row.flooded_share),
 };
+// The flooded share is always on the row; another sort key is named beside the district.
+const sortNames = {flooded_area_m2: "flooded", max_depth_m: "deepest", mean_depth_m: "mean depth", rain_mm: "rainfall", drainage_mean_mm_h: "drainage"};
 
 function regionFrameParam() {
   if (regionBasis === "event_maximum") return "event_maximum";
@@ -2474,7 +2581,6 @@ function renderRegionList() {
     (!search || (row.district_name + row.name).includes(search) || row.code.startsWith(search)));
   shown.sort((a, b) => sort === "code" ? a.code.localeCompare(b.code) :
     (b[sort] ?? -Infinity) - (a[sort] ?? -Infinity) || a.code.localeCompare(b.code));
-  const maximum = Math.max(1e-9, ...shown.map(row => row.flooded_share ?? 0));
   if (!shown.length) {
     const item = document.createElement("li");
     item.className = "chart-note";
@@ -2482,34 +2588,34 @@ function renderRegionList() {
     list.replaceChildren(item);
     return;
   }
-  list.replaceChildren(...shown.map((row, i) => {
+  // Each row reads name, district and flooded share; the bar is the share itself on the row's full width.
+  list.replaceChildren(...shown.map(row => {
     const item = document.createElement("li");
     const button = document.createElement("button");
     button.type = "button";
     button.setAttribute("aria-pressed", String(regionSelection?.code === row.code));
-    const rank = document.createElement("span");
-    rank.className = "rank";
-    rank.textContent = sort === "code" ? "" : String(i + 1);
     const name = document.createElement("span");
     name.className = "name";
     name.textContent = placeName(row.name);
     const detail = [regionLevel === "dong" && !regionParent ? placeName(row.district_name) : null,
-      row.cells === 0 ? "outside the computed area" : row.coverage != null && row.coverage < .98 ? `${pct(row.coverage, 0)} of the area computed` : null].filter(Boolean);
+      row.cells && sortNames[sort] ? `${sortNames[sort]} ${sortFormats[sort](row)}` : null,
+      row.cells === 0 ? "outside the computed area" : row.coverage != null && row.coverage < .98 ? `${pct(row.coverage, 0)} of it computed` : null].filter(Boolean);
     if (detail.length) {
       const small = document.createElement("small");
       small.textContent = detail.join(", ");
       name.append(small);
     }
-    const bar = document.createElement("span");
-    bar.className = "bar";
-    bar.title = "Flooded share " + pct(row.flooded_share);
-    const fill = document.createElement("i");
-    fill.style.width = `${100 * (row.flooded_share ?? 0) / maximum}%`;
-    bar.append(fill);
     const value = document.createElement("span");
     value.className = "value" + (row.cells ? "" : " none");
-    value.textContent = row.cells ? sortFormats[sort](row) : "None";
-    button.append(rank, name, bar, value);
+    value.textContent = !row.cells ? "None" : row.flooded_share == null ? "Not available" : `${(row.flooded_share * 100).toFixed(1)}%`;
+    const bar = document.createElement("span");
+    bar.className = "bar";
+    bar.setAttribute("aria-hidden", "true");
+    const fill = document.createElement("i");
+    const share = Math.min(1, Math.max(0, row.flooded_share ?? 0));
+    fill.style.width = share > 0 ? `max(2px, ${100 * share}%)` : "0";
+    bar.append(fill);
+    button.append(name, value, bar);
     button.setAttribute("aria-label", `${regionName(row, regionLevel)}, flooded share ${pct(row.flooded_share)}, deepest water ${metres(row.max_depth_m)}`);
     button.addEventListener("click", () => selectRegion({level: regionLevel, code: row.code, label: regionName(row, regionLevel)}, true));
     item.append(button);
@@ -2534,7 +2640,10 @@ function selectRegion(selection, fit = false) {
   for (const view of readyMaps()) view.getSource("selection")?.setData(selectionFeature() ?? emptyHighlight);
   if (selection && fit && mapReady) {
     const bounds = selection.bounds ?? (regionFeature(selection.code) && geometryBounds(regionFeature(selection.code).geometry));
-    if (bounds) map.fitBounds([[bounds[0], bounds[1]], [bounds[2], bounds[3]]], {padding: fitPadding(60), maxZoom: 14, duration: 500});
+    if (bounds) {
+      fittedBounds = undefined;
+      map.fitBounds([[bounds[0], bounds[1]], [bounds[2], bounds[3]]], {padding: fitPadding(60), maxZoom: 14, duration: 500});
+    }
   }
   if (selection && activeMode !== "explore" && activeMode !== "analysis") openPanel("explore", false);
   el("region-detail").dataset.key = el("region-series").dataset.key = "";
@@ -2578,7 +2687,6 @@ async function loadSelection() {
 function renderRegionDetail() {
   const target = el("region-detail");
   target.hidden = !regionSelection;
-  el("region-empty").hidden = Boolean(regionSelection) || !regionBoundaries;
   el("show-dongs").hidden = regionSelection?.level !== "district";
   if (!regionSelection) return;
   const selection = regionSelection;
