@@ -355,7 +355,7 @@ def summarize(event, output, source, designs, sparse_enabled, temporary):
         np.maximum(dong_peak, per_dong, out=dong_peak)
         specified = meta["active_block_ratio"]
         block_ratios.append(specified)
-        calc.append(meta["calculation_seconds"])
+        calc.append(metrics[i]["calculation_seconds"])
         if np.any(rainfall > 0):
             last_rain = i
         series.append({"as_of": meta["time"], "step_weighted_active_block_ratio": specified,
