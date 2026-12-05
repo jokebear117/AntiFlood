@@ -1,7 +1,10 @@
 """Run the stream experiments as separate producer and consumer processes, then build tables and figures.
 
 Run from the repository root in the prepared WSL environment, one CPU-heavy command at a time:
-    python scripts/stream-experiment.py events   # RQ2: selected events x {reference, optimized} x 3 runs, unthrottled
+    python scripts/stream-experiment.py fair-pilot  # one extreme run per mode; compare every frame and event maximum
+    python scripts/stream-experiment.py capture localized weak widespread_long  # Optimized frames for analysis
+Historical experiment commands (the Original Reference baseline):
+    python scripts/stream-experiment.py events   # historical RQ2 protocol using Original Reference
     python scripts/stream-experiment.py rates    # RQ3: one heavy window at fixed arrival rates, both modes
     python scripts/stream-experiment.py report   # tables, per-interval CSVs and figures from the recorded runs
 Supplementary experiments, each followed by its own report (`report` also rebuilds every one that has records):
@@ -13,6 +16,7 @@ Raw per-interval metrics stay in outputs/streams/<id>/. Reports go in outputs/ex
 Run order alternates modes (Reference first in runs 1 and 3, Optimized first in run 2). No randomness is used.
 """
 
+import argparse
 import csv
 import json
 import os
@@ -32,6 +36,7 @@ RESULT_ROOT = OUTPUT / "experiments/representative-2022"
 RESULTS = RESULT_ROOT / "stream"
 WINDOWS = {window["id"]: window for window in load_config()["windows"]}
 PYTHON = sys.executable
+ENGINE = Path(os.getenv("ANTIFLOOD_ENGINE", ROOT / "build/engine-linux/antiflood_engine.so")).resolve()
 THREADS = 4
 RATE_WINDOW = (WINDOWS["extreme"]["start_kst"], WINDOWS["extreme"]["end_exclusive_kst"])
 SPEEDS = (150, 300, 600, 1200, 2400)
@@ -54,26 +59,22 @@ def source_digest():
     """SHA-256 of the Python sources and the native engine, so uncommitted code is still identifiable."""
     from hashlib import sha256
     digest = sha256()
-    for path in sorted((ROOT / "src/antiflood").glob("*.py")) + [ROOT / "engine/wca2d.cpp", ROOT / "build/engine-linux/antiflood_engine.so"]:
+    for path in sorted((ROOT / "src/antiflood").glob("*.py")) + [ROOT / "engine/wca2d.cpp", ROOT / "engine/CMakeLists.txt", ENGINE, Path(__file__)]:
         digest.update(path.name.encode())
         digest.update(path.read_bytes())
     return digest.hexdigest()
 
 
 def git(*args):
-    # WSL often has no git of its own; Windows Git is reachable as git.exe through interop.
+    # Windows-created linked worktrees may need Windows Git to resolve their metadata in WSL.
     for program in ("git", "git.exe"):
         try:
-            return subprocess.run([program, *args], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+            result = subprocess.run([program, *args], cwd=ROOT, capture_output=True, text=True)
         except OSError:
             continue
-    else:
-        # WSL may have no git; the HEAD file still names the checked-out commit.
-        head = (ROOT / ".git/HEAD").read_text().strip()
-        if args[0] == "rev-parse" and head.startswith("ref: "):
-            ref = ROOT / ".git" / head[5:]
-            return ref.read_text().strip() if ref.exists() else None
-        return None
+        if result.returncode == 0:
+            return result.stdout.strip()
+    return None
 
 
 def git_commit():
@@ -92,7 +93,7 @@ def environment():
         if Path("/proc/cpuinfo").exists() else platform.processor()
     dataset = Path(os.getenv("ANTIFLOOD_DATASET", ROOT / "Dataset"))
     return {"git_commit": git_commit(), "git_dirty": git_dirty(), "source_sha256": source_digest(),
-            "engine_sha256": file_sha256(ROOT / "build/engine-linux/antiflood_engine.so"),
+            "engine_sha256": file_sha256(ENGINE),
             "experiment_windows_sha256": file_sha256(CONFIG),
             "data_sha256": {name: file_sha256(dataset / name) for name in DATA_FILES if (dataset / name).exists()},
             "host_os": platform.platform(), "cpu": cpu, "logical_cpus": os.cpu_count(),
@@ -126,7 +127,7 @@ def wait_for_ac():
         time.sleep(60)
 
 
-def stream_run(window_id, mode, speed, save_every, port=8770, queue=4, threads=THREADS, block_cells=16,
+def stream_run(window_id, mode, speed, save_every, port=0, queue=4, threads=THREADS, block_cells=16,
                drainage_scale=1.0):
     if not PROVENANCE:
         PROVENANCE.update(environment())
@@ -138,14 +139,19 @@ def stream_run(window_id, mode, speed, save_every, port=8770, queue=4, threads=T
                                  "--threads", str(threads), "--save-every", str(save_every), "--port", str(port),
                                  "--block-cells", str(block_cells), "--drainage-scale", str(drainage_scale)],
                                 cwd=ROOT, env=env, stdout=subprocess.PIPE, text=True)
-    ready = json.loads(consumer.stdout.readline())
-    producer = subprocess.run([PYTHON, "-m", "antiflood.producer", "--experiment-window", window_id,
-                               "--speed", str(speed), "--port", str(port),
-                               "--log", str(OUTPUT / "streams" / ready["stream_id"] / "producer.ndjson")],
-                              cwd=ROOT, env=env, capture_output=True, text=True)
-    if producer.returncode and consumer.poll() is None:
-        consumer.terminate()
-    out, _ = consumer.communicate()
+    try:
+        ready = json.loads(consumer.stdout.readline())
+        producer = subprocess.run([PYTHON, "-m", "antiflood.producer", "--experiment-window", window_id,
+                                   "--speed", str(speed), "--port", str(ready["port"]),
+                                   "--log", str(OUTPUT / "streams" / ready["stream_id"] / "producer.ndjson")],
+                                  cwd=ROOT, env=env, capture_output=True, text=True)
+        if producer.returncode and consumer.poll() is None:
+            consumer.terminate()
+        out, _ = consumer.communicate()
+    finally:
+        if consumer.poll() is None:
+            consumer.terminate()
+            consumer.wait()
     if producer.returncode or consumer.returncode:
         raise RuntimeError(f"Stream failed for {window_id}: {producer.stderr.strip()}\n{out.strip()}")
     summary = json.loads(out.strip().splitlines()[-1])
@@ -164,6 +170,39 @@ def stream_run(window_id, mode, speed, save_every, port=8770, queue=4, threads=T
             "threads": threads, "block_cells": block_cells, "drainage_scale": drainage_scale,
             "producer_exit": producer.returncode, "run_ids": run_ids, "run_started_at": began,
             "ac_power_before": ac_before, "ac_power_after": on_ac_power(), **summary}
+
+
+def fair_pilot(window):
+    """Run the original engine and a controlled pair once, with the same storage policy."""
+    from antiflood.comparison import verify_runs
+
+    results = []
+    for mode in ("reference", "fair", "optimized"):
+        row = stream_run(window, mode, 0, 1)
+        results.append(row)
+        print(json.dumps({"window": window, "mode": mode, "stream_id": row["stream_id"],
+                          "calculation_seconds": row["calculation_seconds"]}), flush=True)
+    paths = [OUTPUT / "frames" / row["run_ids"][0] for row in results]
+    input_hashes = [json.loads((path / "run.json").read_text(encoding="utf-8"))["conditions"]["input_sha256"]
+                    for path in paths]
+    checks = {"original_vs_fair": verify_runs(paths[0], paths[1]),
+              "fair_vs_optimized": verify_runs(paths[1], paths[2])}
+    report = {"provenance": PROVENANCE, "window": window, "runs": results, "input_hashes": input_hashes,
+              "checks": checks,
+              "fair_to_optimized_calculation_ratio": results[1]["calculation_seconds"] / results[2]["calculation_seconds"]}
+    output = OUTPUT / "experiments" / "fair-pilot.json"
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    if len(set(input_hashes)) != 1 or not all(check["numerically_equal"] for check in checks.values()):
+        raise RuntimeError(f"Fair Reference validation failed. See {output}")
+
+
+def capture(windows):
+    """Save each chosen event for causal, frame-by-frame analysis experiments."""
+    for window in windows:
+        row = stream_run(window, "optimized", 0, 1)
+        record(window, row, OUTPUT / "experiments" / "captures")
+        print(json.dumps({"window": window, "stream_id": row["stream_id"], "run_ids": row["run_ids"]}), flush=True)
 
 
 def record(name, row, folder=RESULTS):
@@ -836,5 +875,18 @@ def report_memory(plt):
 
 
 if __name__ == "__main__":
-    {"events": events, "rates": rates, "report": report, "threads": threads, "blocks": blocks,
-     "drainage": drainage, "memory": memory, "threads-rerun": threads_rerun}[sys.argv[1]]()
+    historical = {"events": events, "rates": rates, "report": report, "threads": threads, "blocks": blocks,
+                  "drainage": drainage, "memory": memory, "threads-rerun": threads_rerun}
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    commands = parser.add_subparsers(dest="command", required=True)
+    for command in historical:
+        commands.add_parser(command, help="Historical Original Reference protocol")
+    commands.add_parser("fair-pilot").add_argument("window", nargs="?", choices=WINDOWS, default="extreme")
+    commands.add_parser("capture").add_argument("windows", nargs="+", choices=WINDOWS)
+    args = parser.parse_args()
+    if args.command == "fair-pilot":
+        fair_pilot(args.window)
+    elif args.command == "capture":
+        capture(args.windows)
+    else:
+        historical[args.command]()
