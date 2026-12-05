@@ -180,9 +180,15 @@ def fair_pilot(window):
     """Run the original engine and a controlled pair once, with the same storage policy."""
     from antiflood.comparison import verify_runs
 
+    revision = git_commit()
+    if not revision or git_dirty() is not False:
+        raise RuntimeError("The pilot requires a clean, identifiable source checkout.")
+    expected_source = source_digest()
     results = []
     for mode in ("reference", "fair", "optimized"):
         row = stream_run(window, mode, 0, 1)
+        if git_commit() != revision or source_digest() != expected_source or git_dirty() is not False:
+            raise RuntimeError("Source changed during the pilot. Do not compare its timings.")
         results.append(row)
         print(json.dumps({"window": window, "mode": mode, "stream_id": row["stream_id"],
                           "calculation_seconds": row["calculation_seconds"]}), flush=True)
