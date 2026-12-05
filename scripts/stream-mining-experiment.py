@@ -288,8 +288,8 @@ def candidate_resource_metrics(results):
         }
 
 
-def summarize(event, output, designs, sparse_enabled, temporary):
-    directory, run, engine = run_source(output, event)
+def summarize(event, output, source, designs, sparse_enabled, temporary):
+    directory, run, engine = source
     valid = np.load(directory / "valid.npy")
     size = int(np.count_nonzero(valid))
     if size != 837154:
@@ -527,12 +527,13 @@ def main():
         designs = tuple(("uniform", rate) for rate in RATES) + tuple(("stratified", rate) for rate in STRATIFIED_RATES)
         sparse_enabled = True
         windows = SELECTION_WINDOWS
-    with tempfile.TemporaryDirectory(prefix="antiflood-mining-state-") as folder:
-        events = [summarize(event, args.input, designs, sparse_enabled, Path(folder)) for event in windows]
-    if len({event["engine_sha256"] for event in events}) != 1:
+    sources = {event: run_source(args.input, event) for event in windows}
+    if len({source[2] for source in sources.values()}) != 1:
         raise ValueError("The source runs have different engine binaries.")
-    if args.holdout and events[0]["engine_sha256"] != selection["events"][0]["engine_sha256"]:
+    if args.holdout and sources[HOLDOUT][2] != selection["events"][0]["engine_sha256"]:
         raise ValueError("The holdout run has a different engine binary.")
+    with tempfile.TemporaryDirectory(prefix="antiflood-mining-state-") as folder:
+        events = [summarize(event, args.input, sources[event], designs, sparse_enabled, Path(folder)) for event in windows]
     options = sampling_qualification(events, designs)
     sparse_result = sparse_qualification(events)
     if not args.holdout:
