@@ -132,17 +132,19 @@ def wait_for_ac():
 
 
 def stream_run(window_id, mode, speed, save_every, port=0, queue=4, threads=THREADS, block_cells=16,
-               drainage_scale=1.0):
+               drainage_scale=1.0, flood_windows=True):
     if not PROVENANCE:
         PROVENANCE.update(environment())
     wait_for_ac()
     ac_before = on_ac_power()
     env = {**os.environ, "ANTIFLOOD_OUTPUT": str(OUTPUT)}
     began = time.time()
-    consumer = subprocess.Popen([PYTHON, "-m", "antiflood.consumer", "--mode", mode, "--queue", str(queue),
-                                 "--threads", str(threads), "--save-every", str(save_every), "--port", str(port),
-                                 "--block-cells", str(block_cells), "--drainage-scale", str(drainage_scale)],
-                                cwd=ROOT, env=env, stdout=subprocess.PIPE, text=True)
+    consumer_args = [PYTHON, "-m", "antiflood.consumer", "--mode", mode, "--queue", str(queue),
+                     "--threads", str(threads), "--save-every", str(save_every), "--port", str(port),
+                     "--block-cells", str(block_cells), "--drainage-scale", str(drainage_scale)]
+    if not flood_windows:
+        consumer_args.append("--no-flood-windows")
+    consumer = subprocess.Popen(consumer_args, cwd=ROOT, env=env, stdout=subprocess.PIPE, text=True)
     try:
         ready = json.loads(consumer.stdout.readline())
         producer = subprocess.run([PYTHON, "-m", "antiflood.producer", "--experiment-window", window_id,
@@ -170,7 +172,7 @@ def stream_run(window_id, mode, speed, save_every, port=0, queue=4, threads=THRE
         raise RuntimeError(f"Stream did not complete the configured {window_id} period.")
     return {"start": window["start_kst"], "end": window["end_exclusive_kst"], "experiment_window": window_id,
             "rainfall_sha256": status["hello"]["rainfall_sha256"], "mode": mode, "speed": speed,
-            "save_every": save_every, "queue": queue,
+            "save_every": save_every, "queue": queue, "flood_windows": flood_windows,
             "threads": threads, "block_cells": block_cells, "drainage_scale": drainage_scale,
             "producer_exit": producer.returncode, "run_ids": run_ids, "run_started_at": began,
             "ac_power_before": ac_before, "ac_power_after": on_ac_power(), **summary}
@@ -186,7 +188,7 @@ def fair_pilot(window):
     expected_source = source_digest()
     results = []
     for mode in ("reference", "fair", "optimized"):
-        row = stream_run(window, mode, 0, 1)
+        row = stream_run(window, mode, 0, 1, flood_windows=False)
         if git_commit() != revision or source_digest() != expected_source or git_dirty() is not False:
             raise RuntimeError("Source changed during the pilot. Do not compare its timings.")
         results.append(row)
@@ -207,10 +209,10 @@ def fair_pilot(window):
         raise RuntimeError(f"Fair Reference validation failed. See {output}")
 
 
-def capture(windows):
+def capture(windows, flood_windows):
     """Save each chosen event for causal, frame-by-frame analysis experiments."""
     for window in windows:
-        row = stream_run(window, "optimized", 0, 1)
+        row = stream_run(window, "optimized", 0, 1, flood_windows=flood_windows)
         record(window, row, OUTPUT / "experiments" / "captures")
         print(json.dumps({"window": window, "stream_id": row["stream_id"], "run_ids": row["run_ids"]}), flush=True)
 
@@ -878,11 +880,13 @@ if __name__ == "__main__":
     for command in historical:
         commands.add_parser(command, help="Historical Original Reference protocol")
     commands.add_parser("fair-pilot").add_argument("window", nargs="?", choices=WINDOWS, default="extreme")
-    commands.add_parser("capture").add_argument("windows", nargs="+", choices=WINDOWS)
+    capture_args = commands.add_parser("capture")
+    capture_args.add_argument("windows", nargs="+", choices=WINDOWS)
+    capture_args.add_argument("--no-flood-windows", action="store_false", dest="flood_windows")
     args = parser.parse_args()
     if args.command == "fair-pilot":
         fair_pilot(args.window)
     elif args.command == "capture":
-        capture(args.windows)
+        capture(args.windows, args.flood_windows)
     else:
         historical[args.command]()
