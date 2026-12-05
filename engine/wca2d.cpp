@@ -146,12 +146,14 @@ extern "C" int wca_reference_step(
     return team_size;
 }
 
-// Zero-flow Block Skipping with the Reference arithmetic. After source/drain, a block whose
-// cells are all below IGNORE_WD emits no flux, so its outflow is not computed and reads as zero.
+namespace {
+// A block whose cells are all below IGNORE_WD after source/drain emits no flux.
+// The skipping specialization does not compute its outflow and reads it as zero.
 // Only active blocks and their four edge neighbours can change by flow in this step, and flow
 // reaches a receiver block only through its cells that touch another block (boundary_cells).
 // block_active: scratch flag per block. block_state: 0 skipped, 1 receiver, 2 active.
-extern "C" int wca_block_step(
+template <bool SkipZeroFlowBlocks>
+int block_step(
     const double* elevation, const double* exterior, double* depth, const double* rain, const double* drain,
     const int32_t* neighbours, const int32_t* block_cells, const int32_t* block_start,
     const int32_t* boundary_cells, const int32_t* boundary_start,
@@ -187,42 +189,48 @@ extern "C" int wca_block_step(
                 for (int index = block_start[block]; index < block_start[block + 1]; ++index) {
                     const int id = block_cells[index];
                     source_cell(depth, rain, drain, id, dt, rainfall_depth, drained_depth);
-                    const double h = depth[id];
-                    if (h >= IGNORE_WD) {
-                        wet = true;
-                    } else {
-                        if (h > maximum[id]) maximum[id] = h;
-                        if (h > deepest) deepest = h;
+                    if constexpr (SkipZeroFlowBlocks) {
+                        const double h = depth[id];
+                        if (h >= IGNORE_WD) {
+                            wet = true;
+                        } else {
+                            if (h > maximum[id]) maximum[id] = h;
+                            if (h > deepest) deepest = h;
+                        }
                     }
                 }
-                block_active[block] = wet;
-                active_blocks += wet;
+                if constexpr (SkipZeroFlowBlocks) {
+                    block_active[block] = wet;
+                    active_blocks += wet;
+                }
             }
 
             // Outflow reads neighbouring depths, so it starts only after every source update.
             #pragma omp for schedule(dynamic, 4)
             for (int block = 0; block < block_count; ++block) {
-                if (block_active[block]) {
-                    for (int index = block_start[block]; index < block_start[block + 1]; ++index) {
-                        outflow_cell(elevation, exterior, depth, neighbours, block_cells[index],
-                                     length, dt, manning, outflow);
+                if constexpr (SkipZeroFlowBlocks) {
+                    if (!block_active[block]) {
+                        uint8_t state = 0;
+                        for (int k = 0; !state && k < 4; ++k) {
+                            const int other = block_neighbours[block * 4 + k];
+                            if (other >= 0 && block_active[other]) state = 1;
+                        }
+                        block_state[block] = state;
+                        receiver_blocks += state;
+                        continue;
                     }
-                    kernel_cells += block_start[block + 1] - block_start[block];
                     block_state[block] = 2;
-                    continue;
                 }
-                uint8_t state = 0;
-                for (int k = 0; !state && k < 4; ++k) {
-                    const int other = block_neighbours[block * 4 + k];
-                    if (other >= 0 && block_active[other]) state = 1;
+                for (int index = block_start[block]; index < block_start[block + 1]; ++index) {
+                    outflow_cell(elevation, exterior, depth, neighbours, block_cells[index],
+                                 length, dt, manning, outflow);
                 }
-                block_state[block] = state;
-                receiver_blocks += state;
+                kernel_cells += block_start[block + 1] - block_start[block];
             }
 
             #pragma omp for schedule(dynamic, 4)
             for (int block = 0; block < block_count; ++block) {
-                const uint8_t state = block_state[block];
+                const uint8_t state = SkipZeroFlowBlocks ? block_state[block] : 2;
                 if (state == 2) {
                     for (int index = block_start[block]; index < block_start[block + 1]; ++index) {
                         const int id = block_cells[index];
@@ -234,7 +242,7 @@ extern "C" int wca_block_step(
                             const int neighbour = neighbours[id * 4 + k];
                             if (neighbour < 0) {
                                 boundary_outflow += flux;
-                            } else if (block_active[cell_block[neighbour]]) {
+                            } else if (!SkipZeroFlowBlocks || block_active[cell_block[neighbour]]) {
                                 net += outflow[neighbour * 4 + (k + 2) % 4];
                             }
                         }
@@ -243,7 +251,7 @@ extern "C" int wca_block_step(
                         if (depth[id] > deepest) deepest = depth[id];
                     }
                     flux_cells += block_start[block + 1] - block_start[block];
-                } else if (state == 1) {
+                } else if (SkipZeroFlowBlocks && state == 1) {
                     // A receiver emits nothing; only inflow from active neighbouring blocks is added.
                     for (int index = boundary_start[block]; index < boundary_start[block + 1]; ++index) {
                         const int id = boundary_cells[index];
@@ -268,8 +276,33 @@ extern "C" int wca_block_step(
     budget[2] = boundary_outflow;
     budget[3] = static_cast<double>(kernel_cells);
     budget[4] = deepest;
-    budget[5] = active_blocks;
+    budget[5] = SkipZeroFlowBlocks ? active_blocks : block_count;
     budget[6] = receiver_blocks;
     budget[7] = static_cast<double>(flux_cells);
     return team_size;
+}
+}
+
+// Fair Reference executes all blocks with the same three passes and scheduling policy.
+extern "C" int wca_fair_step(
+    const double* elevation, const double* exterior, double* depth, const double* rain, const double* drain,
+    const int32_t* neighbours, const int32_t* block_cells, const int32_t* block_start, int block_count,
+    double length, double dt, double manning, int threads, double* outflow, double* budget, double* maximum
+) {
+    return block_step<false>(elevation, exterior, depth, rain, drain, neighbours, block_cells, block_start,
+                            nullptr, nullptr, nullptr, nullptr, block_count, length, dt, manning,
+                            threads, outflow, budget, nullptr, nullptr, maximum);
+}
+
+extern "C" int wca_block_step(
+    const double* elevation, const double* exterior, double* depth, const double* rain, const double* drain,
+    const int32_t* neighbours, const int32_t* block_cells, const int32_t* block_start,
+    const int32_t* boundary_cells, const int32_t* boundary_start,
+    const int32_t* block_neighbours, const int32_t* cell_block, int block_count,
+    double length, double dt, double manning, int threads, double* outflow, double* budget,
+    uint8_t* block_active, uint8_t* block_state, double* maximum
+) {
+    return block_step<true>(elevation, exterior, depth, rain, drain, neighbours, block_cells, block_start,
+                           boundary_cells, boundary_start, block_neighbours, cell_block, block_count,
+                           length, dt, manning, threads, outflow, budget, block_active, block_state, maximum);
 }
