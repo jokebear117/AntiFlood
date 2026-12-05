@@ -61,7 +61,7 @@ h1 { font-size: 38px; font-weight: 700; color: var(--blue); margin-bottom: 34px;
       <li><b>독립 송신기</b>10분 누적 구간이 끝날 때 전송</li>
       <li><b>제한 Queue</b>4구간까지 대기, 가득 차면 송신이 기다림</li>
       <li><b>미확정 입력</b>직전 수심을 저장하고 계산 중단</li>
-      <li><b>Window</b>60분 합계, 감쇠 계수 0.8</li>
+      <li><b>실행 요청</b>대시보드와 CLI가 같은 송수신기를 시작</li>
     </ul>
   </section>
   <div class="arrow">→</div>
@@ -70,15 +70,15 @@ h1 { font-size: 38px; font-weight: 700; color: var(--blue); margin-bottom: 34px;
     <p class="tech">C++, OpenMP</p>
     <div class="modes">
       <div class="mode">
-        <h3>Reference</h3>
-        <p>모든 유효 격자에서 매 단계 유출량을 계산하고 반영</p>
+        <h3>Fair Reference</h3>
+        <p>Optimized와 같은 Block 순회와 계산 커널로 모든 격자의 유출량을 계산하고 반영</p>
       </div>
       <div class="mode opt">
         <h3>Optimized</h3>
         <p><b>Zero-flow Block Skipping</b><br>16×16 격자 Block의 수심이 모두 1mm 미만이면 유출 계산을 생략</p>
       </div>
     </div>
-    <p class="shared"><b>공통:</b> 같은 입력과 WCA2D 물리 모델, 전체 격자의 공통 CFL 시간 간격, 모든 유효 격자의 강우와 배수 반영</p>
+    <p class="shared"><b>공통:</b> 같은 입력과 WCA2D, 전체 격자의 공통 CFL 시간 간격. Original Reference는 수치 검증에 사용</p>
   </section>
   <div class="arrow">→</div>
   <section class="box">
@@ -87,7 +87,7 @@ h1 { font-size: 38px; font-weight: 700; color: var(--blue); margin-bottom: 34px;
     <ul>
       <li><b>수심 스냅샷</b>10분마다 전체 격자</li>
       <li><b>실행 기록</b>계산 시간, 유출 계산 횟수, 구간별 지연과 Queue</li>
-      <li><b>비교</b>Reference 대비 RMSE, IoU</li>
+      <li><b>비교</b>Fair Reference 대비 RMSE, IoU</li>
     </ul>
   </section>
   <div class="arrow">→</div>

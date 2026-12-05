@@ -35,7 +35,7 @@ python -m antiflood.api
 
 지도 오른쪽 위의 레이어 버튼(Map layers)에서 결과 레이어 하나(Water depth, Difference from Reference, Blocks requiring flow calculation, Observed flood traces, Drainage capacity)를 고르고, 행정구역 경계, 지역별 침수 비율, 관측소 강우량, 도로 지도를 겹쳐 봅니다. 그 아래 버튼은 확대, 축소, 계산 영역 보기이고, 일부 지역만 계산한 결과에는 서울 전체 보기 버튼이 더해집니다. 계산 영역 밖은 지도를 옅게 덮어 표시합니다. 계산 영역 상태는 최적화 방식이 그 시각 직전 계산 단계에서 물 흐름을 계산한 Block(Active), 경계에서 들어오는 물만 반영한 Block(Receiver), 물 흐름 계산을 생략한 Block(Skipped)을 구분합니다.
 
-- **Simulation**: 결과가 열려 있으면 현재 시각의 가장 깊은 수심과 가장 많이 내린 관측소의 10분 강우가 있습니다. 새 모의는 **New simulation**을 눌러 지역(Area), 강우 기간(Rainfall event), 계산 방식(Method)을 고르고 **Run simulation**을 누릅니다. 기본 지역은 서울 전역이며 강남역, 여의도, 마포, 송파 주변이나 **Draw on the map**으로 그린 범위도 고를 수 있습니다. 강우 기간이 하나뿐이면 목록 대신 기간만 표시합니다. 배수능력, 서울 밖 배수율, CPU 스레드, 계산 범위 바깥쪽 경계는 **More settings**에 있습니다. 기본 계산 방식인 **Reference and Optimized**는 기존 방식(Reference)을 먼저 계산한 다음 최적화 방식(Optimized)을 실행하고, 같은 조건의 완료된 기존 방식 결과가 있으면 재사용합니다. 기본 배수능력은 시설 자료 기반(From facility data)입니다. **Cancel**을 누르면 결과 보기로 돌아갑니다. 계산 중에는 설정 칸이 숨고 진행률, 계산을 마친 시각, **Pause**, **Stop**만 남습니다. 지형, 강우, 배수 가정과 행정구역 출처는 **Model information**에 있습니다.
+- **Simulation**: 결과가 열려 있으면 현재 시각의 가장 깊은 수심과 가장 많이 내린 관측소의 10분 강우가 있습니다. 새 모의는 **New simulation**을 눌러 지역(Area), 강우 기간(Rainfall event), 계산 방식(Method)을 고르고 **Run simulation**을 누릅니다. 기본 지역은 서울 전역이며 강남역, 여의도, 마포, 송파 주변이나 **Draw on the map**으로 그린 범위도 고를 수 있습니다. 강우 기간이 하나뿐이면 목록 대신 기간만 표시합니다. 배수능력, 서울 밖 배수율, CPU 스레드, 계산 범위 바깥쪽 경계는 **More settings**에 있습니다. 비교 실행에서는 Fair Reference와 Optimized가 같은 기간의 강우를 TCP로 받아 차례로 계산합니다. 두 실행의 수심을 저장한 뒤 비교합니다. 기본 배수능력은 시설 자료 기반(From facility data)입니다. **Cancel**을 누르면 결과 보기로 돌아갑니다. 계산 중에는 설정 칸이 숨고 진행률, 계산을 마친 시각, **Pause**, **Stop**만 남습니다. 지형, 강우, 배수 가정과 행정구역 출처는 **Model information**에 있습니다.
 - **Compare**: 계산 시간 단축률(less computation time)과 비교 범위(Up to selected time 또는 Whole event), 같은 눈금으로 그린 두 방식의 계산 시간 막대, 결과 일치 표시를 보여 줍니다. 일치 표시는 그 시각의 격자별 최대 차이가 정확히 0이면 Identical water depths, 0보다 크면 Water depths differ, 시각별 비교 기록이 없으면 Depths not compared at this time입니다. **Map**에서 Optimized, Reference, Side by side로 지도를 바꾸며, 다른 메뉴로 가면 Optimized 단일 지도로 돌아갑니다. 일치 표시를 펼치면 확인 시각, 격자별 최대 차이, RMSE, IoU가 나오고, 10분 입력별 계산 시간 차트와 물 흐름 계산과 격자 간 유량 반영의 감소율, 처리 시간 구성은 **Computation details**에 있습니다. 계산 시간은 강우 입력, Window 갱신, Block 분류와 물리 계산만 셉니다. 결과 저장과 비교 시간, 준비부터 저장 완료까지의 전체 경과(일시 정지 포함)는 따로 표시합니다.
 - **Regions**: 저장 결과를 자치구(District) 또는 행정동(Neighborhood) 단위로 집계합니다. 기준 시각(Current time 또는 Whole event)과 침수 기준(1, 5, 10, 30cm)을 고릅니다. 지도를 누르면 그 지점이 속한 구나 동이 선택되고, 아래의 전체 목록은 이름, 소속 자치구, 침수 비율로 읽고 정렬하거나 행정동 이름으로 검색합니다. 선택한 지역에는 침수 면적과 비율, 가장 깊은 수심과 평균 수심, 면적 가중 강우량, 평균 배수능력과 펌프 제한 비율, 시간별 변화 차트가 나옵니다. 차트를 누르면 그 시각으로 이동합니다. 자치구에서 **Show neighborhoods**를 누르면 그 구의 동 목록으로 내려갑니다. **Draw an area on the map**은 통계와 AI 분석에 쓸 범위만 정하고 새 계산은 시작하지 않습니다. 누른 지점의 수심과 배수능력은 **Selected point**에, 계산 근거는 **Point details**에 나옵니다. 지역 이름은 로마자로 표기합니다(Gangnam-gu, Yeoksam 1-dong).
 - **Analysis**: 열린 결과나 연구 실험에 관해 질문(Ask a question)하고 완료한 분석을 저장합니다. 입력창 아래 분석 주제를 누르면 전체 질문이 입력창에 채워지며, 열린 결과로 답할 수 없는 주제는 보이지 않습니다. 입력창 아래에 질문 기준이 표시되고, 진행 중에는 현재 작업 한 줄만 보입니다. 결과의 지표 정의와 분석 범위는 **How this was calculated**에서 펼쳐 봅니다. 무지개 그라데이션은 AI가 질문을 처리하는 동안 입력창 테두리에만 나타납니다. AI 답변, 표 열 이름, 계산 기준 문구는 아직 한국어로 나옵니다.
@@ -98,7 +98,7 @@ python scripts/solar-cases.py <극한 사건 Optimized 실행 ID> --out planner
 
 ## 강우 스트림 송수신
 
-별도 송신기가 동결한 2022년 연구용 강우를 TCP로 보내고 수신기가 계산합니다. 대시보드의 Run simulation은 같은 입력을 서버 내부에서 직접 재생합니다. TCP 경로를 실행하려면 `python -m antiflood.prepare`를 먼저 실행한 뒤, WSL 가상환경의 두 터미널에서 수신기와 송신기를 차례대로 시작합니다.
+별도 송신기가 동결한 2022년 연구용 강우를 TCP로 보내고 수신기가 계산합니다. 대시보드의 Run simulation도 아래와 같은 송신기와 수신기를 시작합니다. TCP 경로를 실행하려면 `python -m antiflood.prepare`를 먼저 실행한 뒤, WSL 가상환경의 두 터미널에서 수신기와 송신기를 차례대로 시작합니다.
 
 ```bash
 python -m antiflood.consumer --mode optimized --queue 4 --save-every 1
@@ -109,7 +109,7 @@ python -m antiflood.producer --experiment-window extreme --speed 60
 
 수신기는 Queue가 가득 차면 잠시 읽기를 기다립니다. 계산에 필요한 관측소의 강우가 미확정인 경우에는 해당 구간 전의 수심과 상태를 저장하고 종료합니다. 이후 구간은 자동으로 계산하지 않습니다. `--save-every`는 전체 수심의 저장 간격이며, 0은 구간 지표만 기록합니다. 수동 중단과 미확정 입력 모두 계산한 구간이 있으면 체크포인트를 남깁니다.
 
-수신기의 `--block-cells`는 Optimized의 Block 한 변 격자 수(8, 16, 32 중 하나, 기본 16)이고, `--drainage-scale`은 서울 내부 시설 기반 배수능력에 곱하는 민감도 보정계수(0 초과 1 이하, 기본 1)입니다. 보정계수는 시설 기반 배수에서만 쓸 수 있으며, 서울 밖 가정 배수율에는 곱하지 않습니다. 대시보드 API의 실행 설정에도 같은 `drainage_scale`이 있습니다. 두 값은 실행의 `run.json`과 `stream.json`에 기록되고, 실제로 적용한 배수능력은 `drainage.npz`에 남습니다.
+수신기의 `--mode`는 `reference`(Original Reference), `fair`(Fair Reference), `optimized` 중에서 고릅니다. `--block-cells`는 Fair Reference와 Optimized의 Block 한 변 격자 수(8, 16, 32 중 하나, 기본 16)이고, `--drainage-scale`은 서울 내부 시설 기반 배수능력에 곱하는 민감도 보정계수(0 초과 1 이하, 기본 1)입니다. 보정계수는 시설 기반 배수에서만 쓸 수 있으며, 서울 밖 가정 배수율에는 곱하지 않습니다. 대시보드 API의 실행 설정에도 같은 `drainage_scale`이 있습니다. 두 값은 실행의 `run.json`과 `stream.json`에 기록되고, 실제로 적용한 배수능력은 `drainage.npz`에 남습니다.
 
 스트림 상태와 구간별 지표는 `outputs/streams/<스트림 ID>/`의 `stream.json`과 `metrics.ndjson`에, 끝난 계산 구간(Segment)의 목록은 `segments.ndjson`에, 수심은 일반 실행과 같은 형식으로 `outputs/frames/<실행 ID>/`에 저장됩니다. 대시보드 Simulation 패널의 **Rainfall input stream**에 최근 스트림의 Queue 길이, 처리 지연, 입력 속도와 처리 속도, 결측 대체가 2초마다 표시되고, **Open on the map**을 누르면 받는 중인 실행의 프레임이 타임라인에 이어 붙습니다. 수신기가 실행 중에 보여 주는 지연의 중앙값과 P95는 고정 크기 Histogram의 근사값(오차 6% 이내)입니다. 정확한 값은 `metrics.ndjson`을 다시 읽어 계산합니다. 실험 명령과 결과는 [실험과 결과](EXPERIMENTS.md)에 있습니다.
 
