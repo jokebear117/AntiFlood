@@ -28,7 +28,7 @@ from starlette.middleware.gzip import GZipMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 import uvicorn
 
-from . import agent, analysis, drainage, exports, history, observed, regions
+from . import agent, analysis, drainage, exports, history, metrics, observed, regions
 from .data import ROOT, SEOUL_CRS, dataset_dir, load_gauges, load_grid, DEFAULT_BOUNDS, MAX_CELLS, dem_paths
 from .dashboard_runs import DashboardRuns, RunConflict
 from .experiment_windows import load_scenarios
@@ -406,6 +406,20 @@ def stream_state():
     # Consumers keep only recent segments in stream.json; older ones are in segments.ndjson.
     return {**{key: data.get(key) for key in keep}, "segments": segments[-3:],
             "segment_count": data.get("segment_count", len(segments))}
+
+
+@app.get("/api/streams/{stream_id}/flood-windows")
+def flood_window_summary(stream_id: str, hours: Annotated[int, Query(ge=6, le=24)] = 6,
+                         minimum_intervals: Annotated[int, Query(ge=1, le=144)] = 1):
+    if not history.RUN_ID.fullmatch(stream_id):
+        raise HTTPException(404, "Flood window analysis is unavailable for this stream.")
+    directory = app.state.frame_root.parent / "streams" / stream_id
+    try:
+        return metrics.flood_window_distribution(directory, hours, minimum_intervals)
+    except FileNotFoundError as exc:
+        raise HTTPException(404, "Flood window analysis is unavailable for this stream.") from exc
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
 
 
 @app.get("/api/runs")

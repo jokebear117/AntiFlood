@@ -27,15 +27,16 @@ from uuid import uuid4
 
 import numpy as np
 
-from . import history
-from .data import (INTERVAL, KST, ROOT, YEAR_END, YEAR_START, dataset_dir, load_gauges, load_grid,
+from . import history, regions
+from .data import (INTERVAL, KST, ROOT, SEOUL_CRS, YEAR_END, YEAR_START, dataset_dir, load_gauges, load_grid,
                    make_rain_interval, parse_utc, read_gauge_points, regular_interval_start, utc)
+from .flood_windows import DONG_MAPPING, SNAPSHOT, FloodWindows
 from .frames import MapRasters
 from .producer import SOCKET_BUFFER_BYTES
 from .rainfall import QUALITY, SOURCE
 from .frame_records import CALCULATION, gauge_list, publish_frame
 from .simulation import BLOCK_CELLS, BLOCK_SIZES, MODES, NativeEngine, SimulationSession
-from .stream import FloodPersistence, StreamStats
+from .stream import FLOOD_DEPTH_M, FloodPersistence, StreamStats
 from .tiles import TileGrid
 
 CHECKPOINT_EVERY = 36
@@ -252,7 +253,8 @@ class StreamConsumer:
         self.recent_segments = deque(maxlen=RECENT_SEGMENTS)
         self.segment_count = 0
         self.receiver_counts_before = {}
-        self.session = self.directory = None
+        self.session = self.directory = self.flood_windows = None
+        self.valid_cells = self.grid.valid.ravel()
         self.frame_index = 0
         # Both describe the open segment only and are reset when a segment opens.
         self.fingerprint = None
@@ -302,6 +304,7 @@ class StreamConsumer:
         self.fingerprint = ""
         self.directory = None
         self.persistence = FloodPersistence(self.grid.valid.size, len(self.gauges))
+        self.flood_windows = self.new_flood_windows()
         if self.args.save_every:
             self.directory = self.frame_root / (self.args.run_id or uuid4().hex)
             self.directory.mkdir(parents=True)
@@ -316,6 +319,21 @@ class StreamConsumer:
         self.segment = {"index": self.segment_count - 1, "start": utc(start), "end": None, "intervals": 0, "frames": 0,
                         "run_id": self.directory.name if self.directory else None, "end_reason": None}
         self.write_run("streaming")
+
+    def new_flood_windows(self):
+        return FloodWindows(int(np.count_nonzero(self.valid_cells))) if self.args.flood_windows else None
+
+    def publish_flood_windows(self):
+        if self.flood_windows is None or not self.flood_windows.intervals:
+            (self.out / SNAPSHOT).unlink(missing_ok=True)
+            return
+        mapping = self.out / DONG_MAPPING
+        if not mapping.is_file():
+            ids = regions.dong_index(tuple(self.grid.affine)[:6], self.grid.valid.shape, str(SEOUL_CRS))
+            pending = self.out / "flood-window-dongs.tmp.npy"
+            np.save(pending, ids[self.grid.valid])
+            pending.replace(mapping)
+        self.flood_windows.publish(self.out, utc(self.session.time))
 
     def new_session(self, start):
         return SimulationSession(self.grid, self.tiles, self.engine, self.gauge_map, len(self.gauges), start,
@@ -399,7 +417,9 @@ class StreamConsumer:
         }
         # The commit is a single atomic replacement. JSON remains a human-readable mirror
         # and may lag if the process dies between the two replacements.
+        flood_state = self.flood_windows.state() if self.flood_windows is not None else {}
         np.savez(self.out / "checkpoint.tmp.npz", **self.session.checkpoint(),
+                 **{f"flood_window_{k}": v for k, v in flood_state.items()},
                  **{f"persistence_{k}": v for k, v in self.persistence.state().items()},
                  metadata=np.array(json.dumps(state, ensure_ascii=False)))
         os.replace(self.out / "checkpoint.tmp.npz", self.out / "checkpoint.npz")
@@ -431,6 +451,13 @@ class StreamConsumer:
                 raise StreamError("checkpoint 배열과 메타데이터의 저장 시각이 다릅니다. 저장 도중 중단된 것으로 보입니다.")
             self.session.restore(arrays)
             self.persistence.restore({k[12:]: arrays[k] for k in arrays.files if k.startswith("persistence_")})
+            self.flood_windows = self.new_flood_windows()
+            if self.flood_windows is not None and "flood_window_ring" in arrays:
+                prefix = "flood_window_"
+                self.flood_windows.restore({k.removeprefix(prefix): arrays[k] for k in arrays.files
+                                            if k.startswith(prefix)})
+                if self.flood_windows.intervals > self.next_seq:
+                    raise StreamError("Flood window state exceeds the committed input sequence.")
         self.segment, self.segment_count = state["segment"], state["segment_count"]
         self.recent_segments.extend(state["recent_segments"])
         self.stats = StreamStats(state["stats"])
@@ -451,6 +478,7 @@ class StreamConsumer:
             for path in self.directory.glob("[0-9][0-9][0-9][0-9][0-9].*"):
                 if int(path.stem) >= self.frame_index:
                     path.unlink()
+        self.publish_flood_windows()
         history.write_json(self.out / "checkpoint.json", state)
 
     def begin_stream(self, item):
@@ -495,9 +523,15 @@ class StreamConsumer:
         latency = time.perf_counter() - started
         self.calculation += latency
         counted = time.perf_counter()
+        wet = session.depth >= FLOOD_DEPTH_M
         flooded, after_rain = self.persistence.add(session.depth, session.gauge_map, filled,
-                                                     session.history.full_hour_mm())
+                                                     session.history.full_hour_mm(), wet=wet)
         counted = time.perf_counter() - counted
+        window_update_time = window_publication_time = 0.0
+        if self.flood_windows is not None:
+            started = time.perf_counter()
+            self.flood_windows.add(wet[self.valid_cells])
+            window_update_time = time.perf_counter() - started
         computed = time.time()
         segment = self.segment
         segment["intervals"] += 1
@@ -513,6 +547,10 @@ class StreamConsumer:
             segment["frames"] = self.frame_index
         else:
             session.verify()
+        if self.flood_windows is not None:
+            started = time.perf_counter()
+            self.publish_flood_windows()
+            window_publication_time = time.perf_counter() - started
         published = time.time()
         metrics = session.metrics()
         record = {**stream, "interval_start": utc(item["start"]), "gap": False, "published_at": published,
@@ -523,7 +561,10 @@ class StreamConsumer:
                   "outflow_calls": int(session.outflow_calls), "flux_updates": int(session.flux_updates),
                   "rain_max_mm": float(filled.max()), "max_depth_m": float(session.depth.max()), "rss_mb": rss_mb(),
                   "flooded_km2": flooded * 900 / 1e6, "flooded_after_rain_km2": after_rain * 900 / 1e6,
-                  "persistence_update_seconds": counted}
+                  "persistence_update_seconds": counted,
+                  "flood_window_update_seconds": window_update_time,
+                  "flood_window_publication_seconds": window_publication_time,
+                  "flood_window_array_bytes": self.flood_windows.nbytes if self.flood_windows is not None else 0}
         with open(self.out / "metrics.ndjson", "a", encoding="utf-8") as handle:
             handle.write(json.dumps(record, ensure_ascii=False) + "\n")
         session.interval = None
@@ -688,6 +729,8 @@ def main(argv=None):
     parser.add_argument("--threads", type=int, default=int(os.getenv("ANTIFLOOD_THREADS", "4")))
     parser.add_argument("--save-every", type=int, default=1,
                         help="몇 구간마다 전체 수심을 저장할지. 0은 지표만 기록")
+    parser.add_argument("--no-flood-windows", action="store_false", dest="flood_windows",
+                        help="최근 6·12·24시간 침수 분석을 끕니다.")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--resume", help="재개할 스트림 ID (outputs/streams/<ID>)")

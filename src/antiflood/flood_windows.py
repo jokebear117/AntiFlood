@@ -4,6 +4,8 @@ import numpy as np
 
 WINDOWS = (36, 72, 144)
 MAX_INTERVALS = WINDOWS[-1]
+SNAPSHOT = "flood-windows.npz"
+DONG_MAPPING = "flood-window-dongs.npy"
 
 
 class FloodWindows:
@@ -43,6 +45,15 @@ class FloodWindows:
 
     def state(self):
         return {"ring": self.ring, "totals": self.totals, "intervals": np.array(self.intervals)}
+
+    def publish(self, directory, as_of):
+        """Replace the latest query snapshot with completed-window counts only."""
+        snapshots = {f"counts_{width}": count for width, count in zip(WINDOWS, self.totals, strict=True)
+                     if self.intervals >= width}
+        pending = directory / "flood-windows.tmp.npz"
+        np.savez(pending, intervals=np.array(self.intervals), as_of=np.array(as_of),
+                 valid_cells=np.array(self.size), **snapshots)
+        pending.replace(directory / SNAPSHOT)
 
     def restore(self, state):
         ring, totals = state["ring"], state["totals"]
