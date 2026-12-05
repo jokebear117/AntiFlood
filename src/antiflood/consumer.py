@@ -524,12 +524,12 @@ class StreamConsumer:
                   "rain_max_mm": float(filled.max()), "max_depth_m": float(session.depth.max()), "rss_mb": rss_mb(),
                   "flooded_km2": flooded * 900 / 1e6, "flooded_after_rain_km2": after_rain * 900 / 1e6,
                   "persistence_update_seconds": counted}
-        self.remember(record)
         with open(self.out / "metrics.ndjson", "a", encoding="utf-8") as handle:
             handle.write(json.dumps(record, ensure_ascii=False) + "\n")
         session.interval = None
         self.input_digests.seek(self.next_seq * DIGEST_BYTES)
         self.input_digests.write(item["digest"])
+        self.remember(record)
         self.next_seq += 1
         if self.next_seq == 1 or self.next_seq % CHECKPOINT_EVERY == 0:
             self.save_checkpoint()
@@ -626,6 +626,8 @@ class StreamConsumer:
                     break
                 if item["type"] == "hello":
                     self.begin_stream(item)
+                    if self.args.resume:
+                        self.write_run("streaming")
                     continue
                 if item["type"] == "error":
                     if self.hello is not None:
@@ -650,20 +652,27 @@ class StreamConsumer:
                 if not self.process(item):
                     status = "input_gap"
                     break
+            if status == "completed":
+                self.close_segment("end")
+            elif self.hello is not None:
+                if status == "stopped":
+                    self.save_checkpoint()
+                self.write_run("stopped")
         except Exception as exc:
+            if self.directory:
+                # Do not checkpoint a potentially partial interval. The last committed checkpoint
+                # determines the recovery boundary even when a newer frame was published.
+                run_path = self.directory / "run.json"
+                if run_path.is_file():
+                    run = json.loads(run_path.read_text(encoding="utf-8"))
+                    run.update(status="stopped", error=str(exc))
+                    history.write_json(run_path, run)
             self.write_status("error", error=str(exc), summary=self.summary(end_message))
             raise
         finally:
             self.stop.set()
             self.receiver.disconnect()
             self.receiver.join()
-        if status in ("stopped", "input_gap"):
-            if status == "stopped" and self.hello is not None:
-                self.save_checkpoint()
-            if self.directory and self.hello is not None:
-                self.write_run("stopped")
-        else:
-            self.close_segment("end")
         result = self.summary(end_message)
         self.write_status(status, summary=result)
         print(json.dumps({"stream_id": self.out.name, "status": status, **result}, ensure_ascii=False), flush=True)
