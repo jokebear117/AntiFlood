@@ -7,7 +7,7 @@ import signal
 import subprocess
 import sys
 from threading import Condition, Event, Thread
-from time import monotonic
+from time import monotonic, time
 from types import SimpleNamespace
 from uuid import uuid4
 from zipfile import BadZipFile
@@ -176,6 +176,7 @@ class DashboardRuns:
         consumer_log = stage_logs / "consumer.log"
         with consumer_log.open("wb") as consumer_out, (stage_logs / "producer.log").open("wb") as producer_out:
             consumer = self._spawn("consumer", consumer_args, consumer_out, env)
+            ready = None
             try:
                 ready = self._await_listener(consumer, consumer_log)
                 if not ready:
@@ -225,6 +226,23 @@ class DashboardRuns:
                     finally:
                         with self.condition:
                             self.producer = None
+                        if ready:
+                            self._finalize_stream_status(ready["stream_id"], consumer.returncode)
+
+    def _finalize_stream_status(self, stream_id, returncode):
+        path = self.output / "streams" / stream_id / "stream.json"
+        try:
+            state = json.loads(path.read_text(encoding="utf-8"))
+            if state.get("status") in ("waiting", "running"):
+                stopped = self.cancelled.is_set()
+                state.update(
+                    status="stopped" if stopped else "error",
+                    error=None if stopped else f"Consumer exited unexpectedly ({returncode}).",
+                    updated_at=time(),
+                )
+                history.write_json(path, state)
+        except (OSError, ValueError):
+            LOG.exception("Could not finalize the status of stream %s", stream_id)
 
     @staticmethod
     def _spawn(module, args, output, env):
