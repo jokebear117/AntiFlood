@@ -43,7 +43,9 @@ SPEEDS = (150, 300, 600, 1200, 2400)
 
 
 DATA_FILES = ("raw/rainfall/rainfall_2022.zip", "raw/dem/N37E126_FABDEM_V1-2.tif", "raw/dem/N37E127_FABDEM_V1-2.tif",
-              "processed/seoul_drainage_capacity_30m.tif")
+              "processed/seoul_drainage_capacity_30m.tif", "processed/seoul_boundary_2025.geojson",
+              "processed/seoul_admin_regions_20220701.geojson",
+              "processed/spatial_mapping/seoul_gauges_30m.npz")
 
 
 def file_sha256(path):
@@ -92,10 +94,12 @@ def environment():
     cpu = next((line.split(":", 1)[1].strip() for line in open("/proc/cpuinfo") if line.startswith("model name")), None) \
         if Path("/proc/cpuinfo").exists() else platform.processor()
     dataset = Path(os.getenv("ANTIFLOOD_DATASET", ROOT / "Dataset"))
+    rainfall = json.loads((dataset / "manifest.json").read_text(encoding="utf-8"))["rainfall"]
+    inputs = (*DATA_FILES, "manifest.json", rainfall["path"], rainfall["station_mapping"]["path"])
     return {"git_commit": git_commit(), "git_dirty": git_dirty(), "source_sha256": source_digest(),
             "engine_sha256": file_sha256(ENGINE),
             "experiment_windows_sha256": file_sha256(CONFIG),
-            "data_sha256": {name: file_sha256(dataset / name) for name in DATA_FILES if (dataset / name).exists()},
+            "data_sha256": {name: file_sha256(dataset / name) for name in inputs if (dataset / name).exists()},
             "host_os": platform.platform(), "cpu": cpu, "logical_cpus": os.cpu_count(),
             "python": platform.python_version(), "numpy": numpy.__version__, "rasterio": rasterio.__version__,
             "command": " ".join(sys.argv), "started_at": time.time()}
@@ -258,19 +262,6 @@ def active_ratios(computed):
             "step_weighted_active_block_ratio": float((ratios * steps).sum() / steps.sum()) if steps.sum() else None}
 
 
-def link(reference_run, optimized_run):
-    """Point the stored Optimized run at the Reference run of the same input, as the dashboard comparison does."""
-    from antiflood import comparison, history
-    frames = OUTPUT / "frames"
-    reference = json.loads((frames / reference_run / "run.json").read_text(encoding="utf-8"))
-    path = frames / optimized_run / "run.json"
-    optimized = json.loads(path.read_text(encoding="utf-8"))
-    if reference["conditions"]["input_sha256"] != optimized["conditions"]["input_sha256"]:
-        raise ValueError("두 실행의 입력 지문이 달라 연결하지 않습니다.")
-    optimized.update(reference_id=reference_run, performance=comparison.performance(reference, optimized))
-    history.write_json(path, optimized)
-
-
 def spread(values):
     values = np.asarray(values, dtype=np.float64)
     return {"median": float(np.median(values)), "min": float(values.min()), "max": float(values.max())}
@@ -323,7 +314,6 @@ def report():
                      for m in ("reference", "optimized")}
             if first["reference"]["run_ids"][0] and first["optimized"]["run_ids"][0]:
                 entry["accuracy"] = accuracy(first["reference"]["run_ids"][0], first["optimized"]["run_ids"][0])
-                link(first["reference"]["run_ids"][0], first["optimized"]["run_ids"][0])
         table.append(entry)
     summary["events"] = table
 
