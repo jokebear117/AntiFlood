@@ -1,6 +1,6 @@
 # AntiFlood 작업 인계
 
-Phase 2는 `0c643c7`에서 독립 검증을 통과했다. Phase 3 알고리즘 비교를 진행 중이다. 확인 범위와 선택 기준은 [시스템 상태](SYSTEM_STATUS.md)와 [스트림 마이닝 상태](STREAM_MINING_STATUS.md)에 있다.
+Phase 2는 `0c643c7`에서 독립 검증을 통과했다. Phase 3에서는 Exact Bit Buffer를 독립 선택했고, 실제 수신기에 연결했다. 마지막 서울 전역 실행과 독립 통합 검증을 진행 중이다. 확인 범위와 선택 기준은 [시스템 상태](SYSTEM_STATUS.md)와 [스트림 마이닝 상태](STREAM_MINING_STATUS.md)에 있다.
 
 - 통합 브랜치 `codex/antiflood-system`, 체크아웃 `C:/Users/seong/.codex/worktrees/antiflood-system/AntiFlood`
 - 사용자 원본 `C:/Users/seong/Documents/ChatGPT/AntiFlood`. 기준 HEAD `d5f6ec05df4851b10f2b018ed6d5e95435c143f8`의 미커밋 데이터셋 관련 변경을 통합 브랜치의 `5d3db58`에 복제했다. 원본 브랜치·작업 트리와 로컬 입력을 그대로 두고 원격에 푸시하지 않는다.
