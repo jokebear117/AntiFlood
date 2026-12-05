@@ -113,7 +113,7 @@ python -m antiflood.producer --experiment-window extreme --speed 60
 
 스트림 상태와 구간별 지표는 `outputs/streams/<스트림 ID>/`의 `stream.json`과 `metrics.ndjson`에, 끝난 계산 구간(Segment)의 목록은 `segments.ndjson`에, 수심은 일반 실행과 같은 형식으로 `outputs/frames/<실행 ID>/`에 저장됩니다. 대시보드 Simulation 패널의 **Rainfall input stream**에 최근 스트림의 Queue 길이, 처리 지연, 입력 속도와 처리 속도, 결측 대체가 2초마다 표시되고, **Open on the map**을 누르면 받는 중인 실행의 프레임이 타임라인에 이어 붙습니다. 수신기가 실행 중에 보여 주는 지연의 중앙값과 P95는 고정 크기 Histogram의 근사값(오차 6% 이내)입니다. 정확한 값은 `metrics.ndjson`을 다시 읽어 계산합니다. 실험 명령과 결과는 [실험과 결과](EXPERIMENTS.md)에 있습니다.
 
-수동 중단 뒤 `--resume <ID>`는 같은 데이터셋 SHA-256과 `--mode`, `--threads`, `--block-cells`, `--drainage-scale`, `--save-every`를 요구합니다. 송신의 시작 경계는 체크포인트의 다음 구간 시각과 일치해야 합니다. 미확정 입력으로 중단한 실행은 같은 입력으로 재생하면 같은 위치에서 멈춥니다. 기존 형식의 체크포인트는 새 입력과 연결할 수 없습니다.
+수동 중단 뒤 `--resume <ID>`는 같은 데이터셋 SHA-256과 `--mode`, `--threads`, `--block-cells`, `--drainage-scale`, `--save-every`를 요구합니다. 송신은 원래 실행의 종료 경계를 유지한 채 체크포인트의 다음 구간 또는 이미 검증한 입력 경계에서 시작합니다. 재전송된 값은 검증한 뒤 한 번만 계산합니다. 미확정 입력으로 중단한 실행은 같은 입력으로 재생하면 같은 위치에서 멈춥니다. 기존 형식의 체크포인트는 새 입력과 연결할 수 없습니다.
 
 ## 범위와 가정
 
