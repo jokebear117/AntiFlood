@@ -7,6 +7,7 @@ Phase 2는 `0c643c7`에서 독립 검증을 통과했다. Phase 3 알고리즘 �
 - 구현 브랜치 `codex/antiflood-engine`, `codex/antiflood-dashboard`, `codex/antiflood-consumer`. 중단 뒤에는 각 브랜치의 마지막 커밋과 미커밋 변경부터 확인한다.
 - WSL 배포판 `AntiFlood-Probe`, Python `/root/.venvs/antiflood/bin/python`. 통합 트리의 `src`를 `PYTHONPATH`에 지정하고 `ANTIFLOOD_DATASET`은 원본 체크아웃의 `Dataset`을 읽도록 지정한다. 출력은 새 경로를 쓴다.
 - Phase 2의 서울 극한 3모드 출력은 WSL `/root/antiflood-system-evidence-20261206/`에 있다. 추가 4개 기간의 Optimized 프레임도 같은 경로에 저장했다. 기간과 실행을 묶은 기록은 그 안의 `experiments/captures`에 있다. [실행 증거](system-audit/REGRESSION_RESULTS.json)
+- Phase 3 정확한 버퍼는 `217b086`, 희소 슬롯 대안은 `e9dbffb`에 있다. `scripts/check-flood-windows.py`가 밀집 이력의 618개 Window와 재시작을 대조했다. 실험 스크립트의 별도 브랜치는 `codex/antiflood-mining-experiment`다.
 - 실험 단계는 극한 기간의 Optimized 프레임을 재사용한다. 무강우, 국지성 호우, 약한 강우를 비교에 쓰고 광역 장시간 호우는 별도 최종 확인용으로 남긴다. 관측이 짧아 완성할 수 없는 Window는 결과에서 구간 부족으로 표시한다.
 
 요청 원문은 `C:/Users/seong/.codex/attachments/7921db08-86c2-4b10-8d7a-d5c1912fb730/붙여넣은 텍스트.txt`와 `C:/Users/seong/.codex/attachments/da090868-c133-4e3e-9c54-d42134e534a6/붙여넣은 텍스트.txt`에 있다.
