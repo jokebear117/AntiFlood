@@ -48,7 +48,7 @@ h1 { font-size: 38px; font-weight: 700; color: var(--blue); margin-bottom: 34px;
     <p class="tech">원본 보존</p>
     <ul>
       <li><b>FABDEM 지형</b>30m 물리 격자</li>
-      <li><b>서울시 강우</b>47개 관측소, 10분</li>
+      <li><b>서울시 강우</b>47곳 10분 실측과 오프라인 추정</li>
       <li><b>배수능력</b>시설 제원 추정값</li>
       <li><b>행정구역</b>2022 SGIS 구, 동</li>
     </ul>
@@ -58,9 +58,9 @@ h1 { font-size: 38px; font-weight: 700; color: var(--blue); margin-bottom: 34px;
     <h2>스트림 송수신</h2>
     <p class="tech">Python, TCP NDJSON</p>
     <ul class="dense">
-      <li><b>독립 송신기</b>2022년 기록을 재생 시계로 10분 구간씩 전송</li>
+      <li><b>독립 송신기</b>10분 누적 구간이 끝날 때 전송</li>
       <li><b>제한 Queue</b>4구간까지 대기, 가득 차면 송신이 기다림</li>
-      <li><b>결측 정책</b>가까운 관측소 값으로 3곳까지 대체, 넘으면 계산 구간 분리</li>
+      <li><b>미확정 입력</b>직전 수심을 저장하고 계산 중단</li>
       <li><b>Window</b>60분 합계, 감쇠 계수 0.8</li>
     </ul>
   </section>

@@ -4,41 +4,38 @@ Run from the repository root: python scripts/check-rain-stream.py
 This checks rainfall ingestion and UI summaries, not native physics or performance.
 """
 
-import csv
 import gc
-import io
+from hashlib import sha256
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import weakref
-from zipfile import ZipFile
 
 import numpy as np
 
-from antiflood.data import load_scenarios
+from antiflood.data import INTERVAL, RAIN_START, YEAR_END, YEAR_START, load_scenarios
+from antiflood.rainfall import DTYPE, QUALITY
 from antiflood.stream import RainHistory
 
 
 def check():
     with TemporaryDirectory() as temporary:
         dataset = Path(temporary)
-        rainfall = dataset / "raw/rainfall"
-        rainfall.mkdir(parents=True)
+        path = dataset / "processed/rainfall/test.npy"
+        path.parent.mkdir(parents=True)
+        rows = np.zeros(((YEAR_END - YEAR_START) // INTERVAL, 2), dtype=DTYPE)
+        rows["mm"] = np.nan
+        first = (RAIN_START - YEAR_START) // INTERVAL
+        rows["mm"][first:first + 3] = [[1, 2], [3, np.nan], [4, 5]]
+        rows["quality"][first:first + 3] = [[1, 1], [2, 0], [1, 5]]
+        def write():
+            np.save(path, rows)
+            (dataset / "manifest.json").write_text(json.dumps({"rainfall": {
+                "schema": 1, "station_codes": ["a", "b"], "quality": QUALITY,
+                "path": path.relative_to(dataset).as_posix(), "sha256": sha256(path.read_bytes()).hexdigest(),
+            }}))
 
-        def write(rows):
-            source = io.StringIO()
-            writer = csv.writer(source)
-            writer.writerow(["강우량계 코드", "자료수집 시각", "10분우량"])
-            writer.writerows(rows)
-            with ZipFile(rainfall / "rainfall_2022.zip", "w") as archive:
-                archive.writestr("08월.csv", source.getvalue().encode("cp949"))
-
-        rows = [
-            ["a", "2022-08-08 00:09", "1"], ["b", "2022-08-08 00:09", "2"],
-            ["a", "2022-08-08 00:19", "3"],  # Missing b splits the scenario.
-            ["a", "2022-08-08 00:29", "4"], ["b", "2022-08-08 00:29", "5"],
-        ]
-        write(rows)
+        write()
         gauges = [("a",), ("b",)]
         scenarios = load_scenarios(dataset, gauges)
         assert len(scenarios) == 2
@@ -47,6 +44,7 @@ def check():
         reader = scenarios[0].iter_intervals()
         interval = next(reader)
         np.testing.assert_array_equal(interval.gauge_mm, [4, 5])
+        assert interval.quality == (1, 5) and interval.substituted == (1,)
         history = RainHistory(2)
         history.add(interval.gauge_mm)
         reference = weakref.ref(interval.gauge_mm)
@@ -54,20 +52,19 @@ def check():
         gc.collect()
         assert reference() is None, "Reader/history retained the processed input array"
         reader.close()
-        assert reader.gi_frame is None, "ZIP reader did not close on cancellation"
+        assert reader.gi_frame is None, "Rainfall reader did not close on cancellation"
         for _ in range(6):
             history.add(np.zeros(2))
         assert len(history.window) == 6
         np.testing.assert_array_equal(history.hour_mm, [0, 0])
         np.testing.assert_allclose(history.decay_mm, np.array([4, 5]) * 0.8 ** 6)
 
-        for label, bad in (
-            ("conflict", rows[:2] + [["a", "2022-08-08 00:09", "9"]]),
-            ("negative", [["a", "2022-08-08 00:09", "-1"]]),
-            ("nonfinite", [["a", "2022-08-08 00:09", "nan"]]),
-            ("unsorted", rows[2:] + rows[:2]),
+        for label, amount, quality in (
+            ("negative", -1, 1), ("nonfinite", np.inf, 1), ("unflagged value", 1, 0),
+            ("missing value marked as observed", np.nan, 1), ("unknown quality", 1, 255),
         ):
-            write(bad)
+            rows[first, 0] = (amount, quality)
+            write()
             try:
                 load_scenarios(dataset, gauges)
             except ValueError:
@@ -76,7 +73,7 @@ def check():
                 raise AssertionError(f"Accepted {label} rainfall")
     return {"scenario_gaps_and_peak": True, "processed_input_released": True,
             "cancel_closes_reader": True, "bounded_ui_hour_and_decay": True,
-            "invalid_and_unsorted_input_rejected": True}
+            "invalid_amounts_and_quality_rejected": True}
 
 
 if __name__ == "__main__":

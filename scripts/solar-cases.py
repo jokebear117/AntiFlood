@@ -1,7 +1,8 @@
 """Run the planned Solar analysis once per question on a saved run and keep the full record.
 
 Run from the repository root with UPSTAGE_API_KEY in .env (real API calls):
-    python scripts/solar-cases.py <optimized run id linked to a Reference> [--out planner] [--tag NAME] [case ...]
+    python scripts/solar-cases.py <run id> [--out NAME] [--tag NAME] [case ...]
+Use --historical for previous evaluation runs and benchmark-report questions.
 Writes docs/results/solar/<out>/cases/<case>[_<tag>].json, summary.json and summary.csv. Each question runs once;
 the record is not a best-of-N. The question set and the checks below were fixed before the first evaluation run.
 
@@ -25,8 +26,12 @@ from antiflood import analysis
 from antiflood.analysis_plan import parse_condition
 from antiflood.agent import Analysis as Agent, MAX_REQUESTS
 from antiflood.data import ROOT, dataset_dir
+from antiflood.experiment_windows import require_completed_window
+from antiflood.history import read_run
 
 OUT = ROOT / "docs/results/solar"
+HISTORICAL_REPORT_CASES = {"drainage_sensitivity", "drainage_sensitivity_alt", "threads_latency",
+                           "block_size_event", "drainage_active_blocks"}
 
 
 def has(plan, *names):
@@ -158,10 +163,11 @@ def answer_ok(requirement, answer):
     return True
 
 
-def run_case(name, run_id, out, tag=None):
+def run_case(name, run_id, out, tag=None, *, experiment_window=None):
     question, plan_check, statuses, requirement = CASES[name]
     load_dotenv(ROOT / ".env")
-    session = analysis.Session(ROOT / "outputs/frames", dataset_dir(), run_id, {"layer": "depth"})
+    frames = Path(os.getenv("ANTIFLOOD_OUTPUT", ROOT / "outputs")) / "frames"
+    session = analysis.Session(frames, dataset_dir(), run_id, {"layer": "depth"})
     agent = Agent(question, session)
     calls = []
     with httpx.Client() as client:
@@ -191,7 +197,8 @@ def run_case(name, run_id, out, tag=None):
         "answer_requirement": answer_ok(requirement, answer) if requirement else None,
     }
     record = {
-        "case": name, "question": question, "run_id": run_id, "model": state["model"], "status": agent.status,
+        "case": name, "question": question, "run_id": run_id, "experiment_window": experiment_window,
+        "model": state["model"], "status": agent.status,
         "result_status": result.get("status"), "ended_by": agent.ended_by, "error": agent.error,
         "requests": agent.requests, "usage": agent.usage, "total_tokens": agent.usage["prompt_tokens"] + agent.usage["completion_tokens"],
         "timings": agent.timings, "plan": agent.plan, "steps": agent.steps, "result": result, "interpretation": interpretation,
@@ -207,17 +214,32 @@ def run_case(name, run_id, out, tag=None):
 def main():
     args = sys.argv[1:]
     run_id = args.pop(0)
-    out, tag = OUT / "planner", None
+    historical = "--historical" in args
+    if historical:
+        args.remove("--historical")
+    out, tag = OUT / ("planner" if historical else "representative-2022"), None
     while args[:1] in (["--out"], ["--tag"]):
         if args[0] == "--out":
             out = Path(args[1]) if os.path.isabs(args[1]) else OUT / args[1]
         else:
             tag = args[1]
         args = args[2:]
-    only = args or list(CASES)
+    experiment_window = None
+    if not historical:
+        load_dotenv(ROOT / ".env")
+        frames = Path(os.getenv("ANTIFLOOD_OUTPUT", ROOT / "outputs")) / "frames"
+        metadata, stored_frames = read_run(frames, run_id)
+        selected = require_completed_window(metadata)
+        if len(stored_frames) != selected["interval_count"]:
+            raise SystemExit("Solar evaluation requires one saved frame per configured interval.")
+        experiment_window = selected["id"]
+        if HISTORICAL_REPORT_CASES.intersection(args):
+            raise SystemExit("These questions use historical benchmark reports. Use --historical for a historical evaluation.")
+        tag = experiment_window if tag is None else f"{experiment_window}_{tag}"
+    only = args or [name for name in CASES if historical or name not in HISTORICAL_REPORT_CASES]
     rows = []
     for name in only:
-        record = run_case(name, run_id, out, tag)
+        record = run_case(name, run_id, out, tag, experiment_window=experiment_window)
         checks = record["checks"]
         row = {"case": name + (f"_{tag}" if tag else ""), "run_id": run_id[:8], "status": record["status"],
                "result_status": record["result_status"], "plan_type": ((record["plan"] or {}).get("raw") or {}).get("type"),

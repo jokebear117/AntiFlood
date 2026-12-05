@@ -1,0 +1,48 @@
+{
+  "rainfall_sha256": "dd29a864a4248c24213333fd8f08494fbe5d1f1dfcbceec877f61f87cc3e5aa7",
+  "mode": "optimized",
+  "valid_cells": 837154,
+  "threads": 4,
+  "start_depth_m": 0,
+  "flood_threshold_m": 0.05,
+  "boundary": "open",
+  "drainage": "facility",
+  "events": {
+    "localized": {
+      "start_kst": "2022-06-13T12:40:00+09:00",
+      "rain_ends_kst": "2022-06-13T15:40:00+09:00",
+      "next_rain_start_kst": "2022-06-14T22:00:00+09:00",
+      "peak_flooded_cells": 1253,
+      "at_rain_end_flooded_cells": 1253,
+      "interval_end_flooded_cells": 155,
+      "interval_end_max_depth_m": 1.9489762364737386,
+      "first_sustained_snapshot_below_threshold_kst": null,
+      "remained_flooded_at_limit": true,
+      "tail_snapshot_count": 183
+    },
+    "weak": {
+      "start_kst": "2022-08-15T18:20:00+09:00",
+      "rain_ends_kst": "2022-08-15T23:30:00+09:00",
+      "next_rain_start_kst": "2022-08-17T10:20:00+09:00",
+      "peak_flooded_cells": 291,
+      "at_rain_end_flooded_cells": 220,
+      "interval_end_flooded_cells": 82,
+      "interval_end_max_depth_m": 1.9639000566011624,
+      "first_sustained_snapshot_below_threshold_kst": null,
+      "remained_flooded_at_limit": true,
+      "tail_snapshot_count": 210
+    },
+    "extreme": {
+      "start_kst": "2022-08-07T22:10:00+09:00",
+      "rain_ends_kst": "2022-08-09T06:50:00+09:00",
+      "next_rain_start_kst": "2022-08-09T07:20:00+09:00",
+      "peak_flooded_cells": 58731,
+      "at_rain_end_flooded_cells": 15343,
+      "interval_end_flooded_cells": 14673,
+      "interval_end_max_depth_m": 8.362325062446699,
+      "first_sustained_snapshot_below_threshold_kst": null,
+      "remained_flooded_at_limit": true,
+      "tail_snapshot_count": 4
+    }
+  }
+}

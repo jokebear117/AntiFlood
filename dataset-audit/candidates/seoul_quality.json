@@ -1,0 +1,955 @@
+{
+  "year": {
+    "total_slots": 52560,
+    "original": {
+      "keys": 2237837,
+      "gauge_slot_coverage": 0.9058895203860229,
+      "complete_slots": 19985,
+      "all_missing_slots": 1056,
+      "slots_missing_at_most_3": 42379,
+      "max_ten_minute_mm": 28.5
+    },
+    "archive": {
+      "keys": 2238396,
+      "gauge_slot_coverage": 0.9061158068590304,
+      "complete_slots": 15958,
+      "all_missing_slots": 674,
+      "slots_missing_at_most_3": 42388,
+      "max_ten_minute_mm": 28.5
+    },
+    "combined": {
+      "keys": 2243937,
+      "gauge_slot_coverage": 0.9083588361022054,
+      "complete_slots": 20012,
+      "all_missing_slots": 674,
+      "slots_missing_at_most_3": 42589,
+      "max_ten_minute_mm": 28.5
+    },
+    "shared_regular_keys": 2232296,
+    "shared_conflicting_regular_keys": 1,
+    "archive_only_regular_keys": 6100,
+    "archive_only_regular_wet_keys": 194
+  },
+  "months": {
+    "2022-01": {
+      "total_slots": 4464,
+      "original": {
+        "keys": 87911,
+        "gauge_slot_coverage": 0.41900690154808207,
+        "complete_slots": 0,
+        "all_missing_slots": 293,
+        "slots_missing_at_most_3": 0,
+        "max_ten_minute_mm": 0.5
+      },
+      "archive": {
+        "keys": 88008,
+        "gauge_slot_coverage": 0.41946922900938,
+        "complete_slots": 0,
+        "all_missing_slots": 286,
+        "slots_missing_at_most_3": 0,
+        "max_ten_minute_mm": 0.5
+      },
+      "combined": {
+        "keys": 88021,
+        "gauge_slot_coverage": 0.4195311904217189,
+        "complete_slots": 0,
+        "all_missing_slots": 286,
+        "slots_missing_at_most_3": 0,
+        "max_ten_minute_mm": 0.5
+      },
+      "shared_regular_keys": 87898,
+      "shared_conflicting_regular_keys": 0,
+      "archive_only_regular_keys": 110,
+      "archive_only_regular_wet_keys": 0
+    },
+    "2022-02": {
+      "total_slots": 4032,
+      "original": {
+        "keys": 159809,
+        "gauge_slot_coverage": 0.8433014606551841,
+        "complete_slots": 0,
+        "all_missing_slots": 349,
+        "slots_missing_at_most_3": 2308,
+        "max_ten_minute_mm": 18.5
+      },
+      "archive": {
+        "keys": 159903,
+        "gauge_slot_coverage": 0.8437974924012158,
+        "complete_slots": 0,
+        "all_missing_slots": 347,
+        "slots_missing_at_most_3": 2310,
+        "max_ten_minute_mm": 18.5
+      },
+      "combined": {
+        "keys": 159904,
+        "gauge_slot_coverage": 0.8438027693346842,
+        "complete_slots": 0,
+        "all_missing_slots": 347,
+        "slots_missing_at_most_3": 2311,
+        "max_ten_minute_mm": 18.5
+      },
+      "shared_regular_keys": 159808,
+      "shared_conflicting_regular_keys": 0,
+      "archive_only_regular_keys": 95,
+      "archive_only_regular_wet_keys": 0
+    },
+    "2022-03": {
+      "total_slots": 4464,
+      "original": {
+        "keys": 196601,
+        "gauge_slot_coverage": 0.9370519713261649,
+        "complete_slots": 0,
+        "all_missing_slots": 68,
+        "slots_missing_at_most_3": 3585,
+        "max_ten_minute_mm": 19.0
+      },
+      "archive": {
+        "keys": 197190,
+        "gauge_slot_coverage": 0.9398592999313659,
+        "complete_slots": 0,
+        "all_missing_slots": 2,
+        "slots_missing_at_most_3": 3602,
+        "max_ten_minute_mm": 10.5
+      },
+      "combined": {
+        "keys": 197266,
+        "gauge_slot_coverage": 0.940221535880424,
+        "complete_slots": 0,
+        "all_missing_slots": 2,
+        "slots_missing_at_most_3": 3627,
+        "max_ten_minute_mm": 19.0
+      },
+      "shared_regular_keys": 196525,
+      "shared_conflicting_regular_keys": 1,
+      "archive_only_regular_keys": 665,
+      "archive_only_regular_wet_keys": 39
+    },
+    "2022-04": {
+      "total_slots": 4320,
+      "original": {
+        "keys": 195020,
+        "gauge_slot_coverage": 0.9605003940110323,
+        "complete_slots": 0,
+        "all_missing_slots": 2,
+        "slots_missing_at_most_3": 4093,
+        "max_ten_minute_mm": 2.0
+      },
+      "archive": {
+        "keys": 195086,
+        "gauge_slot_coverage": 0.9608254531126872,
+        "complete_slots": 0,
+        "all_missing_slots": 0,
+        "slots_missing_at_most_3": 4094,
+        "max_ten_minute_mm": 2.0
+      },
+      "combined": {
+        "keys": 195121,
+        "gauge_slot_coverage": 0.9609978329393223,
+        "complete_slots": 0,
+        "all_missing_slots": 0,
+        "slots_missing_at_most_3": 4095,
+        "max_ten_minute_mm": 2.0
+      },
+      "shared_regular_keys": 194985,
+      "shared_conflicting_regular_keys": 0,
+      "archive_only_regular_keys": 101,
+      "archive_only_regular_wet_keys": 0
+    },
+    "2022-05": {
+      "total_slots": 4464,
+      "original": {
+        "keys": 196611,
+        "gauge_slot_coverage": 0.9370996339510409,
+        "complete_slots": 1104,
+        "all_missing_slots": 125,
+        "slots_missing_at_most_3": 3845,
+        "max_ten_minute_mm": 3.0
+      },
+      "archive": {
+        "keys": 195414,
+        "gauge_slot_coverage": 0.9313944177533745,
+        "complete_slots": 21,
+        "all_missing_slots": 6,
+        "slots_missing_at_most_3": 3853,
+        "max_ten_minute_mm": 3.0
+      },
+      "combined": {
+        "keys": 197070,
+        "gauge_slot_coverage": 0.9392873484328529,
+        "complete_slots": 1105,
+        "all_missing_slots": 6,
+        "slots_missing_at_most_3": 3893,
+        "max_ten_minute_mm": 3.0
+      },
+      "shared_regular_keys": 194955,
+      "shared_conflicting_regular_keys": 0,
+      "archive_only_regular_keys": 459,
+      "archive_only_regular_wet_keys": 0
+    },
+    "2022-06": {
+      "total_slots": 4320,
+      "original": {
+        "keys": 196561,
+        "gauge_slot_coverage": 0.9680900315208826,
+        "complete_slots": 2726,
+        "all_missing_slots": 36,
+        "slots_missing_at_most_3": 4063,
+        "max_ten_minute_mm": 20.0
+      },
+      "archive": {
+        "keys": 193902,
+        "gauge_slot_coverage": 0.9549940898345154,
+        "complete_slots": 473,
+        "all_missing_slots": 21,
+        "slots_missing_at_most_3": 3980,
+        "max_ten_minute_mm": 20.0
+      },
+      "combined": {
+        "keys": 196690,
+        "gauge_slot_coverage": 0.9687253743104807,
+        "complete_slots": 2727,
+        "all_missing_slots": 21,
+        "slots_missing_at_most_3": 4066,
+        "max_ten_minute_mm": 20.0
+      },
+      "shared_regular_keys": 193773,
+      "shared_conflicting_regular_keys": 0,
+      "archive_only_regular_keys": 129,
+      "archive_only_regular_wet_keys": 47
+    },
+    "2022-07": {
+      "total_slots": 4464,
+      "original": {
+        "keys": 203808,
+        "gauge_slot_coverage": 0.9714024250743537,
+        "complete_slots": 3060,
+        "all_missing_slots": 65,
+        "slots_missing_at_most_3": 4212,
+        "max_ten_minute_mm": 18.0
+      },
+      "archive": {
+        "keys": 204018,
+        "gauge_slot_coverage": 0.9724033401967513,
+        "complete_slots": 2928,
+        "all_missing_slots": 1,
+        "slots_missing_at_most_3": 4185,
+        "max_ten_minute_mm": 18.0
+      },
+      "combined": {
+        "keys": 204197,
+        "gauge_slot_coverage": 0.9732565011820331,
+        "complete_slots": 3062,
+        "all_missing_slots": 1,
+        "slots_missing_at_most_3": 4219,
+        "max_ten_minute_mm": 18.0
+      },
+      "shared_regular_keys": 203629,
+      "shared_conflicting_regular_keys": 0,
+      "archive_only_regular_keys": 389,
+      "archive_only_regular_wet_keys": 33
+    },
+    "2022-08": {
+      "total_slots": 4464,
+      "original": {
+        "keys": 207064,
+        "gauge_slot_coverage": 0.9869213757340044,
+        "complete_slots": 3915,
+        "all_missing_slots": 25,
+        "slots_missing_at_most_3": 4398,
+        "max_ten_minute_mm": 28.5
+      },
+      "archive": {
+        "keys": 207200,
+        "gauge_slot_coverage": 0.987569587432319,
+        "complete_slots": 3617,
+        "all_missing_slots": 6,
+        "slots_missing_at_most_3": 4411,
+        "max_ten_minute_mm": 28.5
+      },
+      "combined": {
+        "keys": 207610,
+        "gauge_slot_coverage": 0.9895237550522382,
+        "complete_slots": 3929,
+        "all_missing_slots": 6,
+        "slots_missing_at_most_3": 4411,
+        "max_ten_minute_mm": 28.5
+      },
+      "shared_regular_keys": 206654,
+      "shared_conflicting_regular_keys": 0,
+      "archive_only_regular_keys": 546,
+      "archive_only_regular_wet_keys": 65
+    },
+    "2022-09": {
+      "total_slots": 4320,
+      "original": {
+        "keys": 196860,
+        "gauge_slot_coverage": 0.9695626477541371,
+        "complete_slots": 3351,
+        "all_missing_slots": 8,
+        "slots_missing_at_most_3": 4118,
+        "max_ten_minute_mm": 22.0
+      },
+      "archive": {
+        "keys": 196820,
+        "gauge_slot_coverage": 0.9693656422379827,
+        "complete_slots": 3257,
+        "all_missing_slots": 1,
+        "slots_missing_at_most_3": 4129,
+        "max_ten_minute_mm": 22.0
+      },
+      "combined": {
+        "keys": 196973,
+        "gauge_slot_coverage": 0.9701191883372734,
+        "complete_slots": 3352,
+        "all_missing_slots": 1,
+        "slots_missing_at_most_3": 4133,
+        "max_ten_minute_mm": 22.0
+      },
+      "shared_regular_keys": 196707,
+      "shared_conflicting_regular_keys": 0,
+      "archive_only_regular_keys": 113,
+      "archive_only_regular_wet_keys": 8
+    },
+    "2022-10": {
+      "total_slots": 4464,
+      "original": {
+        "keys": 205945,
+        "gauge_slot_coverage": 0.9815879280103714,
+        "complete_slots": 3558,
+        "all_missing_slots": 9,
+        "slots_missing_at_most_3": 4228,
+        "max_ten_minute_mm": 16.5
+      },
+      "archive": {
+        "keys": 205824,
+        "gauge_slot_coverage": 0.9810112102493709,
+        "complete_slots": 3405,
+        "all_missing_slots": 4,
+        "slots_missing_at_most_3": 4230,
+        "max_ten_minute_mm": 16.5
+      },
+      "combined": {
+        "keys": 205978,
+        "gauge_slot_coverage": 0.9817452146724625,
+        "complete_slots": 3558,
+        "all_missing_slots": 4,
+        "slots_missing_at_most_3": 4230,
+        "max_ten_minute_mm": 16.5
+      },
+      "shared_regular_keys": 205791,
+      "shared_conflicting_regular_keys": 0,
+      "archive_only_regular_keys": 33,
+      "archive_only_regular_wet_keys": 0
+    },
+    "2022-11": {
+      "total_slots": 4320,
+      "original": {
+        "keys": 196657,
+        "gauge_slot_coverage": 0.9685628447596533,
+        "complete_slots": 2170,
+        "all_missing_slots": 25,
+        "slots_missing_at_most_3": 3825,
+        "max_ten_minute_mm": 15.0
+      },
+      "archive": {
+        "keys": 197736,
+        "gauge_slot_coverage": 0.9738770685579197,
+        "complete_slots": 2157,
+        "all_missing_slots": 0,
+        "slots_missing_at_most_3": 3845,
+        "max_ten_minute_mm": 15.0
+      },
+      "combined": {
+        "keys": 197792,
+        "gauge_slot_coverage": 0.9741528762805358,
+        "complete_slots": 2178,
+        "all_missing_slots": 0,
+        "slots_missing_at_most_3": 3845,
+        "max_ten_minute_mm": 15.0
+      },
+      "shared_regular_keys": 196601,
+      "shared_conflicting_regular_keys": 0,
+      "archive_only_regular_keys": 1135,
+      "archive_only_regular_wet_keys": 2
+    },
+    "2022-12": {
+      "total_slots": 4464,
+      "original": {
+        "keys": 194990,
+        "gauge_slot_coverage": 0.9293735224586288,
+        "complete_slots": 101,
+        "all_missing_slots": 51,
+        "slots_missing_at_most_3": 3704,
+        "max_ten_minute_mm": 5.0
+      },
+      "archive": {
+        "keys": 197295,
+        "gauge_slot_coverage": 0.9403597574925646,
+        "complete_slots": 100,
+        "all_missing_slots": 0,
+        "slots_missing_at_most_3": 3749,
+        "max_ten_minute_mm": 5.0
+      },
+      "combined": {
+        "keys": 197315,
+        "gauge_slot_coverage": 0.9404550827423168,
+        "complete_slots": 101,
+        "all_missing_slots": 0,
+        "slots_missing_at_most_3": 3759,
+        "max_ten_minute_mm": 5.0
+      },
+      "shared_regular_keys": 194970,
+      "shared_conflicting_regular_keys": 0,
+      "archive_only_regular_keys": 2325,
+      "archive_only_regular_wet_keys": 0
+    }
+  },
+  "extreme_2022_08_08_10": {
+    "total_slots": 288,
+    "original": {
+      "keys": 13193,
+      "gauge_slot_coverage": 0.9746601654846335,
+      "complete_slots": 139,
+      "all_missing_slots": 0,
+      "slots_missing_at_most_3": 283,
+      "max_ten_minute_mm": 28.5
+    },
+    "archive": {
+      "keys": 13056,
+      "gauge_slot_coverage": 0.9645390070921985,
+      "complete_slots": 86,
+      "all_missing_slots": 0,
+      "slots_missing_at_most_3": 284,
+      "max_ten_minute_mm": 28.5
+    },
+    "combined": {
+      "keys": 13194,
+      "gauge_slot_coverage": 0.9747340425531915,
+      "complete_slots": 139,
+      "all_missing_slots": 0,
+      "slots_missing_at_most_3": 284,
+      "max_ten_minute_mm": 28.5
+    },
+    "shared_regular_keys": 13055,
+    "shared_conflicting_regular_keys": 0,
+    "archive_only_regular_keys": 1,
+    "archive_only_regular_wet_keys": 0
+  },
+  "all_mapped_stations_longest_gap": {
+    "original": {
+      "start": "2022-01-31 14:00:00",
+      "end_exclusive": "2022-02-03 09:50:00",
+      "slots": 407
+    },
+    "archive": {
+      "start": "2022-01-31 14:00:00",
+      "end_exclusive": "2022-02-03 09:50:00",
+      "slots": 407
+    },
+    "combined": {
+      "start": "2022-01-31 14:00:00",
+      "end_exclusive": "2022-02-03 09:50:00",
+      "slots": 407
+    }
+  },
+  "station_2002_longest_gaps": {
+    "original": {
+      "start": "2022-01-01 00:00:00",
+      "end_exclusive": "2022-05-12 09:20:00",
+      "slots": 18920
+    },
+    "archive": {
+      "start": "2022-01-01 00:00:00",
+      "end_exclusive": "2022-05-12 09:20:00",
+      "slots": 18920
+    },
+    "combined": {
+      "start": "2022-01-01 00:00:00",
+      "end_exclusive": "2022-05-12 09:20:00",
+      "slots": 18920
+    }
+  },
+  "station_1104_valid_regular_keys_archive": 48308,
+  "mapped_station_count": 47,
+  "all_station_counts": {
+    "original_regular": 2286035,
+    "archive_regular": 2286704,
+    "archive_original_only_regular": 5542,
+    "matched_regular": 2280493,
+    "matched_conflicting_regular": 1
+  },
+  "raw_archive_key_checks": {
+    "rows": 2348455,
+    "rows_with_seconds": 137,
+    "contradictory_keys": 1312,
+    "contradictory_new_regular_keys": 2,
+    "repeated_rows": 41651
+  },
+  "archive_parsed_exact_timestamp_comparison": {
+    "unique_valid_keys": 2305492,
+    "valid_new_keys": 7234,
+    "shared_equal_keys": 2298257,
+    "shared_conflicting_keys": 1
+  },
+  "raw_archive_conflicting_stations": {
+    "2302": {
+      "contradictory_keys": 1312,
+      "shared_with_original": 1310
+    }
+  },
+  "raw_archive_out_of_order_station_counts": {},
+  "original_member_observed_bounds": {
+    "서울시_강우량_정보_2022년12월.csv": [
+      "2022-12-01 00:09",
+      "2022-12-31 23:59"
+    ],
+    "서울시_강우량_정보_2022년01월.csv": [
+      "2022-01-01 00:00",
+      "2022-01-31 13:59"
+    ],
+    "서울시_강우량_정보_2022년02월.csv": [
+      "2022-02-03 09:59",
+      "2022-02-28 23:59"
+    ],
+    "서울시_강우량_정보_2022년03월.csv": [
+      "2022-03-01 00:09",
+      "2022-03-31 23:59"
+    ],
+    "서울시_강우량_정보_2022년04월.csv": [
+      "2022-04-01 00:09",
+      "2022-04-30 23:59"
+    ],
+    "서울시_강우량_정보_2022년05월.csv": [
+      "2022-05-01 00:09",
+      "2022-05-31 23:59"
+    ],
+    "서울시_강우량_정보_2022년06월.csv": [
+      "2022-06-01 00:07",
+      "2022-06-30 23:59"
+    ],
+    "서울시_강우량_정보_2022년07월.csv": [
+      "2022-07-01 00:09",
+      "2022-07-31 23:59"
+    ],
+    "서울시_강우량_정보_2022년08월.csv": [
+      "2022-08-01 00:09",
+      "2022-08-31 23:59"
+    ],
+    "서울시_강우량_정보_2022년09월.csv": [
+      "2022-09-01 00:09",
+      "2022-09-30 23:59"
+    ],
+    "서울시_강우량_정보_2022년10월.csv": [
+      "2022-10-01 00:09",
+      "2022-10-31 23:59"
+    ],
+    "서울시_강우량_정보_2022년11월.csv": [
+      "2022-11-01 00:09",
+      "2022-11-30 23:59"
+    ]
+  },
+  "archive_2022_members": [
+    {
+      "member": "가산2펌프장2022.csv",
+      "code": "2202",
+      "first": "2022-01-01 00:09",
+      "last": "2022-12-13 08:13",
+      "unique_keys": 42833,
+      "contradictory_keys": 0
+    },
+    {
+      "member": "갈현1동2022.csv",
+      "code": "1303",
+      "first": "2022-01-01 00:09",
+      "last": "2022-12-31 23:59",
+      "unique_keys": 48240,
+      "contradictory_keys": 0
+    },
+    {
+      "member": "강남구청2022.csv",
+      "code": "101",
+      "first": "2022-01-02 11:49",
+      "last": "2022-12-31 23:49",
+      "unique_keys": 50743,
+      "contradictory_keys": 0
+    },
+    {
+      "member": "강동구청2022.csv",
+      "code": "201",
+      "first": "2022-01-02 11:29",
+      "last": "2022-12-31 23:49",
+      "unique_keys": 51549,
+      "contradictory_keys": 0
+    },
+    {
+      "member": "강북구청2022.csv",
+      "code": "501",
+      "first": "2022-01-01 00:09",
+      "last": "2022-12-31 23:59",
+      "unique_keys": 43366,
+      "contradictory_keys": 0
+    },
+    {
+      "member": "강서구청2022.csv",
+      "code": "1701",
+      "first": "2022-01-20 13:19",
+      "last": "2022-12-31 23:49",
+      "unique_keys": 49066,
+      "contradictory_keys": 0
+    },
+    {
+      "member": "개봉2동2022.csv",
+      "code": "2002",
+      "first": "2022-05-12 09:29",
+      "last": "2022-12-31 23:59",
+      "unique_keys": 26695,
+      "contradictory_keys": 0
+    },
+    {
+      "member": "개포2동2022.csv",
+      "code": "103",
+      "first": "2022-02-03 09:59",
+      "last": "2022-12-31 23:59",
+      "unique_keys": 46557,
+      "contradictory_keys": 0
+    },
+    {
+      "member": "고덕2동2022.csv",
+      "code": "202",
+      "first": "2022-01-20 12:29",
+      "last": "2022-12-31 23:49",
+      "unique_keys": 48949,
+      "contradictory_keys": 0
+    },
+    {
+      "member": "공항펌프장2022.csv",
+      "code": "1702",
+      "first": "2022-01-01 00:01",
+      "last": "2022-12-31 23:49",
+      "unique_keys": 46995,
+      "contradictory_keys": 0
+    },
+    {
+      "member": "관악구청2022.csv",
+      "code": "2301",
+      "first": "2022-01-01 00:02",
+      "last": "2022-12-31 23:59",
+      "unique_keys": 48944,
+      "contradictory_keys": 0
+    },
+    {
+      "member": "광진구청2022.csv",
+      "code": "1201",
+      "first": "2022-01-01 00:02",
+      "last": "2022-12-31 23:59",
+      "unique_keys": 50897,
+      "contradictory_keys": 0
+    },
+    {
+      "member": "구로구청2022.csv",
+      "code": "2001",
+      "first": "2022-01-25 08:49",
+      "last": "2022-12-31 23:49",
+      "unique_keys": 48361,
+      "contradictory_keys": 0
+    },
+    {
+      "member": "금천구청2022.csv",
+      "code": "2201",
+      "first": "2022-01-01 00:03",
+      "last": "2022-12-31 23:59",
+      "unique_keys": 45766,
+      "contradictory_keys": 0
+    },
+    {
+      "member": "노원구청2022.csv",
+      "code": "401",
+      "first": "2022-01-01 00:01",
+      "last": "2022-12-31 23:59",
+      "unique_keys": 48864,
+      "contradictory_keys": 0
+    },
+    {
+      "member": "도림2펌프장2022.csv",
+      "code": "1902",
+      "first": "2022-02-03 10:09",
+      "last": "2022-12-31 23:59",
+      "unique_keys": 47034,
+      "contradictory_keys": 0
+    },
+    {
+      "member": "도봉구청2022.csv",
+      "code": "301",
+      "first": "2022-01-01 00:02",
+      "last": "2022-12-31 23:59",
+      "unique_keys": 48470,
+      "contradictory_keys": 0
+    },
+    {
+      "member": "동대문구청2022.csv",
+      "code": "801",
+      "first": "2022-01-01 00:02",
+      "last": "2022-12-31 23:59",
+      "unique_keys": 48094,
+      "contradictory_keys": 0
+    },
+    {
+      "member": "동작구청2022.csv",
+      "code": "2101",
+      "first": "2022-01-02 12:39",
+      "last": "2022-12-31 23:59",
+      "unique_keys": 51413,
+      "contradictory_keys": 0
+    },
+    {
+      "member": "뚝섬펌프장2022.csv",
+      "code": "902",
+      "first": "2022-01-01 00:05",
+      "last": "2022-12-31 23:59",
+      "unique_keys": 48986,
+      "contradictory_keys": 0
+    },
+    {
+      "member": "마천2동2022.csv",
+      "code": "2502",
+      "first": "2022-01-01 00:04",
+      "last": "2022-12-31 23:59",
+      "unique_keys": 49164,
+      "contradictory_keys": 0
+    },
+    {
+      "member": "마포구청2022.csv",
+      "code": "1501",
+      "first": "2022-01-20 11:49",
+      "last": "2022-12-31 23:59",
+      "unique_keys": 48910,
+      "contradictory_keys": 0
+    },
+    {
+      "member": "면목펌프장2022.csv",
+      "code": "702",
+      "first": "2022-01-01 00:07",
+      "last": "2022-12-31 23:59",
+      "unique_keys": 48953,
+      "contradictory_keys": 0
+    },
+    {
+      "member": "목동펌프장2022.csv",
+      "code": "1802",
+      "first": "2022-01-01 00:01",
+      "last": "2022-12-31 23:59",
+      "unique_keys": 51664,
+      "contradictory_keys": 0
+    },
+    {
+      "member": "반포펌프장2022.csv",
+      "code": "2402",
+      "first": "2022-01-01 00:02",
+      "last": "2022-12-31 23:59",
+      "unique_keys": 45272,
+      "contradictory_keys": 0
+    },
+    {
+      "member": "봉원펌프장2022.csv",
+      "code": "1502",
+      "first": "2022-01-01 00:01",
+      "last": "2022-12-31 23:59",
+      "unique_keys": 48899,
+      "contradictory_keys": 0
+    },
+    {
+      "member": "부암동2022.csv",
+      "code": "1002",
+      "first": "2022-01-20 11:49",
+      "last": "2022-12-31 23:59",
+      "unique_keys": 48986,
+      "contradictory_keys": 0
+    },
+    {
+      "member": "상계1동2022.csv",
+      "code": "402",
+      "first": "2022-01-01 00:04",
+      "last": "2022-12-31 23:59",
+      "unique_keys": 49048,
+      "contradictory_keys": 0
+    },
+    {
+      "member": "상월곡동2022.csv",
+      "code": "602",
+      "first": "2022-01-01 00:09",
+      "last": "2022-12-31 23:59",
+      "unique_keys": 50930,
+      "contradictory_keys": 0
+    },
+    {
+      "member": "서대문구청2022.csv",
+      "code": "1401",
+      "first": "2022-01-01 00:04",
+      "last": "2022-12-31 23:59",
+      "unique_keys": 48177,
+      "contradictory_keys": 0
+    },
+    {
+      "member": "서소문2022.csv",
+      "code": "1104",
+      "first": "2022-01-01 00:03",
+      "last": "2022-12-31 23:59",
+      "unique_keys": 48617,
+      "contradictory_keys": 0
+    },
+    {
+      "member": "서초구청2022.csv",
+      "code": "2401",
+      "first": "2022-01-20 13:09",
+      "last": "2022-12-31 23:59",
+      "unique_keys": 48469,
+      "contradictory_keys": 0
+    },
+    {
+      "member": "성동구청2022.csv",
+      "code": "901",
+      "first": "2022-02-03 09:59",
+      "last": "2022-12-31 23:49",
+      "unique_keys": 47406,
+      "contradictory_keys": 0
+    },
+    {
+      "member": "성북구청2022.csv",
+      "code": "601",
+      "first": "2022-01-01 00:04",
+      "last": "2022-12-31 23:59",
+      "unique_keys": 50919,
+      "contradictory_keys": 0
+    },
+    {
+      "member": "세곡동2022.csv",
+      "code": "102",
+      "first": "2022-01-01 00:09",
+      "last": "2022-12-15 01:46",
+      "unique_keys": 45433,
+      "contradictory_keys": 0
+    },
+    {
+      "member": "송파구청2022.csv",
+      "code": "2501",
+      "first": "2022-01-02 14:09",
+      "last": "2022-12-31 23:59",
+      "unique_keys": 49044,
+      "contradictory_keys": 0
+    },
+    {
+      "member": "신림펌프장2022.csv",
+      "code": "2302",
+      "first": "2022-01-01 00:02",
+      "last": "2022-12-31 23:59",
+      "unique_keys": 48790,
+      "contradictory_keys": 1312
+    },
+    {
+      "member": "양천구청2022.csv",
+      "code": "1801",
+      "first": "2022-01-01 00:09",
+      "last": "2022-12-31 21:59",
+      "unique_keys": 45606,
+      "contradictory_keys": 0
+    },
+    {
+      "member": "영등포구청2022.csv",
+      "code": "1901",
+      "first": "2022-02-03 10:09",
+      "last": "2022-12-31 23:59",
+      "unique_keys": 47461,
+      "contradictory_keys": 0
+    },
+    {
+      "member": "용산구청2022.csv",
+      "code": "1601",
+      "first": "2022-01-02 12:49",
+      "last": "2022-12-31 23:59",
+      "unique_keys": 51667,
+      "contradictory_keys": 0
+    },
+    {
+      "member": "은평구청2022.csv",
+      "code": "1301",
+      "first": "2022-01-01 00:09",
+      "last": "2022-12-31 23:59",
+      "unique_keys": 48376,
+      "contradictory_keys": 0
+    },
+    {
+      "member": "종로구청2022.csv",
+      "code": "1001",
+      "first": "2022-01-01 00:05",
+      "last": "2022-12-31 23:59",
+      "unique_keys": 48956,
+      "contradictory_keys": 0
+    },
+    {
+      "member": "중구청2022.csv",
+      "code": "1101",
+      "first": "2022-01-20 13:09",
+      "last": "2022-12-31 23:59",
+      "unique_keys": 48591,
+      "contradictory_keys": 0
+    },
+    {
+      "member": "중랑구청2022.csv",
+      "code": "701",
+      "first": "2022-01-01 00:03",
+      "last": "2022-12-31 23:59",
+      "unique_keys": 51553,
+      "contradictory_keys": 0
+    },
+    {
+      "member": "증산펌프장2022.csv",
+      "code": "1302",
+      "first": "2022-03-01 05:39",
+      "last": "2022-12-31 23:59",
+      "unique_keys": 43060,
+      "contradictory_keys": 0
+    },
+    {
+      "member": "한남펌프장2022.csv",
+      "code": "1602",
+      "first": "2022-01-01 00:02",
+      "last": "2022-12-31 23:59",
+      "unique_keys": 51672,
+      "contradictory_keys": 0
+    },
+    {
+      "member": "휘경펌프장2022.csv",
+      "code": "802",
+      "first": "2022-01-01 00:04",
+      "last": "2022-12-31 23:59",
+      "unique_keys": 48147,
+      "contradictory_keys": 0
+    },
+    {
+      "member": "흑석펌프장2022.csv",
+      "code": "2102",
+      "first": "2022-01-02 12:19",
+      "last": "2022-12-31 23:59",
+      "unique_keys": 51212,
+      "contradictory_keys": 0
+    }
+  ],
+  "source": {
+    "provider": "서울특별시 물순환안전국 치수안전과",
+    "dataset_id": "OA-22715",
+    "source_file": "서울시 강우량 데이터(2021~2024).zip",
+    "url": "https://data.seoul.go.kr/dataList/OA-22715/F/1/datasetView.do",
+    "download_url": "https://datafile.seoul.go.kr/bigfile/iot/inf/nio_download.do?&useCache=false",
+    "download_method": "POST",
+    "download_parameters": {
+      "infId": "OA-22715",
+      "infSeq": "1",
+      "seq": "3",
+      "seqNo": ""
+    },
+    "download_date_kst": "2026-12-06",
+    "license_as_displayed_by_provider": "이용허락범위 제한 없음",
+    "file_size_bytes": 23391436,
+    "file_sha256": "90e8613712daad84dacbc91716586915dfad4e63e63143ee92dc031f75bb8f41"
+  }
+}

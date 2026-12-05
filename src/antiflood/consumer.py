@@ -5,8 +5,7 @@
 
 A receiver thread reads NDJSON, validates order and values, and blocks on a full queue; blocked reads fill the
 small socket buffers, which blocks the producer (lossless backpressure). The main thread takes one interval
-at a time, applies the explicit missing-reading policy (nearest reporting gauge for at most
-MAX_SUBSTITUTED_GAUGES gauges, otherwise a gap that ends the segment), runs Reference or Optimized, and
+at a time, stops with a checkpoint if a required input is unresolved, runs Reference or Optimized, and
 publishes the frame in the dashboard's saved-run format. Every timestamp of the path is recorded.
 """
 
@@ -28,17 +27,18 @@ from uuid import uuid4
 import numpy as np
 
 from . import history
-from .data import (INTERVAL, KST, MAX_SUBSTITUTED_GAUGES, RainInterval, ROOT, dataset_dir, fill_missing, load_gauges,
-                   load_grid, nearest_gauge_order, parse_utc, utc)
+from .data import (INTERVAL, KST, ROOT, YEAR_END, YEAR_START, dataset_dir, load_gauges, load_grid,
+                   make_rain_interval, parse_utc, regular_interval_start, utc)
 from .frames import MapRasters
 from .producer import SOCKET_BUFFER_BYTES
+from .rainfall import QUALITY, SOURCE
 from .replay import CALCULATION, gauge_list, publish_frame
 from .simulation import BLOCK_CELLS, BLOCK_SIZES, MODES, NativeEngine, SimulationSession
 from .stream import FloodPersistence, StreamStats
 from .tiles import TileGrid
 
 CHECKPOINT_EVERY = 36
-CHECKPOINT_VERSION = 2
+CHECKPOINT_VERSION = 3
 RECENT_SEGMENTS = 5
 # Settings a resumed stream must share with the stopped one.
 RESUME_SETTINGS = ("mode", "threads", "block_cells", "drainage_scale", "save_every")
@@ -62,52 +62,48 @@ class Receiver(Thread):
         self.inbox = inbox
         self.index = {code: i for i, code in enumerate(gauge_codes)}
         self.stop = stop
-        self.counts = {"duplicate_messages": 0, "unknown_station_readings": 0, "invalid_readings": 0,
-                       "conflicting_readings": 0, "irregular_readings": 0, "malformed_lines": 0}
-        self.hello = None
+        self.counts = {"duplicate_messages": 0, "unmapped_station_readings": 0,
+                       "invalid_readings": 0, "conflicting_readings": 0, "malformed_lines": 0}
 
     def put(self, item):
         began = time.time()
+        ready = item["ready"] = Event()
         while not self.stop.is_set():
             try:
                 self.inbox.put(item, timeout=0.2)
-                break
             except queue.Full:
                 continue
-        item["queued_at"] = time.time()
-        item["put_wait_seconds"] = item["queued_at"] - began
-        item["queue_length_after_put"] = self.inbox.qsize()
+            item["queued_at"] = time.time()
+            item["put_wait_seconds"] = item["queued_at"] - began
+            item["queue_length_after_put"] = max(1, self.inbox.qsize())
+            ready.set()
+            break
 
     def interval(self, message, received):
+        start = parse_utc(message["interval_start"])
+        end = parse_utc(message["interval_end"])
         amounts = np.full(len(self.index), np.nan)
-        conflicted = set()
-        invalid = []
-        for code, _observed_at, text in message["readings"]:
+        quality = np.zeros(len(self.index), dtype=np.uint8)
+        seen = set()
+        for code, observed_at, amount, flag in message["readings"]:
+            if (regular_interval_start(parse_utc(observed_at)) != start or type(flag) is not int
+                    or flag not in QUALITY or flag == 0 or type(amount) not in (int, float)
+                    or not math.isfinite(amount) or amount < 0):
+                self.counts["invalid_readings"] += 1
+                raise StreamError(f"Invalid reading for station {code} in {utc(start)}.")
+            if code in seen:
+                self.counts["conflicting_readings"] += 1
+                raise StreamError(f"Duplicate reading for station {code} in {utc(start)}.")
+            seen.add(code)
             gauge = self.index.get(code)
             if gauge is None:
-                self.counts["unknown_station_readings"] += 1
+                self.counts["unmapped_station_readings"] += 1
                 continue
-            if text == "":
-                continue
-            try:
-                amount = float(text)
-            except ValueError:
-                amount = math.nan
-            if not math.isfinite(amount) or amount < 0:
-                self.counts["invalid_readings"] += 1
-                invalid.append(code)
-            elif not np.isnan(amounts[gauge]) and amounts[gauge] != amount:
-                self.counts["conflicting_readings"] += 1
-                conflicted.add(gauge)
-            else:
-                amounts[gauge] = amount
-        # Two different values for one gauge and interval: neither is trusted, the gauge counts as missing.
-        amounts[list(conflicted)] = np.nan
-        self.counts["irregular_readings"] += len(message["irregular"])
-        return {"type": "interval", "seq": message["seq"], "start": parse_utc(message["interval_start"]),
-                "end": parse_utc(message["interval_end"]), "amounts": amounts, "invalid": invalid,
-                "scheduled_at": message["scheduled_at"], "sent_at": message["sent_at"], "received_at": received,
-                "irregular": len(message["irregular"])}
+            amounts[gauge] = amount
+            quality[gauge] = flag
+        return {"type": "interval", "seq": message["seq"], "start": start, "end": end,
+                "amounts": amounts, "quality": quality,
+                "scheduled_at": message["scheduled_at"], "sent_at": message["sent_at"], "received_at": received}
 
     def run(self):
         try:
@@ -122,7 +118,7 @@ class Receiver(Thread):
                 return
             connection.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, SOCKET_BUFFER_BYTES)
             expected_seq = 0
-            previous_end = None
+            previous_end = stream_end = None
             with connection, connection.makefile("rb") as lines:
                 for line in lines:
                     received = time.time()
@@ -135,26 +131,42 @@ class Receiver(Thread):
                         self.counts["malformed_lines"] += 1
                         raise StreamError("해석할 수 없는 스트림 메시지를 받았습니다.")
                     if kind == "hello":
-                        self.hello = message
+                        if previous_end is not None:
+                            raise StreamError("Duplicate stream header.")
+                        previous_end, stream_end = parse_utc(message["start"]), parse_utc(message["end"])
+                        if (not YEAR_START <= previous_end < stream_end <= YEAR_END
+                                or (previous_end - YEAR_START) % INTERVAL or (stream_end - YEAR_START) % INTERVAL
+                                or message["interval_count"] != (stream_end - previous_end) // INTERVAL
+                                or message["interval_seconds"] != INTERVAL.total_seconds()):
+                            raise StreamError("Invalid stream range or interval count.")
+                        identity = message["rainfall_sha256"]
+                        if not (isinstance(identity, str) and len(identity) == 64
+                                and all(c in "0123456789abcdef" for c in identity)):
+                            raise StreamError("Invalid research rainfall identity.")
                         self.put({"type": "hello", **message, "received_at": received})
                         continue
                     if kind == "error":
                         raise StreamError("송신기 오류: " + str(message.get("message")))
+                    if previous_end is None:
+                        raise StreamError("Missing stream header.")
                     if kind == "end":
-                        if message.get("seq") != expected_seq:
+                        if (message.get("seq") != expected_seq or message.get("interval_count") != expected_seq
+                                or previous_end != stream_end):
                             raise StreamError("종료 메시지의 순번이 받은 구간 수와 다릅니다.")
                         self.put({"type": "end", **message, "received_at": received})
                         return
+                    if kind != "interval":
+                        raise StreamError("Unknown stream message.")
                     seq = message.get("seq")
-                    if not isinstance(seq, int) or seq > expected_seq:
+                    if type(seq) is not int or seq < 0 or seq > expected_seq:
                         raise StreamError(f"구간 순번이 끊겼습니다. 기대 {expected_seq}, 수신 {seq}")
                     if seq < expected_seq:
                         self.counts["duplicate_messages"] += 1
                         continue
                     item = self.interval(message, received)
-                    if previous_end is not None and item["start"] != previous_end:
+                    if item["start"] != previous_end:
                         raise StreamError("구간 시각이 이전 구간과 이어지지 않습니다.")
-                    if item["end"] - item["start"] != INTERVAL:
+                    if item["end"] - item["start"] != INTERVAL or item["end"] > stream_end:
                         raise StreamError("구간 길이가 10분이 아닙니다.")
                     previous_end = item["end"]
                     expected_seq += 1
@@ -171,7 +183,6 @@ class StreamConsumer:
         self.grid = load_grid(self.dataset, drainage_scale=args.drainage_scale)
         self.gauges, self.gauge_map = load_gauges(self.dataset, self.grid)
         self.codes = [gauge[0] for gauge in self.gauges]
-        self.order = nearest_gauge_order(self.gauges)
         self.tiles = TileGrid(self.grid)
         self.engine = NativeEngine()
         self.rasters = MapRasters(self.grid, self.dataset)
@@ -209,8 +220,7 @@ class StreamConsumer:
             "id": self.out.name, "status": status, "mode": self.args.mode, "queue_capacity": self.args.queue,
             "save_every": self.args.save_every, "threads": self.args.threads, "hello": self.hello,
             "block_cells": self.args.block_cells, "drainage_scale": self.args.drainage_scale,
-            "missing_policy": {"rule": "nearest reporting gauge", "max_substituted_gauges": MAX_SUBSTITUTED_GAUGES,
-                               "beyond": "gap: end segment, next usable interval starts a new segment at zero depth"},
+            "missing_policy": "Stop before unresolved rainfall and preserve the prior physics state.",
             "segments": self.segments_in_memory(), "segment_count": self.segment_count,
             "segments_file": "segments.ndjson", "processed_intervals": self.stats.counts["received"],
             "latest": self.recent_records[-1] if self.recent_records else None, "recent": self.recent(), "updated_at": time.time(), **extra,
@@ -264,13 +274,13 @@ class StreamConsumer:
         metadata = {
             "scenario": {"id": f"stream_{self.out.name[:6]}", "title": f"스트림 {start.astimezone(KST):%m.%d %H:%M} ~ "
                          f"{end.astimezone(KST):%m.%d %H:%M} KST", "start": utc(start), "end": utc(end),
-                         "interval_count": segment["frames"], "rainfall_source": "서울시 OA-1168, 10분 우량 (Historical Stream Replay)"},
+                         "interval_count": segment["frames"], "rainfall_source": SOURCE,
+                         "rainfall_sha256": self.hello["rainfall_sha256"]},
             "settings": None, "status": status, "mode": self.args.mode, "calculation": CALCULATION[self.args.mode],
             "block_cells": self.args.block_cells, "drainage_scale": self.grid.drainage_scale,
             "reference_id": None, "stream_id": self.out.name,
             "map": self.rasters.metadata(), "gauges": gauge_list(self.gauges),
-            "rainfall_distribution": "nearest_station; constant_within_observed_interval; nearest reporting gauge for "
-                                     f"at most {MAX_SUBSTITUTED_GAUGES} missing gauges",
+            "rainfall_distribution": "nearest_station; constant_within_interval; offline research input",
             "engine": "CADDIES outflowWCA2Dv1", "manning": 0.04, "threads_requested": self.args.threads,
             "save_every": self.args.save_every, "conditions": {"input_sha256": self.fingerprint,
                                                                "bounds": list(self.grid.wgs_bounds),
@@ -317,6 +327,7 @@ class StreamConsumer:
         os.replace(self.out / "checkpoint.tmp.npz", self.out / "checkpoint.npz")
         history.write_json(self.out / "checkpoint.json", {
             "version": CHECKPOINT_VERSION, "settings": {key: getattr(self.args, key) for key in RESUME_SETTINGS},
+            "rainfall_sha256": self.hello["rainfall_sha256"],
             "next_interval_start": utc(self.session.time), "frame_index": self.frame_index,
             "run_id": self.directory.name if self.directory else None, "segment": self.segment,
             "recent_segments": list(self.recent_segments), "segment_count": self.segment_count,
@@ -354,6 +365,7 @@ class StreamConsumer:
         self.calculation = state["calculation_seconds"]
         # Checkpoints written before the fingerprint was saved cannot continue it, so the resumed run records none.
         self.fingerprint = state.get("input_sha256")
+        self.resume_rainfall_sha256 = state["rainfall_sha256"]
         self.directory = self.frame_root / state["run_id"] if state["run_id"] else None
         if self.directory:
             # Frames published after the checkpoint are recomputed and overwritten.
@@ -364,20 +376,20 @@ class StreamConsumer:
 
     def process(self, item):
         dequeued = time.time()
-        filled, substituted = fill_missing(item["amounts"], self.order)
-        missing_codes = [self.codes[i] for i in substituted]
-        if filled is None:
-            self.close_segment("gap")
+        interval = make_rain_interval(item["start"], item["amounts"], item["quality"])
+        if interval is None:
+            self.save_checkpoint()
             self.remember({"seq": item["seq"], "interval_start": utc(item["start"]), "gap": True,
-                           "missing": missing_codes, "scheduled_at": item["scheduled_at"], "sent_at": item["sent_at"],
+                           "missing": [code for code, flag in zip(self.codes, item["quality"]) if flag == 0],
+                           "scheduled_at": item["scheduled_at"], "sent_at": item["sent_at"],
                            "received_at": item["received_at"], "dequeued_at": dequeued, "published_at": None})
-            return
+            return False
+        filled = interval.gauge_mm
+        missing_codes = [self.codes[i] for i in interval.substituted]
         if self.session is None:
             self.open_segment(item["start"])
         elif item["start"] != self.session.time:
             raise StreamError("수신 구간이 계산 상태의 시각과 이어지지 않습니다.")
-        interval = RainInterval(item["start"], item["end"], item["start"] + (item["end"] - item["start"]) * 0.9,
-                                filled, substituted)
         if self.fingerprint is not None:
             # A hash chain, so a checkpoint can carry the fingerprint as one string across a resume.
             self.fingerprint = sha256(self.fingerprint.encode() + utc(interval.start).encode()
@@ -399,8 +411,7 @@ class StreamConsumer:
         stream = {"seq": item["seq"], "scheduled_at": item["scheduled_at"], "sent_at": item["sent_at"],
                   "received_at": item["received_at"], "queued_at": item["queued_at"], "dequeued_at": dequeued,
                   "computed_at": computed, "queue_length_after_put": item["queue_length_after_put"],
-                  "put_wait_seconds": item["put_wait_seconds"], "substituted": missing_codes,
-                  "invalid": item["invalid"], "irregular": item["irregular"]}
+                  "put_wait_seconds": item["put_wait_seconds"], "substituted": missing_codes}
         storage = 0.0
         if self.directory and segment["intervals"] % self.args.save_every == 0:
             frame, storage, _ = publish_frame(self.directory, self.grid.valid, session, self.frame_index, latency,
@@ -427,6 +438,7 @@ class StreamConsumer:
         if segment["intervals"] % CHECKPOINT_EVERY == 0:
             self.save_checkpoint()
         self.write_status("running")
+        return True
 
     def remember(self, record):
         self.recent_records.append(record)
@@ -443,6 +455,7 @@ class StreamConsumer:
         result = {
             "intervals_received": received, "intervals_computed": computed,
             "gap_intervals": received - computed, "segments": self.segment_count,
+            "stopped_at_unresolved_input": bool(counts["gaps"]),
             "arrival_rate_per_s": 1 / period if period else None,
             "actual_input_rate_per_s": (received - 1) / duration if duration > 0 else None,
             "throughput_per_s": computed / busy if busy > 0 else None,
@@ -503,17 +516,24 @@ class StreamConsumer:
                         status = "stopped"
                         break
                     continue
+                item.pop("ready").wait()
                 if item["type"] == "hello":
                     self.hello = {k: v for k, v in item.items() if k != "type"}
-                    if expected_start and parse_utc(item["start"]) != expected_start:
-                        raise StreamError("재개 시각과 송신 시작 시각이 다릅니다. --start를 checkpoint 시각으로 맞춰 주세요.")
+                    if expected_start and (parse_utc(item["start"]) != expected_start
+                                           or item["rainfall_sha256"] != self.resume_rainfall_sha256):
+                        raise StreamError("Resume requires the checkpoint time and the same rainfall dataset.")
                     continue
                 if item["type"] == "error":
+                    if self.hello is not None:
+                        self.save_checkpoint()
+                        self.write_run("stopped")
                     raise StreamError(item["message"])
                 if item["type"] == "end":
                     end_message = item
                     break
-                self.process(item)
+                if not self.process(item):
+                    status = "input_gap"
+                    break
                 if self.stop.is_set():
                     status = "stopped"
                     break
@@ -525,9 +545,10 @@ class StreamConsumer:
             self.stop.set()
             listener.close()
             self.metrics_file.close()
-        if status == "stopped":
-            self.save_checkpoint()
-            if self.directory:
+        if status in ("stopped", "input_gap"):
+            if status == "stopped" and self.hello is not None:
+                self.save_checkpoint()
+            if self.directory and self.hello is not None:
                 self.write_run("stopped")
         else:
             self.close_segment("end")

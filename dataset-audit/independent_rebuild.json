@@ -1,0 +1,5 @@
+{
+  "manifest_byte_equal": true,
+  "array_and_mapping_byte_equal": true,
+  "holdout_report_byte_equal": true
+}

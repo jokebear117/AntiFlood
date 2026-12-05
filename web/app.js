@@ -102,7 +102,7 @@ function placeName(name) {
 }
 // Romanizes place names inside text from the server; other Korean text is left as it is.
 const displayText = (text) => String(text ?? "").replace(/[가-힣]+(?:\d+(?:[.,·]\d+)*가?)?[구동](?![가-힣])/g, placeName);
-const scenarioOption = (scenario) => new Option(periodLabel(scenario), scenario.id);
+const scenarioOption = (scenario) => new Option(`${scenario.title}, ${periodLabel(scenario)}`, scenario.id);
 
 let health;
 let catalog = [];
@@ -2272,7 +2272,10 @@ async function reuseRun(id) {
   el("area").value=presetKey(selectedBounds) ?? "custom";
   el("area").querySelector('[value="custom"]').textContent = el("area").value === "custom" ? "Custom area" : "Draw on the map";
   await previewRegion(false);
-  el("scenario").value=run.scenario.id;
+  const scenario = catalog.find(item => item.id === run.scenario.id
+    || (item.start === run.scenario.start && item.end === run.scenario.end));
+  if (scenario) el("scenario").value = scenario.id;
+  else notice("Choose a representative rainfall period for the new simulation.");
 }
 el("play").addEventListener("click", togglePlayback);
 for (const button of document.querySelectorAll("[data-layer]")) {
@@ -3011,7 +3014,7 @@ void init();
 
 let streamRunId = null;
 let streamPolling = false;
-const streamStatusNames = {waiting:"Waiting", running:"Receiving and computing", completed:"Received", stopped:"Stopped, can resume", error:"Failed"};
+const streamStatusNames = {waiting:"Waiting", running:"Receiving and computing", completed:"Received", stopped:"Stopped, can resume", input_gap:"Stopped at a rainfall gap", error:"Failed"};
 
 function streamSeconds(value, digits = 2) {
   return value == null || !Number.isFinite(value) ? "-" : `${value.toFixed(digits)} s`;
@@ -3033,7 +3036,7 @@ function renderStream(stream) {
   const e2e = latest.published_at ? latest.published_at - (paced ? latest.scheduled_at : latest.received_at) : null;
   const rows = [
     ["Method and input rate", `${modeName(stream.mode === "optimized" ? "optimized" : "reference")}, ${speed}`],
-    ["Intervals received and computed", `${stream.processed_intervals ?? 0} of ${hello.interval_count ?? "-"}`],
+    ["Intervals computed", `${summary.intervals_computed ?? stream.processed_intervals ?? 0} of ${hello.interval_count ?? "-"}`],
     ["Latest rainfall time", latest.interval_start ? formatTime(latest.interval_start) : "-"],
     ["Inputs waiting", latest.queue_length_after_put != null ? `${latest.queue_length_after_put} of ${stream.queue_capacity}` : "-"],
     ["Computation time, latest interval", streamSeconds(latest.calculation_seconds, 3)],
@@ -3042,9 +3045,9 @@ function renderStream(stream) {
     ["Inputs in, results out", stream.recent ? `${stream.recent.input_rate_per_s.toFixed(2)} and ${stream.recent.throughput_per_s.toFixed(2)} per second` : "-"],
     ["Flooded area, 5 cm or more", latest.flooded_km2 != null ? `${latest.flooded_km2.toFixed(2)} km²` : "-"],
     ["Of which no rain in the last 60 min", latest.flooded_after_rain_km2 != null ? `${latest.flooded_after_rain_km2.toFixed(2)} km²` : "-"],
-    ["Missing gauges replaced", latest.substituted?.length ? latest.substituted.map(displayText).join(", ") : "None"],
-    ["Splits for missing observations", `${Math.max(0, (stream.segment_count || 1) - 1)}`],
+    ["Stations with estimated rainfall", latest.substituted?.length ? latest.substituted.map(displayText).join(", ") : "None"],
   ];
+  if (stream.segment_count > 1) rows.push(["Splits for missing observations", `${stream.segment_count - 1}`]);
   if (summary.deadline_miss_rate != null) rows.push(["Inputs processed late", `${(summary.deadline_miss_rate * 100).toFixed(1)}%`]);
   el("stream-metrics").replaceChildren(...rows.map(([name, value]) => {
     const row = document.createElement("div");

@@ -1,0 +1,190 @@
+{
+  "grid": {
+    "crs": "EPSG:5181",
+    "resolution_m": 30,
+    "shape": [
+      1074,
+      1328
+    ],
+    "bounds_wgs84": [
+      126.75,
+      37.42,
+      127.2,
+      37.71
+    ],
+    "valid_cells": 837154,
+    "seoul_2025_center_cells": 673083,
+    "buffer_cells_outside_seoul_center": 164071,
+    "missing_dem_in_domain": 0
+  },
+  "dem": {
+    "sources": [
+      {
+        "path": "Dataset/raw/dem/N37E126_FABDEM_V1-2.tif",
+        "bytes": 14408799,
+        "sha256": "c9eab34603f3bc8200ba78c7f4a5224c57b4f2662f7cd4a13e462c02786de04b",
+        "crs": "EPSG:4326",
+        "resolution_degrees": [
+          0.0002777777777777778,
+          0.0002777777777777778
+        ],
+        "shape": [
+          3600,
+          3600
+        ],
+        "nodata": -9999.0,
+        "bounds": [
+          125.99986111111112,
+          37.00013888888889,
+          126.99986111111112,
+          38.00013888888889
+        ],
+        "nodata_cells_in_entire_tile": 0
+      },
+      {
+        "path": "Dataset/raw/dem/N37E127_FABDEM_V1-2.tif",
+        "bytes": 29241892,
+        "sha256": "55a36559c83df1e6848f60a4acf9cc15a522e7ef8508679b948a11522b2c1b14",
+        "crs": "EPSG:4326",
+        "resolution_degrees": [
+          0.0002777777777777778,
+          0.0002777777777777778
+        ],
+        "shape": [
+          3600,
+          3600
+        ],
+        "nodata": -9999.0,
+        "bounds": [
+          126.99986111111112,
+          37.00013888888889,
+          127.99986111111112,
+          38.00013888888889
+        ],
+        "nodata_cells_in_entire_tile": 0
+      }
+    ],
+    "vertical_reference": "EGM2008, metres",
+    "grid_min_m": 2.0,
+    "grid_max_m": 799.9319597347064,
+    "strict_8_neighbor_pits": 5150,
+    "pits_over_1m_below_lowest_neighbor": 62,
+    "deepest_strict_pit_m": 5.223734251296484,
+    "deepest_pit_lon_lat": [
+      126.95924779424078,
+      37.47063911464401
+    ]
+  },
+  "gauges": {
+    "source": {
+      "path": "Dataset/raw/rainfall/stations_epsg5181.zip",
+      "bytes": 2980,
+      "sha256": "7b2818a9e92f9c02608f40eb6f57e99d35ad265fc0b20562250c3c3eece0d42e"
+    },
+    "published_crs": "EPSG:5181",
+    "default_grid_mapping": {
+      "path": "Dataset/processed/spatial_mapping/seoul_gauges_30m.npz",
+      "bytes": 35042,
+      "sha256": "bbf12974d250751d0fff20c2b598c7b7d5c18c5d48f5ba70dfa74ca3a56a5bf2"
+    },
+    "embedded_prj": false,
+    "point_count": 47,
+    "distinct_points": 47,
+    "stations_used": 47,
+    "max_nearest_distance_m": 7138.769284223005,
+    "mismatched_nearest_cells": 0,
+    "p95_nearest_distance_m": 4471.9017968233675,
+    "bounds_wgs84": [
+      126.81684857249242,
+      37.45691598148768,
+      127.16437961147167,
+      37.67985032213626
+    ]
+  },
+  "drainage": {
+    "path": "Dataset/processed/seoul_drainage_capacity_30m.tif",
+    "bytes": 154841,
+    "sha256": "1f87c4fc4f739e2eacae4dab50b15eb3756d334d8ec4607f049ec277a966d295",
+    "crs": "EPSG:5181",
+    "shape": [
+      1074,
+      1328
+    ],
+    "same_grid_transform": true,
+    "tags": {
+      "effective_factor": "1.0",
+      "method": "Seoul cells: branch sewer 10-year design intensity. Within an equal-area circle around each pump station: min(sewer, district pump m3/min x 6 / basin ha). Outside Seoul: NoData (the run uses the assumed rate).",
+      "pump_location_source": "서울시 OA-21179 빗물펌프장 위치 (EPSG:5186)",
+      "pump_source": "김응석, 이승현(2022) 한국방재학회논문집 22(5) Table 2, 자치구별 빗물펌프장 용량(2014년 기준)",
+      "reference_year": "2022 facilities; pump capacity table 2014",
+      "sewer_source": "2040 서울시 하수도정비기본계획 표 4.6-131, 지선 설계빈도 10년 강우강도",
+      "units": "mm/h",
+      "AREA_OR_POINT": "Area"
+    },
+    "min_mm_h": 23.531959533691406,
+    "max_mm_h": 78.69999694824219,
+    "class_pairs_sewer_pump": [
+      526834,
+      146249
+    ],
+    "covered_cells_outside_2025_seoul": 0,
+    "uncovered_city_cells": 0,
+    "uncovered_valid_cells": 164071,
+    "raster_design_matches_source_calculation": true,
+    "raster_classes_match_source_calculation": true,
+    "effective_matches_design": true,
+    "uniform_grid_unit_conversion_matches": true,
+    "pump_source_crs": "EPSG:5186",
+    "pump_districts": 20,
+    "pump_locations": 118,
+    "pump_locations_with_capacity": 117,
+    "fallback_mm_h": 5
+  },
+  "regions": {
+    "raw_2022": {
+      "path": "Dataset/raw/admin/HangJeongDong_ver20220701.geojson",
+      "bytes": 34872077,
+      "sha256": "f1b3c582a72ef2d7fe3924a44ecab18dd316598568d366a870701ec8e1cef3ba"
+    },
+    "raw_2022_matches_pinned_sha256": true,
+    "processed_2022": {
+      "path": "Dataset/processed/seoul_admin_regions_20220701.geojson",
+      "bytes": 680181,
+      "sha256": "0bbfd9793628f82dd210a7a4d811e073dc09bb8ea4f1dec86e2cad32071441cd"
+    },
+    "processed_2025": {
+      "path": "Dataset/processed/seoul_boundary_2025.geojson",
+      "bytes": 289000,
+      "sha256": "e90e4a29d26565310ec1e8910e44cb95ebc43935417c1c353f7f79aa8c6f0d2c"
+    },
+    "districts": 25,
+    "dongs": 426,
+    "max_district_area_relative_error": 0.0008150189758395765,
+    "max_dong_area_relative_error": 0.023796171199877536,
+    "valid_cells_with_a_2022_dong": 674907,
+    "2025_seoul_cells_without_2022_dong": 3643,
+    "2022_dong_cells_outside_2025_seoul": 5467
+  },
+  "flood_footprints": {
+    "source": {
+      "path": "Dataset/raw/inundation/inundation_2022.zip",
+      "bytes": 3651334,
+      "sha256": "7c67b3de1f7710bc0a5ba5af5ab04ae16adf930fe56164c7d3a2fd05d56515ca"
+    },
+    "crs": "EPSG:5179",
+    "polygons_by_year": {
+      "2022": 19482,
+      "2023": 399
+    },
+    "event_polygons_by_start_date": {
+      "20220808": 14550,
+      "20220809": 1192
+    },
+    "event_time_fields_blank": {
+      "start": 25,
+      "end": 7545
+    },
+    "union_grid_cells": 9663,
+    "union_grid_area_m2": 8696700.0
+  }
+}

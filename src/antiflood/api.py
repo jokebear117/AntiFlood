@@ -29,7 +29,8 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 import uvicorn
 
 from . import agent, analysis, drainage, exports, history, observed, regions
-from .data import ROOT, SEOUL_CRS, dataset_dir, load_gauges, load_grid, load_scenarios, DEFAULT_BOUNDS, MAX_CELLS, dem_paths
+from .data import ROOT, SEOUL_CRS, dataset_dir, load_gauges, load_grid, DEFAULT_BOUNDS, MAX_CELLS, dem_paths
+from .experiment_windows import load_scenarios
 from .frames import MapRasters, array_png
 from .replay import Replay, ReplayConflict, gauge_list
 from .simulation import NativeEngine

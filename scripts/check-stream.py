@@ -3,10 +3,10 @@
 Run from the repository root in the prepared WSL environment:
     python scripts/check-stream.py
 1. Depths received through producer -> TCP -> bounded queue -> consumer equal a direct SimulationSession fed by
-   iter_rain_intervals with the same nearest-gauge policy, bit for bit.
+   iter_rain_intervals with the same prepared input, bit for bit.
 2. Stopping the consumer mid-stream and resuming from its checkpoint gives the same depths, and the running
    statistics and interval records count every interval exactly once.
-3. An interval with more missing gauges than the policy allows ends the segment instead of being filled.
+3. Unresolved rainfall stops calculation at the last valid state and preserves the checkpoint.
 4. Duplicate messages are dropped and counted; a sequence gap and an invalid reading are reported.
 """
 
@@ -32,7 +32,7 @@ def environment(output):
 
 def consumer(output, port, *extra):
     return subprocess.Popen([PYTHON, "-m", "antiflood.consumer", "--port", str(port), "--save-every", "1", *extra],
-                            env=environment(output), stdout=subprocess.PIPE, text=True)
+                            env=environment(output), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
 
 
 def producer(output, port, start, end):
@@ -41,7 +41,8 @@ def producer(output, port, start, end):
 
 
 def finish(process):
-    out, _ = process.communicate(timeout=300)
+    out, error = process.communicate(timeout=300)
+    assert process.returncode in (0, 2), error
     return json.loads(out.strip().splitlines()[-1])
 
 
@@ -56,7 +57,7 @@ def frames(output, run_id):
 
 def direct(start, end):
     os.environ["ANTIFLOOD_BOUNDS"] = BOUNDS
-    from antiflood.data import dataset_dir, iter_rain_intervals, load_gauges, load_grid, nearest_gauge_order, parse_kst
+    from antiflood.data import dataset_dir, iter_rain_intervals, load_gauges, load_grid, parse_kst
     from antiflood.simulation import NativeEngine, SimulationSession
     from antiflood.tiles import TileGrid
 
@@ -65,8 +66,7 @@ def direct(start, end):
     gauges, gauge_map = load_gauges(dataset, grid)
     session = SimulationSession(grid, TileGrid(grid), NativeEngine(), gauge_map, len(gauges), parse_kst(start), 4)
     depths = []
-    for interval in iter_rain_intervals(dataset, tuple(g[0] for g in gauges), parse_kst(start), parse_kst(end),
-                                        nearest_gauge_order(gauges)):
+    for interval in iter_rain_intervals(dataset, tuple(g[0] for g in gauges), parse_kst(start), parse_kst(end)):
         session.set_rain(interval)
         while not session.advance_step():
             pass
@@ -88,8 +88,16 @@ def crafted(port, messages):
 def interval(seq, start, readings):
     from antiflood.data import INTERVAL, parse_kst, utc
     begin = parse_kst(start) + INTERVAL * seq
+    observed = utc(begin + INTERVAL * 0.9)
     return {"type": "interval", "seq": seq, "interval_start": utc(begin), "interval_end": utc(begin + INTERVAL),
-            "readings": readings, "irregular": [], "scheduled_at": time.time(), "sent_at": time.time()}
+            "readings": [[code, observed, amount, 1] for code, amount in readings],
+            "scheduled_at": time.time(), "sent_at": time.time()}
+
+
+def hello(start, count):
+    return {"type": "hello", "start": interval(0, start, [])["interval_start"],
+            "end": interval(count, start, [])["interval_start"], "interval_count": count,
+            "period_seconds": 0, "interval_seconds": 600, "rainfall_sha256": "0" * 64}
 
 
 def main():
@@ -99,7 +107,7 @@ def main():
     with TemporaryDirectory() as temporary:
         output = Path(temporary)
         process = consumer(output, 8801)
-        producer(output, 8801, start, end)
+        producer(output, 8801, start, end).check_returncode()
         summary = finish(process)
         run_id = json.loads((output / "streams" / summary["stream_id"] / "stream.json").read_text())["segments"][0]["run_id"]
         received = frames(output, run_id)
@@ -115,7 +123,9 @@ def main():
         sender = subprocess.Popen([PYTHON, "-m", "antiflood.producer", "--start", start, "--end", end, "--speed", "600",
                                    "--port", "8802"], env=environment(output), stdout=subprocess.DEVNULL,
                                   stderr=subprocess.DEVNULL)
+        deadline = time.monotonic() + 120
         while not metrics.exists() or len(metrics.read_text().splitlines()) < 10:
+            assert time.monotonic() < deadline and process.poll() is None and sender.poll() is None
             time.sleep(0.2)
         process.send_signal(signal.SIGTERM)
         stopped = finish(process)
@@ -125,7 +135,7 @@ def main():
         from antiflood.data import KST, parse_utc
         resume_kst = parse_utc(resume_at).astimezone(KST).strftime("%Y-%m-%dT%H:%M")
         process = consumer(output, 8803, "--resume", stream_id)
-        producer(output, 8803, resume_kst, end)
+        producer(output, 8803, resume_kst, end).check_returncode()
         resumed = finish(process)
         run_id = checkpoint["run_id"]
         received = frames(output, run_id)
@@ -142,37 +152,45 @@ def main():
                                           "statistics_counted_once": resumed["intervals_computed"],
                                           "input_fingerprint_continues": True}
 
-        assert len(codes) > 4, "the check needs more gauges than the substitution limit"
-        full = [[code, "2022-08-08T18:09:00+09:00", "0.5"] for code in codes]
+        assert len(codes) > 1
+        full = [[code, 25.0] for code in codes]
         process = consumer(output, 8804)
         process.stdout.readline()
-        crafted(8804, [{"type": "hello", "start": interval(0, start, [])["interval_start"], "period_seconds": 0},
+        crafted(8804, [hello(start, 3),
                        interval(0, start, full), interval(1, start, full[:1]), interval(2, start, full),
-                       {"type": "end", "seq": 3}])
+                       {"type": "end", "seq": 3, "interval_count": 3}])
         gap = finish(process)
-        assert gap["status"] == "completed" and gap["gap_intervals"] == 1 and gap["segments"] == 2, gap
-        closed = (output / "streams" / gap["stream_id"] / "segments.ndjson").read_text().splitlines()
-        assert len(closed) == 2 and [json.loads(line)["end_reason"] for line in closed] == ["gap", "end"], closed
-        computed = [json.loads(line) for line in (output / "streams" / gap["stream_id"] / "metrics.ndjson").read_text().splitlines()]
-        computed = [line for line in computed if not line["gap"]]
-        runs = [json.loads((output / "frames" / json.loads(line)["run_id"] / "run.json").read_text()) for line in closed]
-        # Each segment's run describes only its own intervals.
-        assert all(abs(run["calculation_seconds"] - line["calculation_seconds"]) < 1e-9 for run, line in zip(runs, computed))
-        assert runs[0]["conditions"]["input_sha256"] != runs[1]["conditions"]["input_sha256"]
-        results["gap_splits_segments"] = {"gap_intervals": gap["gap_intervals"], "segments": gap["segments"],
-                                          "per_segment_calculation_and_fingerprint": True}
+        assert gap["status"] == "input_gap" and gap["gap_intervals"] == 1 and gap["segments"] == 1, gap
+        directory = output / "streams" / gap["stream_id"]
+        checkpoint = json.loads((directory / "checkpoint.json").read_text())
+        assert checkpoint["next_interval_start"] == interval(1, start, [])["interval_start"]
+        saved = frames(output, checkpoint["run_id"])
+        assert len(saved) == 1 and saved[0].max() > 0
+        with np.load(directory / "checkpoint.npz") as arrays:
+            assert np.array_equal(arrays["depth"].astype(np.float32), saved[0].ravel())
+        results["gap_preserves_nonzero_state"] = True
 
         process = consumer(output, 8805, "--save-every", "0")
         stream_id = json.loads(process.stdout.readline())["stream_id"]
-        good = [[codes[0], "2022-08-08T18:09:00+09:00", "1.5"], [codes[1], "2022-08-08T18:09:00+09:00", "-3"]]
-        first = interval(0, start, good)
-        crafted(8805, [{"type": "hello", "start": first["interval_start"], "period_seconds": 0},
-                       first, first, interval(2, start, good)])
+        first = interval(0, start, full)
+        crafted(8805, [hello(start, 3), first, first, interval(2, start, full)])
+        process.communicate(timeout=120)
+        stopped_directory = output / "streams" / stream_id
+        status = json.loads((stopped_directory / "stream.json").read_text())
+        assert status["status"] == "error" and "순번" in status["error"], status
+        assert status["summary"]["duplicate_messages"] == 1
+        saved_state = json.loads((stopped_directory / "checkpoint.json").read_text())
+        assert saved_state["next_interval_start"] == interval(1, start, [])["interval_start"]
+        process = consumer(output, 8806, "--save-every", "0")
+        stream_id = json.loads(process.stdout.readline())["stream_id"]
+        invalid = interval(0, start, full)
+        invalid["readings"][0][1] = interval(1, start, full)["readings"][0][1]
+        crafted(8806, [hello(start, 1), invalid])
         process.communicate(timeout=120)
         status = json.loads((output / "streams" / stream_id / "stream.json").read_text())
-        assert status["status"] == "error" and "순번" in status["error"], status
-        assert status["summary"]["duplicate_messages"] == 1 and status["summary"]["invalid_readings"] >= 1
-        results["duplicate_gap_invalid_detected"] = True
+        assert status["status"] == "error" and status["summary"]["invalid_readings"] == 1
+        results["duplicate_sequence_gap_and_future_reading_detected"] = True
+        results["protocol_error_preserves_last_valid_state"] = True
     print(json.dumps(results, ensure_ascii=False, indent=2))
 
 

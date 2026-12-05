@@ -1,0 +1,61 @@
+{
+  "retrieved_date_kst": "2026-12-06",
+  "kma": {
+    "probe": "https://apihub.kma.go.kr/api/typ04/url/rdr_cmp_file.php?tm=202208082100&data=bin&cmp=hsp",
+    "probe_status": 401,
+    "sample_downloaded": false,
+    "grid_columns": 2305,
+    "grid_rows": 2881,
+    "grid_resolution_m": 500,
+    "portal_grid_interval_min": 5,
+    "uncompressed_frame_bytes": 13282434
+  },
+  "rrbf": {
+    "provider": "Ryu et al., RRBF-KMA Part 2",
+    "record": "https://zenodo.org/api/records/19562910",
+    "license": "CC BY 4.0",
+    "source_august_archive": "https://zenodo.org/api/records/19562910/files/202208.tar.gz/content",
+    "published_2022_compressed_archives_bytes": 8848689165,
+    "published_august_archive_bytes": 1152824660,
+    "declared_2022_expected_timesteps": 52560,
+    "declared_2022_missing_timesteps_kst": [
+      "2022-12-07T14:30:00+09:00",
+      "2022-12-07T14:40:00+09:00",
+      "2022-12-20T17:10:00+09:00"
+    ],
+    "sample_bounds": {
+      "derivation": "WGS84 outer bounds of Dataset/processed/seoul_drainage_capacity_30m.tif",
+      "west_south_east_north": [126.74902899, 37.41969974, 127.20084635, 37.71026495],
+      "rrbf_cells_in_bounds": 4906
+    },
+    "files": [
+      {
+        "path": "Dataset/raw/rainfall/rrbf-kma/readme.md",
+        "bytes": 3034,
+        "sha256": "fa44eb0494ac83504f7984b29ff53ba0f89a9bca412ee0b83255cfef7acd42c2"
+      },
+      {
+        "path": "Dataset/raw/rainfall/rrbf-kma/Missing_data_info.txt",
+        "bytes": 569,
+        "sha256": "af5304064dae734eec9addc1c1b7c6e1edc4cecff2451eee70f1b2003f88b78a"
+      },
+      {
+        "path": "Dataset/raw/rainfall/rrbf-kma/Lat_Lon_Korea_HSR_05km.nc",
+        "bytes": 56140013,
+        "sha256": "655709c8def4f32918e2358cbe60cc4b46d2e604444b4521071d6e17229f5718"
+      },
+      {
+        "path": "Dataset/raw/rainfall/rrbf-kma/Radar_Gauge_RRBF_202208211430.nc",
+        "bytes": 74669,
+        "sha256": "0eae61ed3dff98bb184c6c8cf0cdc6addbe6600ee905bf470066b6b16745c74f",
+        "rr_scale": 0.1,
+        "rr_units": "mm h-1",
+        "rr_declared_fill_value": -999,
+        "full_grid_raw_negative_values": {"-9900": 3998589},
+        "cells_in_bounds_with_negative_raw_value": 0,
+        "cells_in_bounds_with_positive_precipitation": 52,
+        "max_precipitation_mm_per_10min_in_bounds": 0.5
+      }
+    ]
+  }
+}

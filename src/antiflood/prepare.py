@@ -1,7 +1,7 @@
 """Download the public inputs and pinned browser assets needed by the local app."""
 
 from base64 import b64encode
-from hashlib import sha512
+from hashlib import file_digest, sha512
 from io import BytesIO
 from pathlib import Path
 from shutil import copyfileobj
@@ -17,6 +17,7 @@ from remotezip import RemoteZip
 
 from .data import ROOT, dataset_dir
 from .observed import OBSERVED_ARCHIVE
+from .seoul_rainfall import PAST_RAIN_ARCHIVE, PAST_RAIN_SHA256
 from . import regions
 
 SEOUL_DOWNLOAD = "https://datafile.seoul.go.kr/bigfile/iot/inf/nio_download.do?&useCache=false"
@@ -64,6 +65,11 @@ def prepare_inputs(dataset):
     save_if_missing(raw / "rainfall/rainfall_2022.zip", lambda: seoul_file("202214"), valid_zip)
     save_if_missing(raw / "rainfall/stations_epsg5181.zip", lambda: seoul_file("999998"), valid_zip)
     save_if_missing(
+        dataset / PAST_RAIN_ARCHIVE,
+        lambda: seoul_file("3", dataset_id="OA-22715", dataset_sequence="1"),
+        validate_past_rain,
+    )
+    save_if_missing(
         raw / "drainage/RAINPUMP.zip",
         lambda: seoul_file("1", dataset_id="OA-21179", dataset_sequence="2"), valid_zip,
     )
@@ -76,6 +82,13 @@ def prepare_inputs(dataset):
                 if member.CRC != crc:
                     raise ValueError("FABDEM tile checksum differs from the documented V1-2 input.")
                 save_if_missing(dem, lambda: archive.open(member))
+
+
+def validate_past_rain(path):
+    with path.open("rb") as handle:
+        if file_digest(handle, "sha256").hexdigest() != PAST_RAIN_SHA256:
+            raise ValueError("OA-22715 download does not match the reviewed archive.")
+    valid_zip(path)
 
 
 def prepare_maplibre():
@@ -119,9 +132,12 @@ def prepare_regions(dataset):
 
 
 def main():
+    from .rainfall_build import build
+
     load_dotenv(ROOT / ".env")
     dataset = dataset_dir()
     prepare_inputs(dataset)
+    build(dataset)
     prepare_maplibre()
     prepare_observed(dataset)
     prepare_regions(dataset)

@@ -1,0 +1,50 @@
+{
+  "retrieved_date_kst": "2026-12-06",
+  "terms": "https://data.kma.go.kr/cmmn/static/staticPage.do?page=pageCr",
+  "sources": [
+    {
+      "provider": "KMA public-agency station metadata 2019",
+      "url": "https://data.kma.go.kr/community/board/detailBoard.do?bbrdNo=15662&bbrdTypeNo=4&pgmNo=59",
+      "path": "Dataset/raw/rainfall/kma/station_metadata_201912.xlsx",
+      "bytes": 677028,
+      "sha256": "25ad6cafd34c9a1e9cb3b6226ec5bb83cdce76919c42b21af42ffb771be7e1f5",
+      "station_1104_location": "중랑구 면목2동 226-4"
+    },
+    {
+      "provider": "KMA public-agency station metadata 2024 H2",
+      "url": "https://data.kma.go.kr/community/board/detailBoard.do?bbrdNo=62482&bbrdTypeNo=4&pgmNo=59",
+      "path": "Dataset/raw/rainfall/kma/station_metadata_2024H2.xlsx",
+      "bytes": 2807209,
+      "sha256": "708d0b9ce515e6cfb3bc5340c6701404dee8dafbad0bbb1887ff42c2551b7c83",
+      "station_1104_location": "중랑구 면목2동 226-4"
+    },
+    {
+      "provider": "KMA Weather Nuri daily precipitation",
+      "url": "https://www.weather.go.kr/w/weather/land/past-obs/obs-by-element.do?obs=21&stn=108&yy=2022",
+      "path": "Dataset/raw/rainfall/kma/seoul_asos108_daily_2022.html",
+      "bytes": 148218,
+      "sha256": "dfe998b80543085df24b20639c42a77cc8dd8d3e2eefca95dab9cf9cb134aec2",
+      "station": 108,
+      "august_calendar_days": 31,
+      "august_days_with_numeric_record": 25,
+      "event_daily_precipitation_mm": {
+        "2022-08-07": 0.9,
+        "2022-08-08": 129.6,
+        "2022-08-09": 123.1,
+        "2022-08-10": 7.6
+      }
+    }
+  ],
+  "minute_data": {
+    "downloaded": false,
+    "aws_probe": "https://apihub.kma.go.kr/api/typ01/cgi-bin/url/nph-aws2_min?tm1=202208082100&tm2=202208082110&stn=410&disp=1&help=1",
+    "aws_probe_status": 401,
+    "public_agency_fileset": "https://data.kma.go.kr/data/grnd/selectAwosRltmList.do?pgmNo=638&tabNo=1",
+    "public_agency_fileset_probe": "read timeout",
+    "annual_or_event_completion_measured": false
+  },
+  "verified_point_locations": {
+    "asos_108": [37.57142, 126.9658],
+    "aws_410": [37.4933, 126.91746]
+  }
+}

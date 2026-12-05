@@ -13,6 +13,7 @@ __pycache__/
 # Keep source and processed datasets local.
 /Dataset/*
 !/Dataset/README.md
+!/Dataset/manifest.json
 !/Dataset/processed/
 /Dataset/processed/*
 !/Dataset/processed/seoul_boundary_2025.geojson

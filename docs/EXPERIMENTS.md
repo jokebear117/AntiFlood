@@ -2,6 +2,12 @@
 
 이 문서는 연구 질문별로 데이터, 실험 방법, 측정 결과와 한계를 정리한다. 모든 표와 그림은 아래 명령으로 다시 만들 수 있으며, 수치는 `docs/results/`의 JSON과 CSV에서 옮겼다. 설계 결정의 이유는 [의사결정 기록](DECISIONS.md) 17~22절에 있다.
 
+이 문서의 기존 수치는 OA-1168과 당시 결측 정책으로 측정했다. 이전 실험을 재현할 때는 기록에 남은 코드 버전과 입력을 함께 사용한다. OA-22715와 오프라인 복원을 적용한 입력의 비교는 [데이터셋 변경 영향](../dataset-audit/IMPACT_REPORT.md)에 있다. 기존 연간 송수신 실험의 구간 분할 및 재시작 동작은 현재 입력 정책과 다르다.
+
+동결 입력에서 연간 범위는 강우 특성과 데이터 품질을 분석하는 데 쓴다. 침수는 입력이 확보된 연속 기간을 골라 별도로 계산한다. 후속 강우나 미확정 입력에 도달했을 때 침수가 남아 있으면 그 시각까지의 지속 시간을 하한으로 기록한다. 대시보드 Run 버튼은 직접 재생 경로이며, TCP 도착률과 Queue 및 처리 지연은 별도로 시작한 Producer와 Consumer에서 측정한다. [동결 입력의 실험 기간](../dataset-audit/FROZEN_EVENT_WINDOWS.md) · [TCP 실행 안내](RUNNING.md#강우-스트림-송수신)
+
+현재 실험의 입력은 [대표 실험 기간](../EXPERIMENT_WINDOWS.md)으로 고정했다. `python scripts/stream-experiment.py events`는 전 지점 실측인 주요 기간 다섯 개에 적용된다. `rates`, `threads`, `memory`는 주요 극한 기간에 적용되며, 연간 물리 모의를 실행하는 명령은 현재 벤치마크에서 제외했다. 새 벤치마크 보고서는 `outputs/experiments/representative-2022/`에 저장한다. 아래 이전 실험의 실행·보고서 명령은 당시 코드와 결과를 기준으로 읽는다.
+
 ## 연구 질문
 
 프로젝트 주제는 "대규모 시공간 강우 데이터가 지속적으로 유입되는 상황에서, 입력에 의해 변화하는 서울 전역의 침수 상태를 제한된 계산 자원으로 얼마나 빠르게 갱신 가능한가?"이다. 이를 세 질문으로 나누었다.
@@ -419,7 +425,7 @@ python scripts/solar-compare.py
 | 순서 | 명령 | 만드는 결과 | 걸린 시간 |
 |---|---|---|---|
 | 1 | `python scripts/eda-rainfall.py` | `docs/results/eda/` 전체, RQ1 표와 그림 두 장 | 약 10초 |
-| 2 | `python scripts/check-stream.py` | 스트림과 파일 직접 읽기의 일치, 중단 후 재개, 결측 분할, 중복과 순번 누락 검사 | 약 20초 |
+| 2 | `python scripts/check-stream.py` | 스트림과 파일 직접 읽기의 일치, 중단 후 재개, 미확정 입력에서 상태 보존, 시각 및 순번 검증 | 환경에 따라 다름 |
 | 3 | `python scripts/stream-experiment.py events` | `docs/results/stream/events.jsonl`, 사건별 실행 30개 | 약 20분 |
 | 4 | `python scripts/stream-experiment.py rates` | `docs/results/stream/rates.jsonl`, 입력 주기별 실행 10개 | 약 15분 |
 | 5 | `python scripts/stream-experiment.py year` | `docs/results/stream/year.jsonl`, 연간 스트림 | 약 1시간 |
