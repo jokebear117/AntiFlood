@@ -59,7 +59,6 @@ async def lifespan(app):
     except (OSError, AttributeError) as exc:
         LOG.exception("Native engine is unavailable")
         errors.append(f"계산 엔진을 불러오지 못했습니다. README의 빌드와 실행 경로를 확인해 주세요. ({exc})")
-    app.state.engine = engine
     app.state.engine_ready = engine is not None
     try:
         dataset = dataset_dir()
@@ -844,7 +843,7 @@ def main():
         log_file.setFormatter(logging.Formatter(log_format))
         LOG.addHandler(log_file)
     except OSError:
-        LOG.warning("Cannot write the replay log. Logging to the terminal.")
+        LOG.warning("Cannot write the application log. Logging to the terminal.")
     uvicorn.run(app, host="127.0.0.1", port=int(os.getenv("ANTIFLOOD_PORT", "8000")))
 
 

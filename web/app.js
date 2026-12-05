@@ -656,12 +656,14 @@ function renderMetrics(frame) {
   const data = frame?.comparison;
   const own = frame?.calculation_seconds;
   const run = currentRun?.reference_id && currentRun.status === "completed" ? currentRun : null;
-  // Stream comparisons store no per-time comparison, so the run totals stand in for them.
+  // Some archived stream comparisons store only the run totals.
   const total = !data && run?.performance ? run.performance : null;
   const summary = data ?? total;
   el("metric-scope").textContent = data ? "Up to selected time" : total ? "Whole event" : "";
-  const referenceSeconds = total ? run.reference?.calculation_seconds : frame?.mode === "reference" ? own : data?.reference_seconds;
+  const referenceSeconds = total ? run.reference?.calculation_seconds : referenceMode(frame?.mode) ? own : data?.reference_seconds;
   const optimizedSeconds = total ? run.calculation_seconds : frame?.mode === "optimized" ? own : null;
+  const reference = currentRun?.reference?.mode ?? (referenceMode(frame?.mode) ? frame.mode : null);
+  el("reference-bar").closest(".method-bar").querySelector(".method-name").textContent = reference ? modeName(reference) : "Reference";
   el("reference-time").textContent = seconds(referenceSeconds);
   el("calculation-time").textContent = seconds(optimizedSeconds);
   // Both bars share one scale: the longer of the two times fills the track.
@@ -774,8 +776,8 @@ async function selectFrame(index, force = false) {
   renderCharts();
   const frame = frames[index];
   const pair = frame?.reference_frame_id ? referenceFrames.find(item => item.id === frame.reference_frame_id) : referenceFrames[index];
-  const ref = frame?.mode === "reference" ? frame : pair;
-  const stream = frame?.mode === "reference" ? undefined : frame;
+  const ref = referenceMode(frame?.mode) ? frame : pair;
+  const stream = referenceMode(frame?.mode) ? undefined : frame;
   const shown = frame ?? ref;
   const key = [shown?.id, layer].join("/");
   if (!force && key === pendingFrame) return;
@@ -824,8 +826,8 @@ async function selectFrame(index, force = false) {
     const maximumUrl = (id) => id && "/api/runs/" + id + "/maximum.png";
     const [refImage, streamImage] = await Promise.all([
       (referenceReady || referenceOnMain()) && decodeImage(observation
-        ? maximumUrl(currentRun?.reference_id ?? (completed && currentRun?.mode === "reference" && currentRun?.id)) : refUrl),
-      decodeImage(observation ? maximumUrl(completed && currentRun?.mode !== "reference" && currentRun?.id) : streamUrl),
+        ? maximumUrl(currentRun?.reference_id ?? (completed && referenceMode(currentRun?.mode) && currentRun?.id)) : refUrl),
+      decodeImage(observation ? maximumUrl(completed && !referenceMode(currentRun?.mode) && currentRun?.id) : streamUrl),
     ]);
     if (version !== viewVersion) return;
     // A run computed only with the reference method still shows its depth on the single map.
@@ -925,7 +927,7 @@ async function showPoint(point, frame = shownFrame) {
     if (version !== pointVersion) return;
     const ref = result.reference_depth_m;
     el("point-reading").textContent = `Water depth ${num(result.depth_m*1000, 1)} mm` +
-      (frame.mode !== "reference" && ref != null ? `, Reference ${num(ref*1000, 1)} mm` : "") + (drainLine ? "\n" + drainLine : "");
+      (!referenceMode(frame.mode) && ref != null ? `, Reference ${num(ref*1000, 1)} mm` : "") + (drainLine ? "\n" + drainLine : "");
     const blockState = {active: "flow calculated", receiver: "only inflow from neighbors",
       skipped: "flow calculation skipped"}[result.block_state];
     el("point").textContent =
@@ -934,7 +936,7 @@ async function showPoint(point, frame = shownFrame) {
       (result.rain_interval_mm == null ? "" :
       "\nGauge rainfall: " + num(result.rain_interval_mm) + " mm in 10 min, " + num(result.sliding_mm) +
       " mm in the last 60 min, decaying total " + num(result.decaying_mm) + " mm") +
-      (frame.mode === "reference" ? "" :
+      (referenceMode(frame.mode) ? "" :
         "\nDepth: Reference " + (ref == null ? "not available" : num(ref*1000,2) + " mm") +
         ", " + modeName(frame.mode) + " " + num(result.depth_m*1000,2) + " mm" +
         (ref == null ? "" : ", difference " + num(result.difference_m*1000,2) + " mm")) +
@@ -1180,8 +1182,8 @@ function chartKey(entries) {
 
 function seriesByMode() {
   return {
-    stream: frames.filter(item => item.mode !== "reference"),
-    reference: referenceFrames.length ? referenceFrames : frames.filter(item => item.mode === "reference"),
+    stream: frames.filter(item => !referenceMode(item.mode)),
+    reference: referenceFrames.length ? referenceFrames : frames.filter(item => referenceMode(item.mode)),
   };
 }
 

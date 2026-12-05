@@ -275,6 +275,12 @@ class DashboardRuns:
             return
         info = history.read_metadata(directory)
         info.update(scenario=self.scenario.summary(), settings=self.settings, speed=self.speed, status=status)
+        stream = self.output / "streams" / info["stream_id"] / "stream.json"
+        if stream.is_file():
+            summary = json.loads(stream.read_text(encoding="utf8")).get("summary", {})
+            info["elapsed_seconds"] = summary.get("wall_seconds")
+            storage = summary.get("storage_s") or {}
+            info["storage_seconds"] = storage["mean"] * storage["count"] if storage.get("mean") is not None else None
         maximum_path = directory / "maximum.npz"
         if status == "completed" and maximum_path.is_file():
             valid = np.load(directory / "valid.npy", mmap_mode="r")
@@ -288,6 +294,7 @@ class DashboardRuns:
         history.write_json(path, info)
 
     def _link_comparison(self, reference, optimized):
+        began = monotonic()
         ref, ref_frames = history.read_run(reference.parent, reference.name)
         opt, opt_frames = history.read_run(optimized.parent, optimized.name)
         if (ref["conditions"] != opt["conditions"] or ref["scenario"] != opt["scenario"]
@@ -315,6 +322,7 @@ class DashboardRuns:
                 },
             }
         history.write_json(optimized / "comparison.json", result)
-        opt.update(reference_id=reference.name, reference_reused=False, performance=comparison.performance(ref, opt))
+        opt.update(reference_id=reference.name, reference_reused=False, comparison_seconds=monotonic() - began,
+                   performance=comparison.performance(ref, opt))
         history.write_json(optimized / "run.json", opt)
 
