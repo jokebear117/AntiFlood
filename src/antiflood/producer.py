@@ -50,9 +50,9 @@ def run(args):
     if not math.isfinite(args.speed) or args.speed < 0:
         raise ValueError("재생 배속은 0 이상의 유한한 값이어야 합니다.")
     period = 600.0 / args.speed if args.speed > 0 else 0.0
-    if not math.isfinite(period):
+    count = (end - start) // INTERVAL
+    if not math.isfinite(period * count):
         raise ValueError("재생 배속이 너무 작습니다.")
-    count = int((end - start) / INTERVAL)
     archive = RainfallArchive(dataset_dir())
     if getattr(args, "expected_rainfall_sha256", None) not in (None, archive.identity):
         raise ValueError("The selected period requires the frozen 2022 research rainfall.")
@@ -121,6 +121,7 @@ def main(argv=None):
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--log", help="메시지별 예정, 송신 시작과 끝 시각을 남길 NDJSON 경로")
+    parser.add_argument("--expected-rainfall-sha256", help="선택한 범위에서 사용할 강우 배열의 SHA-256")
     args = parser.parse_args(argv)
     if args.experiment_window and (args.start or args.end):
         parser.error("--experiment-window cannot be combined with --start or --end.")
@@ -129,6 +130,8 @@ def main(argv=None):
     if not args.start:
         window = windows[args.experiment_window or "extreme"]
         args.start, args.end = window["start_kst"], window["end_exclusive_kst"]
+        if args.expected_rainfall_sha256 not in (None, config["rainfall_sha256"]):
+            parser.error("The given rainfall SHA-256 differs from the configured experiment identity.")
         args.expected_rainfall_sha256 = config["rainfall_sha256"]
     return run(args)
 
