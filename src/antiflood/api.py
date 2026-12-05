@@ -1,7 +1,7 @@
 """Run the local API and serve the static MapLibre dashboard."""
 
 from collections import OrderedDict
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, closing
 from datetime import datetime, timezone
 from functools import lru_cache
 import json
@@ -30,11 +30,11 @@ import uvicorn
 
 from . import agent, analysis, drainage, exports, history, observed, regions
 from .data import ROOT, SEOUL_CRS, dataset_dir, load_gauges, load_grid, DEFAULT_BOUNDS, MAX_CELLS, dem_paths
+from .dashboard_runs import DashboardRuns, RunConflict
 from .experiment_windows import load_scenarios
+from .frame_records import gauge_list
 from .frames import MapRasters, array_png
-from .replay import Replay, ReplayConflict, gauge_list
 from .simulation import NativeEngine
-from .tiles import TileGrid
 
 LOG = logging.getLogger("antiflood")
 FRAME_PATTERN = re.compile(r"([0-9a-f]{32})_([0-9]{5})")
@@ -50,7 +50,7 @@ async def lifespan(app):
     app.state.analysis_lock = Lock()
     app.state.analyses = {}
     app.state.dataset = dataset_dir()
-    app.state.replay = app.state.rasters = app.state.preview_grid = None
+    app.state.simulations = app.state.rasters = app.state.preview_grid = None
     app.state.catalog = []
     errors = []
     engine = None
@@ -65,19 +65,14 @@ async def lifespan(app):
         dataset = dataset_dir()
         grid = load_grid(dataset)
         app.state.rasters = MapRasters(grid, dataset)
-        gauges, gauge_map = load_gauges(dataset, grid)
+        gauges, _ = load_gauges(dataset, grid)
         app.state.catalog = load_scenarios(dataset, gauges)
         app.state.gauges = gauge_list(gauges)
         app.state.preview_grid = grid
-        threads = int(os.getenv("ANTIFLOOD_THREADS", "4"))
-        wait = frame_wait()
-        if not 1 <= threads <= 64 or not 0 <= wait <= 10:
-            raise ValueError("스레드 수는 1~64, 결과 표시 대기는 0~10초로 지정해 주세요.")
-        if engine is not None:
-            app.state.replay = Replay(
-                grid, TileGrid(grid), engine, gauge_map, gauges, app.state.catalog,
-                app.state.rasters, app.state.frame_root, threads, wait,
-            )
+        if engine is not None and os.name == "posix":
+            app.state.simulations = DashboardRuns(output, dataset)
+        elif os.name != "posix":
+            errors.append("Start the dashboard in WSL or Linux to run the TCP stream.")
     except (OSError, ValueError, KeyError, StopIteration, BadZipFile, shapefile.ShapefileException) as exc:
         LOG.exception("Input or configuration could not be loaded")
         errors.append(f"지형, 강우 또는 실행 설정을 읽을 수 없습니다. README의 데이터 준비를 확인해 주세요. ({exc})")
@@ -85,13 +80,8 @@ async def lifespan(app):
     try:
         yield
     finally:
-        if app.state.replay:
-            app.state.replay.command("reset")
-
-
-def frame_wait():
-    # Optional pause between published frames for demonstrations; computation itself never waits.
-    return float(os.getenv("ANTIFLOOD_FRAME_WAIT", "0"))
+        if app.state.simulations:
+            app.state.simulations.reset()
 
 
 app = FastAPI(title="Anti-Flood", lifespan=lifespan)
@@ -121,7 +111,8 @@ def health():
         "application": "antiflood",
         "engine_ready": state.engine_ready,
         "data_ready": bool(state.catalog),
-        "replay_ready": state.replay is not None,
+        "stream_ready": state.simulations is not None,
+        "replay_ready": state.simulations is not None,  # For older API clients.
         "map_ready": (WEB / "vendor/maplibre-gl.mjs").is_file(),
         "agent_ready": bool(agent.solar_key()),
         "regions_ready": regions.PROCESSED_PATH.is_file(),
@@ -134,10 +125,10 @@ def scenarios():
     return [scenario.summary() for scenario in app.state.catalog]
 
 
-def replay_or_503():
-    if app.state.replay is None:
+def simulations_or_503():
+    if app.state.simulations is None:
         raise HTTPException(503, app.state.startup_error or "계산을 시작할 수 없습니다.")
-    return app.state.replay
+    return app.state.simulations
 
 
 @app.get("/api/map")
@@ -247,7 +238,8 @@ class RunSettings(BaseModel):
 
 class StartRequest(RunSettings):
     scenario_id: str
-    mode: Literal["compare", "reference", "optimized"] = "compare"
+    mode: Literal["compare", "reference", "fair", "optimized"] = "compare"
+    speed: float = Field(default=0, ge=0, le=6000, allow_inf_nan=False)
 
 
 def prepare_region(settings):
@@ -274,24 +266,23 @@ def region(settings: RunSettings):
 
 @app.post("/api/simulation/start")
 def start(body: StartRequest):
-    if app.state.engine is None:
-        raise HTTPException(503, app.state.startup_error)
     with app.state.configuration_lock:
-        previous = app.state.replay
-        if previous and previous.state()["status"] in ("running", "paused"):
-            raise HTTPException(409, "진행 중인 실행을 먼저 초기화해 주세요.")
+        manager = simulations_or_503()
+        if manager.state()["status"] in ("running", "paused"):
+            raise HTTPException(409, "Stop the current simulation before starting another.")
         try:
-            grid, gauges, mapping, catalog = prepare_region(body)
-            if body.scenario_id not in {item.id for item in catalog}:
-                raise ValueError("선택 영역의 강우 시나리오를 다시 확인해 주세요.")
-            rasters = MapRasters(grid, app.state.dataset)
-            replay = Replay(grid, TileGrid(grid), app.state.engine, mapping, gauges, catalog,
-                            rasters, app.state.frame_root, body.threads,
-                            frame_wait())
-            replay.settings = RunSettings(**body.model_dump(exclude={"scenario_id", "mode"})).model_dump(mode="json")
-            replay.mode = body.mode
-            app.state.replay = replay
-            return replay.command("start", body.scenario_id)
+            _, _, _, catalog = prepare_region(body)
+            scenario = next((item for item in catalog if item.id == body.scenario_id), None)
+            if scenario is None:
+                raise ValueError("Choose a listed rainfall event.")
+            # Validate the selected input before starting children. The Consumer computes only received intervals.
+            with closing(scenario.iter_intervals()) as intervals:
+                if sum(1 for _ in intervals) != scenario.interval_count:
+                    raise ValueError("Rainfall is incomplete for the selected event.")
+            settings = body.model_dump(mode="json", exclude={"scenario_id", "mode", "speed"})
+            return manager.start(scenario, settings, body.mode, body.speed)
+        except RunConflict as exc:
+            raise HTTPException(409, str(exc)) from exc
         except (ValueError, OSError, KeyError, StopIteration) as exc:
             raise HTTPException(422, str(exc)) from exc
 
@@ -311,18 +302,18 @@ def reset():
     return perform("reset")
 
 
-def perform(operation, scenario_id=None):
+def perform(operation):
     try:
         with app.state.configuration_lock:
-            return replay_or_503().command(operation, scenario_id)
-    except ReplayConflict as exc:
+            return getattr(simulations_or_503(), operation)()
+    except RunConflict as exc:
         raise HTTPException(409, str(exc)) from exc
 
 
 @app.get("/api/simulation/state")
 def simulation_state():
-    if app.state.replay:
-        return app.state.replay.state()
+    if app.state.simulations:
+        return app.state.simulations.state()
     return {
         "status": "error" if app.state.startup_error else "idle",
         "error": app.state.startup_error, "frame_count": 0,
@@ -331,7 +322,7 @@ def simulation_state():
 
 @app.get("/api/simulation/frames")
 def simulation_frames(offset: Annotated[int, Query(ge=0)] = 0):
-    return replay_or_503().list_frames(offset)
+    return simulations_or_503().list_frames(offset)
 
 
 def frame_file(frame_id):
@@ -368,7 +359,8 @@ def frame_image(frame_id: str, layer: Literal["depth", "blocks", "difference"] =
     headers = {"Cache-Control": "private, max-age=86400, immutable"}
     if layer == "depth" and (directory / f"{stem}.png").is_file():
         return FileResponse(directory / f"{stem}.png", media_type="image/png", headers=headers)
-    frame = json.loads((directory / f"{stem}.json").read_text(encoding="utf8"))
+    info = history.read_metadata(directory)
+    frame = history.read_frame(directory, stem, history.frame_comparisons(directory, info))
     if ((layer == "blocks" and frame.get("mode") != "optimized")
             or (layer == "difference" and not frame.get("reference_frame_id"))):
         raise HTTPException(404, "이 시각에 해당 지도 자료가 없습니다.")
@@ -397,8 +389,11 @@ def frame_point(
 def stream_state():
     """Status the newest stream consumer wrote in the last six hours, or null."""
     root = app.state.frame_root.parent / "streams"
-    newest = max(root.glob("*/stream.json"), key=lambda p: p.stat().st_mtime, default=None)
-    if newest is None or datetime.now().timestamp() - newest.stat().st_mtime > 6 * 3600:
+    live = app.state.simulations.state() if app.state.simulations else {}
+    stream_id = live.get("stream_id")
+    newest = (root / stream_id / "stream.json" if stream_id else
+              max(root.glob("*/stream.json"), key=lambda p: p.stat().st_mtime, default=None))
+    if newest is None or not newest.is_file() or datetime.now().timestamp() - newest.stat().st_mtime > 6 * 3600:
         return None
     try:
         data = json.loads(newest.read_text(encoding="utf8"))
@@ -406,6 +401,8 @@ def stream_state():
         return None
     keep = ("id", "status", "mode", "queue_capacity", "save_every", "hello", "processed_intervals", "latest",
             "recent", "summary", "error", "missing_policy")
+    if stream_id and live["status"] == "paused" and data["status"] in ("waiting", "running"):
+        data["status"] = "paused"
     segments = data.get("segments") or []
     # Consumers keep only recent segments in stream.json; older ones are in segments.ndjson.
     return {**{key: data.get(key) for key in keep}, "segments": segments[-3:],
@@ -418,10 +415,12 @@ def runs():
     for path in sorted(app.state.frame_root.glob("*/run.json"), key=lambda p:p.stat().st_mtime, reverse=True):
         try:
             info = json.loads(path.read_text(encoding="utf8"))
+            if app.state.simulations:
+                info = app.state.simulations.present_run(path.parent.name, info)
             result.append({"id":path.parent.name, "scenario":info["scenario"], "settings":info.get("settings"),
                            "map":info["map"], "status":info.get("status", "archived"),
                            "frame_count":history.frame_count(path.parent),
-                           "mode":info.get("mode"), "reference_id":info.get("reference_id"),
+                           "mode":info.get("mode"), "speed":info.get("speed"), "reference_id":info.get("reference_id"),
                            "updated_at":datetime.fromtimestamp(path.stat().st_mtime, timezone.utc).isoformat()})
         except (ValueError, OSError, KeyError):
             continue
@@ -432,16 +431,14 @@ def runs():
 def saved_run(run_id: str):
     try:
         info, frames = history.read_run(app.state.frame_root, run_id)
-        live = app.state.replay.state() if app.state.replay else {}
-        status = live.get("status") if live.get("run_id") == run_id else info.get("status", "archived")
-        if status in ("running", "paused") and live.get("run_id") != run_id:
-            status = "interrupted"
+        if app.state.simulations:
+            info = app.state.simulations.present_run(run_id, info)
         reference_id = info.get("reference_id")
         reference = None
         if reference_id:
             reference_dir = history.run_directory(app.state.frame_root, reference_id)
             reference = json.loads((reference_dir / "run.json").read_text(encoding="utf8"))
-        return {**info, "id":run_id, "status":status, "frames":frames, "reference":reference}
+        return {**info, "id":run_id, "frames":frames, "reference":reference}
     except (FileNotFoundError, ValueError, KeyError) as exc:
         raise HTTPException(404, "저장된 실행을 읽을 수 없습니다.") from exc
 
@@ -513,7 +510,7 @@ def start_analysis(body: AnalysisRequest):
     if not goal:
         raise HTTPException(422, "분석 목표를 입력해 주세요.")
     context = body.context.model_dump(exclude_none=True)
-    run_id = context.pop("run_id", None) or (app.state.replay.state().get("run_id") if app.state.replay else None)
+    run_id = context.pop("run_id", None) or (app.state.simulations.state().get("run_id") if app.state.simulations else None)
     if not run_id:
         raise HTTPException(409, "분석할 실행 결과가 없습니다. 저장 결과를 열거나 계산을 시작해 주세요.")
     with app.state.analysis_lock:

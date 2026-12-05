@@ -154,9 +154,10 @@
             <div class="field">
               <label for="mode">Method</label>
               <select id="mode">
-                <option value="compare">Reference and Optimized</option>
+                <option value="compare">Fair Reference and Optimized</option>
                 <option value="optimized">Optimized only</option>
-                <option value="reference">Reference only</option>
+                <option value="fair">Fair Reference only</option>
+                <option value="reference">Original Reference only</option>
               </select>
             </div>
             <details class="disclosure" id="advanced-settings">
@@ -176,6 +177,14 @@
                 <div class="field">
                   <label for="boundary">Water at the area edge</label>
                   <select id="boundary"><option value="open">Flows out</option><option value="closed">Stays in</option></select>
+                </div>
+                <div class="field">
+                  <label for="input-speed">Rainfall input speed</label>
+                  <select id="input-speed">
+                    <option value="0">As fast as possible</option>
+                    <option value="600">1 second per input interval</option>
+                    <option value="60">10 seconds per input interval</option>
+                  </select>
                 </div>
                 <p id="region-memory" class="secondary"></p>
               </div>
