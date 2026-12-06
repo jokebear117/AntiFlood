@@ -28,6 +28,12 @@
 
 별도 광역 장시간 호우에는 5cm 이상 침수가 없었다. 전체 249개 완전 Window가 0이었고 각 길이의 첫 완성, 첫 만료, 마지막 결과를 독립 계산한 9건도 모두 일치했다. 양성 탐지와 일부 셀의 만료는 극한·합성 검사에서 확인했다. [사전 선택 기준](../STREAM_MINING_STATUS.md)
 
+## 실제 수신기 연결
+
+수신기에서 분석을 켜고 서울 극한 호우를 한 번 실행했다. 같은 강우의 Phase 2 Optimized 실행과 비교한 수심 150개 프레임과 사건 최대 수심은 비트 단위로 같았다. 마지막 6시간에 한 번 이상 침수된 격자는 90,582개, 마지막 12시간은 92,200개였다. 마지막 24시간에 12구간 이상 침수된 격자는 47,171개였다. 세 질의의 전체 값과 426개 행정동별 집계를 저장 수심에서 각각 다시 계산해 API 값과 대조했다.
+
+분석용 링과 카운터는 17,580,342바이트다. 최신 질의 스냅샷은 2,513,078바이트, 행정동 매핑은 1,674,436바이트다. 실제 Consumer에서 구간당 분석 갱신 중앙값은 0.716ms, 질의용 파일 게시 중앙값은 1.174ms였다. 150구간 갱신과 게시에 쓴 시간 합계 0.514초는 같은 실행에서 물리 계산에 쓴 56.337초의 약 0.91%였다. 이 비율에는 체크포인트 저장과 API 질의가 포함되지 않는다. [실행 결과](results/stream-mining/live.json) · [독립 감사](STREAM_MINING_AUDIT.md)
+
 ## 재현
 
 Release 엔진과 동결 입력이 준비된 WSL에서 아래 명령을 실행한다. 정확도와 메모리는 동일한 침수 마스크의 오프라인 분석 측정이다. 물리 모의의 실시간 처리 비용은 별도 로그에 있다. 선택을 마친 뒤에만 별도 사건을 평가한다.
@@ -35,9 +41,14 @@ Release 엔진과 동결 입력이 준비된 WSL에서 아래 명령을 실행�
 ```bash
 export ANTIFLOOD_OUTPUT=/path/to/stream-results
 python scripts/stream-experiment.py fair-pilot extreme
-python scripts/stream-experiment.py capture dry localized weak widespread_long
+python scripts/stream-experiment.py capture dry localized weak widespread_long --no-flood-windows
 python scripts/stream-mining-experiment.py "$ANTIFLOOD_OUTPUT" selection.json
 python scripts/stream-mining-experiment.py "$ANTIFLOOD_OUTPUT" holdout.json --holdout selection.json
 python scripts/check-flood-windows.py
 ```
 
+
+
+실서비스 경로를 대조하려면 별도의 출력 폴더에서 `python scripts/stream-experiment.py capture extreme`을 실행한다. 각 결과의 실행 ID를 확인한 뒤 `python scripts/check-live-flood-windows.py <분석을 끈 극한 실행 경로> <분석을 켠 극한 실행 경로>`로 수심과 마지막 질의를 비교한다. API 사용법은 [실행 안내](RUNNING.md#최근-침수-빈도-조회)에 있다.
+
+[선택 및 보류 실험의 핵심 데이터](results/stream-mining/comparison.json)에는 후보별·사건별 오차, 메모리, 시간, 입출력 해시가 있다. 구간별 상세와 행정동 분포를 포함한 전체 JSON의 원본 경로와 SHA-256도 같은 파일에 기록했다.
