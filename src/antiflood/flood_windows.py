@@ -65,4 +65,3 @@ class FloodWindows:
         np.copyto(self.ring, ring)
         np.copyto(self.totals, totals)
         self.intervals = intervals
-

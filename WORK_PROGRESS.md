@@ -11,4 +11,3 @@ Phase 2와 Phase 3을 완료했다. Phase 2는 `0c643c7`에서 독립 검증을 
 - Phase 3의 새 실운영 서울 극한 실행은 WSL `/root/antiflood-mining-live-20261206/`에 있다. 실행 환경과 검증 경로는 [재현 명령](docs/STREAM_MINING.md#재현)과 [결과 파일](docs/results/stream-mining/live.json)에 있다.
 
 요청 원문은 `C:/Users/seong/.codex/attachments/7921db08-86c2-4b10-8d7a-d5c1912fb730/붙여넣은 텍스트.txt`와 `C:/Users/seong/.codex/attachments/da090868-c133-4e3e-9c54-d42134e534a6/붙여넣은 텍스트.txt`에 있다.
-

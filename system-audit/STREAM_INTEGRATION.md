@@ -12,4 +12,3 @@
 - 강제 종료는 첫 구간 또는 최근 36구간 주기의 체크포인트 이후를 다시 계산한다. 4구간 뒤 강제 종료하고 순번 1부터 재처리한 검증에서 12개 프레임, 최대 수심과 침수 카운터가 중단 없는 실행과 같았다. 정전 복구는 검증 범위 밖이다.
 
 WSL에서 엔진을 빌드한 뒤 `ANTIFLOOD_DATASET`을 동결 입력에 지정해 `python scripts/check-dashboard-stream.py`, `python scripts/check-stream.py`를 실행한다. 정적 자료만 있는 수신기에서 미래 강우 파일 없이 계산하는 조건은 `python scripts/check-research-dataset.py --dataset <동결 Dataset> --check stream`으로 재현한다. [실행 증거](REGRESSION_RESULTS.json)
-

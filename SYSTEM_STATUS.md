@@ -12,4 +12,3 @@ Phase 2는 통합 커밋 `0c643c7`의 독립 감사를 통과했다. 서울 전�
 | 기존 실험 출처 및 기준선 | 과거 입력과 Original Reference를 사용한 기록이다. 새 검증은 코드 커밋, 엔진 해시, 입력 해시를 남긴다. |
 
 감사 중 발견한 대시보드 자식 프로세스 종료 상태 오류를 수정하고 재검증했다. Phase 3 실험은 검증을 통과한 스트림 구조를 사용한다. [독립 감사](system-audit/FINAL_SYSTEM_AUDIT.md) · [실행 증거](system-audit/REGRESSION_RESULTS.json)
-

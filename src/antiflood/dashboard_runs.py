@@ -343,4 +343,3 @@ class DashboardRuns:
         opt.update(reference_id=reference.name, reference_reused=False, comparison_seconds=monotonic() - began,
                    performance=comparison.performance(ref, opt))
         history.write_json(optimized / "run.json", opt)
-
