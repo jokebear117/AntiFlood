@@ -1,0 +1,20 @@
+{
+ "rows": 2304129,
+ "regular_rows": 2286035,
+ "irregular_rows": 18094,
+ "regular_share": 0.9921471410671885,
+ "blank": 0,
+ "negative": 0,
+ "dup_same": 0,
+ "dup_conflict": 0,
+ "order_violations": 0,
+ "codes_seen": 48,
+ "observed_intervals": 51504,
+ "rainy_intervals": 4015,
+ "rainy_share_of_observed": 0.07795511028269649,
+ "rainy_intervals_with_lt_quarter_of_reporting_gauges": 0.5516811955168119,
+ "rainy_intervals_with_lt_quarter_of_47": 0.5574097135740972,
+ "median_fraction_rainy_reporting": 0.1875,
+ "intervals_all_47_reported": 19985,
+ "all_47_share_of_52560": 0.3802321156773212
+}

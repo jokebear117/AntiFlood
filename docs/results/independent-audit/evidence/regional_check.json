@@ -1,0 +1,83 @@
+{
+ "run_id": "03a39442d6d04092b0850d8e16349244",
+ "frame": 35,
+ "threshold_m": 0.05,
+ "district": {
+  "regions": 25,
+  "cell_count_rel_diff_max": 0.0,
+  "cell_count_rel_diff_median": 0.0,
+  "flooded_area_abs_diff_max_m2": 400.0,
+  "flooded_area_rel_diff_median": 0.0,
+  "regions_with_same_max_depth": 13,
+  "total_flooded_km2_mine": 20.1654,
+  "total_flooded_km2_project": 20.1653,
+  "worst": [
+   {
+    "code": "11530",
+    "cells_mine": 22303,
+    "cells_project": 22303,
+    "flood_mine": 2973600.0,
+    "flood_project": 2974000.0,
+    "max_mine": 4.598002910614014,
+    "max_project": 4.598
+   },
+   {
+    "code": "11680",
+    "cells_mine": 42712,
+    "cells_project": 42712,
+    "flood_mine": 2184300.0,
+    "flood_project": 2184000.0,
+    "max_mine": 5.717763900756836,
+    "max_project": 5.718
+   },
+   {
+    "code": "11650",
+    "cells_mine": 53154,
+    "cells_project": 53154,
+    "flood_mine": 3139200.0,
+    "flood_project": 3139000.0,
+    "max_mine": 4.5207672119140625,
+    "max_project": 4.521
+   }
+  ]
+ },
+ "dong": {
+  "regions": 426,
+  "cell_count_rel_diff_max": 0.0,
+  "cell_count_rel_diff_median": 0.0,
+  "flooded_area_abs_diff_max_m2": 400.0,
+  "flooded_area_rel_diff_median": 0.0,
+  "regions_with_same_max_depth": 362,
+  "total_flooded_km2_mine": 20.1654,
+  "total_flooded_km2_project": 20.165,
+  "worst": [
+   {
+    "code": "1171056600",
+    "cells_mine": 3493,
+    "cells_project": 3493,
+    "flood_mine": 1022400.0,
+    "flood_project": 1022000.0,
+    "max_mine": 3.806678056716919,
+    "max_project": 3.807
+   },
+   {
+    "code": "1111051500",
+    "cells_mine": 2713,
+    "cells_project": 2713,
+    "flood_mine": 0.0,
+    "flood_project": 0.0,
+    "max_mine": 0.0,
+    "max_project": 0.0
+   },
+   {
+    "code": "1111053000",
+    "cells_mine": 1300,
+    "cells_project": 1300,
+    "flood_mine": 0.0,
+    "flood_project": 0.0,
+    "max_mine": 0.0,
+    "max_project": 0.0
+   }
+  ]
+ }
+}

@@ -390,7 +390,7 @@ def report():
     print(json.dumps(summary, indent=2, ensure_ascii=False)[:3000])
 
 
-# Supplementary experiments. Conditions are fixed here before any run; see docs/EXPERIMENTS.md.
+# Supplementary experiments. Conditions are fixed here before any run; see docs/RESEARCH.md.
 THREAD_COUNTS = (1, 2, 4)
 THREAD_SPEED = 300  # one ten-minute input every 2 s, the period where only Optimized met every deadline at 4 threads
 BLOCK_SIZES = (8, 16, 32)

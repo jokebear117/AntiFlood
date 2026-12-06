@@ -1,0 +1,8 @@
+{"repeat": 1, "variant": "reference_rowmajor", "engine_seconds": 122.3824859699796, "steps": 38429, "bitwise_equal": true}
+{"repeat": 1, "variant": "reference_fused_rowmajor", "engine_seconds": 109.41259418400205, "steps": 38429, "bitwise_equal": true}
+{"repeat": 1, "variant": "reference_fused_blockorder", "engine_seconds": 103.72508368700437, "steps": 38429, "bitwise_equal": true}
+{"repeat": 1, "variant": "optimized_blocks16", "engine_seconds": 79.98653460198284, "steps": 38429, "bitwise_equal": true}
+{"repeat": 2, "variant": "optimized_blocks16", "engine_seconds": 80.12058726498321, "steps": 38429, "bitwise_equal": true}
+{"repeat": 2, "variant": "reference_fused_blockorder", "engine_seconds": 103.56691289100172, "steps": 38429, "bitwise_equal": true}
+{"repeat": 2, "variant": "reference_fused_rowmajor", "engine_seconds": 109.88317592699104, "steps": 38429, "bitwise_equal": true}
+{"repeat": 2, "variant": "reference_rowmajor", "engine_seconds": 119.25357197298536, "steps": 38429, "bitwise_equal": true}

@@ -10,6 +10,10 @@ __pycache__/
 /dist/
 *.egg-info/
 
+# Local editor and agent settings
+/.claude/
+/.vscode/
+
 # Keep source and processed datasets local.
 /Dataset/*
 !/Dataset/README.md
@@ -30,7 +34,7 @@ __pycache__/
 !/outputs/frames/.gitkeep
 !/outputs/logs/.gitkeep
 /web/vendor/
-/.ralph/runtime/
+/.ralph/
 
 # Licensed fonts and third-party reference captures stay on the local machine.
 /web/fonts/local/

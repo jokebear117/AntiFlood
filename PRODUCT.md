@@ -38,7 +38,7 @@ A local Python server (`python -m antiflood.api`) serves the dashboard in `web/`
 
 ## Evidence on Hand
 
-Stored runs in `outputs/` (Seoul-wide comparison runs of 8 August 2022), saved AI analyses, experiment records in `docs/EXPERIMENTS.md`. No figure may be typed into the interface; every number is read from a stored run.
+Stored runs in `outputs/` (Seoul-wide comparison runs of 8 August 2022), saved AI analyses, experiment records in `docs/results/` and `docs/RESEARCH.md`. No figure may be typed into the interface; every number is read from a stored run.
 
 ## Product Principles
 

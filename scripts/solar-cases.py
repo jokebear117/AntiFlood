@@ -9,7 +9,7 @@ the record is not a best-of-N. The question set and the checks below were fixed 
 Checks are of three kinds. plan: the plan expresses the question (type, metrics, scope, conditions). result: the
 Python result has the expected status and outputs (evidence, table, chart, map). answer: the explanation keeps
 only statements whose numbers and district names match the evidence they cite, and states what the data cannot show.
-The meaning of the prose is judged separately and recorded in docs/EXPERIMENTS.md.
+The meaning of the prose is judged separately and recorded in docs/RESEARCH.md.
 """
 
 import csv
