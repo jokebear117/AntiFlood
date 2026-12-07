@@ -6,7 +6,7 @@ AntiFlood는 서울의 30m 격자에 과거 강우 스트림을 적용해 침수
 
 Reference는 전체 격자의 유출을 계산하고 Optimized는 같은 물리 모델에서 Zero-flow Block Skipping으로 결과가 0인 유출 계산을 생략한다. 두 방식의 결과 일치도는 실제 침수 예측 정확도가 아니다. 배수능력은 시설 제원 기반 추정치이며 실제 배수량이 아니다.
 
-프론트엔드는 `web/index.html`, `web/style.css`, `web/app.js`다. 이 문서는 2026년 12월 2일 전면 재설계 이후의 화면을 기준으로 정리했다. 제품 정보는 루트의 `PRODUCT.md`, 화면 방향 계약은 `.impeccable/surfaces/web-index-html.md`에 있다.
+프론트엔드는 `web/index.html`, `web/style.css`, `web/app.js`다. 이 문서는 2026년 12월 2일 전면 재설계 이후의 화면을 기준으로 정리했다.
 
 ## 2. 화면 구조
 

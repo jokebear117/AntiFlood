@@ -76,7 +76,7 @@ Optimized 엔진을 고친 뒤에는 WSL에서 `python scripts/check-blocks.py`�
 | 물리 상태 보존 | 분석을 켠 서울 극한 호우 실행의 150개 프레임과 누적 최대 수심이 분석을 끈 기준 실행과 비트 단위로 같았다. 세 질의의 전체 비율과 426개 행정동 비율 및 순위를 저장 수심에서 다시 계산해 API와 대조했다. |
 | 이전 침수 카운터 | 이전 입력 대표 사건 10개 실행에서 셀별 카운터 4개가 저장 프레임 사후 집계와 83만 7,154셀 모두 일치했다(`scripts/check-persistence.py`). |
 
-재현 명령은 `python scripts/check-flood-windows.py`(Window 경계와 체크포인트, 밀집 이력 618개 Window)와 `python scripts/check-live-flood-windows.py <분석을 끈 실행> <분석을 켠 실행>`이다. 독립 TCP/API 검사의 원본은 WSL 배포판 `AntiFlood-Probe`의 `/root/antiflood-system-evidence-20261206/experiments/independent-mining-audit/tcp_api_probe.py`에 있다. 결과 파일은 [`comparison.json`](results/stream-mining/comparison.json)과 [`live.json`](results/stream-mining/live.json)이다.
+재현 명령은 `python scripts/check-flood-windows.py`(Window 경계와 체크포인트, 밀집 이력 618개 Window)와 `python scripts/check-live-flood-windows.py <분석을 끈 실행> <분석을 켠 실행>`이다. 독립 TCP/API 검사에 쓴 일회성 스크립트는 저장소에 포함하지 않았고, 그 결과는 아래 결과 파일에 남겼다. 결과 파일은 [`comparison.json`](results/stream-mining/comparison.json)과 [`live.json`](results/stream-mining/live.json)이다.
 
 ## 5. 독립 감사 결과
 
@@ -154,35 +154,14 @@ Optimized 엔진을 고친 뒤에는 WSL에서 `python scripts/check-blocks.py`�
 | Fair Reference 반복 성능 | `python scripts/audit/final_timing.py run`, `python scripts/audit/final_timing.py report` | [`results/final-timing/`](results/final-timing/) |
 | 정렬 전후 대표 결과 | `PYTHONPATH=src python scripts/audit/final_results.py <수정 전 실행> <수정 후 실행>` | [`final-review/representative.json`](results/final-review/representative.json) |
 
-Phase 2와 Phase 3의 서울 전역 실행 출력은 WSL `AntiFlood-Probe`의 `/root/antiflood-system-evidence-20261206/`과 `/root/antiflood-mining-live-20261206/`에 있다. 수심 프레임은 Git에 넣지 않으므로 이 경로가 지워지면 대조 기준을 다시 만들어야 한다.
+Phase 2와 Phase 3의 서울 전역 실행 출력(수심 프레임)은 용량 때문에 Git에 넣지 않았다. 대조 기준이 필요하면 같은 실행 조건으로 다시 계산한다.
 
 
-## 8. 최종 기술 적용 Phase 0 기준선
+## 8. OpenMP 빌드 변형의 합성 검증
 
-2026년 12월 7일(KST)에 기준선을 고정했다. 저장소에 `docs/plans/00-baseline.md`가 없어 첨부된 `00-baseline.md`의 Phase 0을 적용했다. 첨부 README의 전체 단계 중 이번 요청 범위는 Phase 0이다.
+2026년 12월 7일(KST)에 일반 빌드와 실험용 `STUDY`, `PROFILE` 빌드가 같은 계산 결과를 내는지 합성 격자와 동결 입력 해시로 다시 확인했다. 실험용 빌드는 `schedule(runtime)` 스케줄 비교와 스레드별 작업량 계측에만 쓰고, 제품 빌드는 1절의 설정을 그대로 쓴다.
 
-### 커밋과 작업 트리
-
-- **실제 기준선**은 로컬 `cleanup/repository`의 HEAD `30e4e2262018d111a13469c783c7f15dd942c6ca`와 검증 당시의 미커밋 작업 트리다. 시작 시 스테이징된 변경은 없었다. 기존 수정 5개는 `docs/RESEARCH.md`, `docs/VALIDATION.md`, `engine/CMakeLists.txt`, `engine/wca2d.cpp`, `scripts/stream-experiment.py`였다. 미추적 파일 15개는 OpenMP 스크립트, 그래프와 실험 원본이다.
-- **원격 비교점**은 `git ls-remote origin refs/heads/main`으로 확인한 `190a98a344fd0283876e7d4cf6b3ba4a59ff7f15`로 계획과 같다. 공통 조상은 `d5f6ec05df4851b10f2b018ed6d5e95435c143f8`이며 각 브랜치의 고유 커밋 수는 로컬 32개, 원격 6개다. 작업 트리의 엔진과 스트림 실험 스크립트는 원격과 Git 기준으로 일치하며 미추적 OpenMP 스크립트도 원격의 파일과 일치한다. 로컬과 원격의 제품 Python 코드 차이는 `drainage.py`의 검토된 배수 래스터 해시 확인 분기다. 로컬은 배수 입력의 수정 시각이 래스터보다 새로우면 다시 만든다. 이번 점검 시 두 배수 입력의 수정 시각은 래스터와 같거나 더 오래됐다.
-- **소스 및 기본 엔진 지문**은 `scripts/stream-experiment.py`의 `source_digest()`로 계산한 SHA-256 `b60f567be8ab74e03c1fb2610296e81c39d75f38115b7b85f23b99d947aae1a9`다. 이 값에 Python 소스, 엔진 소스와 CMake 파일, 검증용으로 새로 빌드한 기본 바이너리, 실험 스크립트가 들어간다. 시작 시 변경 파일 20개의 바이트 지문은 `git status --porcelain=v1 -uall` 출력 순서로 각 줄을 `<파일 SHA-256 소문자><공백 2개><상대 경로><LF>`로 만든 UTF-8 텍스트의 SHA-256 `ad9bb3f24b37fba1106e744b569b3d15da662861d1d07111f236f2fd173e713e`다.
-
-### 적용 범위
-
-| 상태 | 기술과 근거 |
-| --- | --- |
-| 제품에 적용 | WCA2Dv1, 서울 30m 격자, 전체 격자 공통 CFL 간격(최대 15초), 기본 16×16 Block과 1mm 기준의 Zero-flow Block Skipping. Original Reference는 독립 경로이며 Fair Reference와 Optimized는 같은 C++ 템플릿을 쓴다. [엔진](../engine/wca2d.cpp), [시뮬레이션](../src/antiflood/simulation.py). |
-| 제품에 적용 | OpenMP 스텝 내 단일 병렬 영역에서 스레드 팀을 재사용하고, 물수지·작업량 합산과 최대 수심에 reduction을 사용한다. Fair와 Optimized는 강우·배수를 같은 루프에서 반영하며, 그 루프와 유출·수심 갱신 루프 사이에는 데이터 의존성에 따른 배리어가 있다. 일반 빌드는 강우·배수에 `static`, 유출과 수심 갱신에 `dynamic,4`를 쓴다. [엔진](../engine/wca2d.cpp), [빌드 옵션](../engine/CMakeLists.txt). |
-| 제품에 적용 | TCP Producer/Consumer, bounded queue와 backpressure, 60분 Sliding Window, Decaying Window, 증분 집계 및 6·12·24시간 Exact Bit Buffer. 필수 강우가 미확정이면 중단하며, 체크포인트 재개 때 입력과 실행 조건을 확인한다. FastAPI와 MapLibre가 지도·저장 실행을 열고, Python이 계산한 분석 결과를 Solar가 해석한다. [아키텍처](ARCHITECTURE.md), [Consumer](../src/antiflood/consumer.py). |
-| 제품에 적용 | 저장 주기별 float32 수심과 Block 상태를 압축 NPZ로, 프레임과 실행 메타데이터를 JSON으로 저장한다. `history.load_depth`는 NPZ를 우선 읽고 기존 NPY를 mmap으로 읽는다. 분석과 비교에는 NPZ 직접 읽기 경로도 있다. CSV·GeoTIFF 등 내보내기는 별도 경로다. [저장](../src/antiflood/frame_records.py), [조회](../src/antiflood/history.py), [분석](../src/antiflood/analysis.py), [비교](../src/antiflood/comparison.py), [내보내기](../src/antiflood/exports.py). |
-| 실험에 적용 | `STUDY` 빌드의 `schedule(runtime)`을 이용한 `static,4`·`dynamic,4`·`guided,4` 비교, `PROFILE` 빌드의 스레드별 작업량·배리어 대기 계측, Triad 대역폭과 Strong Scaling(최대 16스레드). 사건에 따라 가장 빠른 스케줄이 달랐고 기존 제품 설정을 유지했다. [연구 기록 6.1절](RESEARCH.md#61-동결-입력의-openmp-실험), [실험 코드](../scripts/openmp-experiment.py), [Triad](../scripts/probes/openmp_triad.cpp). |
-| 후속 적용 우선순위 | NetCDF4/HDF5 저장 및 부분 읽기 계층. 현재 의존성과 제품 코드에서 이 저장 경로는 확인되지 않았다. 동일한 NPZ 수심을 기준으로 시간·공간 chunk와 무손실 압축을 비교하고, 전체 프레임, 부분 영역, 지점 시계열의 읽기 비용과 파일 크기를 잰다. 기존 NPZ/NPY 조회, 메타데이터, 체크포인트 호환성과 저장된 float32 바이트를 검증한다. |
-| 후속 실험 후보 | CPU 접근 지역성과 반복 순회 비용 개선은 기존 배리어의 데이터 의존성과 계산 순서를 검토한 뒤 후보를 고른다. 단일 병렬 영역, reduction, 기존 루프 결합 및 스케줄 실험은 재구현 대상에서 제외한다. 사건별 부하에 따른 적응형 처리는 선택 후보이며 수치 일치와 고정 정책 대비 이득이 필요하다. |
-| 범위 밖 | MPI, Spark/Hadoop, GPU/OpenACC, 병렬 HDF5, 실시간 NetCDF 동시 읽기·쓰기, LLM 기능 확장. |
-
-### 검증 환경과 결과
-
-Windows 11 Home 빌드 26300의 WSL2 `AntiFlood-Probe`에서 실행했다. Ubuntu 24.04.5 LTS, 커널 `6.18.58.1-microsoft-standard-WSL2`, Python 3.12.3(`/opt/antiflood-probe/bin/python`), NumPy 2.5.5, Affine 3.0.1, Rasterio 1.5.2를 사용했다. GCC 13.3.0, CMake 3.28.3, OpenMP 4.5(`_OPENMP=201511`), libgomp 패키지 `14.2.0-4ubuntu2~24.04.1`이었다. Release 컴파일 플래그는 `-O3 -DNDEBUG -fPIC -fopenmp`였다.
+Windows 11 Home 빌드 26300의 WSL2 `AntiFlood-Probe`에서 실행했다. Ubuntu 24.04.5 LTS, 커널 `6.18.58.1-microsoft-standard-WSL2`, Python 3.12.3, NumPy 2.5.5, Affine 3.0.1, Rasterio 1.5.2를 사용했다. GCC 13.3.0, CMake 3.28.3, OpenMP 4.5(`_OPENMP=201511`), libgomp 패키지 `14.2.0-4ubuntu2~24.04.1`이었다. Release 컴파일 플래그는 `-O3 -DNDEBUG -fPIC -fopenmp`였다.
 
 CPU는 Intel Core Ultra X7 358H(물리 16코어, 논리 16개)다. WSL에 소켓 1개, NUMA 노드 1개와 vCPU 0~15가 보였고 CPU quota 제한은 없었다. 기존 호스트 기록은 P 4개, E 8개, 저전력 E 4개이며 WSL vCPU에 대응하는 물리 코어 유형은 미확인이다. 이번 확인 시 `SAMSUNG MODE`, 배터리 상태(`BatteryStatus=1`), 잔량 82%였다. 수치 검사에 `OMP_DYNAMIC=FALSE`, `OPENBLAS_NUM_THREADS=1`을 지정했다. 스레드 수는 검사에서 직접 지정했고 코어 고정 없이 vCPU 0~15를 사용했다. 연구용 probe는 자식 프로세스에서 스케줄을 지정한다. 기존 시간 실험은 AC 연결과 `OMP_PLACES=cores`, `OMP_PROC_BIND=spread`, `OMP_WAIT_POLICY=ACTIVE`, `OMP_THREAD_LIMIT=16`을 사용했다. [기존 실험 환경](results/openmp/host.json), [실험 환경 원본](results/openmp/environment.jsonl).
 
@@ -196,8 +175,8 @@ CPU는 Intel Core Ultra X7 358H(물리 16코어, 논리 16개)다. WSL에 소켓
 
 ```bash
 export PYTHONPATH="$PWD/src" ANTIFLOOD_DATASET="$PWD/Dataset" PYTHONDONTWRITEBYTECODE=1
-py=/opt/antiflood-probe/bin/python
-scratch=$(mktemp -d /tmp/antiflood-phase0.XXXXXX)
+py=python
+scratch=$(mktemp -d /tmp/antiflood-openmp.XXXXXX)
 "$py" scripts/check-frozen-inputs.py --evidence "$scratch/frozen-inputs.json"
 for variant in default study profile; do
     study=OFF
@@ -217,31 +196,17 @@ ANTIFLOOD_ENGINE="$scratch/default/antiflood_engine.so" "$py" scripts/check-bloc
     --output "$scratch/synthetic.json"
 ```
 
-이번 검증의 `scratch`는 `/tmp/antiflood-phase0.kWhhqO`였다. 기본 바이너리 SHA-256은 `1e3392cb6960e1ff984a76e73afc0360667c1bd67b72b231db2ac0089465dbfd`다. 이번 단계에서 서울 전역 재생, Strong Scaling·스케줄·Triad 시간 실험, 스트림 복구, 대시보드와 Solar 실검증은 실행하지 않았다. 서울 세 모드 검증의 기존 근거는 1절에 있으며, 다시 필요할 때는 AC를 연결하고 새 `ANTIFLOOD_OUTPUT`을 지정한 뒤 `python scripts/stream-experiment.py fair-pilot extreme`을 사용한다.
-
-### Phase 1에 전달할 저장 결과
-
-입력은 [동결 사건 목록](../EXPERIMENT_WINDOWS.json)의 사건을 사용한다. 목록의 SHA-256은 `92dbf5e12648a64ba4306a5cc6d4ee99fee51864132976a77591374a7fb97bc6`다. WSL `/root/antiflood-system-evidence-20261206/frames/<실행 ID>/`에서 다음 Optimized 실행을 읽을 수 있다. 세 실행은 4스레드, 기본 16×16 Block, 배수 계수 1.0, 열린 경계, 10분마다 저장 조건이다.
-
-| 사건 | KST 기간(끝 경계 제외) | Optimized 실행 ID | 프레임 |
-| --- | --- | --- | ---: |
-| 극한 `extreme` | 2022-08-07 22:10 ~ 08-08 23:10 | `1137541bb64f4fb9ba3342544dc51216` | 150 |
-| 국지성 `localized` | 2022-08-17 13:10 ~ 18:30 | `bfa299a9146b41f7bb5a93aa683cd65b` | 32 |
-| 무강우 `dry` | 2022-08-01 10:50 ~ 16:50 | `01b20c24f60c4ee2b6e5160f96069595` | 36 |
-
-각 실행의 모든 프레임에 JSON 짝이 있고, 처음·중간·마지막 프레임 및 `maximum.npz`를 읽어 `(1074, 1328)` float32 수심을 확인했다. 극한 사건 Optimized의 `run.json` 내 `conditions.input_sha256`은 `851f2e905404e513df6b79122eb9b30d977f99ef11081c6a3e41f0a8a6469fc9`다. 같은 폴더에 극한 Fair `164171cad7504125a10f5dbdad59ddde`와 Original `d5f9120f19a847f6b4aa5021e14cfc18`의 150장도 있다. 저장 형식 비교는 이 NPZ 배열에서 시작하고 모든 프레임의 dtype·shape·float32 바이트와 시각·공간 메타데이터를 확인한다. 저장 출력은 Git 밖에 있다. 경로가 유실되면 같은 설정으로 새 출력 경로에 필요한 사건만 재생한다.
-
-**완료.** 제품 코드, 원본 데이터 및 실험 결과에는 변경을 가하지 않았다. 후속 성능 비교에서만 변경 전후를 같은 입력·모드·스레드·빌드·전원 조건으로 짝지어 측정하고, 반복 중앙값과 최소·최대 및 측정 경계를 기록한다. 이번 검증은 합성 격자와 기존 저장 결과 확인 범위이며 Phase 1은 시작하지 않았다.
+기본 바이너리 SHA-256은 `1e3392cb6960e1ff984a76e73afc0360667c1bd67b72b231db2ac0089465dbfd`다. 이 확인에서는 서울 전역 재생, Strong Scaling·스케줄·Triad 시간 실험, 스트림 복구, 대시보드와 Solar 실검증은 실행하지 않았다. 서울 세 모드 검증의 기존 근거는 1절에 있으며, 다시 필요할 때는 AC를 연결하고 새 `ANTIFLOOD_OUTPUT`을 지정한 뒤 `python scripts/stream-experiment.py fair-pilot extreme`을 사용한다.
 
 ## 9. NetCDF4 저장과 조회 검증
 
-Phase 1에서 고른 국지성 호우 완료 실행 `bfa299a9146b41f7bb5a93aa683cd65b`를 WSL Ubuntu에서 `netCDF4 1.7.5.1.post1`로 변환했다. 변환 전후에 원본 파일 71개의 SHA-256이 모두 같았다.
+국지성 호우 완료 실행 `bfa299a9146b41f7bb5a93aa683cd65b`를 WSL Ubuntu에서 `netCDF4 1.7.5.1.post1`로 변환했다. 이 실행은 동결 입력의 2022년 8월 17일 13:10부터 18:30까지(KST, 끝 경계 제외)를 Optimized, 4스레드, 16×16 Block, 배수 계수 1.0, 열린 외곽, 10분 저장 조건으로 계산했다. 프레임 순서대로 이은 little-endian float32 수심의 SHA-256은 `de1fab21836a19fd53e974c67c1bc400bbfb731d37e0aa2e2844320f870af896`이다. 변환 전후에 원본 파일 71개의 SHA-256이 모두 같았다.
 
 - 프레임 32개의 순서, ID, UTC 시각, `(1074, 1328)` float32 수심 바이트가 원본과 일치했다. 사건 최대 수심, 유효 마스크, EPSG:5181과 affine에서 얻은 셀 중심 좌표도 대조했다. NetCDF4의 자동 마스크와 스케일링을 끈 상태에서 값과 자료형을 확인했다.
 - 기존 지역 통계 API에 프레임 `00016`의 자치구 통계를 요청했다. NetCDF4와 NPZ의 응답 본문이 같았고, NetCDF4 쪽은 기존 수심 읽기 함수를 차단한 상태에서도 응답했다. 같은 파일을 스레드 4개에서 조회해 배열을 읽었다.
 - NetCDF4가 없거나 완료 표시가 없거나 손상됐을 때, 프레임 시각이 원본과 다를 때, 라이브러리를 불러올 수 없을 때 기존 NPZ로 조회했다. 실시간 상태로 표시한 복사본은 NetCDF4를 열지 않았고, 기존 NPY 수심도 읽었다. 같은 경로에 변환을 다시 요청하면 기존 파일을 보존하고 종료했다.
 
-동일 격자 변수의 저장 크기와 대표 전체 프레임 읽기 시간은 [연구 기록](RESEARCH.md#412-완료-실행의-netcdf4-저장)에 있다. 이번 검증은 저장 및 조회 경로와 대표 API를 대상으로 했다. 물리 엔진 빌드와 스트림 재생 및 복구, 전체 대시보드와 Solar 평가를 다시 실행하지 않았다. 기존 검증은 이 문서의 앞 절에 있다.
+동일 격자 변수의 저장 크기와 대표 전체 프레임 읽기 시간은 [연구 기록](RESEARCH.md#412-완료-실행의-netcdf4-저장)에, 측정 원본은 [`results/netcdf4/localized.json`](results/netcdf4/localized.json)에 있다. 저장한 파일을 다시 열 때는 수심 변수가 `crs` 좌표계 변수를 가리키고 그 좌표계가 실행의 EPSG:5181과 같은지도 확인한다. 이번 검증은 저장 및 조회 경로와 대표 API를 대상으로 했다. 물리 엔진 빌드와 스트림 재생 및 복구, 전체 대시보드와 Solar 평가를 다시 실행하지 않았다. 기존 검증은 이 문서의 앞 절에 있다.
 
 ## 10. What-if 실행기와 Solar 연구 에이전트 확인
 

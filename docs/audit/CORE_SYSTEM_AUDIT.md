@@ -31,7 +31,7 @@
 감사 시작 시점의 커밋하지 않은 변경은 다음과 같다.
 
 - 수정: `README.md`, `docs/ARCHITECTURE.md`, `docs/RESEARCH.md`, `docs/RUNNING.md`, `docs/VALIDATION.md`, `docs/figures/architecture.*`, `engine/CMakeLists.txt`, `engine/wca2d.cpp`, `pyproject.toml`, `scripts/stream-experiment.py`, `src/antiflood/history.py`, `web/app.js`, `web/index.html`, `web/style.css`
-- 추가: `src/antiflood/netcdf_storage.py`, OpenMP 실험 스크립트와 결과(`scripts/openmp-*.py`, `scripts/probes/openmp_*`, `docs/results/openmp/`, `docs/figures/openmp-*.png`), `docs/plans/`, `docs/presentation/`
+- 추가: `src/antiflood/netcdf_storage.py`, OpenMP 실험 스크립트와 결과(`scripts/openmp-*.py`, `scripts/probes/openmp_*`, `docs/results/openmp/`, `docs/figures/openmp-*.png`), 작업 계획과 발표 자료(공개 저장소에는 포함하지 않음)
 
 `engine/wca2d.cpp`의 커밋하지 않은 변경은 `ANTIFLOOD_OPENMP_PROFILE`과 `ANTIFLOOD_OPENMP_STUDY` 매크로 안의 측정 코드와 지역 변수 `const` 정리뿐이다. 기본 빌드는 `schedule(dynamic, 4)`를 그대로 쓰므로 계산 경로는 커밋된 엔진과 같다.
 
@@ -40,7 +40,7 @@
 모든 검사는 `scripts/audit/run.sh`로 실행한다. 이 스크립트는 고정본으로 엔진을 빌드하고 `ANTIFLOOD_ENGINE`, `ANTIFLOOD_DATASET`, `PYTHONPATH`를 고정본에 맞춘다. 고정본 없이 현재 트리로 실행하려면 `AUDIT_SRC`를 생략한다.
 
 ```powershell
-wsl.exe -e bash -lc 'export AUDIT_SRC=<고정본>/src; cd /mnt/c/Users/seong/Documents/ChatGPT/AntiFlood && bash scripts/audit/run.sh q1_terrain_synthetic.py'
+wsl.exe -e bash -lc 'export AUDIT_SRC=<고정본>/src; cd <저장소 경로> && bash scripts/audit/run.sh q1_terrain_synthetic.py'
 ```
 
 | 스크립트 | 인자 | 결과 파일 | 대상 |

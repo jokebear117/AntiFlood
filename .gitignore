@@ -13,6 +13,10 @@ __pycache__/
 # Local editor and agent settings
 /.claude/
 /.vscode/
+/.impeccable/
+/AGENTS.md
+/CLAUDE.md
+/PRODUCT.md
 
 # Keep source and processed datasets local.
 /Dataset/*

@@ -2,7 +2,7 @@
 
 ![강우 입력에서 TCP 계산과 비교 지도로 이어지는 흐름](figures/architecture.png)
 
-[최종 개발 기준선과 완료 실행 저장](#최종-개발-기준선-phase-1)
+[데이터 처리 계층과 완료 실행 저장](#데이터-처리-계층과-강의-개념)
 
 ## 데이터와 계산 영역
 
@@ -177,15 +177,9 @@ Solar 요청은 매번 시스템 지침과 연구 기록 한 덩어리로 새로
 
 API는 `POST /api/what-if`, `GET /api/what-if/{id}`, `GET /api/what-if/compare?baseline=&scenario=`, `POST /api/what-if/{id}/cancel`, `POST /api/research`, `GET /api/research/current`, `GET /api/research/{id}`, `POST /api/research/{id}/cancel`, `POST /api/research/auto`다. `snapshot_id`에 `current`를 주면 실행 중인 계산의 최신 프레임을 쓴다.
 
-## 최종 개발 기준선 (Phase 1)
+## 데이터 처리 계층과 강의 개념
 
-AntiFlood는 공공 강우의 전처리부터 침수 분석과 지도 조회까지 이어지는 시스템에 각 계층에 맞는 데이터 처리 기술을 적용한다. Phase 1에서 현행 흐름을 확정했고, Phase 2에서 완료 실행을 NetCDF4로 저장하는 변환 명령과 기존 수심 조회를 연결했다.
-
-### 기준선
-
-2026년 12월 7일(KST), 로컬 `cleanup/repository`의 HEAD `30e4e2262018d111a13469c783c7f15dd942c6ca`와 작업 시작 당시의 미커밋 변경을 기준으로 삼았다. `git ls-remote --symref origin HEAD`로 확인한 원격 기본 브랜치 `main`은 `190a98a344fd0283876e7d4cf6b3ba4a59ff7f15`였다. 두 브랜치에는 각자 고유한 커밋이 있다. 로컬 작업 트리와 원격을 비교했을 때 `engine/`, `src/`, `web/` 및 `pyproject.toml`에서 확인된 차이는 `drainage.py`의 기존 배수 래스터 재생성 조건이었다. 배수 처리와 빌드 옵션은 현 작업 트리를 기준으로 삼았다.
-
-시작 시 스테이징된 변경은 없었다. 기존 수정 파일은 `docs/RESEARCH.md`, `docs/VALIDATION.md`, `engine/CMakeLists.txt`, `engine/wca2d.cpp`, `scripts/stream-experiment.py`였고, 미추적 파일 15개는 OpenMP 실험 스크립트와 프로브, 그림, 원시 결과였다. 기준선에서 제품과 의존성에 NetCDF4 저장·조회 경로는 없었다.
+AntiFlood는 공공 강우의 전처리부터 침수 분석과 지도 조회까지 이어지는 시스템의 각 계층에 그 계층에 맞는 데이터 처리 기술을 적용한다. 완료 실행은 NetCDF4로 변환해 기존 수심 조회에서 읽을 수 있다.
 
 ### 데이터 흐름과 강의 개념
 
@@ -210,11 +204,3 @@ AntiFlood는 공공 강우의 전처리부터 침수 분석과 지도 조회까�
 사용자가 변환 명령을 실행하면 `netcdf_storage.py`가 실행별 `simulation.nc`를 만든다. `depth(time, y, x)`의 float32 수심(m)을 한 장씩 쓰고 프레임 ID, UTC 시각, affine과 CRS에 따른 셀 중심 좌표, 유효 마스크, 실행 ID와 입력 지문을 함께 저장한다. 사건 최대 수심 파일이 있으면 그 배열을 그대로 복사한다. 시간 Chunk 길이는 한 프레임이고 공간은 최대 256×256셀이다. 전체 프레임 조회 시 다른 시각의 수심을 읽지 않도록 시간 축을 나눴다. 압축은 zlib 레벨 4와 shuffle을 쓴다. 임시 파일은 원본과 대조한 뒤 같은 파일시스템에 원자적으로 공개한다.
 
 `history.load_depth()`가 완료 상태, 실행 및 격자 메타데이터, 프레임 수와 요청한 프레임의 ID 및 시각을 확인하고 해당 수심을 읽는다. 파일이 없거나 사용할 수 없으면 NPZ/NPY로 읽고, 파일을 열거나 확인하는 데 실패하면 원인을 로그에 남긴다. 네이티브 NetCDF 호출은 서버 프로세스 안에서 직렬화한다. 실시간 저장, 체크포인트, 프레임 목록, Block 상태 및 사건 최대 수심 조회는 기존 파일을 사용한다. [실행 방법](RUNNING.md#완료-실행을-netcdf4로-저장) [검증](VALIDATION.md#9-netcdf4-저장과-조회-검증)
-
-새 최적화 연구, SIMD, Adaptive Processing, Parallel Scan, MPI·Spark 등 분산 기술, 컴파일 옵션 변경, 대규모 리팩토링과 성능 실험은 최종 개발 범위에서 제외한다.
-
-### 검증에 사용한 완료 실행
-
-WSL의 `AntiFlood-Probe` 배포판에서 `/root/antiflood-system-evidence-20261206/frames/bfa299a9146b41f7bb5a93aa683cd65b/`를 사용했다. 동결 입력의 국지성 호우(`localized`) 실행으로, 2022년 8월 17일 13:10부터 18:30까지(KST, 입력의 끝 경계 제외) Optimized, 4스레드, 16×16 Block, 배수 계수 1.0, 열린 외곽, 10분 저장 조건이다. 스트림과 실행의 상태는 모두 `completed`였다.
-
-`00000`부터 `00031`까지 NPZ/JSON 32쌍을 읽었다. 저장 시각은 04:20부터 09:30까지(UTC) 10분 간격이고, 수심과 `maximum.npz`는 모두 `(1074, 1328)` float32다. `valid.npy`와 `run.json`의 EPSG:5181 격자 변환도 확인했다. 프레임 순서대로 little-endian float32 수심을 행 우선으로 이어 계산한 SHA-256은 `de1fab21836a19fd53e974c67c1bc400bbfb731d37e0aa2e2844320f870af896`이다. [기존 검증 기록](VALIDATION.md#phase-1에-전달할-저장-결과)
