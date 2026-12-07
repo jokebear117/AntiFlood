@@ -18,7 +18,7 @@
 
 Solar는 질문의 요구 항목을 계획하고 계산된 관계를 해석하며, Python은 수치를 계산하고 UI는 표와 차트로 전달한다. 계산하지 못한 항목과 이유를 밝히고 표의 값을 본문에서 반복하지 않는다. 공간 분석은 지도와 연결하고 실험 비교는 넓은 결과 화면에 연다. 근거 ID와 단계 로그는 내부에 보존하고, 사용자는 계산 기준과 한계에서 범위, 지표 정의와 자료를 확인한다. 기록 종료로 끝까지 잴 수 없는 지속 시간은 하한으로 표시하며 실제 순위나 인과관계로 단정하지 않는다.
 
-분석 지표의 정의는 `src/antiflood/metrics.py`, 분석 계획의 스키마와 검증은 `analysis_plan.py`, 실행은 `analysis_executor.py`, 실험 기록 읽기는 `experiment_data.py`, Solar 단계 제어는 `agent.py`에 있다. 지표를 추가할 때는 `metrics.py`의 정의와 계산 함수만 고친다. 자치구와 행정동 경계와 격자 배정은 `regions.py`, 파일 내보내기는 `exports.py`에 있으며, 지도 패널과 Solar는 `analysis.py`의 같은 행정구역 집계 함수를 쓴다. 프론트엔드에서 수심을 다시 집계하지 않는다.
+분석 지표의 정의는 `src/antiflood/metrics.py`, 분석 계획의 스키마와 검증은 `analysis_plan.py`, 실행은 `analysis_executor.py`, 실험 기록 읽기는 `experiment_data.py`, Solar 단계 제어는 `agent.py`에 있다. 지표를 추가할 때는 `metrics.py`의 정의와 계산 함수만 고친다. 자치구와 행정동 경계와 격자 배정은 `regions.py`, 파일 내보내기는 `exports.py`에 있으며, 지도 패널과 Solar는 `analysis.py`의 같은 행정구역 집계 함수를 쓴다. 프론트엔드에서 수심을 다시 집계하지 않는다. What-if 분기 계산과 기준 실험 비교는 `whatif.py`, Solar 연구 세션과 자율 시작은 `research.py`에 있다. 분기는 Snapshot 프레임만 읽고 원본 실행 파일을 바꾸지 않는다.
 
 ## 검증
 
@@ -27,6 +27,7 @@ Solar는 질문의 요구 항목을 계획하고 계산된 관계를 해석하�
 - Optimized 또는 Fair Reference 엔진을 수정한 뒤: WSL에서 `python scripts/check-blocks.py`
 - 송신기(`producer.py`), 수신기(`consumer.py`), 강우 읽기(`data.py`)를 수정한 뒤: `python scripts/check-stream.py`
 - 분석 계산을 바꾼 뒤: `python scripts/check-analysis.py <실행 ID>`. 실제 Solar 확인은 대표 분석 한두 개로 끝내고, 전체 평가(`scripts/solar-cases.py`)는 기능을 마친 뒤 한 번만 실행한다.
+- What-if 실행기(`whatif.py`)를 수정한 뒤: WSL에서 `python scripts/check-whatif.py <실행 ID>_<프레임>`. 현재 엔진으로 계산한 실행을 써야 같은 조건 분기가 일치한다.
 - 동결 입력 확인: `python scripts/check-frozen-inputs.py`
 
 나머지 검사와 근거 파일은 [검증 기록](docs/VALIDATION.md#7-재현-방법과-근거-파일), 실험 명령은 [연구 기록](docs/RESEARCH.md#8-재현)에 있다.

@@ -132,3 +132,46 @@ FastAPI는 저장된 배열과 지표를 읽고 MapLibre는 같은 카메라와 
 **지도와 차트.** 표, 차트, 지도 동작은 실행 결과에서 정해진 규칙으로 만든다. 지역 순위에는 막대 차트와 행정구역 경계 강조, 두 지표를 조건이나 상관으로 쓴 분석에는 산점도, 시간 변화에는 저장 시각과 연결된 시계열, 실험 비교에는 조건별 꺾은선을 만든다. 분석이 끝나면 지도 강조만 바로 적용하고, 화면 이동과 시각 이동은 **지도에서 보기**를 눌렀을 때만 한다. 사건 전체 지표로 고른 지역에는 저장 시각을 지정하지 않는다.
 
 FastAPI는 `POST /api/agent/analyses`로 분석을 백그라운드 스레드에서 시작하고, `GET /api/agent/analyses/{id}`로 진행 단계와 결과를, `POST /api/agent/analyses/{id}/cancel`로 중단을 처리한다. 분석은 한 번에 하나만 실행하고, Solar 요청 4회와 90초를 넘지 않는다. 진행 단계에는 실제로 실행한 단계(계획 생성, 검증, 계산, 해석, 답변 확인)만 표시한다. 추가 시뮬레이션 제안은 사용자가 승인했을 때만 기존 실행 API로 시작한다. 완료한 분석은 `POST /api/agent/analyses/{id}/save`로 `outputs/analyses/`에 결과 구조(`format: 2`)와 함께 저장하고, 기록 모드에서 Solar를 다시 호출하지 않고 열거나 Markdown으로 내보낸다. 이전 형식의 기록도 답변과 단계, 지도 동작을 그대로 연다. 설계 근거는 [연구 기록 3.7절](RESEARCH.md#37-solar-분석-계층)에 있다.
+
+## What-if 실행기와 Solar 연구 에이전트
+
+세 계층으로 나뉜다. What-if 실행기(`whatif.py`)는 Solar 없이도 쓰는 결정론적 계산기이고, 연구 에이전트(`research.py`)는 실험을 설계하고 해석하며, 대시보드는 그 과정과 시나리오별 지도를 보여 준다. 새 물리 모델은 없다. 분기 계산은 기존 WCA2D Zero-flow Block Skipping 엔진과 전체 격자 공통 CFL 시간 간격을 그대로 쓴다.
+
+**Snapshot과 분기.** Snapshot ID는 원본 실행의 저장 프레임 ID(`<실행 ID>_<프레임 번호>`)다. 프레임은 10분 강우 구간 계산이 끝난 뒤에만 저장되므로 항상 완료된 구간이다. 실행기는 그 프레임의 수심(float32)과 그 구간의 관측소별 강우만 읽고, 같은 실행 설정으로 격자를 다시 만들어 새 `SimulationSession`에 수심을 넣는다. 첫 단계의 CFL 기준인 최대 수심은 Snapshot 수심의 최댓값으로 둔다. Block 활성 상태는 매 단계 수심으로 다시 판정하는 값이라 따로 복원하지 않는다. 분기 시작 시 격자에 있던 물은 `initial_m3`로 기록해 수량 검증식에 더한다. 원본 실행의 파일은 읽기만 한다.
+
+**파라미터.** `horizon_minutes`는 10분 단위로 최대 180분이다. `rainfall_policy`는 `no_rain`(비가 그침)과 `continue_current`(Snapshot 구간의 관측소별 10분 강우가 매 구간 반복) 두 가지다. `rain_scale`(0~3)은 그 가상 강우에, `drainage_scale`(0 초과 1 이하)은 원본 실행의 시설 기반 배수능력에 곱한다. 배수능력은 설계 제원으로 추정한 상한이라 1보다 크게 하지 않는다. 배수 배율은 `load_grid`와 같은 규칙으로 서울 안 하수관과 펌프 셀에만 적용한다.
+
+**기준 실험과 비교.** 기준 실험은 같은 Snapshot, 기간, 강우 방식에서 `rain_scale=1`, `drainage_scale=1`로 계산한다. `compare()`는 두 결과의 최종 침수 면적, 기간 중 최대 침수 면적, 한 번이라도 침수된 면적, 최대 수심, 시간별 침수 면적, 자치구별 최종 침수 면적의 차이를 구한다. 강우 배율과 배수 배율을 함께 바꾼 실험은 `attribution: combined`로 표시하고 개별 효과로 해석하지 않는다. 침수 기준은 수심 5cm다.
+
+**저장과 재사용.** 결과는 일반 실행과 같은 형식으로 `outputs/frames/<실험 ID>/`에 저장하고 `run.json`에 `kind: what_if`를 둔다. 그래서 지도 PNG, 지점 조회, 행정구역 통계, 분석 도구를 그대로 쓴다. History 목록에서는 What-if 실행을 숨긴다. 전체 수심은 기본 30분마다와 마지막 구간에 저장하고, 시간별 침수 면적과 최대 수심은 10분마다 숫자로만 남긴다. 실험 ID는 요청 파라미터의 SHA-256 앞 32자리라 같은 요청은 저장된 `whatif.json`을 다시 쓴다.
+
+**자원.** 동시 실험은 기본 1개이고 기다리는 요청은 줄을 선다. 분기 계산은 기본 2개 스레드로 돌고, Linux에서는 계산 스레드의 nice 값을 10으로 올려 원본 스트림 수신기 프로세스가 CPU를 먼저 쓰게 한다. 원본 스트림의 입력 대기 시간은 적용하지 않고 가능한 한 빨리 계산한다.
+
+**연구 세션.** 세션은 Snapshot 하나에 고정된다. 서버가 먼저 Snapshot까지의 프레임만 읽어 상태를 관찰한다(침수 면적과 1시간 전 대비 변화, 최대 수심, 마지막 구간과 최근 1시간 강우, 침수 면적이 큰 자치구, Snapshot이 실행의 최신 프레임일 때만 최근 6시간 침수 지속 상위 동). 그다음 Solar는 요청마다 도구 하나를 고른다.
+
+| 도구 | 서버가 하는 일 |
+| --- | --- |
+| `observe_state` | Snapshot 상태 관찰. 세션 시작 때 서버가 실행하고 이후 Solar에는 다시 제공하지 않는다 |
+| `analyze_region` | 자치구 하나와 그 안 침수 면적 상위 행정동의 통계. 실험 ID를 주면 그 실험의 마지막 시각 |
+| `run_what_if` | 가설과 파라미터를 받아 필요하면 기준 실험부터 계산하고, What-if를 계산한 뒤 기준과 비교 |
+| `compare_scenarios` | 완료된 두 실험의 차이 |
+| `finish_research` | 근거 ID를 붙인 결론. 분석 에이전트와 같은 수치 검증(`check_answer`)을 거친다 |
+
+Solar 요청은 매번 시스템 지침과 연구 기록 한 덩어리로 새로 보낸다. 연구 기록에는 지금까지의 도구 호출, 계산 결과, 근거 ID가 들어 있다. 실험 조건(기간, 배율)은 허용 수치로 넘겨 결론에서 인용할 수 있다. 기본 예산은 기준 실험을 포함해 실험 4회, Solar 요청 6회, 세션 600초다. 마지막 요청이거나 실험 예산을 다 쓰면 `finish_research`만 허용한다. Solar가 쓸 만한 결론을 내지 못하면 서버가 계산한 비교 문장으로 답한다.
+
+**자율 시작.** 서버는 5초마다 대시보드에서 실행 중인 Optimized 계산의 스트림 지표를 본다. 직전 구간에 비가 왔고, 계산 영역 침수 면적이 0.05km² 이상이며, 1시간 전보다 25% 이상(작을 때는 0.05km²의 25% 이상) 늘었으면 그 시각의 최신 프레임으로 세션을 시작한다. 실행 하나에 기본 한 번만 시작하고, 다른 세션이 진행 중이면 기다린다. 대시보드에서 끌 수 있다.
+
+| 환경 변수 | 기본값 | 의미 |
+| --- | --- | --- |
+| `ANTIFLOOD_WHATIF_MAX_MINUTES` | 180 | What-if 최대 기간(분) |
+| `ANTIFLOOD_WHATIF_THREADS` | 2 | 분기 계산 스레드 |
+| `ANTIFLOOD_WHATIF_CONCURRENT` | 1 | 동시에 계산하는 분기 수 |
+| `ANTIFLOOD_WHATIF_SAVE_EVERY` | 3 | 몇 구간마다 전체 수심을 저장할지 |
+| `ANTIFLOOD_RESEARCH_EXPERIMENTS` | 4 | 세션당 실험 수(기준 포함) |
+| `ANTIFLOOD_RESEARCH_REQUESTS` | 6 | 세션당 Solar 요청 수 |
+| `ANTIFLOOD_RESEARCH_SECONDS` | 600 | 세션 시간 제한(초) |
+| `ANTIFLOOD_AUTONOMOUS` | 1 | 0이면 서버 시작 때 자율 시작을 끈다 |
+| `ANTIFLOOD_AUTONOMOUS_SESSIONS` | 1 | 실행 하나에서 자율 시작할 최대 세션 수 |
+
+API는 `POST /api/what-if`, `GET /api/what-if/{id}`, `GET /api/what-if/compare?baseline=&scenario=`, `POST /api/what-if/{id}/cancel`, `POST /api/research`, `GET /api/research/current`, `GET /api/research/{id}`, `POST /api/research/{id}/cancel`, `POST /api/research/auto`다. `snapshot_id`에 `current`를 주면 실행 중인 계산의 최신 프레임을 쓴다.
+

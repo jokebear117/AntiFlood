@@ -429,7 +429,7 @@ def supported(value, unit, evidence):
     return any(close(abs(value), abs(raw * factor)) for factor in scales)
 
 
-def check_answer(answer, result, goal):
+def check_answer(answer, result, goal, budgets=(3, 2), count_conditions=True):
     """Keep a statement only if every number in it, read with its written unit, is the value of an evidence it cites or
     of another evidence about the same subject (or a stated condition), and every district it names with a number is
     a subject of that evidence."""
@@ -459,7 +459,8 @@ def check_answer(answer, result, goal):
         unsupported = [f"{n:g}{unit or ''}" for n, unit in values
                        if not any(supported(n, unit, e) for e in pool) and not (any(close(n, a) for a in local))]
         problems = []
-        if budget is not None and len(values) > budget:
+        counted = values if count_conditions else [(n, unit) for n, unit in values if not any(close(n, a) for a in local)]
+        if budget is not None and len(counted) > budget:
             problems.append("표의 수치를 다시 나열한 문장")
         if CAUSAL.search(text) and not NEGATED.search(text):
             problems.append("상관을 원인으로 단정한 문장")
@@ -488,8 +489,8 @@ def check_answer(answer, result, goal):
     lead = answer.get("answer")
     if isinstance(lead, str):
         lead = {"text": lead, "evidence_ids": answer.get("answer_evidence_ids") or []}
-    statement = verify(lead, 3) if isinstance(lead, dict) and lead.get("text") else None
-    insights = [s for s in (verify(item, 2) for item in (answer.get("insights") or [])[:3] if isinstance(item, dict)) if s]
+    statement = verify(lead, budgets[0]) if isinstance(lead, dict) and lead.get("text") else None
+    insights = [s for s in (verify(item, budgets[1]) for item in (answer.get("insights") or [])[:3] if isinstance(item, dict)) if s]
     # A caveat that restates a limitation the result already lists (from a metric definition, say) is dropped.
     stated = [re.sub(r"\W", "", text.split(": ", 1)[-1])[:10] for text in result.get("limitations") or []]
     caveats = [str(text)[:300] for text in (answer.get("caveats") or [])[:2] if isinstance(text, str) and not GENERIC.search(text)

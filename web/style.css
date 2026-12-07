@@ -478,3 +478,70 @@ progress::-moz-progress-bar { background: var(--ink); }
   *, *::before, *::after { transition-duration: 0s !important; }
   .ask.ai-busy { animation: none; }
 }
+
+/* Solar dock: floats at the bottom center of the map; the map stays the main surface */
+.dock { position: absolute; z-index: 5; left: 50%; bottom: var(--space-4); transform: translateX(-50%); width: min(640px, calc(100% - 2 * var(--space-4))); display: grid; background: var(--canvas); border-radius: 6px; box-shadow: 0 0 0 1px rgba(0, 0, 0, .08), 0 4px 16px rgba(0, 0, 0, .10); }
+.report-open .dock, .report-open .scenario-label { display: none; }
+.dock-summary { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--space-3); row-gap: 2px; align-items: center; width: 100%; min-height: 0; padding: var(--space-3) var(--space-4) var(--space-2); border: 0; border-radius: 6px 6px 0 0; background: none; text-align: left; font-weight: 400; white-space: normal; justify-content: stretch; }
+.dock-summary:hover:not(:disabled) { background: none; }
+.dock-summary:hover .dock-chevron { color: var(--ink); }
+.dock-status { grid-column: 1; display: flex; gap: var(--space-2); align-items: baseline; min-width: 0; font-size: 14px; line-height: 20px; color: var(--text-secondary); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.dock-name { color: var(--ink); font-weight: 700; }
+.dock-chevron { grid-column: 2; grid-row: 1; color: var(--text-muted); transition: transform .15s ease-out; }
+.dock-summary[aria-expanded="true"] .dock-chevron { transform: rotate(180deg); }
+.dock-line, .dock-result { grid-column: 1 / -1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.dock-line { font-size: 16px; line-height: 24px; }
+.dock-result { font-size: 16px; line-height: 24px; font-weight: 500; }
+.dock-line:empty, .dock-result:empty { display: none; }
+.dock-detail { max-height: min(40vh, 400px); overflow-y: auto; padding: var(--space-2) var(--space-4) var(--space-3); border-top: 1px solid var(--divider); display: grid; gap: var(--space-3); }
+.dock-goal { color: var(--text-secondary); font-size: 14px; line-height: 20px; }
+.dock-hypothesis { font-size: 16px; line-height: 24px; }
+.dock-goal:empty, .dock-hypothesis:empty, .dock-answer:empty { display: none; }
+.dock-switch { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.dock-switch:empty { display: none; }
+.dock-switch button { min-height: 32px; padding: 3px 10px; font-size: 14px; line-height: 20px; font-weight: 400; }
+.dock-switch button[aria-pressed="true"] { background: var(--selection); color: var(--selection-text); border-color: var(--selection); }
+.dock-experiments { list-style: none; margin: 0; padding: 0; display: grid; }
+.dock-experiments li { display: grid; grid-template-columns: 96px minmax(0, 1fr) auto; column-gap: var(--space-3); align-items: baseline; padding: 6px 0; border-bottom: 1px solid var(--surface); font-size: 14px; line-height: 20px; }
+.dock-experiments .name { font-weight: 500; color: var(--ink); }
+.dock-experiments .condition { color: var(--ink); overflow-wrap: anywhere; }
+.dock-experiments .state { color: var(--text-secondary); text-align: right; }
+.dock-experiments .state.error { color: var(--error); }
+.dock-experiments .hypothesis { grid-column: 2 / -1; color: var(--text-secondary); }
+.dock-experiments progress { grid-column: 2 / -1; width: 100%; height: 4px; margin-top: 4px; }
+.dock-compare { display: grid; gap: var(--space-2); padding-top: var(--space-2); border-top: 1px solid var(--divider); }
+.dock-compare h4 { font-size: 14px; line-height: 20px; font-weight: 500; }
+.dock-values { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); }
+.dock-values div { display: grid; gap: 2px; }
+.dock-values dt { color: var(--text-secondary); font-size: 14px; line-height: 20px; }
+.dock-values dd { font-size: 18px; line-height: 24px; font-weight: 500; }
+.dock-values dd small { display: block; color: var(--text-secondary); font-size: 14px; line-height: 20px; font-weight: 400; }
+.dock-chart svg { display: block; width: 100%; height: auto; }
+.dock-chart text { fill: var(--chart-axis); font-size: 13px; }
+.dock-chart .key { display: flex; gap: var(--space-4); font-size: 14px; line-height: 20px; color: var(--text-secondary); }
+.dock-chart .key i { display: inline-block; width: 16px; height: 2px; margin-right: 6px; vertical-align: middle; }
+.dock-answer { padding-top: var(--space-2); border-top: 1px solid var(--divider); }
+.dock-error { color: var(--error) !important; }
+.dock-steps summary { cursor: pointer; color: var(--text-secondary); font-size: 14px; line-height: 20px; }
+.dock-steps ol { margin: var(--space-2) 0 0; padding-left: 20px; display: grid; gap: 2px; font-size: 14px; line-height: 20px; color: var(--text-secondary); }
+.dock-steps li.error { color: var(--error); }
+.dock-foot { display: flex; align-items: center; gap: var(--space-3); padding-top: var(--space-2); border-top: 1px solid var(--divider); }
+.dock-foot .secondary { flex: 1; min-width: 0; }
+#dock-auto { min-height: 32px; padding: 3px 10px 3px 8px; font-size: 14px; line-height: 20px; font-weight: 400; }
+#dock-auto::before { content: ""; width: 28px; height: 16px; border-radius: 8px; background: var(--control-border) radial-gradient(circle at 8px 8px, #fff 5px, transparent 5.5px); transition: background-color .15s ease-out; }
+#dock-auto[aria-pressed="true"]::before { background: var(--selection) radial-gradient(circle at 20px 8px, #fff 5px, transparent 5.5px); }
+.dock-ask { display: flex; align-items: center; gap: var(--space-2); margin: 0 var(--space-3) var(--space-3); padding: 4px 4px 4px 12px; }
+.dock-ask input { flex: 1; min-width: 0; min-height: 36px; padding: 6px 0; border: 0; background: none; font-size: 16px; line-height: 24px; }
+.dock-ask input:focus-visible { outline: none; }
+.dock-ask #dock-cancel { min-height: 32px; }
+
+/* What the map shows when it is not the original run */
+.scenario-label { position: absolute; z-index: 4; top: var(--space-4); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: var(--space-3); width: max-content; max-width: calc(100% - 2 * 320px); padding: 6px 6px 6px var(--space-4); background: var(--canvas); border-radius: var(--radius); box-shadow: var(--float-shadow); font-size: 14px; line-height: 20px; }
+.scenario-text { display: grid; min-width: 0; }
+.scenario-name { font-weight: 500; overflow-wrap: anywhere; }
+.scenario-time { color: var(--text-secondary); }
+.scenario-label #scenario-original { flex: none; }
+.scenario-steps { display: flex; }
+.scenario-steps .map-button { width: 32px; height: 32px; box-shadow: none; }
+@media (max-width: 1100px) { .scenario-label { top: auto; bottom: 168px; max-width: calc(100% - 2 * var(--space-4)); } }
+@media (prefers-reduced-motion: reduce) { .dock-chevron, #dock-auto::before { transition: none; } }

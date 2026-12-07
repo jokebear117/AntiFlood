@@ -28,7 +28,7 @@ from starlette.middleware.gzip import GZipMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 import uvicorn
 
-from . import agent, analysis, drainage, exports, history, metrics, observed, regions
+from . import agent, analysis, drainage, exports, history, metrics, observed, regions, research, whatif, whatif_jobs
 from .data import ROOT, SEOUL_CRS, dataset_dir, load_gauges, load_grid, DEFAULT_BOUNDS, MAX_CELLS, dem_paths
 from .dashboard_runs import DashboardRuns, RunConflict
 from .experiment_windows import load_scenarios
@@ -60,6 +60,8 @@ async def lifespan(app):
         LOG.exception("Native engine is unavailable")
         errors.append(f"계산 엔진을 불러오지 못했습니다. README의 빌드와 실행 경로를 확인해 주세요. ({exc})")
     app.state.engine_ready = engine is not None
+    app.state.what_if = None
+    app.state.research = None
     try:
         dataset = dataset_dir()
         grid = load_grid(dataset)
@@ -70,6 +72,9 @@ async def lifespan(app):
         app.state.preview_grid = grid
         if engine is not None and os.name == "posix":
             app.state.simulations = DashboardRuns(output, dataset)
+            app.state.what_if = whatif_jobs.WhatIfJobs(whatif.WhatIfExecutor(app.state.frame_root, dataset, engine))
+            app.state.research = research.ResearchDesk(app.state.what_if, app.state.frame_root, dataset,
+                                                       app.state.simulations)
         elif os.name != "posix":
             errors.append("Start the dashboard in WSL or Linux to run the TCP stream.")
     except (OSError, ValueError, KeyError, StopIteration, BadZipFile, shapefile.ShapefileException) as exc:
@@ -79,6 +84,8 @@ async def lifespan(app):
     try:
         yield
     finally:
+        if app.state.research:
+            app.state.research.shutdown()
         if app.state.simulations:
             app.state.simulations.reset()
 
@@ -428,6 +435,8 @@ def runs():
     for path in sorted(app.state.frame_root.glob("*/run.json"), key=lambda p:p.stat().st_mtime, reverse=True):
         try:
             info = json.loads(path.read_text(encoding="utf8"))
+            if info.get("kind") == "what_if":
+                continue
             if app.state.simulations:
                 info = app.state.simulations.present_run(path.parent.name, info)
             result.append({"id":path.parent.name, "scenario":info["scenario"], "settings":info.get("settings"),
@@ -844,6 +853,130 @@ def export_run(run_id: str, format: Literal["csv", "geotiff", "geojson", "png"],
         raise HTTPException(409, str(exc)) from exc
     finally:
         release(run)
+
+
+# What-if experiments and Solar research ----------------------------------------------------------
+
+class WhatIfBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    snapshot_id: str = Field(pattern=r"^([0-9a-f]{32}_[0-9]{5}|current)$")
+    horizon_minutes: int = Field(ge=10, le=whatif.MAX_HORIZON_MINUTES)
+    rainfall_policy: Literal["no_rain", "continue_current"]
+    rain_scale: float = Field(default=1, ge=0, le=3, allow_inf_nan=False)
+    drainage_scale: float = Field(default=1, gt=0, le=1, allow_inf_nan=False)
+
+
+def what_if_or_503():
+    if app.state.what_if is None:
+        raise HTTPException(503, app.state.startup_error or "What-if runs need the native engine in WSL or Linux.")
+    return app.state.what_if
+
+
+def current_snapshot():
+    state = app.state.simulations.state() if app.state.simulations else {}
+    if not state.get("latest_frame_id"):
+        raise HTTPException(409, "No completed interval of a running simulation to branch from.")
+    return state["latest_frame_id"]
+
+
+@app.post("/api/what-if")
+def start_what_if(body: WhatIfBody):
+    jobs = what_if_or_503()
+    values = body.model_dump()
+    if values["snapshot_id"] == "current":
+        values["snapshot_id"] = current_snapshot()
+    try:
+        return jobs.submit(whatif.WhatIfRequest(**values)).state(full=False)
+    except whatif.WhatIfError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+@app.get("/api/what-if/compare")
+def compare_what_if(baseline: Annotated[str, Query(pattern=r"^[0-9a-f]{32}$")],
+                    scenario: Annotated[str, Query(pattern=r"^[0-9a-f]{32}$")]):
+    try:
+        return what_if_or_503().compare(baseline, scenario)
+    except whatif.WhatIfError as exc:
+        raise HTTPException(409, str(exc)) from exc
+
+
+@app.get("/api/what-if/{experiment_id}")
+def what_if_state(experiment_id: str):
+    state = what_if_or_503().get(experiment_id)
+    if state is None:
+        raise HTTPException(404, "What-if experiment not found.")
+    return state
+
+
+@app.post("/api/what-if/{experiment_id}/cancel")
+def cancel_what_if(experiment_id: str):
+    state = what_if_or_503().cancel(experiment_id)
+    if state is None:
+        raise HTTPException(404, "What-if experiment not found.")
+    return state
+
+
+class ResearchContext(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    run_id: str | None = Field(default=None, pattern=r"^[0-9a-f]{32}$")
+    frame_id: str | None = Field(default=None, pattern=r"^[0-9a-f]{32}_[0-9]{5}$")
+
+
+class ResearchBody(BaseModel):
+    goal: str | None = Field(default=None, max_length=500)
+    context: ResearchContext = ResearchContext()
+
+
+class AutoBody(BaseModel):
+    enabled: bool
+
+
+def research_or_503():
+    if app.state.research is None:
+        raise HTTPException(503, app.state.startup_error or "Solar research needs the native engine in WSL or Linux.")
+    return app.state.research
+
+
+@app.post("/api/research")
+def start_research(body: ResearchBody):
+    desk = research_or_503()
+    if not agent.solar_key():
+        raise HTTPException(503, "Set UPSTAGE_API_KEY and restart the server.")
+    try:
+        return desk.start((body.goal or "").strip() or None, body.context.model_dump(exclude_none=True))
+    except research.ResearchBusy as exc:
+        raise HTTPException(409, str(exc)) from exc
+    except research.ResearchError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+@app.get("/api/research/current")
+def current_research():
+    desk = research_or_503()
+    return {"session": desk.current(), "auto": desk.auto_state()}
+
+
+@app.post("/api/research/auto")
+def set_auto_research(body: AutoBody):
+    return research_or_503().set_auto(body.enabled)
+
+
+@app.get("/api/research/{session_id}")
+def research_state(session_id: str):
+    state = research_or_503().get(session_id)
+    if state is None:
+        raise HTTPException(404, "Research session not found.")
+    return state
+
+
+@app.post("/api/research/{session_id}/cancel")
+def cancel_research(session_id: str):
+    state = research_or_503().cancel(session_id)
+    if state is None:
+        raise HTTPException(404, "Research session not found.")
+    return state
 
 
 def main():
