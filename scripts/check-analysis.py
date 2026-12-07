@@ -13,7 +13,7 @@ import sys
 import numpy as np
 
 from antiflood import agent, analysis, analysis_executor, analysis_plan, regions
-from antiflood.data import ROOT, dataset_dir
+from antiflood.data import ROOT, dataset_dir, seoul_mask
 
 failures = []
 
@@ -117,7 +117,7 @@ def main():
 
     # Seoul event and simultaneous flooded areas.
     result = run(session, {"type": "regional", "group_by": "none", "metrics": ["event_flooded_area_m2", "peak_simultaneous_flooded_area_m2"]})
-    seoul = regions.run_index(run_data, "district") >= 0
+    seoul = run_data.valid & seoul_mask(run_data.valid.shape, run_data.affine, all_touched=False, crs=run_data.crs)
     peak = max(int(((np.asarray(run_data.depth(i)) >= 0.05) & seoul).sum()) for i in range(len(run_data.frames)))
     row = result["table"]["rows"][0]
     check("Seoul event flooded area", row["event_flooded_area_m2"], float(((maximum >= 0.05) & seoul).sum()) * 900, 1e-3)

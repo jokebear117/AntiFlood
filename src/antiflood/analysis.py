@@ -19,7 +19,7 @@ from rasterio.features import geometry_mask
 from rasterio.warp import transform
 
 from . import comparison, drainage, history, regions
-from .data import CELL_M, read_elevation
+from .data import CELL_M, read_elevation, terrain_current
 from .simulation import BLOCK_CELLS, block_ids
 from .stream import WINDOW_INTERVALS
 
@@ -139,6 +139,10 @@ class RunData:
         self.times = [frame["time"] for frame in self.frames]
         self._cache = {}
 
+    @property
+    def seoul(self):
+        return self.cached("seoul", lambda: regions.seoul_cells(self.valid, self.affine, self.crs))
+
     def label(self):
         bounds = tuple(self.info["map"]["bounds"])
         area = next((name for name, preset in PRESETS.values() if np.allclose(preset, bounds, atol=1e-5)), "사용자 지정 범위")
@@ -171,6 +175,8 @@ class RunData:
         return self.cached(("block_state", index), load)
 
     def elevation(self):
+        if not terrain_current(self.info):
+            raise AnalysisError("이 실행은 이전 지형 처리 버전으로 계산되어 현재 표고와 함께 집계할 수 없습니다.")
         meta = self.info["map"]
         return _elevation(self.dataset, tuple(meta["grid_transform"]), self.valid.shape, self.crs)
 
@@ -334,7 +340,7 @@ class Session:
         if not isinstance(spec, dict):
             raise AnalysisError("공간 범위는 {\"type\": ...} 형태로 지정해 주세요.")
         kind = spec.get("type", "all")
-        valid = run.valid
+        valid = run.seoul
         if kind == "current_selection":
             point = self.context.get("point")
             if not point:
@@ -356,13 +362,13 @@ class Session:
             raise AnalysisError("지도에서 선택한 행정구역이나 영역이 없습니다. 탐색 패널에서 구, 동 또는 영역을 먼저 선택해야 합니다.")
         if kind in regions.LEVELS:
             return admin_region(run, kind, spec)
-        if kind == "all":
-            return Region(valid.copy(), "계산 영역 전체", "all")
+        if kind in ("all", "seoul"):
+            return Region(valid, "서울시(계산 범위 안)", "seoul")
         if kind == "preset":
             name = choice(spec.get("name"), tuple(PRESETS), "프리셋 이름")
             label, bounds = PRESETS[name]
-            if name == "seoul" and np.allclose(run.info["map"]["bounds"], bounds, atol=1e-5):
-                return Region(valid.copy(), label, "preset", {"preset": name})
+            if name == "seoul":
+                return Region(valid, label, "preset", {"preset": name})
             region = self.region({"type": "bbox", "bounds": bounds, "label": label})
             region.kind, region.detail = "preset", {"preset": name}
             return region
@@ -398,7 +404,7 @@ class Session:
                     or not all(isinstance(i, int) and 0 <= i < count for i in ids)):
                 raise AnalysisError(f"Block id는 0~{count - 1} 정수 1~{MAX_BLOCK_IDS}개입니다.")
             label = spec.get("label") or ("Block " + ", ".join(map(str, ids[:5])) + (" 외" if len(ids) > 5 else ""))
-            return Region(np.isin(cell_block, ids), label, "block", {"block_ids": ids})
+            return Region(np.isin(cell_block, ids) & valid, label, "block", {"block_ids": ids})
         raise AnalysisError("공간 범위 type은 all, preset, district, dong, bbox, point, block, current_selection, "
                             "current_region, current_view 중 하나입니다.")
 
@@ -421,7 +427,7 @@ def bbox_mask(run, bounds):
     xs, ys = transform("EPSG:4326", run.crs, [p[0] for p in ring], [p[1] for p in ring])
     inside = geometry_mask([{"type": "Polygon", "coordinates": [list(zip(xs, ys))]}], out_shape=run.valid.shape,
                            transform=run.affine, invert=True)
-    return inside & run.valid
+    return inside & run.seoul
 
 
 # Administrative regions --------------------------------------------------------------------------
@@ -649,8 +655,17 @@ def compare_runs(session, args):
         result["summary"] = "격자 또는 시간축이 달라 수심을 직접 비교할 수 없음"
         return result
     result["comparable"] = True
-    region = session.region(args.get("region")) if args.get("region") else Region(first.valid & second.valid, "계산 영역 전체", "all")
-    mask = region.mask & first.valid & second.valid
+    stored_equivalence = not args.get("region") and (a.get("reference_id") == second.id or b.get("reference_id") == first.id)
+    if args.get("region"):
+        spatial_session = session if session.run.id == first.id else Session(first.root, first.dataset, first.id, session.context)
+        region = spatial_session.region(args["region"])
+    elif stored_equivalence:
+        region = Region(first.valid & second.valid, "계산 영역 전체", "all")
+    else:
+        region = Region(first.seoul & second.seoul, "서울시(공통 계산 범위 안)", "seoul")
+    mask = region.mask & (first.valid & second.valid if stored_equivalence else first.seoul & second.seoul)
+    if not mask.any():
+        raise AnalysisError("두 실행의 선택 범위에 공통 유효 격자가 없습니다.")
     stored = [f["comparison"] for f in first.frames if (f.get("reference_frame_id") or "").startswith(second.id)
               and "comparison" in f] if region.kind == "all" else []
     if stored and len(stored) == len(first.frames):

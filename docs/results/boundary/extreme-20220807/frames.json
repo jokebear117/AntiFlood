@@ -1,0 +1,4802 @@
+[
+  {
+    "time": "2022-08-07T13:20:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00000",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00000"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 0.0
+  },
+  {
+    "time": "2022-08-07T13:30:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00001",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00001"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 0.0
+  },
+  {
+    "time": "2022-08-07T13:40:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00002",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00002"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 0.0
+  },
+  {
+    "time": "2022-08-07T13:50:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00003",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00003"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 0.0
+  },
+  {
+    "time": "2022-08-07T14:00:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00004",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00004"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 0.0
+  },
+  {
+    "time": "2022-08-07T14:10:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00005",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00005"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 0.0
+  },
+  {
+    "time": "2022-08-07T14:20:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00006",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00006"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 0.0
+  },
+  {
+    "time": "2022-08-07T14:30:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00007",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00007"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 0.0
+  },
+  {
+    "time": "2022-08-07T14:40:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00008",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00008"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 0.0
+  },
+  {
+    "time": "2022-08-07T14:50:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00009",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00009"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 0.0
+  },
+  {
+    "time": "2022-08-07T15:00:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00010",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00010"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 0.0
+  },
+  {
+    "time": "2022-08-07T15:10:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00011",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00011"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 0.0
+  },
+  {
+    "time": "2022-08-07T15:20:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00012",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00012"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 0.0
+  },
+  {
+    "time": "2022-08-07T15:30:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00013",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00013"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 0.0
+  },
+  {
+    "time": "2022-08-07T15:40:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00014",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00014"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 0.0
+  },
+  {
+    "time": "2022-08-07T15:50:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00015",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00015"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 0.0
+  },
+  {
+    "time": "2022-08-07T16:00:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00016",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00016"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 0.0
+  },
+  {
+    "time": "2022-08-07T16:10:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00017",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00017"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 0.0
+  },
+  {
+    "time": "2022-08-07T16:20:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00018",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00018"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 0.0
+  },
+  {
+    "time": "2022-08-07T16:30:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00019",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00019"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 0.0
+  },
+  {
+    "time": "2022-08-07T16:40:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00020",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00020"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 0.0
+  },
+  {
+    "time": "2022-08-07T16:50:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00021",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00021"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 0.0
+  },
+  {
+    "time": "2022-08-07T17:00:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00022",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00022"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 0.0
+  },
+  {
+    "time": "2022-08-07T17:10:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00023",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00023"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 0.0
+  },
+  {
+    "time": "2022-08-07T17:20:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00024",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00024"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 0.0
+  },
+  {
+    "time": "2022-08-07T17:30:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00025",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00025"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 0.0
+  },
+  {
+    "time": "2022-08-07T17:40:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00026",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00026"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 0.0
+  },
+  {
+    "time": "2022-08-07T17:50:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00027",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00027"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 0.0
+  },
+  {
+    "time": "2022-08-07T18:00:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00028",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00028"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 0.0
+  },
+  {
+    "time": "2022-08-07T18:10:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00029",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00029"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 0.0
+  },
+  {
+    "time": "2022-08-07T18:20:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00030",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00030"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 0.0
+  },
+  {
+    "time": "2022-08-07T18:30:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00031",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00031"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 0.0
+  },
+  {
+    "time": "2022-08-07T18:40:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00032",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00032"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 0.0
+  },
+  {
+    "time": "2022-08-07T18:50:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00033",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00033"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 0.0
+  },
+  {
+    "time": "2022-08-07T19:00:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00034",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00034"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 0.0
+  },
+  {
+    "time": "2022-08-07T19:10:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00035",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00035"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 0.0
+  },
+  {
+    "time": "2022-08-07T19:20:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00036",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00036"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 0.0
+  },
+  {
+    "time": "2022-08-07T19:30:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00037",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00037"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 0.0
+  },
+  {
+    "time": "2022-08-07T19:40:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00038",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00038"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 0.0
+  },
+  {
+    "time": "2022-08-07T19:50:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00039",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00039"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 0.0
+  },
+  {
+    "time": "2022-08-07T20:00:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00040",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00040"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 0.0
+  },
+  {
+    "time": "2022-08-07T20:10:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00041",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00041"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 0.0
+  },
+  {
+    "time": "2022-08-07T20:20:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00042",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00042"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 0.0
+  },
+  {
+    "time": "2022-08-07T20:30:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00043",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00043"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 0.0
+  },
+  {
+    "time": "2022-08-07T20:40:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00044",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00044"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 0.0
+  },
+  {
+    "time": "2022-08-07T20:50:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00045",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00045"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 0.0
+  },
+  {
+    "time": "2022-08-07T21:00:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00046",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00046"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 0.0
+  },
+  {
+    "time": "2022-08-07T21:10:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00047",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00047"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 0.0
+  },
+  {
+    "time": "2022-08-07T21:20:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00048",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00048"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 0.0
+  },
+  {
+    "time": "2022-08-07T21:30:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00049",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00049"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 0.0
+  },
+  {
+    "time": "2022-08-07T21:40:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00050",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00050"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 0.0
+  },
+  {
+    "time": "2022-08-07T21:50:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00051",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00051"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 0.0
+  },
+  {
+    "time": "2022-08-07T22:00:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00052",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00052"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 0.0
+  },
+  {
+    "time": "2022-08-07T22:10:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00053",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00053"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 0.0
+  },
+  {
+    "time": "2022-08-07T22:20:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00054",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00054"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 0.0
+  },
+  {
+    "time": "2022-08-07T22:30:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00055",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00055"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 0.0
+  },
+  {
+    "time": "2022-08-07T22:40:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00056",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00056"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 0.0
+  },
+  {
+    "time": "2022-08-07T22:50:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00057",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00057"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 0.0
+  },
+  {
+    "time": "2022-08-07T23:00:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00058",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00058"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 0.0
+  },
+  {
+    "time": "2022-08-07T23:10:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00059",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00059"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 0.0
+  },
+  {
+    "time": "2022-08-07T23:20:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00060",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00060"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 0.0
+  },
+  {
+    "time": "2022-08-07T23:30:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00061",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00061"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 0.0
+  },
+  {
+    "time": "2022-08-07T23:40:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00062",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00062"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 0.0
+  },
+  {
+    "time": "2022-08-07T23:50:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00063",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00063"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 0.0
+  },
+  {
+    "time": "2022-08-08T00:00:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00064",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00064"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 0.0
+  },
+  {
+    "time": "2022-08-08T00:10:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00065",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00065"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 0.0
+  },
+  {
+    "time": "2022-08-08T00:20:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00066",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00066"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 0.0
+  },
+  {
+    "time": "2022-08-08T00:30:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00067",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00067"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 0.0
+  },
+  {
+    "time": "2022-08-08T00:40:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00068",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00068"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 0.0
+  },
+  {
+    "time": "2022-08-08T00:50:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00069",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00069"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 0.0
+  },
+  {
+    "time": "2022-08-08T01:00:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00070",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00070"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 0.0
+  },
+  {
+    "time": "2022-08-08T01:10:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00071",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00071"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 0.0
+  },
+  {
+    "time": "2022-08-08T01:20:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00072",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00072"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 0.00014548675972037017
+  },
+  {
+    "time": "2022-08-08T01:30:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00073",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00073"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 7.85937809268944e-05
+  },
+  {
+    "time": "2022-08-08T01:40:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00074",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00074"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        0.0045,
+        0.0
+      ],
+      "flooded_change_km2": -0.0045,
+      "flooded_share": [
+        3.0474611601075143e-05,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 0.00020364818919915706
+  },
+  {
+    "time": "2022-08-08T01:50:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00075",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00075"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        0.0144,
+        0.0
+      ],
+      "flooded_change_km2": -0.0144,
+      "flooded_share": [
+        9.751875712344046e-05,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 4.932106821797788e-05
+  },
+  {
+    "time": "2022-08-08T02:00:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00076",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00076"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        0.0171,
+        0.0
+      ],
+      "flooded_change_km2": -0.0171,
+      "flooded_share": [
+        0.00011580352408408555,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 2.0032837710459717e-05
+  },
+  {
+    "time": "2022-08-08T02:10:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00077",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00077"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        0.018,
+        0.0
+      ],
+      "flooded_change_km2": -0.018,
+      "flooded_share": [
+        0.00012189844640430057,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 1.3594411711892462e-06
+  },
+  {
+    "time": "2022-08-08T02:20:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00078",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00078"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        0.018,
+        0.0
+      ],
+      "flooded_change_km2": -0.018,
+      "flooded_share": [
+        0.00012189844640430057,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 0.0
+  },
+  {
+    "time": "2022-08-08T02:30:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00079",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00079"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        0.018,
+        0.0
+      ],
+      "flooded_change_km2": -0.018,
+      "flooded_share": [
+        0.00012189844640430057,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 0.0
+  },
+  {
+    "time": "2022-08-08T02:40:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00080",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00080"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        0.018,
+        0.0
+      ],
+      "flooded_change_km2": -0.018,
+      "flooded_share": [
+        0.00012189844640430057,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 0.0
+  },
+  {
+    "time": "2022-08-08T02:50:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00081",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00081"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        0.018,
+        0.0
+      ],
+      "flooded_change_km2": -0.018,
+      "flooded_share": [
+        0.00012189844640430057,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 0.0
+  },
+  {
+    "time": "2022-08-08T03:00:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00082",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00082"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        0.018,
+        0.0
+      ],
+      "flooded_change_km2": -0.018,
+      "flooded_share": [
+        0.00012189844640430057,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 0.0
+  },
+  {
+    "time": "2022-08-08T03:10:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00083",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00083"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.0,
+        0.0
+      ],
+      "flooded_change_km2": 0.0,
+      "flooded_share": [
+        0.0,
+        0.0
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        0.018,
+        0.0
+      ],
+      "flooded_change_km2": -0.018,
+      "flooded_share": [
+        0.00012189844640430057,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 0.0014877315843477845
+  },
+  {
+    "time": "2022-08-08T03:20:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00084",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00084"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.018,
+        0.0045
+      ],
+      "flooded_change_km2": -0.0135,
+      "flooded_share": [
+        2.9714017439156836e-05,
+        7.428504359789209e-06
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        0.4491,
+        0.0
+      ],
+      "flooded_change_km2": -0.4491,
+      "flooded_share": [
+        0.0030413662377872996,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 0.06581009924411774
+  },
+  {
+    "time": "2022-08-08T03:30:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00085",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00085"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.2592,
+        0.1638
+      ],
+      "flooded_change_km2": -0.0954,
+      "flooded_share": [
+        0.0004278818511238584,
+        0.0002703975586963272
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        2.2869,
+        0.0
+      ],
+      "flooded_change_km2": -2.2869,
+      "flooded_share": [
+        0.015487197615666389,
+        0.0
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 0.2092946618795395
+  },
+  {
+    "time": "2022-08-08T03:40:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00086",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00086"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        0.5895,
+        0.3834
+      ],
+      "flooded_change_km2": -0.2061,
+      "flooded_share": [
+        0.0009731340711323864,
+        0.0006329085714540406
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        4.6764,
+        0.0009
+      ],
+      "flooded_change_km2": -4.6755,
+      "flooded_share": [
+        0.03166921637583729,
+        6.094922320215029e-06
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 0.9396052360534668
+  },
+  {
+    "time": "2022-08-08T03:50:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00087",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00087"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        1.4499,
+        1.0116
+      ],
+      "flooded_change_km2": -0.4383,
+      "flooded_share": [
+        0.0023934641047240832,
+        0.0016699277800806141
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        7.9488,
+        0.0054
+      ],
+      "flooded_change_km2": -7.9434,
+      "flooded_share": [
+        0.053830353932139134,
+        3.656953392129017e-05
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 0.9651830792427063
+  },
+  {
+    "time": "2022-08-08T04:00:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00088",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00088"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        3.1725,
+        2.3814
+      ],
+      "flooded_change_km2": -0.7911,
+      "flooded_share": [
+        0.005237095573651392,
+        0.003931164507200449
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        11.6235,
+        0.0117
+      ],
+      "flooded_change_km2": -11.6118,
+      "flooded_share": [
+        0.0787159217655771,
+        7.923399016279538e-05
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 0.9734992980957031
+  },
+  {
+    "time": "2022-08-08T04:10:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00089",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00089"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        5.445,
+        4.1445
+      ],
+      "flooded_change_km2": -1.3005,
+      "flooded_share": [
+        0.008988490275344943,
+        0.006841652515365861
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        13.5792,
+        0.0207
+      ],
+      "flooded_change_km2": -13.5585,
+      "flooded_share": [
+        0.09196018796740435,
+        0.00014018321336494566
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 1.77621328830719
+  },
+  {
+    "time": "2022-08-08T04:20:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00090",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00090"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        6.4458,
+        4.6512
+      ],
+      "flooded_change_km2": -1.7946,
+      "flooded_share": [
+        0.010640589644962062,
+        0.007678102106278126
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        12.6972,
+        0.0234
+      ],
+      "flooded_change_km2": -12.6738,
+      "flooded_share": [
+        0.08598716409359362,
+        0.00015846798032559075
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 1.801548957824707
+  },
+  {
+    "time": "2022-08-08T04:30:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00091",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00091"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        6.4332,
+        4.311
+      ],
+      "flooded_change_km2": -2.1222,
+      "flooded_share": [
+        0.010619789832754653,
+        0.007116507176678062
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        11.2626,
+        0.0261
+      ],
+      "flooded_change_km2": -11.2365,
+      "flooded_share": [
+        0.07627185791517087,
+        0.00017675274728623584
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 1.756359577178955
+  },
+  {
+    "time": "2022-08-08T04:40:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00092",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00092"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        6.0048,
+        3.7998
+      ],
+      "flooded_change_km2": -2.205,
+      "flooded_share": [
+        0.00991259621770272,
+        0.006272629081406008
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        9.2367,
+        0.0261
+      ],
+      "flooded_change_km2": -9.2106,
+      "flooded_share": [
+        0.06255218777236685,
+        0.00017675274728623584
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 1.7038471698760986
+  },
+  {
+    "time": "2022-08-08T04:50:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00093",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00093"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        5.535,
+        3.3876
+      ],
+      "flooded_change_km2": -2.1474,
+      "flooded_share": [
+        0.009137060362540727,
+        0.005592178082049317
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        7.5222,
+        0.0261
+      ],
+      "flooded_change_km2": -7.4961,
+      "flooded_share": [
+        0.05094136075235721,
+        0.00017675274728623584
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 1.6658011674880981
+  },
+  {
+    "time": "2022-08-08T05:00:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00094",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00094"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        5.1984,
+        3.078
+      ],
+      "flooded_change_km2": -2.1204,
+      "flooded_share": [
+        0.008581408236428494,
+        0.005081096982095819
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        6.5169,
+        0.0252
+      ],
+      "flooded_change_km2": -6.4917,
+      "flooded_share": [
+        0.04413333252067703,
+        0.00017065782496602082
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 1.7873233556747437
+  },
+  {
+    "time": "2022-08-08T05:10:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00095",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00095"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        4.9482,
+        2.8692
+      ],
+      "flooded_change_km2": -2.079,
+      "flooded_share": [
+        0.008168383394024214,
+        0.0047364143798015994
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        5.8869,
+        0.0243
+      ],
+      "flooded_change_km2": -5.8626,
+      "flooded_share": [
+        0.0398668868965265,
+        0.00016456290264580577
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 1.8670332431793213
+  },
+  {
+    "time": "2022-08-08T05:20:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00096",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00096"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        4.6845,
+        2.682
+      ],
+      "flooded_change_km2": -2.0025,
+      "flooded_share": [
+        0.007733073038540567,
+        0.004427388598434368
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        5.4153,
+        0.0216
+      ],
+      "flooded_change_km2": -5.3937,
+      "flooded_share": [
+        0.03667314760073383,
+        0.00014627813568516068
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 2.0205836296081543
+  },
+  {
+    "time": "2022-08-08T05:30:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00097",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00097"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        4.4163,
+        2.4984
+      ],
+      "flooded_change_km2": -1.9179,
+      "flooded_share": [
+        0.00729033417869713,
+        0.0041243056205549685
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        5.0553,
+        0.0207
+      ],
+      "flooded_change_km2": -5.0346,
+      "flooded_share": [
+        0.03423517867264782,
+        0.00014018321336494566
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 2.124443769454956
+  },
+  {
+    "time": "2022-08-08T05:40:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00098",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00098"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        4.1562,
+        2.3688
+      ],
+      "flooded_change_km2": -1.7874,
+      "flooded_share": [
+        0.006860966626701313,
+        0.003910364694993039
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        4.7268,
+        0.0189
+      ],
+      "flooded_change_km2": -4.7079,
+      "flooded_share": [
+        0.03201053202576933,
+        0.0001279933687245156
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 2.2022647857666016
+  },
+  {
+    "time": "2022-08-08T05:50:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00099",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00099"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        3.9204,
+        2.2536
+      ],
+      "flooded_change_km2": -1.6668,
+      "flooded_share": [
+        0.006471712998248359,
+        0.003720194983382436
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        4.4874,
+        0.0189
+      ],
+      "flooded_change_km2": -4.4685,
+      "flooded_share": [
+        0.030389282688592135,
+        0.0001279933687245156
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 2.261578321456909
+  },
+  {
+    "time": "2022-08-08T06:00:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00100",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00100"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        3.6729,
+        2.1339
+      ],
+      "flooded_change_km2": -1.539,
+      "flooded_share": [
+        0.006063145258459952,
+        0.003522596767412043
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        4.266,
+        0.0189
+      ],
+      "flooded_change_km2": -4.2471,
+      "flooded_share": [
+        0.02888993179781924,
+        0.0001279933687245156
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 2.3029890060424805
+  },
+  {
+    "time": "2022-08-08T06:10:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00101",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00101"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        3.5091,
+        2.0448
+      ],
+      "flooded_change_km2": -1.4643,
+      "flooded_share": [
+        0.005792747699763625,
+        0.0033755123810882163
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        4.1049,
+        0.018
+      ],
+      "flooded_change_km2": -4.0869,
+      "flooded_share": [
+        0.027798940702500746,
+        0.00012189844640430057
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 2.32902455329895
+  },
+  {
+    "time": "2022-08-08T06:20:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00102",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00102"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        3.4821,
+        2.0556
+      ],
+      "flooded_change_km2": -1.4265,
+      "flooded_share": [
+        0.0057481766736048896,
+        0.0033933407915517104
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        4.1634,
+        0.0189
+      ],
+      "flooded_change_km2": -4.1445,
+      "flooded_share": [
+        0.028195110653314724,
+        0.0001279933687245156
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 2.293837308883667
+  },
+  {
+    "time": "2022-08-08T06:30:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00103",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00103"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        3.483,
+        2.0709
+      ],
+      "flooded_change_km2": -1.4121,
+      "flooded_share": [
+        0.005749662374476848,
+        0.003418597706374994
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        4.4397,
+        0.0189
+      ],
+      "flooded_change_km2": -4.4208,
+      "flooded_share": [
+        0.03006625180562074,
+        0.0001279933687245156
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 2.2325289249420166
+  },
+  {
+    "time": "2022-08-08T06:40:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00104",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00104"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        3.4353,
+        2.0385
+      ],
+      "flooded_change_km2": -1.3968,
+      "flooded_share": [
+        0.005670920228263082,
+        0.0033651124749845118
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        4.4775,
+        0.0189
+      ],
+      "flooded_change_km2": -4.4586,
+      "flooded_share": [
+        0.030322238543069768,
+        0.0001279933687245156
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 2.2325289249420166
+  },
+  {
+    "time": "2022-08-08T06:50:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00105",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00105"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        3.3228,
+        1.917
+      ],
+      "flooded_change_km2": -1.4058,
+      "flooded_share": [
+        0.005485207619268352,
+        0.003164542857270203
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        4.6503,
+        0.0189
+      ],
+      "flooded_change_km2": -4.6314,
+      "flooded_share": [
+        0.03149246362855106,
+        0.0001279933687245156
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 2.2325289249420166
+  },
+  {
+    "time": "2022-08-08T07:00:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00106",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00106"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        3.2094,
+        1.8567
+      ],
+      "flooded_change_km2": -1.3527,
+      "flooded_share": [
+        0.005298009309401663,
+        0.0030650008988490273
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        4.7439,
+        0.0189
+      ],
+      "flooded_change_km2": -4.725,
+      "flooded_share": [
+        0.03212633554985342,
+        0.0001279933687245156
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 2.2325289249420166
+  },
+  {
+    "time": "2022-08-08T07:10:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00107",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00107"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        3.141,
+        1.7946
+      ],
+      "flooded_change_km2": -1.3464,
+      "flooded_share": [
+        0.005185096043132868,
+        0.0029624875386839366
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        4.599,
+        0.018
+      ],
+      "flooded_change_km2": -4.581,
+      "flooded_share": [
+        0.031145053056298798,
+        0.00012189844640430057
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 2.2325289249420166
+  },
+  {
+    "time": "2022-08-08T07:20:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00108",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00108"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        3.0555,
+        1.7199
+      ],
+      "flooded_change_km2": -1.3356,
+      "flooded_share": [
+        0.0050439544602968725,
+        0.0028391743663114355
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        4.2957,
+        0.018
+      ],
+      "flooded_change_km2": -4.2777,
+      "flooded_share": [
+        0.029091064234386333,
+        0.00012189844640430057
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 2.2216947078704834
+  },
+  {
+    "time": "2022-08-08T07:30:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00109",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00109"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        2.9646,
+        1.6551
+      ],
+      "flooded_change_km2": -1.3095,
+      "flooded_share": [
+        0.004893898672229131,
+        0.002732203903530471
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        4.0248,
+        0.0162
+      ],
+      "flooded_change_km2": -4.0086,
+      "flooded_share": [
+        0.027256492616001608,
+        0.00010970860176387052
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 2.208578109741211
+  },
+  {
+    "time": "2022-08-08T07:40:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00110",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00110"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        2.88,
+        1.5975
+      ],
+      "flooded_change_km2": -1.2825,
+      "flooded_share": [
+        0.0047542427902650935,
+        0.002637119047725169
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        3.8421,
+        0.0162
+      ],
+      "flooded_change_km2": -3.8259,
+      "flooded_share": [
+        0.026019223384997958,
+        0.00010970860176387052
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 2.1954612731933594
+  },
+  {
+    "time": "2022-08-08T07:50:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00111",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00111"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        2.7855,
+        1.548
+      ],
+      "flooded_change_km2": -1.2375,
+      "flooded_share": [
+        0.004598244198709521,
+        0.002555405499767488
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        3.744,
+        0.0162
+      ],
+      "flooded_change_km2": -3.7278,
+      "flooded_share": [
+        0.02535487685209452,
+        0.00010970860176387052
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 2.182344675064087
+  },
+  {
+    "time": "2022-08-08T08:00:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00112",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00112"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        2.6802,
+        1.4832
+      ],
+      "flooded_change_km2": -1.197,
+      "flooded_share": [
+        0.004424417196690453,
+        0.0024484350369865233
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        3.6405,
+        0.0162
+      ],
+      "flooded_change_km2": -3.6243,
+      "flooded_share": [
+        0.024653960785269793,
+        0.00010970860176387052
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 2.1692280769348145
+  },
+  {
+    "time": "2022-08-08T08:10:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00113",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00113"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        2.592,
+        1.4202
+      ],
+      "flooded_change_km2": -1.1718,
+      "flooded_share": [
+        0.004278818511238585,
+        0.002344435975949474
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        3.5307,
+        0.0144
+      ],
+      "flooded_change_km2": -3.5163,
+      "flooded_share": [
+        0.02391038026220356,
+        9.751875712344046e-05
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 2.156111478805542
+  },
+  {
+    "time": "2022-08-08T08:20:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00114",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00114"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        2.5119,
+        1.3617
+      ],
+      "flooded_change_km2": -1.1502,
+      "flooded_share": [
+        0.004146591133634336,
+        0.0022478654192722145
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        3.4803,
+        0.0135
+      ],
+      "flooded_change_km2": -3.4668,
+      "flooded_share": [
+        0.023569064612271515,
+        9.142383480322543e-05
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 2.1429946422576904
+  },
+  {
+    "time": "2022-08-08T08:30:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00115",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00115"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        2.4471,
+        1.3212
+      ],
+      "flooded_change_km2": -1.1259,
+      "flooded_share": [
+        0.004039620670853372,
+        0.002181008880034112
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        3.5055,
+        0.0135
+      ],
+      "flooded_change_km2": -3.492,
+      "flooded_share": [
+        0.02373972243723754,
+        9.142383480322543e-05
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 2.129878044128418
+  },
+  {
+    "time": "2022-08-08T08:40:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00116",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00116"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        2.5317,
+        1.4022
+      ],
+      "flooded_change_km2": -1.1295,
+      "flooded_share": [
+        0.004179276552817409,
+        0.0023147219585103176
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        4.518,
+        0.0153
+      ],
+      "flooded_change_km2": -4.5027,
+      "flooded_share": [
+        0.030596510047479444,
+        0.00010361367944365548
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 2.1167614459991455
+  },
+  {
+    "time": "2022-08-08T08:50:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00117",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00117"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        3.0996,
+        1.8504
+      ],
+      "flooded_change_km2": -1.2492,
+      "flooded_share": [
+        0.005116753803022807,
+        0.0030546009927453228
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        9.4401,
+        0.018
+      ],
+      "flooded_change_km2": -9.4221,
+      "flooded_share": [
+        0.06392964021673543,
+        0.00012189844640430057
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 2.103644609451294
+  },
+  {
+    "time": "2022-08-08T09:00:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00118",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00118"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        3.906,
+        2.4354
+      ],
+      "flooded_change_km2": -1.4706,
+      "flooded_share": [
+        0.006447941784297033,
+        0.004020306559517919
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        12.0681,
+        0.0216
+      ],
+      "flooded_change_km2": -12.0465,
+      "flooded_share": [
+        0.08172681339176333,
+        0.00014627813568516068
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 2.0970280170440674
+  },
+  {
+    "time": "2022-08-08T09:10:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00119",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00119"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        4.2615,
+        2.6343
+      ],
+      "flooded_change_km2": -1.6272,
+      "flooded_share": [
+        0.007034793628720381,
+        0.004348646452220602
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        13.1175,
+        0.0333
+      ],
+      "flooded_change_km2": -13.0842,
+      "flooded_share": [
+        0.08883349281713404,
+        0.00022551212584795606
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 2.087411403656006
+  },
+  {
+    "time": "2022-08-08T09:20:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00120",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00120"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        6.1182,
+        4.2534
+      ],
+      "flooded_change_km2": -1.8648,
+      "flooded_share": [
+        0.010099794527569409,
+        0.00702142232087276
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        13.8366,
+        0.5076
+      ],
+      "flooded_change_km2": -13.329,
+      "flooded_share": [
+        0.09370333575098586,
+        0.0034375361886012762
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 2.0747947692871094
+  },
+  {
+    "time": "2022-08-08T09:30:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00121",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00121"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        6.6897,
+        4.7367
+      ],
+      "flooded_change_km2": -1.953,
+      "flooded_share": [
+        0.011043214581262638,
+        0.007819243689114122
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        12.4083,
+        0.6669
+      ],
+      "flooded_change_km2": -11.7414,
+      "flooded_share": [
+        0.0840306940288046,
+        0.0045163374392793365
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 2.872138500213623
+  },
+  {
+    "time": "2022-08-08T09:40:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00122",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00122"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        6.1749,
+        4.1139
+      ],
+      "flooded_change_km2": -2.061,
+      "flooded_share": [
+        0.010193393682502752,
+        0.006791138685719294
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        10.5309,
+        0.3681
+      ],
+      "flooded_change_km2": -10.1628,
+      "flooded_share": [
+        0.07131668606883605,
+        0.002492823228967947
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 2.8250620365142822
+  },
+  {
+    "time": "2022-08-08T09:50:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00123",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00123"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        5.6385,
+        3.5253
+      ],
+      "flooded_change_km2": -2.1132,
+      "flooded_share": [
+        0.009307915962815879,
+        0.005819490315458867
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        9.0072,
+        0.252
+      ],
+      "flooded_change_km2": -8.7552,
+      "flooded_share": [
+        0.060997982580712005,
+        0.0017065782496602081
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 2.716721534729004
+  },
+  {
+    "time": "2022-08-08T10:00:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00124",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00124"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        5.2209,
+        3.1131
+      ],
+      "flooded_change_km2": -2.1078,
+      "flooded_share": [
+        0.00861855075822744,
+        0.005139039316102175
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        8.0307,
+        0.1872
+      ],
+      "flooded_change_km2": -7.8435,
+      "flooded_share": [
+        0.0543849918632787,
+        0.001267743842604726
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 2.925525665283203
+  },
+  {
+    "time": "2022-08-08T10:10:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00125",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00125"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        4.7988,
+        2.7423
+      ],
+      "flooded_change_km2": -2.0565,
+      "flooded_share": [
+        0.007921757049279212,
+        0.004526930556855544
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        7.0749,
+        0.1584
+      ],
+      "flooded_change_km2": -6.9165,
+      "flooded_share": [
+        0.04791218435921034,
+        0.0010727063283578451
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 3.197805881500244
+  },
+  {
+    "time": "2022-08-08T10:20:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00126",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00126"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        4.4037,
+        2.43
+      ],
+      "flooded_change_km2": -1.9737,
+      "flooded_share": [
+        0.00726953436648972,
+        0.004011392354286172
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        6.3405,
+        0.1377
+      ],
+      "flooded_change_km2": -6.2028,
+      "flooded_share": [
+        0.04293872774591488,
+        0.0009325231149928994
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 3.3191020488739014
+  },
+  {
+    "time": "2022-08-08T10:30:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00127",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00127"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        4.2219,
+        2.3301
+      ],
+      "flooded_change_km2": -1.8918,
+      "flooded_share": [
+        0.0069694227903542355,
+        0.0038464795574988525
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        5.9904,
+        0.1305
+      ],
+      "flooded_change_km2": -5.8599,
+      "flooded_share": [
+        0.04056780296335123,
+        0.0008837637364311791
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 3.3164870738983154
+  },
+  {
+    "time": "2022-08-08T10:40:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00128",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00128"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        4.3758,
+        2.5074
+      ],
+      "flooded_change_km2": -1.8684,
+      "flooded_share": [
+        0.007223477639459026,
+        0.0041391626292745475
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        6.9174,
+        0.1269
+      ],
+      "flooded_change_km2": -6.7905,
+      "flooded_share": [
+        0.04684557295317271,
+        0.0008593840471503191
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 3.3146426677703857
+  },
+  {
+    "time": "2022-08-08T10:50:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00129",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00129"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        4.6692,
+        2.8224
+      ],
+      "flooded_change_km2": -1.8468,
+      "flooded_share": [
+        0.007707816123717283,
+        0.004659157934459791
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        7.56,
+        0.1188
+      ],
+      "flooded_change_km2": -7.4412,
+      "flooded_share": [
+        0.05119734748980624,
+        0.0008045297462683838
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 3.350897789001465
+  },
+  {
+    "time": "2022-08-08T11:00:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00130",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00130"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        5.6439,
+        3.7269
+      ],
+      "flooded_change_km2": -1.917,
+      "flooded_share": [
+        0.009316830168047626,
+        0.006152287310777423
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        8.2566,
+        0.1179
+      ],
+      "flooded_change_km2": -8.1387,
+      "flooded_share": [
+        0.05591481736565267,
+        0.0007984348239481688
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 3.381180763244629
+  },
+  {
+    "time": "2022-08-08T11:10:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00131",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00131"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        8.0955,
+        6.0336
+      ],
+      "flooded_change_km2": -2.0619,
+      "flooded_share": [
+        0.013363879343260786,
+        0.009960138645605372
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        10.2258,
+        0.2493
+      ],
+      "flooded_change_km2": -9.9765,
+      "flooded_share": [
+        0.06925050740228315,
+        0.001688293482699563
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 3.4021642208099365
+  },
+  {
+    "time": "2022-08-08T11:20:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00132",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00132"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        13.4298,
+        11.1555
+      ],
+      "flooded_change_km2": -2.2743,
+      "flooded_share": [
+        0.022169628411354916,
+        0.01841526230791745
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        11.3013,
+        0.7722
+      ],
+      "flooded_change_km2": -10.5291,
+      "flooded_share": [
+        0.07653393957494012,
+        0.0052294433507444945
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 3.3839111328125
+  },
+  {
+    "time": "2022-08-08T11:30:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00133",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00133"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        19.6911,
+        17.1306
+      ],
+      "flooded_change_km2": -2.5605,
+      "flooded_share": [
+        0.03250564937756562,
+        0.02827883039684556
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        12.8223,
+        1.0638
+      ],
+      "flooded_change_km2": -11.7585,
+      "flooded_share": [
+        0.08683435829610352,
+        0.007204198182494164
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 3.356276273727417
+  },
+  {
+    "time": "2022-08-08T11:40:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00134",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00134"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        27.0891,
+        24.0237
+      ],
+      "flooded_change_km2": -3.0654,
+      "flooded_share": [
+        0.04471811054505908,
+        0.03965781337517067
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        15.8184,
+        1.6479
+      ],
+      "flooded_change_km2": -14.1705,
+      "flooded_share": [
+        0.10712435470009934,
+        0.011159802768313718
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 3.3252668380737305
+  },
+  {
+    "time": "2022-08-08T11:50:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00135",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00135"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        31.6539,
+        28.1718
+      ],
+      "flooded_change_km2": -3.4821,
+      "flooded_share": [
+        0.05225358536762925,
+        0.046505408694024364
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        16.8786,
+        2.5461
+      ],
+      "flooded_change_km2": -14.3325,
+      "flooded_share": [
+        0.11430417319331265,
+        0.017242535243888316
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 3.2957568168640137
+  },
+  {
+    "time": "2022-08-08T12:00:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00136",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00136"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        34.443,
+        30.7845
+      ],
+      "flooded_change_km2": -3.6585,
+      "flooded_share": [
+        0.0568577723698266,
+        0.050818398325317975
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        16.9767,
+        2.9421
+      ],
+      "flooded_change_km2": -14.0346,
+      "flooded_share": [
+        0.11496851972621609,
+        0.01992430106478293
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 3.269563674926758
+  },
+  {
+    "time": "2022-08-08T12:10:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00137",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00137"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        36.4554,
+        32.6358
+      ],
+      "flooded_change_km2": -3.8196,
+      "flooded_share": [
+        0.06017979951952434,
+        0.053874485018935256
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        16.1982,
+        2.7198
+      ],
+      "flooded_change_km2": -13.4784,
+      "flooded_share": [
+        0.10969641191923009,
+        0.018418855251689816
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 3.232494354248047
+  },
+  {
+    "time": "2022-08-08T12:20:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00138",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00138"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        37.5462,
+        33.7266
+      ],
+      "flooded_change_km2": -3.8196,
+      "flooded_share": [
+        0.061980468976337244,
+        0.05567515447574816
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        15.3117,
+        2.7459
+      ],
+      "flooded_change_km2": -12.5658,
+      "flooded_share": [
+        0.10369291343381828,
+        0.018595607998976055
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 3.528858184814453
+  },
+  {
+    "time": "2022-08-08T12:30:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00139",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00139"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        36.3744,
+        32.589
+      ],
+      "flooded_change_km2": -3.7854,
+      "flooded_share": [
+        0.060046086441048134,
+        0.05379722857359345
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        14.8554,
+        2.4939
+      ],
+      "flooded_change_km2": -12.3615,
+      "flooded_share": [
+        0.10060278781746927,
+        0.016889029749315845
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 4.338799476623535
+  },
+  {
+    "time": "2022-08-08T12:40:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00140",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00140"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        34.5825,
+        30.5811
+      ],
+      "flooded_change_km2": -4.0014,
+      "flooded_share": [
+        0.05708805600498007,
+        0.05048262992825551
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        15.1893,
+        2.0997
+      ],
+      "flooded_change_km2": -13.0896,
+      "flooded_share": [
+        0.10286400399826905,
+        0.014219453773061662
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 4.312183856964111
+  },
+  {
+    "time": "2022-08-08T12:50:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00141",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00141"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        32.9679,
+        28.7019
+      ],
+      "flooded_change_km2": -4.266,
+      "flooded_share": [
+        0.054422708640687704,
+        0.04738048650760753
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        15.4152,
+        1.7802
+      ],
+      "flooded_change_km2": -13.635,
+      "flooded_share": [
+        0.10439382950064302,
+        0.012055756349385327
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 4.103222846984863
+  },
+  {
+    "time": "2022-08-08T13:00:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00142",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00142"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        31.7439,
+        27.1854
+      ],
+      "flooded_change_km2": -4.5585,
+      "flooded_share": [
+        0.05240215545482504,
+        0.044877080538358566
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        15.4062,
+        1.5624
+      ],
+      "flooded_change_km2": -13.8438,
+      "flooded_share": [
+        0.10433288027744086,
+        0.01058078514789329
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 3.894047498703003
+  },
+  {
+    "time": "2022-08-08T13:10:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00143",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00143"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        31.1391,
+        26.4366
+      ],
+      "flooded_change_km2": -4.7025,
+      "flooded_share": [
+        0.051403764468869365,
+        0.043640977412889644
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        15.2307,
+        1.62
+      ],
+      "flooded_change_km2": -13.6107,
+      "flooded_share": [
+        0.10314437042499894,
+        0.010970860176387051
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 3.7867558002471924
+  },
+  {
+    "time": "2022-08-08T13:20:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00144",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00144"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        30.5379,
+        25.677
+      ],
+      "flooded_change_km2": -4.8609,
+      "flooded_share": [
+        0.050411316286401525,
+        0.04238704587695723
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        14.9859,
+        1.6929
+      ],
+      "flooded_change_km2": -13.293,
+      "flooded_share": [
+        0.10148655155390045,
+        0.01146454888432447
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 3.601986885070801
+  },
+  {
+    "time": "2022-08-08T13:30:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00145",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00145"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        28.5174,
+        23.4585
+      ],
+      "flooded_change_km2": -5.0589,
+      "flooded_share": [
+        0.04707591782885617,
+        0.03872479322758114
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        14.7087,
+        1.6515
+      ],
+      "flooded_change_km2": -13.0572,
+      "flooded_share": [
+        0.09960931547927422,
+        0.011184182457594578
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 3.4199624061584473
+  },
+  {
+    "time": "2022-08-08T13:40:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00146",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00146"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        27.6615,
+        22.4901
+      ],
+      "flooded_change_km2": -5.1714,
+      "flooded_share": [
+        0.045663016299624264,
+        0.037126179089354505
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        14.3739,
+        1.4706
+      ],
+      "flooded_change_km2": -12.9033,
+      "flooded_share": [
+        0.09734200437615423,
+        0.009959103071231358
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 3.364875316619873
+  },
+  {
+    "time": "2022-08-08T13:50:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00147",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00147"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        26.6787,
+        21.4911
+      ],
+      "flooded_change_km2": -5.1876,
+      "flooded_share": [
+        0.044040630947446306,
+        0.0354770511214813
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        13.6224,
+        1.3149
+      ],
+      "flooded_change_km2": -12.3075,
+      "flooded_share": [
+        0.09225274423877468,
+        0.008904681509834157
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 3.4200313091278076
+  },
+  {
+    "time": "2022-08-08T14:00:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00148",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00148"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        25.6725,
+        20.5434
+      ],
+      "flooded_change_km2": -5.1291,
+      "flooded_share": [
+        0.04237961737259743,
+        0.0339126081033097
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        13.1499,
+        1.1988
+      ],
+      "flooded_change_km2": -11.9511,
+      "flooded_share": [
+        0.08905291002066179,
+        0.008118436530526418
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 3.5102310180664062
+  },
+  {
+    "time": "2022-08-08T14:10:00Z",
+    "frame_ids": [
+      "f71d783034a64676870d4eb2292bb469_00149",
+      "f9c19cae1b5d4086a7ad8ba9a4dd3da7_00149"
+    ],
+    "seoul": {
+      "cells": 673083,
+      "flooded_km2": [
+        24.894,
+        19.7559
+      ],
+      "flooded_change_km2": -5.1381,
+      "flooded_share": [
+        0.0410944861183539,
+        0.032612619840346586
+      ]
+    },
+    "buffer": {
+      "cells": 164071,
+      "flooded_km2": [
+        12.7368,
+        1.0962
+      ],
+      "flooded_change_km2": -11.6406,
+      "flooded_share": [
+        0.08625534067568309,
+        0.007423615386021905
+      ]
+    },
+    "seoul_max_abs_depth_change_m": 3.5817599296569824
+  }
+]

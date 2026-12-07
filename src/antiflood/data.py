@@ -118,6 +118,14 @@ def dem_paths(dataset):
     return sorted((dataset / "raw/dem").glob("N37E12[67]_FABDEM_V1-2.tif"))
 
 
+# Runs saved before the FABDEM merge window was aligned (7d51146) carry no terrain entry in their conditions.
+TERRAIN_VERSION = "fabdem-v1-2/grid-aligned-merge/bilinear"
+
+
+def terrain_current(info):
+    return (info.get("conditions") or {}).get("terrain") == TERRAIN_VERSION
+
+
 def read_elevation(dataset, destination, affine, crs):
     """Merge only the requested window, so the longitude seam is interpolated together."""
     paths = dem_paths(dataset)
@@ -126,10 +134,15 @@ def read_elevation(dataset, destination, affine, crs):
     height, width = destination.shape
     bounds = transform_bounds(crs, "EPSG:4326", *rasterio.transform.array_bounds(height, width, affine))
     pad = 2 / 3600
-    bounds = (bounds[0]-pad, bounds[1]-pad, bounds[2]+pad, bounds[3]+pad)
     with ExitStack() as stack:
         sources = [stack.enter_context(rasterio.open(path)) for path in paths]
-        mosaic, mosaic_affine = merge(sources, bounds=bounds, nodata=-9999)
+        # merge resamples by nearest neighbour unless the bounds lie on the source pixel grid, which shifts the DEM.
+        grid = sources[0].transform
+        left = grid.c + np.floor((bounds[0] - pad - grid.c) / grid.a) * grid.a
+        right = grid.c + np.ceil((bounds[2] + pad - grid.c) / grid.a) * grid.a
+        top = grid.f + np.floor((bounds[3] + pad - grid.f) / grid.e) * grid.e
+        bottom = grid.f + np.ceil((bounds[1] - pad - grid.f) / grid.e) * grid.e
+        mosaic, mosaic_affine = merge(sources, bounds=(left, bottom, right, top), nodata=-9999)
         reproject(
             mosaic[0], destination, src_transform=mosaic_affine, src_crs=sources[0].crs,
             src_nodata=-9999, dst_transform=affine, dst_crs=crs,
@@ -137,11 +150,11 @@ def read_elevation(dataset, destination, affine, crs):
         )
 
 
-def seoul_mask(shape, affine, all_touched=True):
+def seoul_mask(shape, affine, all_touched=True, crs=SEOUL_CRS):
     from .observed import seoul_administrative_boundary
 
     geometry = seoul_administrative_boundary()["features"][0]["geometry"]
-    projected = transform_geom("EPSG:4326", SEOUL_CRS, geometry)
+    projected = transform_geom("EPSG:4326", crs, geometry)
     return rasterize([projected], out_shape=shape, transform=affine, all_touched=all_touched).astype(bool)
 
 

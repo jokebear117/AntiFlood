@@ -1,0 +1,127 @@
+{
+ "run_id": "71bc1f389d914179a15d6b4691508018",
+ "scenario": "Extreme rain",
+ "step_count": 21366,
+ "maximum_depth_m": 8.410952127963014,
+ "deepest_cells": [
+  {
+   "row": 893,
+   "col": 582,
+   "lon": 126.947379,
+   "lat": 37.468742,
+   "max_depth_m": 8.4109525680542,
+   "ground_m": 43.9503951807768,
+   "lowest_ground_on_7x7_ring_m": 44.47263686294762,
+   "pit_depth_below_ring_m": 0.5222416821708151,
+   "dem_sink_spill_depth_m": 7.272208264820335,
+   "inside_seoul": true,
+   "on_flat_water_surface": false,
+   "drain_mm_h": 78.69999694824219
+  },
+  {
+   "row": 886,
+   "col": 617,
+   "lon": 126.959248,
+   "lat": 37.470639,
+   "max_depth_m": 8.102742195129395,
+   "ground_m": 46.56656694036961,
+   "lowest_ground_on_7x7_ring_m": 53.7300850599558,
+   "pit_depth_below_ring_m": 7.163518119586186,
+   "dem_sink_spill_depth_m": 7.66576304717411,
+   "inside_seoul": true,
+   "on_flat_water_surface": false,
+   "drain_mm_h": 78.69999694824219
+  },
+  {
+   "row": 891,
+   "col": 585,
+   "lon": 126.948396,
+   "lat": 37.469283,
+   "max_depth_m": 7.885095596313477,
+   "ground_m": 44.47263686294762,
+   "lowest_ground_on_7x7_ring_m": 43.9503951807768,
+   "pit_depth_below_ring_m": -0.5222416821708151,
+   "dem_sink_spill_depth_m": 6.74996658264952,
+   "inside_seoul": true,
+   "on_flat_water_surface": false,
+   "drain_mm_h": 78.69999694824219
+  },
+  {
+   "row": 893,
+   "col": 583,
+   "lon": 126.947718,
+   "lat": 37.468742,
+   "max_depth_m": 7.154738903045654,
+   "ground_m": 45.196590914487906,
+   "lowest_ground_on_7x7_ring_m": 46.95059351529467,
+   "pit_depth_below_ring_m": 1.7540026008067642,
+   "dem_sink_spill_depth_m": 6.026012531109231,
+   "inside_seoul": true,
+   "on_flat_water_surface": false,
+   "drain_mm_h": 78.69999694824219
+  },
+  {
+   "row": 861,
+   "col": 1108,
+   "lon": 127.125775,
+   "lat": 37.477337,
+   "max_depth_m": 6.663930416107178,
+   "ground_m": 9.148766385864752,
+   "lowest_ground_on_7x7_ring_m": 13.67667497949162,
+   "pit_depth_below_ring_m": 4.527908593626869,
+   "dem_sink_spill_depth_m": 5.95654421306452,
+   "inside_seoul": true,
+   "on_flat_water_surface": false,
+   "drain_mm_h": 78.69999694824219
+  },
+  {
+   "row": 860,
+   "col": 1108,
+   "lon": 127.125775,
+   "lat": 37.477607,
+   "max_depth_m": 6.6320343017578125,
+   "ground_m": 9.179511958756532,
+   "lowest_ground_on_7x7_ring_m": 13.382322916297076,
+   "pit_depth_below_ring_m": 4.202810957540544,
+   "dem_sink_spill_depth_m": 5.92579864017274,
+   "inside_seoul": true,
+   "on_flat_water_surface": false,
+   "drain_mm_h": 78.69999694824219
+  }
+ ],
+ "cells_at_least_2m": 1717,
+ "components_at_least_2m": 146,
+ "cells_at_least_2m_on_flat_water": 0,
+ "cells_at_least_2m_outside_seoul": 369,
+ "area_split": {
+  "flooded_event_max_5cm_km2_all_cells": 83.925,
+  "inside_seoul_km2": 54.7992,
+  "outside_seoul_buffer_km2": 29.1258,
+  "on_flat_water_surface_inside_seoul_km2": 8.1738,
+  "flat_water_surface_inside_seoul_km2": 24.8382
+ },
+ "dt_seconds_at": {
+  "0.5m": 6.773053459641259,
+  "1.0m": 4.7892720306513406,
+  "2.0m": 3.3865267298206296,
+  "4.0m": 2.3946360153256703,
+  "9.66m": 1.5409230174515967
+ },
+ "depth_quantiles_of_event_max_m": {
+  "0.99": 0.7207981187105172,
+  "0.999": 2.8499404609202807,
+  "0.9999": 4.5084073339937625
+ },
+ "dem_depressions": {
+  "cells_in_depressions_over_0_5m": 13480,
+  "cells_in_depressions_over_2m": 1941,
+  "deepest_depression_m": 10.860880049144143,
+  "event_max_depth_over_2m_cells_in_depressions_over_0_5m": 953
+ },
+ "time_step_effect_estimate": {
+  "actual_steps": 21366,
+  "estimate_from_frame_max_depth": 21489,
+  "estimate_if_depressions_over_0_5m_did_not_set_dt": 15410,
+  "note": "Estimates use the depth at each saved interval end, not the per-step deepest cell."
+ }
+}

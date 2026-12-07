@@ -15,7 +15,7 @@ cmake -S engine -B build/engine-linux -DCMAKE_BUILD_TYPE=Release
 cmake --build build/engine-linux
 ```
 
-준비 명령은 서울시의 두 강우 ZIP(OA-1168, OA-22715), EPSG:5181 관측소 위치, 빗물펌프장 위치, 서울시 침수흔적도, 2022년 행정동 경계와 MapLibre 배포 파일을 내려받습니다. 저장소에 포함된 자치구와 행정동 GeoJSON이 없을 때만 경계를 다시 만들며, 이때는 `python -m pip install -e .[regions]`로 shapely를 설치해야 합니다. 서울 지역 FABDEM V1-2 지형 타일 두 개는 저장소에 포함되어 있으며 준비 명령에서 그대로 사용합니다. 기존 파일은 재사용합니다. 침수흔적도 다운로드가 실패하면 지도와 계산은 계속 사용할 수 있습니다. 데이터의 이용 조건은 [Dataset/README.md](../Dataset/README.md)를 따릅니다.
+준비 명령은 서울시 강우 ZIP, EPSG:5181 관측소 위치, 빗물펌프장 위치, FABDEM의 N37E126과 N37E127 타일, 서울시 침수흔적도, 2022년 행정동 경계와 MapLibre 배포 파일을 내려받습니다. 저장소에 포함된 자치구와 행정동 GeoJSON이 없을 때만 경계를 다시 만들며, 이때는 `python -m pip install -e .[regions]`로 shapely를 설치해야 합니다. 기존 파일은 재사용합니다. 침수흔적도 다운로드가 실패하면 지도와 계산은 계속 사용할 수 있습니다. 데이터의 이용 조건은 [Dataset/README.md](../Dataset/README.md)를 따릅니다.
 
 ## Windows에서 열기
 
@@ -93,10 +93,18 @@ Solar가 질문을 요구 항목별 분석 계획으로 바꾸면 Python이 지�
 
 ```bash
 python scripts/check-analysis.py <극한 사건 Optimized 실행 ID>
-python scripts/solar-cases.py <극한 사건 Optimized 실행 ID> --out reproduction
+python scripts/solar-cases.py <극한 사건 Optimized 실행 ID> --out planner
 ```
 
-첫 명령은 Solar 없이 고정 계획을 실행해 독립 계산과 비교합니다. 둘째 명령은 실제 Solar API로 평가 질문을 실행해 지정한 폴더에 기록합니다.
+첫 명령은 Solar 없이 고정 계획을 실행해 독립 계산과 비교합니다. 둘째 명령은 실제 Solar API로 평가 질문 20개를 한 번씩 실행해 `docs/results/solar/planner/`에 기록합니다.
+
+### What-if 연구
+
+지도 아래 가운데의 Solar 창에서 현재 시각 이후를 가정한 실험을 요청합니다. **Ask Solar**에 "배수능력이 절반이면 비가 계속될 때 침수가 얼마나 넓어지는지"처럼 물으면, Solar가 조건을 정하고 서버가 지도에 열린 실행의 최근 저장 시각에서 분기해 계산합니다. 같은 기간을 현재 조건으로 이어 간 Baseline을 함께 계산하므로 두 결과의 차이를 바로 비교할 수 있습니다. 실행 중에는 입력창 테두리가 바뀌고 **Cancel**로 멈출 수 있습니다.
+
+창을 펼치면 목표, 가설, 실험 조건, Baseline과 What-if의 침수 면적 비교와 결론이 보입니다. **Original**, **Baseline**, **What-if 1** 버튼으로 지도를 바꾸면 지도 위에 조건과 시각이 표시되고, **Back to original**로 원래 실행으로 돌아갑니다. **Auto research**가 켜져 있으면 실행 중인 시뮬레이션에서 비가 오고 침수 면적이 빠르게 늘 때 Solar가 실행당 한 번 스스로 연구를 시작합니다.
+
+분기 계산은 저장된 시각까지의 수심만 읽고 미래 강우를 쓰지 않으며 원본 실행은 바꾸지 않습니다. 결과는 근사 모델의 가정 실험이며 실제 침수 예측이 아닙니다. 실험 수, Solar 요청 수, 기간 한도와 계산 스레드는 [아키텍처 문서](ARCHITECTURE.md#what-if-실행기와-solar-연구-에이전트)의 환경 변수로 바꿉니다.
 
 ## 강우 스트림 송수신
 
@@ -145,7 +153,7 @@ python -m antiflood.netcdf_storage <실행-ID>
 
 결과가 기본 `outputs/` 밖에 있다면 명령 앞에 `ANTIFLOOD_OUTPUT=/경로`를 지정합니다. 이 경로 아래에 `frames/<실행-ID>/`가 있어야 합니다. 명령은 완료 상태와 저장된 프레임 목록을 확인하고, 수심과 좌표를 대조한 뒤 파일을 공개합니다. 같은 이름의 파일이 있으면 그대로 보존하고 종료합니다.
 
-기존 화면에서 완료 실행을 열면 지도와 저장 시각별 지역 통계가 유효한 NetCDF4 파일의 수심을 읽습니다. 파일이 없거나 사용할 수 없으면 기존 NPZ/NPY를 읽습니다. Block 상태와 사건 최대 수심 조회는 기존 파일을 사용합니다. 두 형식을 함께 보관하므로 실행 폴더의 전체 크기는 늘어납니다. [변환과 조회 검증](VALIDATION.md#8-netcdf4-저장과-조회-검증)
+기존 화면에서 완료 실행을 열면 지도와 저장 시각별 지역 통계가 유효한 NetCDF4 파일의 수심을 읽습니다. 파일이 없거나 사용할 수 없으면 기존 NPZ/NPY를 읽습니다. Block 상태와 사건 최대 수심 조회는 기존 파일을 사용합니다. 두 형식을 함께 보관하므로 실행 폴더의 전체 크기는 늘어납니다. [변환과 조회 검증](VALIDATION.md#9-netcdf4-저장과-조회-검증)
 
 ### 서버 설정
 

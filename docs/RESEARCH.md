@@ -9,7 +9,7 @@
 | 현재 결과 | 동결 입력 (OA-1168, OA-22715 실측과 IDW 추정, SHA-256 `dd29a864…`) | Fair Reference | 4.1, 4.2 |
 | 이전 결과 | OA-1168과 최근접 관측소 대체(구간당 3곳까지) | Original Reference | 4.3~4.11 |
 
-이전 결과의 Original Reference에는 Optimized가 가진 Loop Fusion과 Block 순서 배치가 빠져 있어, 단축률에 알고리즘 효과와 구현 효과가 섞여 있다(3.3절). 동결 입력으로 다시 측정한 전체 성능 표는 아직 없다.
+이전 결과의 Original Reference에는 Optimized가 가진 Loop Fusion과 Block 순서 배치가 빠져 있어, 단축률에 알고리즘 효과와 구현 효과가 섞여 있다(3.3절). 동결 입력의 대표 사건 성능 표는 4.1절에 있다. 4.1절의 반복 측정은 FABDEM 정렬 수정(`7d51146`) 이후의 지형으로 계산했고, 그 밖의 결과는 수정 전 지형으로 계산했다. 수정 전후 판정과 근거는 [최종 검토](audit/FINAL_REVIEW.md)에 있다.
 
 ## 1. 연구 질문과 범위
 
@@ -201,7 +201,23 @@ Upstage Solar는 질문을 지표, 범위, 시각, 조건식으로 된 분석 �
 
 ### 4.1 현재 입력: Fair Reference 비교
 
-동결 입력의 주요 극한 기간 150구간(8월 7일 22:10~8일 23:10)을 서울 전역 837,154셀, 16×16 Block, 4스레드, 시설 배수, 열린 외곽, 매 구간 수심 저장 조건에서 세 모드로 한 번씩 TCP 실행했다(`python scripts/stream-experiment.py fair-pilot`).
+동결 입력의 대표 사건 다섯 개를 서울 전역 837,154셀, 16×16 Block, 4스레드, 시설 배수, 열린 외곽 조건에서 Fair Reference와 Optimized로 세 번씩 TCP 실행했다. 모든 반복에서 매 구간 수심을 저장했고, 사건마다 반복 1과 3은 Fair Reference를 먼저, 반복 2는 Optimized를 먼저 실행했다. 실행 중에는 1초마다 측정 밖 프로세스의 CPU 사용과 VM steal 시간을 기록했다. 지형은 FABDEM 정렬 수정(`7d51146`) 이후의 것이다. `7b76bb4` 위의 작업 트리에서 `python scripts/audit/final_timing.py run`으로 측정했고, 코드는 `source_sha256` `3ab098ab…`와 작업 트리 차이 파일로 식별한다. 원시 기록은 [`results/final-timing/`](results/final-timing/)에 있다.
+
+| 사건 (10분 구간 수) | Fair Reference | Optimized | 단축 | 배속 | 활성 Block 비율 (단계 가중) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 극한 호우, 8.7~8.8 (150) | 91.68초 | 67.07초 | 26.9% | 1.37배 | 36.7% |
+| 국지성 호우, 8.17 (32) | 9.96초 | 1.99초 | 80.0% | 5.00배 | 2.7% |
+| 광역 장시간 비, 8.30~8.31 (166) | 21.56초 | 4.21초 | 80.5% | 5.12배 | 0% |
+| 약한 비, 8.15~8.16 (55) | 27.39초 | 6.01초 | 78.1% | 4.56배 | 4.1% |
+| 무강우, 8.1 (36) | 4.86초 | 0.85초 | 82.5% | 5.73배 | 0% |
+
+시간은 세 반복의 중앙값이고, 단축과 배속은 두 중앙값으로 계산했다. 반복마다 짝지은 배속은 극한 호우 1.35~1.44배, 나머지 네 사건 4.56~5.73배였다. 다섯 사건의 세 반복 모두에서 Fair Reference와 Optimized의 저장 프레임과 사건 최대 수심이 바이트까지 같았다. 실행 중 다른 프로세스의 CPU 사용은 1초 표본 기준 최대 5%였고 steal 시간은 0이었다.
+
+이 표는 이전 측정(`f746f73`의 `q8_fair_events.py`, [`results/fair-events/`](results/fair-events/))을 대체한다. 이전 측정은 첫 반복만 수심을 저장해 첫 반복이 느린 경향이 있었고, CPU 사용을 실행 앞뒤 1초만 기록했으며, 수치 일치만 확인했다. 두 측정의 결론(희소 사건 약 80%, 극한 호우 약 27% 단축)은 같다. 이번 측정의 극한 호우 Fair Reference 중앙값은 이전보다 약 5.5초 길었다. 계산 시간은 물리 단계만 재고 프레임 저장 시간은 넣지 않으므로 저장의 직접 비용은 아니다. 캐시나 디스크 쓰기의 간접 영향인지는 확인하지 않았다.
+
+4.3절의 이전 결과보다 극한 호우의 단축이 작은 이유는 비교 기준이 다르기 때문이다. Fair Reference는 Optimized의 Loop Fusion과 Block 순서 배치를 함께 쓰므로, Original Reference와 비교할 때 섞이던 구현 효과가 빠진다. 입력과 지형도 다르므로 두 표의 수치를 직접 비교하지 않는다.
+
+아래는 그보다 앞서 세 모드를 한 번씩 실행한 파일럿이며, 수정 전 지형을 썼다. 동결 입력의 주요 극한 기간 150구간(8월 7일 22:10~8일 23:10)을 서울 전역 837,154셀, 16×16 Block, 4스레드, 시설 배수, 열린 외곽, 매 구간 수심 저장 조건에서 세 모드로 한 번씩 TCP 실행했다(`python scripts/stream-experiment.py fair-pilot`).
 
 | 모드 | 단회 계산 시간 |
 | --- | ---: |
@@ -260,7 +276,7 @@ Exact Bit Buffer의 극한 호우 작업 배열은 행정동 매핑을 포함해
 
 ### 4.4 이전 입력: Block 크기
 
-Block이 작으면 활성 영역을 촘촘히 감싸 유출 계산이 줄지만 판정과 경계 갱신 비용이 커진다. 측정 전에 "두 사건 모두에서 16×16보다 빠른 크기가 있을 때만 기본값을 바꾼다"고 정했다. 극한(198구간)과 국지(36구간) 사건을 세 번씩 계산했다([`results/block-size/`](results/block-size/)).
+Block이 작으면 활성 영역을 촘촘히 감싸 유출 계산이 줄지만 판정과 경계 갱신 비용이 커진다. 측정 전에 "두 사건 모두에서 16×16보다 빠른 크기가 있을 때만 기본값을 바꾼다"고 정했다. 극한(198구간)과 국지(36구간) 사건을 세 번씩 계산했다([`results/block-size/`](results/block-size/)). 처음 두 시도는 중단되어 다시 측정했다.
 
 | 사건 | Block | Block 수 | 계산 시간 | 단축 | 활성 비율 (단계 가중) | 유출 계산 (Reference 대비) | 경계 격자 비율 |
 |---|---|---:|---:|---:|---:|---:|---:|
@@ -317,7 +333,7 @@ Block이 작으면 활성 영역을 촘촘히 감싸 유출 계산이 줄지만 
 
 ### 4.7 이전 입력: CPU 스레드 수
 
-같은 8시간을 2초 주기로 보내고 OpenMP 스레드를 1, 2, 4로 바꿔 세 번씩 측정했다. 전원을 연결한 상태에서 완료한 18개 실행을 집계했다([측정 기록](results/resource-scaling/)).
+같은 8시간을 2초 주기로 보내고 OpenMP 스레드를 1, 2, 4로 바꿔 세 번씩 측정했다. 처음 측정은 노트북이 배터리로 바뀐 뒤라 같은 조건의 반복이 최대 40% 달랐고 한 실행은 약 58분 절전되었다. 그 기록은 수치로 쓰지 않고 [`results/battery-aborted/`](results/battery-aborted/)에 남겼으며, 전원을 연결한 뒤 18개 실행을 모두 다시 측정했다([`results/resource-scaling/`](results/resource-scaling/)).
 
 | 스레드 | 모드 | 계산 시간 | 지연 중앙값 | 지연 P95 | 기한 초과 | 처리량 (구간/초) | Queue 최대 |
 |---:|---|---:|---:|---:|---:|---:|---:|
@@ -362,8 +378,11 @@ Block이 작으면 활성 영역을 촘촘히 감싸 유출 계산이 줄지만 
 
 | 구조 | 결과 폴더 | 상태 |
 | --- | --- | --- |
+| 도구 반복 호출, 첫 실행 | [`solar/round1/`](results/solar/round1/) | 이전 구조 |
+| 도구 반복 호출, 첫 수정 | [`solar/`](results/solar/)의 질문별 JSON | 이전 구조 |
 | 도구 반복 호출, 최종 재평가 | [`solar/final/`](results/solar/final/) | 이전 구조의 기준값 |
 | 분석 계획 구조 | [`solar/planner/`](results/solar/planner/) | 현재 구조의 평가 |
+| 분석 계획 구조, 화면 정리 뒤 확인 | [`solar/ui-refinement/`](results/solar/ui-refinement/) | 현재 구조의 추가 기록 |
 
 도구 반복 호출 구조의 첫 실행에서 여섯 질문 모두 Solar 요청 8회 예산을 소진했고, 단순 조회도 도구를 10번 불렀다. 같은 호출 반복을 끊고 필드 이름을 뜻이 드러나게 바꾼 최종 재평가에서 여섯 질문의 토큰은 716,461에서 383,265로 줄었지만, 예산 안에서 답을 마친 것은 단순 조회 하나였다. 아홉 답변에서 대조한 수치 274개 중 도구 결과에 없는 값은 없었다.
 
@@ -396,7 +415,7 @@ Block이 작으면 활성 영역을 촘촘히 감싸 유출 계산이 줄지만 
 
 읽기 시간은 WSL Ubuntu의 같은 파일시스템에서 한 차례 예열한 뒤 프레임 `00016`을 두 형식에서 세 번씩 번갈아 읽어 쟀다. `history.load_depth()`가 파일을 열어 수심 배열을 반환하기까지의 시간이며, NetCDF4의 메타데이터 확인도 포함한다. 변환 명령은 원본 대조와 프로세스 시작을 포함해 1.64초 걸렸다. 원본 실행 폴더의 총량은 14,035,978 B였고 NetCDF4를 함께 보관하니 15,573,285 B가 됐다.
 
-이 실행에서는 시간과 좌표가 붙은 변수들을 한 파일에서 관리할 수 있었고 동일 격자 변수의 파일 크기는 약 36% 줄었다. 대표 프레임 조회는 더 오래 걸렸다. 이 비교는 예열한 단일 프레임과 한 실행에 해당한다. 측정 뒤 병합 검토에서 CRS 매핑 확인을 추가했다. [측정 원본](results/netcdf4/localized.json) [정합성 및 조회 검증](VALIDATION.md#8-netcdf4-저장과-조회-검증)
+이 실행에서는 시간과 좌표가 붙은 변수들을 한 파일에서 관리할 수 있었고 동일 격자 변수의 파일 크기는 약 36% 줄었다. 대표 프레임 조회는 더 오래 걸렸다. 이 비교는 예열한 단일 프레임과 한 실행에 해당한다. [측정 원본](results/netcdf4/localized.json), [정합성 및 조회 검증](VALIDATION.md#9-netcdf4-저장과-조회-검증)
 
 ## 5. 정보 손실과 trade-off
 
@@ -499,7 +518,7 @@ Optimized 8스레드의 스레드별 작업량을 보면, 국지성 호우의 `s
 
 ### 6.2 MPI에 남은 문제
 
-공개 구현은 한 대의 컴퓨터에서 OpenMP로 병렬 계산한다. MPI로 분산하려면 계산 영역을 나눈 뒤 경계의 유량을 교환하고, 모든 영역에서 같은 CFL 시간 간격을 정해야 한다. 활성 Block이 한쪽에 몰릴 때 영역별 작업량이 달라지는 문제도 남는다.
+분산처리 적용 가능성은 [분산처리 조사](DISTRIBUTED_PROCESSING.md)에서 진행 중이다. 현재 30m 격자는 노트북 한 대의 메모리(최대 RSS 약 362MB)와 10분 주기(가장 무거운 구간 약 2.5초)를 이미 감당하므로 성능상 필요는 없다. 조사는 기존 커널을 그대로 쓰는 MPI 행 띠 분할(각 Rank 안에서는 OpenMP)을 권장하며, 두 질문을 다룬다. 유량을 주는 셀과 받는 셀이 다른 Rank에 있어도 결과가 비트 단위로 같은지, 그리고 Block Skipping으로 계산이 한쪽에 몰릴 때 고정 분할의 부하 불균형이 얼마나 큰지다. 저장 프레임으로 계산한 사전 추정에서 Rank 8개의 가장 바쁜 Rank 작업량은 평균의 약 1.36배였다. 구현과 측정이 끝나면 결과를 이 절로 옮긴다.
 
 프로세스가 메모리를 나누어 쓰면 스텝마다 경계 수심과 유량을 교환하고, 다음 공통 CFL 간격을 정할 전역 최대 수심을 모아야 한다. OpenMP의 동적 배정은 한 주소 공간 안에서 Block을 나누므로, MPI에서는 비가 몰린 Rank의 일이 다른 Rank로 저절로 넘어가지 않는다. 계산량 차이가 통신과 전역 동기화에 얼마나 늦게 도착하는지, 경계 교환 후 수심이 비트 단위로 유지되는지는 분산 환경에서 따로 확인해야 한다.
 
@@ -509,15 +528,15 @@ Optimized 8스레드의 스레드별 작업량을 보면, 국지성 호우의 `s
 
 **확인한 한계.**
 
-- 실제 침수 정확도는 검증하지 않았다. 침수흔적도와의 겹침은 배수 가정에 따라 크게 달라지고(4.5절), 닫힌 함몰부의 최대 수심 9.66m는 실제 수심이 아니다.
+- 실제 침수 정확도는 검증하지 않았다. 침수흔적도와의 겹침은 배수 가정에 따라 크게 달라지고(4.5절), 닫힌 함몰부의 최대 수심(극한 호우에서 정렬 수정 전 지형 9.66m, 수정 후 8.41m)은 실제 수심이 아니다.
 - 활성 Block이 대부분인 조건에서는 Optimized가 Fair Reference보다 느릴 수 있다(4.1절). 전환 규칙은 시험하지 않았다.
-- 동결 입력에서 4.1절의 단회 비교와 6.1절의 OpenMP 확장 실험을 측정했다. 4.3~4.9절의 결론은 이전 입력과 Original Reference 기준이다.
+- 동결 입력에서 4.1절의 반복 비교와 6.1절의 OpenMP 확장 실험을 측정했다. OpenMP 실험은 정렬 수정 전 지형의 기록이다. 4.3~4.9절의 결론은 이전 입력과 Original Reference 기준이다.
 - 스트림은 과거 기록의 재생이며 실시간 관측 API 연동이 아니다. 10분 관측 주기에서는 두 방식 모두 여유가 커서 성능 차이는 입력을 가속한 조건에서만 드러난다.
 - Solar 평가는 질문당 한 번의 기록이라 성공률로 일반화할 수 없다.
 
 ## 8. 재현
 
-[설치와 실행](RUNNING.md)의 최초 준비를 마친 WSL 가상환경에서 저장소 루트를 기준으로 실행한다. 그림 생성에는 `python -m pip install -e .[report]`가 필요하다. 난수를 쓰지 않으므로 사건 선정, 강우 통계, 수심은 같은 데이터에서 같게 나오고 시간은 환경에 따라 달라진다. 재배포 조건을 확인한 동결 지형과 일부 정적 입력은 저장소에 포함한다. 내려받은 강우 원본과 계산한 수심 프레임은 로컬에 보관한다.
+[설치와 실행](RUNNING.md)의 최초 준비를 마친 WSL 가상환경에서 저장소 루트를 기준으로 실행한다. 그림 생성에는 `python -m pip install -e .[report]`가 필요하다. 난수를 쓰지 않으므로 사건 선정, 강우 통계, 수심은 같은 데이터에서 같게 나오고 시간은 환경에 따라 달라진다. 원본 데이터와 수심 프레임은 Git에 넣지 않는다.
 
 | 명령 | 만드는 결과 |
 |---|---|
@@ -526,13 +545,14 @@ Optimized 8스레드의 스레드별 작업량을 보면, 국지성 호우의 `s
 | `python scripts/audit-dataset-inputs.py` | `dataset-audit/`의 원본 품질과 공간 점검 파일 |
 | `python scripts/dataset-impact.py` | `dataset-audit/dataset_impact.json` |
 | `python scripts/stream-experiment.py fair-pilot extreme` | 세 모드 단회 비교 (출력 경로의 `experiments/fair-pilot.json`) |
-| `python scripts/stream-experiment.py capture dry localized weak extreme widespread_long --no-flood-windows` | 스트림 마이닝 입력 프레임 |
-| `python scripts/stream-mining-experiment.py outputs outputs/selection.json` 뒤 `python scripts/stream-mining-experiment.py outputs outputs/holdout.json --holdout outputs/selection.json` | 4.2절 선택과 보류 결과 |
+| `python scripts/audit/final_timing.py run` 뒤 `... report` | 4.1절 Fair Reference 반복 비교 (출력 경로의 `experiments/final-timing/`, 사본은 `docs/results/final-timing/`) |
+| `python scripts/stream-experiment.py capture dry localized weak widespread_long --no-flood-windows` | 스트림 마이닝 입력 프레임 |
+| `python scripts/stream-mining-experiment.py "$ANTIFLOOD_OUTPUT" selection.json` 뒤 `... holdout.json --holdout selection.json` | 4.2절 선택과 보류 결과 |
 | `python scripts/stream-experiment.py events`, `rates`, `year`, `threads`, `blocks`, `drainage`, `memory` 뒤 `report` | 4.3~4.8절 (이전 입력, 이전 코드에서 재현) |
 | `python scripts/check-persistence.py outputs/frames/<실행 ID>` | 4.9절 |
 | `python scripts/solar-cases.py <실행 ID> --out planner`, `python scripts/solar-compare.py` | 4.10절 (Solar API 키 필요) |
 
-6.1절의 시간 측정은 Windows 전원 연결 여부를 확인할 수 있는 WSL 환경에서 실행한다. Release 빌드 세 개를 준비한 뒤 아래 명령을 순서대로 실행한다. 첫 명령 그룹은 빌드를 만들고, 두 번째 그룹은 세 사건의 Original Reference 1스레드 수심 지문을 만든 뒤 나머지 실행을 대조한다. 출판된 측정값과 재실행 결과를 모두 보존하도록 새 출력 경로를 지정한다. 같은 바이너리와 출력 경로로 재개하면 수치 검증과 전원 확인을 통과한 반복을 건너뛴다.
+6.1절을 재현하려면 Release 빌드 세 개를 준비하고 가상환경에서 아래 명령을 한 줄씩 실행한다. `reference`부터 세 사건의 Original Reference 1스레드 수심 지문을 만들고 후속 실행을 대조한다. 시작과 종료 시점에 AC가 확인된 시간 측정만 집계한다. 중단 후엔 같은 바이너리와 출력 경로로 명령을 다시 실행하면 수치 검증과 전원 확인을 통과한 반복을 건너뛴다. 다른 환경에서 측정할 때는 `--results <새 경로>`를 공통으로 지정한다.
 
 ```bash
 cmake -S engine -B build/openmp-default -DCMAKE_BUILD_TYPE=Release
@@ -543,15 +563,15 @@ cmake --build build/openmp-study
 cmake --build build/openmp-profile
 g++ -O3 -std=c++17 -fopenmp scripts/probes/openmp_triad.cpp -o build/openmp-triad
 
-python scripts/openmp-experiment.py reference --engine build/openmp-default/antiflood_engine.so --results outputs/openmp
-python scripts/openmp-experiment.py scaling --engine build/openmp-default/antiflood_engine.so --results outputs/openmp
-python scripts/openmp-experiment.py scheduling --engine build/openmp-study/antiflood_engine.so --results outputs/openmp
-python scripts/openmp-experiment.py profile --engine build/openmp-profile/antiflood_engine.so --results outputs/openmp
-python scripts/openmp-experiment.py triad --triad-binary build/openmp-triad --results outputs/openmp
-python scripts/openmp-report.py --results outputs/openmp --figures outputs/openmp/figures
+python scripts/openmp-experiment.py reference --engine build/openmp-default/antiflood_engine.so
+python scripts/openmp-experiment.py scaling --engine build/openmp-default/antiflood_engine.so
+python scripts/openmp-experiment.py scheduling --engine build/openmp-study/antiflood_engine.so
+python scripts/openmp-experiment.py profile --engine build/openmp-profile/antiflood_engine.so
+python scripts/openmp-experiment.py triad --triad-binary build/openmp-triad
+python scripts/openmp-report.py
 ```
 
-기존 수치와 그림은 [실행별 측정](results/openmp/runs.jsonl), [Triad 표본](results/openmp/triad.jsonl), [실행 환경](results/openmp/environment.jsonl)에서 확인할 수 있다. 기록에 남은 커밋 ID와 소스 해시는 측정 당시의 버전을 식별한다.
+Phase 2의 저장 프레임이 있으면 `--historical-extreme <프레임 디렉터리>`로 그 실행과도 대조할 수 있다. 원본은 [실행별 측정](results/openmp/runs.jsonl), [Triad 표본](results/openmp/triad.jsonl), [실행 환경](results/openmp/environment.jsonl)에 보존한다.
 
 이전 결과의 측정 환경은 Intel Core Ultra X7 358H(논리 CPU 16개), WSL2 Ubuntu 24.04.5, Python 3.12.3, NumPy 2.5.5, rasterio 1.5.2, g++ 13.3.0이다. 4.3절과 4.6절의 실험은 커밋되지 않은 코드(소스 해시 `f9e8f6ce0ed4…`)에서 실행해 정확히 같은 코드로 다시 만들 수 없다. 4.4, 4.5, 4.7, 4.8절의 보완 실험은 커밋 `a0dce18`의 별도 worktree에서 실행했고, 실행마다 커밋, 소스와 엔진 해시, 데이터 해시, 환경, 명령을 시작 전에 기록했다. 현재 실험 스크립트는 측정 중 소스가 바뀌면 실행을 거부한다. 도구 반복 호출 구조의 Solar 평가는 커밋 `6ff6de3`을 별도 worktree로 꺼내 실행해야 한다.
 
@@ -564,21 +584,3 @@ python scripts/openmp-report.py --results outputs/openmp --figures outputs/openm
 | 광역 장시간 | `5db329273ad343c78b36eb455e0d1e96` | `55ad4e74e7264512b222e16e8289f970` |
 | 약한 비 | `c0afaed2bbaa4694a45a3de389e75598` | `4de023a099204b72870f575b2abc2b84` |
 | 무강우 | `5326301b649949c4a2644c3541438ccd` | `f0d5e15df1c34a3f9fc3465f5ff53b23` |
-
-### 8.1 공개 결과 폴더
-
-아래 폴더에는 실험 원시 기록과 집계가 있다. 분석 코드와 재현 스크립트가 하위 경로를 직접 사용한다. 이전 입력과 Original Reference에서 얻은 결과를 현행 동결 입력의 결과와 함께 읽을 때는 표의 비교 기준을 확인한다.
-
-| 폴더 | 내용 | 기준 |
-| --- | --- | --- |
-| [eda/](results/eda/) | 강우 탐색 분석과 대표 사건 선택 | 이전 입력 |
-| [stream/](results/stream/) | 대표 사건별 구간 기록, 입력 속도 실험 | 이전 입력, Original Reference |
-| [block-size/](results/block-size/) | Block 크기 비교 | 이전 입력 |
-| [drainage-sensitivity/](results/drainage-sensitivity/) | 배수 보정계수 민감도 | 이전 입력 |
-| [resource-scaling/](results/resource-scaling/) | 스레드 수 비교 | 이전 입력 |
-| [stream-mining/](results/stream-mining/) | Exact Bit Buffer 선택과 실제 수신기 결과 | 동결 입력 |
-| [solar/](results/solar/) | Solar 분석 평가. 라운드별 상태는 [연구 기록 4.10절](RESEARCH.md#410-solar-분석-평가) | 회차마다 다름 |
-| [system-audit/](results/system-audit/) | 세 계산 모드의 수치 대조 결과 | 동결 입력 |
-| [independent-audit/](results/independent-audit/) | `d5f6ec0` 독립 검증의 판정과 근거 | 이전 입력 |
-| [openmp/](results/openmp/) | OpenMP 스레드 수, 스케줄, 부하 균형, 메모리 대역폭 | 동결 입력 |
-| [netcdf4/](results/netcdf4/) | 완료 실행의 저장 크기와 대표 프레임 읽기 원시 측정값 | 동결 입력 |

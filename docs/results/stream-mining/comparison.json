@@ -8046,7 +8046,7 @@
       "field": "physical_calculation_ms_median_from_capture",
       "note": "Recomputed from the Consumer interval metrics. Algorithm timings, accuracy and selection are unchanged."
     },
-    "full_evidence_path": "[local path]",
+    "full_evidence_path": "/root/antiflood-system-evidence-20261206/experiments/mining-selection-corrected.json",
     "full_evidence_sha256": "d3c0d893784e44d41cd41c75eea6d417c420b165637928b4d42c4b61fa1cef88"
   },
   "holdout": {
@@ -8289,7 +8289,7 @@
       "field": "physical_calculation_ms_median_from_capture",
       "note": "Recomputed from the Consumer interval metrics. Algorithm timings, accuracy and selection are unchanged."
     },
-    "full_evidence_path": "[local path]",
+    "full_evidence_path": "/root/antiflood-system-evidence-20261206/experiments/mining-holdout-corrected.json",
     "full_evidence_sha256": "7ec36f27c61d875f4867f0715449e66ac02ca07bd46a17926ad2e40377ad95d1"
   }
 }

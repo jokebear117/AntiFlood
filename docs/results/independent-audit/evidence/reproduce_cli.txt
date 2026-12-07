@@ -1,0 +1,6 @@
+localized reference completed computed 36 calc_s 10.97 segments 1 substituted 8
+localized optimized completed computed 36 calc_s 2.08 segments 1 substituted 8
+dry reference completed computed 36 calc_s 3.61 segments 1 substituted 0
+dry optimized completed computed 36 calc_s 0.68 segments 1 substituted 0
+2022-06-13T03:40:00Z frames 36 36 bitwise equal 36
+2022-08-01T01:50:00Z frames 36 36 bitwise equal 36

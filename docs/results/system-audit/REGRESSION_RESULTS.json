@@ -91,7 +91,7 @@
       "frames": 32
     },
     "max_frame_depth_difference_m": 0,
-    "output": "[local path]"
+    "output": "/mnt/c/Users/seong/.codex/worktrees/antiflood-system/AntiFlood/outputs/system-validation/antiflood-dashboard-lwt9607q"
   },
   "static_only_consumer": {
     "research_input_sha256": "dd29a864a4248c24213333fd8f08494fbe5d1f1dfcbceec877f61f87cc3e5aa7",
@@ -551,7 +551,7 @@
     "source": "5cbaf30",
     "no_rain_archive": true,
     "synthetic_sender": true,
-    "static_dataset": "[local path]",
+    "static_dataset": "/root/audit/data_static",
     "stall_prefix": 2,
     "storage_failure_after_frames": 2,
     "checkpoint_next_seq": 1,

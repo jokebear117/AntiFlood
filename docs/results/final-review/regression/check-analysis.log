@@ -1,0 +1,100 @@
+ok   group A members: 0 vs 0
+ok   group B members: 0 vs 0
+ok   노원구 event_rain_mm: 107.6 vs 107.61316261203585
+ok   노원구 event_flooded_share: 0.05665 vs 0.05664532650448143
+ok   노원구 elevation_mean_m: 82.09 vs 82.09410067493758
+ok   노원구 drainage_mean_mm_h: 78.26 vs 78.26445770263672
+ok   도봉구 event_rain_mm: 106.5 vs 106.48457045722007
+ok   도봉구 event_flooded_share: 0.06869 vs 0.06869197576602885
+ok   도봉구 elevation_mean_m: 109.2 vs 109.20195559329972
+ok   도봉구 drainage_mean_mm_h: 78.7 vs 78.70000457763672
+ok   강남구 rank 1 code: 1168075000 vs 1168075000
+ok   강남구 rank 1 after-rain mean: 0.0271 vs 0.027101769911504425
+ok   강남구 rank 2 code: 1168070000 vs 1168070000
+ok   강남구 rank 2 after-rain mean: 0.006913 vs 0.006912676629053573
+ok   강남구 rank 3 code: 1168073000 vs 1168073000
+ok   강남구 rank 3 after-rain mean: 0.005228 vs 0.005228136882129277
+ok   은평구 진관동 post-rain duration: 4.667 vs 4.666666666666667
+ok   은평구 진관동 rain-end area: 225900.0 vs 225900
+ok   은평구 진관동 remaining share: 0.0996 vs 0.099601593625498
+ok   은평구 진관동 censored: False vs False
+ok   도봉구 도봉2동 post-rain duration: 4.5 vs 4.5
+ok   도봉구 도봉2동 rain-end area: 95400.0 vs 95400
+ok   도봉구 도봉2동 remaining share: 0.5472 vs 0.5471698113207547
+ok   도봉구 도봉2동 censored: True vs True
+ok   노원구 상계1동 post-rain duration: 4.5 vs 4.5
+ok   노원구 상계1동 rain-end area: 135900.0 vs 135900
+ok   노원구 상계1동 remaining share: 0.4238 vs 0.423841059602649
+ok   노원구 상계1동 censored: True vs True
+ok   노원구 월계2동 post-rain duration: 4.5 vs 4.5
+ok   노원구 월계2동 rain-end area: 24300.0 vs 24300
+ok   노원구 월계2동 remaining share: 0.2963 vs 0.2962962962962963
+ok   노원구 월계2동 censored: True vs True
+ok   노원구 상계5동 post-rain duration: 4.5 vs 4.5
+ok   노원구 상계5동 rain-end area: 29700.0 vs 29700
+ok   노원구 상계5동 remaining share: 0.1818 vs 0.18181818181818182
+ok   노원구 상계5동 censored: True vs True
+ok   kept valid first sentence: True vs True
+ok   rejected unqualified duration: 1 vs 1
+ok   kept duration lower bound: True vs True
+ok   Seoul event flooded area: 54799200.0 vs 54799200.0
+ok   Seoul peak simultaneous area: 37701900.0 vs 37701900
+ok   no district at 500 mm: 0 vs 0
+ok   no-match status: True vs True
+ok   stored-frame maximum depth: 8.341 vs 8.341472041277216
+ok   lowest speedup rank 1: 0.8673 vs 0.8673290289601137
+ok   lowest speedup rank 2: 0.8761 vs 0.8760720723381121
+ok   lowest speedup rank 3: 0.8957 vs 0.8956828259014783
+ok   drainage 0.25 reference s: 234.6 vs 234.577865
+ok   drainage 0.25 optimized s: 221.4 vs 221.355298
+ok   drainage 0.25 reduction %: 5.637 vs 5.6367
+ok   drainage 0.25 active: 0.748 vs 0.748044
+ok   drainage 0.5 reference s: 195.5 vs 195.533793
+ok   drainage 0.5 optimized s: 169.2 vs 169.155544
+ok   drainage 0.5 reduction %: 13.49 vs 13.4904
+ok   drainage 0.5 active: 0.6274 vs 0.627382
+ok   drainage 0.75 reference s: 168.6 vs 168.575443
+ok   drainage 0.75 optimized s: 125.8 vs 125.758839
+ok   drainage 0.75 reduction %: 25.4 vs 25.3991
+ok   drainage 0.75 active: 0.4664 vs 0.466439
+ok   drainage 1.0 reference s: 154.2 vs 154.208512
+ok   drainage 1.0 optimized s: 101.4 vs 101.412522
+ok   drainage 1.0 reduction %: 34.24 vs 34.2368
+ok   drainage 1.0 active: 0.3737 vs 0.373714
+ok   threads 1 reference deadline: 0.7708 vs 0.770833
+ok   threads 1 reference e2e p95: 72.33 vs 72.330613
+ok   threads 1 optimized deadline: 0.7708 vs 0.770833
+ok   threads 1 optimized e2e p95: 47.91 vs 47.909223
+ok   threads 2 reference deadline: 0.5417 vs 0.541667
+ok   threads 2 reference e2e p95: 26.99 vs 26.991589
+ok   threads 2 optimized deadline: 0.4792 vs 0.479167
+ok   threads 2 optimized e2e p95: 12.13 vs 12.128363
+ok   threads 4 reference deadline: 0.375 vs 0.375
+ok   threads 4 reference e2e p95: 4.229 vs 4.228724
+ok   threads 4 optimized deadline: 0.0 vs 0.0
+ok   threads 4 optimized e2e p95: 1.668 vs 1.667969
+ok   explicit metrics only: True vs True
+ok   no unrelated asks: 2 vs 2
+ok   both experiment modes: True vs True
+ok   speedup chart retained: True vs True
+ok   natural experiment units: True vs True
+ok   kept experiment first sentence: True vs True
+ok   rejected table reread: 1 vs 1
+ok   named drainage added: True vs True
+ok   asked count applied: 5 vs 5
+ok   depth series kept: True vs True
+ok   '시각화' is not a time question: True vs True
+ok   doubt sent back on first plan: True vs True
+ok   final plan runs with the doubt as a gap: True vs True
+ok   gap reported as unanswered: True vs True
+ok   unscoped district reported: True vs True
+ok   district named in a district table is covered: True vs True
+ok   named events kept in the comparison: True vs True
+ok   one named event stays fixed: True vs True
+ok   rejected: frame metric over the whole event (invalid_plan: INCOMPATIBLE_TIME_SCOPE)
+ok   rejected: unknown metric (invalid_plan: UNKNOWN_METRIC)
+ok   rejected: field of another plan type (invalid_plan: FIELD_NOT_FOR_TYPE)
+ok   rejected: mixed and/or (invalid_plan: CONDITION)
+ok   rejected: time outside the run (insufficient_data: TIME_NOT_STORED)
+ok   rejected: region outside Seoul (insufficient_data: UNKNOWN_REGION)
+{"failures": []}

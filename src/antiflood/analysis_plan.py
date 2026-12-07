@@ -757,8 +757,8 @@ def timeseries(session, raw, plan, errors):
     plan["metrics"] = chosen
     region = resolve_region(session, raw.get("region"), errors)
     if region == "seoul":
-        region = analysis.Region(regions.run_index(session.run, "district") >= 0, "서울시(계산 범위 안)", "seoul")
-    plan["region"] = region or (analysis.Region(session.run.valid.copy(), "계산 영역 전체", "all") if not errors else None)
+        region = session.region("seoul")
+    plan["region"] = region or (session.region("seoul") if not errors else None)
     if not any(name in SERIES_REGION for name in chosen) and raw.get("region") not in (None, {}) and region is not None \
             and region.kind != "all":
         plan["notes"].append("계산 성능 지표는 실행 전체 값이라 공간 범위와 무관합니다.")

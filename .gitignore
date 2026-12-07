@@ -13,27 +13,21 @@ __pycache__/
 # Local editor and agent settings
 /.claude/
 /.vscode/
+/.impeccable/
+/AGENTS.md
+/CLAUDE.md
+/PRODUCT.md
 
 # Keep source and processed datasets local.
 /Dataset/*
 !/Dataset/README.md
 !/Dataset/manifest.json
-# Frozen, redistributable FABDEM tiles used by the default study area.
-!/Dataset/raw/
-/Dataset/raw/*
-!/Dataset/raw/dem/
-/Dataset/raw/dem/*
-!/Dataset/raw/dem/N37E126_FABDEM_V1-2.tif
-!/Dataset/raw/dem/N37E127_FABDEM_V1-2.tif
 !/Dataset/processed/
 /Dataset/processed/*
 !/Dataset/processed/seoul_boundary_2025.geojson
 !/Dataset/processed/seoul_pump_capacity_by_district.csv
 !/Dataset/processed/seoul_drainage_capacity_30m.tif
 !/Dataset/processed/seoul_admin_regions_20220701.geojson
-!/Dataset/processed/spatial_mapping/
-/Dataset/processed/spatial_mapping/*
-!/Dataset/processed/spatial_mapping/seoul_gauges_30m.npz
 
 # Track the output directories without tracking generated files.
 /outputs/*
@@ -50,33 +44,3 @@ __pycache__/
 /web/fonts/local/
 /docs/design/references/*.png
 /docs/design/references/*.json
-
-# Local development notes and intermediate experiment records.
-/.impeccable/
-/AGENTS.md
-/CLAUDE.md
-/PRODUCT.md
-/docs/DISTRIBUTED_PROCESSING.md
-/docs/README_RULES.md
-/docs/design/
-/docs/assets/
-/docs/AUTONOMOUS_DEVELOPMENT.md
-/docs/DECISIONS.md
-/docs/DEVELOPMENT_PRINCIPLES.md
-/docs/DEVELOPMENT_SPEC.*
-/docs/EXPERIMENTS.md
-/scripts/ralph-loop.py
-/src/antiflood/replay.py
-/scripts/check-rain-stream.py
-/scripts/check-summary.py
-/scripts/probes/dashboard_child_exit.py
-/scripts/probes/partition_probe.py
-/scripts/probes/stream_recovery.py
-/docs/results/battery-aborted/
-/docs/results/block-size/runs.partial.jsonl
-/docs/results/independent-audit/**/*.txt
-/docs/results/**/*.log
-/docs/results/solar/*.json
-/docs/results/solar/round*/
-/docs/results/solar/product-polish/
-/docs/results/solar/ui-refinement/

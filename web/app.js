@@ -112,6 +112,7 @@ let referenceReady = false;
 let referenceMarker;
 let referenceFrames = [];
 let currentRun;
+let scenarioView;
 let layer = "depth";
 let playback;
 let syncCamera = false;
@@ -223,6 +224,7 @@ function updateDomain(bounds, fit=false) {
     view.getSource("domain").setData(domain);
     view.getSource("outside")?.setData(outsideMask(domain.geometry));
   }
+  void renderBuffer();
   if (fit) fitRegion(bounds);
 }
 // A remembered camera is kept only if it still looks at the computed area at least as closely as fitting it would.
@@ -514,7 +516,9 @@ function renderFrameDetails(frame) {
   el("optimized-title").textContent = referenceOnMain() ? "Reference" : legacyMode(frame?.mode) ? "Earlier algorithm" : "Optimized";
   el("frame-time").textContent = clockText(frame?.time);
   el("frame-date").textContent = frame ? yearDayFormat.format(new Date(frame.time)) : (archivedRun ?? currentRun) ? "Waiting for the first result" : "No simulation open";
-  setMetric(el("depth"), frame ? frame.max_depth_m.toFixed(2) : null, "m");
+  const seoulDepth = frame?.seoul_max_depth_m;
+  setMetric(el("depth"), frame ? (seoulDepth ?? frame.max_depth_m).toFixed(2) : null, "m");
+  el("depth-scope").textContent = frame && seoulDepth == null ? "Whole computed area, including outside Seoul" : "In Seoul";
   setMetric(el("rain"), frame?.rain_max_mm == null ? null : frame.rain_max_mm.toFixed(1), "mm", frame ? "No data" : "-");
   hasReadout = Boolean(frame);
   renderSimulationPanel();
@@ -554,6 +558,7 @@ function resetTimeline(id) {
   frames = [];
   referenceFrames = [];
   currentRun = undefined;
+  updateSensitivityOption();
   stopPlayback();
   frameIndex = -1;
   follow = true;
@@ -598,6 +603,7 @@ async function setRun(run) {
     ? referenceFrames : (await api("/api/runs/" + run.reference_id)).frames);
   if (run.id !== runId) return;
   currentRun = run;
+  updateSensitivityOption();
   referenceFrames = reference || [];
   applyCompareView();
   renderMetrics(shownFrame);
@@ -606,19 +612,51 @@ async function setRun(run) {
 }
 
 function setOverlay(view, image) {
+  setRaster(view, image, "depth", "flood", "domain-outline", overlayOpacity);
+}
+
+function setRaster(view, image, source, name, before, opacity = 1) {
   if (!image) {
-    if (view.getSource("depth")) {
-      view.removeLayer("flood");
-      view.removeSource("depth");
+    if (view.getSource(source)) {
+      view.removeLayer(name);
+      view.removeSource(source);
     }
     return;
   }
-  if (!view.getSource("depth")) {
-    view.addSource("depth", {type:"image", coordinates:metadata.frame_coordinates});
-    view.addLayer({id:"flood",type:"raster",source:"depth",
-      paint:{"raster-fade-duration":0,"raster-resampling":"nearest","raster-opacity":overlayOpacity}}, "domain-outline");
+  if (!view.getSource(source)) {
+    view.addSource(source, {type:"image", coordinates:metadata.frame_coordinates});
+    view.addLayer({id:name, type:"raster", source,
+      paint:{"raster-fade-duration":0,"raster-resampling":"nearest","raster-opacity":opacity}}, before);
   }
-  view.getSource("depth").updateImage({image, coordinates:metadata.frame_coordinates});
+  view.getSource(source).updateImage({image, coordinates:metadata.frame_coordinates});
+}
+
+let bufferRequest;
+async function renderBuffer() {
+  const url = currentRun ? "/api/runs/" + currentRun.id + "/buffer.png" : "/api/region/buffer.png?v=" + regionVersion;
+  if (bufferRequest?.url !== url) {
+    for (const view of readyMaps()) setRaster(view, null, "buffer", "buffer-fill");
+    el("buffer-key").hidden = true;
+    bufferRequest = {url, image: decodeImage(url).catch(() => undefined)};
+  }
+  const request = bufferRequest;
+  const image = await request.image;
+  if (!image || request !== bufferRequest) return;
+  el("buffer-key").hidden = false;
+  for (const view of readyMaps()) {
+    setRaster(view, image, "buffer", "buffer-fill", view.getLayer("flood") ? "flood" : "domain-outline");
+  }
+}
+
+function updateSensitivityOption() {
+  const option = document.querySelector('[data-layer="boundary-sensitivity"]');
+  option.hidden = !currentRun?.boundary_sensitivity || Boolean(scenarioView);
+  if (option.hidden && layer === "boundary-sensitivity") {
+    layer = "depth";
+    option.setAttribute("aria-pressed", "false");
+    document.querySelector('[data-layer="depth"]').setAttribute("aria-pressed", "true");
+    renderLayerLegend();
+  }
 }
 
 async function decodeImage(url) {
@@ -751,12 +789,19 @@ function renderLayerLegend(frame = shownFrame) {
       ["Flow calculation skipped","#8c9ba8"]],
     difference: [["5 cm or more lower","#164fb1"],["1 mm to 5 cm lower","#55a4d5"],["1 mm to 5 cm higher","#f49851"],["5 cm or more higher","#b83a1b"]],
     observed: [["Seoul flood trace map, Aug 8 to 9, 2022","#8e2366"]],
+    "boundary-sensitivity": [["Sensitive to outside drainage","#984715"]],
   }[layer] ?? [];
   for (const [name,color] of entries) addKey(key,name,color);
   if (layer === "difference") {
     const note = document.createElement("span");
     note.className = "legend-note";
     note.textContent = "Optimized depth minus Reference depth";
+    key.append(note);
+  }
+  if (layer === "boundary-sensitivity") {
+    const note = document.createElement("span");
+    note.className = "legend-note";
+    note.textContent = "For this event at 5 and 78.7 mm/h outside Seoul. Peak depth changed by 5 cm or more, or crossed the 5 cm flood threshold. Use caution in shaded areas.";
     key.append(note);
   }
   const summary = el("observed-summary");
@@ -774,6 +819,8 @@ async function selectFrame(index, force = false) {
   frameIndex = index;
   updateTimeline();
   renderCharts();
+  // A what-if result on the map stays until the user goes back to the original run.
+  if (scenarioView) return;
   const frame = frames[index];
   const pair = frame?.reference_frame_id ? referenceFrames.find(item => item.id === frame.reference_frame_id) : referenceFrames[index];
   const ref = referenceMode(frame?.mode) ? frame : pair;
@@ -803,22 +850,25 @@ async function selectFrame(index, force = false) {
       (!blockLayer || stream.mode === "optimized") && "/api/frames/" + stream.id + ".png" + suffix;
     const observation = layer === "observed";
     const drainageLayer = layer === "drainage";
+    const sensitivityLayer = layer === "boundary-sensitivity";
     if (observation && !observedData) observedData = await api("/api/map/observed");
-    if (drainageLayer) {
-      const url = currentRun ? "/api/runs/" + currentRun.id + "/drainage.png" : "/api/region/drainage.png?v=" + regionVersion;
+    if (drainageLayer || sensitivityLayer) {
+      const name = sensitivityLayer ? "boundary-sensitivity" : "drainage";
+      const url = currentRun ? "/api/runs/" + currentRun.id + "/" + name + ".png" : "/api/region/drainage.png?v=" + regionVersion;
       const image = await decodeImage(url).catch(() => undefined);
       if (version !== viewVersion) return;
       for (const view of readyMaps()) {
         setOverlay(view, image);
         setVisibility(view, "observed-fill", false);
-        setVisibility(view, "pumps", true);
+        setVisibility(view, "pumps", drainageLayer);
       }
       el("reference-empty").hidden = el("optimized-empty").hidden = true;
       shownFrame = shown;
       displayedKey = key;
       renderFrameDetails(shown);
       updateGauges();
-      mapMessage(image ? "" : "This run has no stored drainage map. Run a new simulation to see it.");
+      mapMessage(image ? "" : sensitivityLayer ? "Boundary sensitivity is unavailable for this run." :
+        "This run has no stored drainage map. Run a new simulation to see it.");
       if (selectedPoint) await showPoint(selectedPoint, shown);
       return;
     }
@@ -910,7 +960,8 @@ async function showPoint(point, frame = shownFrame) {
   const version = ++pointVersion;
   const search = new URLSearchParams({lon:point.lng,lat:point.lat});
   // The drainage rate is an input, so it can be inspected before any result exists.
-  const drainSearch = new URLSearchParams({lon:point.lng,lat:point.lat,...(currentRun ? {run:currentRun.id} : {})});
+  const pointRun = frame?.id.slice(0, 32) || currentRun?.id;
+  const drainSearch = new URLSearchParams({lon:point.lng,lat:point.lat,...(pointRun ? {run:pointRun} : {})});
   let drainError = "";
   const drainInfo = await api("/api/drainage/point?" + drainSearch).catch((error) => { drainError = error.message; return null; });
   if (version !== pointVersion) return;
@@ -918,7 +969,8 @@ async function showPoint(point, frame = shownFrame) {
   const drain = drainInfo ? "\nDrainage basis: " + drainInfo.basis : "";
   const drainLine = drainInfo ? `Drainage capacity ${num(drainInfo.drain_mm_h)} mm/h` + (drainKind ? `, ${drainKind}` : "") : "";
   if (!frame) {
-    el("point-reading").textContent = drainInfo ? drainLine : drainError;
+    el("point-reading").textContent = drainInfo ? drainLine + (drainInfo.spatial_scope === "buffer" ?
+      "\nOutside Seoul. Drainage capacity is unverified." : "") : drainError;
     el("point").textContent = drainInfo ? drain.trimStart() + "\nOpen a result to read water depth at this point too." : drainError;
     return;
   }
@@ -926,8 +978,10 @@ async function showPoint(point, frame = shownFrame) {
     const result = await api("/api/frames/" + frame.id + "/point?" + search);
     if (version !== pointVersion) return;
     const ref = result.reference_depth_m;
-    el("point-reading").textContent = `Water depth ${num(result.depth_m*1000, 1)} mm` +
-      (!referenceMode(frame.mode) && ref != null ? `, Reference ${num(ref*1000, 1)} mm` : "") + (drainLine ? "\n" + drainLine : "");
+    const scopeNote = result.spatial_scope === "buffer" ? "\nOutside Seoul. Drainage capacity is unverified." :
+      result.boundary_sensitive ? "\nSensitive to outside drainage in this event. Interpret with caution." : "";
+    el("point-reading").textContent = `Simulated water depth ${num(result.depth_m*1000, 1)} mm` +
+      (!referenceMode(frame.mode) && ref != null ? `, Reference ${num(ref*1000, 1)} mm` : "") + (drainLine ? "\n" + drainLine : "") + scopeNote;
     const blockState = {active: "flow calculated", receiver: "only inflow from neighbors",
       skipped: "flow calculation skipped"}[result.block_state];
     el("point").textContent =
@@ -1122,7 +1176,7 @@ function renderScale() {
   el("legend-note").textContent = drainage ? "Estimated from facility data; grey is an assumed rate" : "";
   el("legend-note").hidden = !drainage;
   el("legend-title").title = drainage ? "" : "Depths under 1 mm are not shown";
-  el("legend").closest(".depth-key").hidden = layer === "blocks" || layer === "difference";
+  el("legend").closest(".depth-key").hidden = ["blocks", "difference", "boundary-sensitivity"].includes(layer);
   el("legend").replaceChildren();
   // A scale, not ranges: each swatch is labelled with the value where it starts.
   bins.forEach((bin, i) => {
@@ -1372,6 +1426,7 @@ async function initMap() {
   const bounds = [[west, south], [east, north]];
   const tileTemplate = `${window.location.origin}/api/terrain/{z}/{x}/{y}.png`;
   const rasterBounds = [126.7,37.4,127.2,37.72];
+  const cityBoundary = await api("/api/map/seoul");
   const coverage = metadata.dem_bounds.map(([w,s,e,n])=>polygon([Math.max(w,126.7),Math.max(s,37.4),Math.min(e,127.2),Math.min(n,37.72)]));
   const createMap = (container) => new Map({
     container, bounds, fitBoundsOptions: {padding: 45},
@@ -1392,7 +1447,7 @@ async function initMap() {
         regions: {type:"geojson",data:regionBoundaries ?? {type:"FeatureCollection",features:[]},promoteId:"code",
                   attribution:"Statistics Korea SGIS boundaries 2022-07-01 (KOGL Type 1), vuski/admdongkor (CC BY 4.0)"},
         pumps: {type:"geojson",data:"/api/map/pumps",attribution:"Seoul Open Data OA-21179 pumping stations"},
-        city: {type:"geojson",data:"/api/map/seoul", attribution:"Statistics Korea SGIS city boundary (2025)"},
+        city: {type:"geojson",data:cityBoundary, attribution:"Statistics Korea SGIS city boundary (2025)"},
         domain: {type: "geojson", data: {
           type: "Feature", properties: {},
           geometry: {type: "Polygon", coordinates: [[[west, south], [east, south], [east, north], [west, north], [west, south]]]},
@@ -1544,7 +1599,7 @@ async function init() {
     renderState({status: health.stream_ready ? "ready" : "error", error: health.error});
     if (health.regions_ready) {
       [regionCatalog, regionBoundaries] = await Promise.all([api("/api/regions"), api("/api/regions/boundaries")]).catch(() => []);
-      if (regionCatalog) el("region-source").textContent = `Regions are Statistics Korea SGIS neighborhood boundaries of July 1, 2022. Each grid cell belongs to the neighborhood containing its center; the 750 m buffer outside Seoul belongs to no district. Licence: ${regionCatalog.source.license}.`;
+      if (regionCatalog) el("region-source").textContent = `Regions are Statistics Korea SGIS neighborhood boundaries of July 1, 2022. A cell counts only if its center is inside the 2025 Seoul boundary and a 2022 neighborhood. Licence: ${regionCatalog.source.license}.`;
     }
     if (!regionBoundaries) el("region-status").textContent = "Region boundaries are missing, so region statistics are not available. Run python -m antiflood.prepare to create them.";
     restoreUiState();
@@ -1562,6 +1617,9 @@ async function init() {
       if (!replayState.run_id && (remembered || demo)) {
         chooseHistory((remembered || demo).id);
         await openHistory(false, remembered ? savedUi.frameId : undefined);
+        if (archivedRun?.boundary_sensitivity && savedUi.layer === "boundary-sensitivity") {
+          document.querySelector('[data-layer="boundary-sensitivity"]').click();
+        }
         if (remembered && savedUi.center && mapReady && cameraShowsArea(savedUi.center, savedUi.zoom, mapBounds)) {
           fittedBounds = undefined;
           map.jumpTo({center: savedUi.center, zoom: savedUi.zoom});
@@ -2289,6 +2347,7 @@ async function reuseRun(id) {
 el("play").addEventListener("click", togglePlayback);
 for (const button of document.querySelectorAll("[data-layer]")) {
   button.addEventListener("click", () => {
+    if (button.hidden) return;
     layer = button.dataset.layer;
     for (const option of document.querySelectorAll("[data-layer]")) {
       option.setAttribute("aria-pressed", String(option === button));
@@ -3052,7 +3111,8 @@ function renderStream(stream) {
     [paced ? "From scheduled arrival to result" : "From arrival to result", streamSeconds(e2e)],
     ["Sending delayed by a busy receiver", paced ? streamSeconds(latest.sent_at - latest.scheduled_at) : "Not applicable"],
     ["Inputs in, results out", stream.recent ? `${stream.recent.input_rate_per_s.toFixed(2)} and ${stream.recent.throughput_per_s.toFixed(2)} per second` : "-"],
-    ["Flooded area, 5 cm or more", latest.flooded_km2 != null ? `${latest.flooded_km2.toFixed(2)} km²` : "-"],
+    ["Flooded area in Seoul, 5 cm or more", latest.seoul_flooded_km2 != null ? `${latest.seoul_flooded_km2.toFixed(2)} km²` : "-"],
+    ["Flooded area including outside Seoul", latest.flooded_km2 != null ? `${latest.flooded_km2.toFixed(2)} km²` : "-"],
     ["Of which no rain in the last 60 min", latest.flooded_after_rain_km2 != null ? `${latest.flooded_after_rain_km2.toFixed(2)} km²` : "-"],
     ["Stations with estimated rainfall", latest.substituted?.length ? latest.substituted.map(displayText).join(", ") : "None"],
   ];
@@ -3100,3 +3160,312 @@ el("stream-open").addEventListener("click", async () => {
   chooseHistory(streamRunId);
   await openHistory();
 });
+
+// Solar research dock ---------------------------------------------------------------------------------
+// The dock reads the server's research session; every value it shows comes from the backend.
+// Hidden for the distributed systems presentation; the research backend and dock code stay in place.
+const DOCK_VISIBLE = false;
+let research;
+let researchAuto;
+let researchTimer;
+let researchError = "";
+const scenarioRuns = {};
+const researchActive = (session) => Boolean(session) && !["completed", "failed", "cancelled"].includes(session.status);
+const km2 = (value) => value == null ? "Not available" : `${num(value, 2)} km²`;
+const signedKm2 = (value) => value == null ? "Not available" : `${value >= 0 ? "+" : ""}${num(value, 2)} km²`;
+const signedPercent = (value) => value == null ? "" : `${value >= 0 ? "+" : ""}${num(value * 100, 1)}%`;
+
+function conditionText(parameters) {
+  const rain = parameters.rainfall_policy === "no_rain" ? "Rain stops"
+    : "Rain continues" + (parameters.rain_scale !== 1 ? ` x${num(parameters.rain_scale, 2)}` : "");
+  const drainage = parameters.drainage_scale === 1 ? "current drainage" : `drainage x${num(parameters.drainage_scale, 2)}`;
+  return `${rain}, ${drainage}, ${parameters.horizon_minutes} min`;
+}
+
+function experimentName(experiment, session = research) {
+  const number = experiment.label.slice(1);
+  if (experiment.role !== "baseline") return `What-if ${number}`;
+  const baselines = (session?.experiments ?? []).filter(item => item.role === "baseline").length;
+  return baselines > 1 ? `Baseline ${number}` : "Baseline";
+}
+
+function keyResult(session) {
+  const scenario = [...(session?.experiments ?? [])].reverse().find(item => item.comparison);
+  if (!scenario) return "";
+  const against = session.experiments.find(item => item.label === scenario.comparison.against);
+  const change = scenario.comparison.final_flooded_area_km2;
+  const relative = change.relative == null ? "" : ` (${signedPercent(change.relative)})`;
+  return `${experimentName(scenario, session)}: ${signedKm2(change.difference)}${relative} flooded area vs ${against ? experimentName(against, session) : "Baseline"}`;
+}
+
+function renderDock() {
+  const session = research;
+  const active = researchActive(session);
+  const available = researchAuto?.available !== false;
+  el("dock").hidden = !DOCK_VISIBLE || !researchAuto;
+  el("dock-activity").textContent = active ? session.activity
+    : researchAuto?.watching ? (session ? `${session.activity}, watching the simulation` : "Watching the simulation")
+    : session?.activity ?? "Ready";
+  const running = session?.experiments.find(item => item.status === "running");
+  el("dock-line").textContent = displayText(running
+    ? `${experimentName(running, session)}: ${conditionText(running.parameters)}`
+    : session?.hypothesis ?? session?.goal ?? "");
+  el("dock-result").textContent = keyResult(session);
+  el("dock-form").classList.toggle("ai-busy", active);
+  el("dock-cancel").hidden = !active;
+  el("dock-goal-input").disabled = !available;
+  el("dock-goal-input").placeholder = available ? "Ask Solar..." : "Solar needs an Upstage API key on the server";
+  el("dock-send").disabled = !available || active || !el("dock-goal-input").value.trim();
+
+  el("dock-goal").textContent = displayText(session ? (session.trigger === "auto" ? session.trigger_reason ?? "" : session.goal ?? "") : "");
+  // The summary line already shows the current hypothesis; the detail repeats it only while an experiment runs.
+  el("dock-hypothesis").textContent = running ? displayText(session?.hypothesis ?? "") : "";
+  renderDockSwitch(session);
+  renderDockExperiments(session);
+  renderDockComparison(session);
+  el("dock-answer").replaceChildren(...String(session?.status === "completed" ? session.answer ?? "" : "")
+    .split(/\n\n+/).filter(Boolean).map(text => Object.assign(document.createElement("p"), {textContent: displayText(text)})));
+  el("dock-error").textContent = researchError || (session?.status === "failed" ? session.error ?? "" : "");
+  el("dock-steps").replaceChildren(...(session?.steps ?? []).map(step => {
+    const item = document.createElement("li");
+    item.textContent = step.label + (step.status === "running" ? ", in progress" : step.status === "error" ? ", failed" : step.status === "skipped" ? ", skipped" : "");
+    item.className = step.status === "error" ? "error" : "";
+    return item;
+  }));
+  el("dock-steps").closest("details").hidden = !session?.steps.length;
+  el("dock-auto").setAttribute("aria-pressed", String(Boolean(researchAuto?.enabled)));
+  el("dock-auto").disabled = !available;
+  el("dock-auto-note").textContent = researchAuto?.enabled && researchAuto?.note ? `Last start: ${researchAuto.note}` : "";
+}
+
+function renderDockSwitch(session) {
+  const shown = (session?.experiments ?? []).filter(item => item.status === "completed" && item.map);
+  const target = el("dock-switch");
+  if (!shown.length) {
+    target.replaceChildren();
+    return;
+  }
+  const button = (label, pressed, action) => {
+    const item = document.createElement("button");
+    item.type = "button";
+    item.textContent = label;
+    item.setAttribute("aria-pressed", String(pressed));
+    item.addEventListener("click", action);
+    return item;
+  };
+  target.replaceChildren(
+    button("Original", !scenarioView, () => void showOriginal()),
+    ...shown.map(item => button(experimentName(item, session), scenarioView?.label === item.label && scenarioView.sessionId === session.id,
+      () => void showScenario(item.label))),
+  );
+}
+
+function renderDockExperiments(session) {
+  el("dock-experiments").replaceChildren(...(session?.experiments ?? []).map(item => {
+    const row = document.createElement("li");
+    const name = Object.assign(document.createElement("span"), {className: "name", textContent: experimentName(item, session)});
+    const condition = Object.assign(document.createElement("span"), {className: "condition", textContent: conditionText(item.parameters)});
+    const state = Object.assign(document.createElement("span"), {className: "state" + (item.status === "failed" ? " error" : "")});
+    state.textContent = item.status === "running" ? `${Math.round(item.progress * 100)}%`
+      : item.status === "failed" ? "Failed" : item.summary ? `${km2(item.summary.final?.flooded_area_km2)} flooded` : "";
+    row.append(name, condition, state);
+    if (item.status === "running") {
+      const bar = document.createElement("progress");
+      bar.max = 1;
+      bar.value = item.progress;
+      row.append(bar);
+    }
+    if (item.hypothesis && item.role !== "baseline" && item.hypothesis !== session.hypothesis) {
+      row.append(Object.assign(document.createElement("span"), {className: "hypothesis", textContent: displayText(item.hypothesis)}));
+    }
+    return row;
+  }));
+}
+
+function comparedExperiment(session) {
+  if (!session) return null;
+  const chosen = scenarioView?.sessionId === session.id && session.experiments.find(item => item.label === scenarioView.label && item.comparison);
+  return chosen || [...(session?.experiments ?? [])].reverse().find(item => item.comparison);
+}
+
+function renderDockComparison(session) {
+  const scenario = comparedExperiment(session);
+  const baseline = scenario && session.experiments.find(item => item.label === scenario.comparison.against);
+  el("dock-compare").hidden = !scenario || !baseline;
+  if (!scenario || !baseline) return;
+  const comparison = scenario.comparison;
+  el("dock-compare-title").textContent = `${experimentName(scenario, session)} and ${experimentName(baseline, session)}, ${conditionText(scenario.parameters)}`;
+  const value = (term, main, note) => {
+    const item = document.createElement("div");
+    const dt = Object.assign(document.createElement("dt"), {textContent: term});
+    const dd = Object.assign(document.createElement("dd"), {textContent: main});
+    if (note) dd.append(Object.assign(document.createElement("small"), {textContent: note}));
+    item.append(dt, dd);
+    return item;
+  };
+  const area = comparison.final_flooded_area_km2;
+  const depth = comparison.max_depth_m;
+  el("dock-compare-values").replaceChildren(
+    value("Flooded area at the end", km2(area.scenario), `${experimentName(baseline, session)} ${km2(area.baseline)}`),
+    value("Difference", signedKm2(area.difference), signedPercent(area.relative)),
+    value("Deepest water", `${num(depth.scenario, 2)} m`, `${experimentName(baseline, session)} ${num(depth.baseline, 2)} m`),
+  );
+  el("dock-attribution").textContent = comparison.attribution === "combined"
+    ? "Rain and drainage both changed, so this is their combined effect, not either one alone." : "";
+  drawDockChart(scenario, baseline, session);
+}
+
+function drawDockChart(scenario, baseline, session) {
+  const series = (item) => item.summary ? [{minutes: 0, value: item.summary.initial.flooded_area_km2},
+    ...item.summary.series.map(point => ({minutes: point.minutes, value: point.flooded_area_km2}))] : [];
+  const lines = [{item: baseline, color: tone.reference ?? "#B4B4B4"}, {item: scenario, color: tone.optimized ?? "#202020"}]
+    .map(line => ({...line, points: series(line.item)}));
+  const all = lines.flatMap(line => line.points);
+  if (!all.length) {
+    el("dock-chart").replaceChildren();
+    return;
+  }
+  const width = 600, height = 120, left = 64, right = 12, top = 10, bottom = 28;
+  const span = Math.max(...all.map(point => point.minutes)) || 1;
+  let low = Math.min(...all.map(point => point.value));
+  let high = Math.max(...all.map(point => point.value));
+  if (high - low < 1e-6) { low -= 0.5; high += 0.5; }
+  const x = (minutes) => left + (width - left - right) * minutes / span;
+  const y = (value) => top + (height - top - bottom) * (1 - (value - low) / (high - low));
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+  svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", "Flooded area over time after the snapshot");
+  const add = (tag, attributes, text) => {
+    const node = document.createElementNS(ns, tag);
+    for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value);
+    if (text != null) node.textContent = text;
+    svg.append(node);
+  };
+  for (const value of [low, high]) {
+    add("line", {x1: left, x2: width - right, y1: y(value), y2: y(value), stroke: tone.grid ?? "#E6E6E6"});
+    add("text", {x: left - 6, y: y(value) + 4, "text-anchor": "end"}, `${num(value, 2)} km²`);
+  }
+  add("text", {x: left, y: height - 6, "text-anchor": "start"}, "Snapshot");
+  add("text", {x: width - right, y: height - 6, "text-anchor": "end"}, `+${span} min`);
+  for (const line of lines) {
+    if (line.points.length < 2) continue;
+    add("polyline", {points: line.points.map(point => `${x(point.minutes).toFixed(1)},${y(point.value).toFixed(1)}`).join(" "),
+      fill: "none", stroke: line.color, "stroke-width": 2, "stroke-linejoin": "round"});
+  }
+  const key = document.createElement("div");
+  key.className = "key";
+  for (const line of lines) {
+    const item = document.createElement("span");
+    const swatch = document.createElement("i");
+    swatch.style.background = line.color;
+    item.append(swatch, experimentName(line.item, session));
+    key.append(item);
+  }
+  el("dock-chart").replaceChildren(svg, key);
+}
+
+function setScenarioOverlay(image, coordinates) {
+  if (!mapReady) return;
+  if (!map.getSource("depth")) {
+    setOverlay(map, image);
+  }
+  map.getSource("depth")?.updateImage({image, coordinates});
+}
+
+async function showScenario(label, index) {
+  const session = research;
+  const experiment = session?.experiments.find(item => item.label === label && item.status === "completed" && item.map);
+  if (!experiment) return;
+  for (let tries = 0; !mapReady && tries < 150; tries += 1) await new Promise(resolve => setTimeout(resolve, 200));
+  if (!mapReady) return;
+  try {
+    const runId = experiment.map.run_id;
+    scenarioRuns[runId] ??= await api("/api/runs/" + runId);
+    const run = scenarioRuns[runId];
+    const saved = run.frames;
+    const position = Math.max(0, Math.min(index ?? saved.length - 1, saved.length - 1));
+    scenarioView = {sessionId: session.id, label, index: position, runId, experiment};
+    updateSensitivityOption();
+    const image = await decodeImage("/api/frames/" + saved[position].id + ".png");
+    if (scenarioView?.runId !== runId || scenarioView.index !== position) return;
+    setScenarioOverlay(image, run.map.frame_coordinates);
+    displayedKey = undefined;
+    const start = new Date(experiment.summary.start);
+    const time = new Date(saved[position].time);
+    el("scenario-name").textContent = `${experimentName(experiment, session)}: ${conditionText(experiment.parameters)}`;
+    el("scenario-time").textContent = `${dateFormat.format(time)} KST, +${Math.round((time - start) / 60000)} min after the snapshot`;
+    el("scenario-prev").disabled = position === 0;
+    el("scenario-next").disabled = position === saved.length - 1;
+    el("scenario-label").hidden = false;
+    mapMessage("");
+  } catch (error) {
+    mapMessage("The what-if map could not be loaded.");
+  }
+  renderDock();
+}
+
+async function showOriginal() {
+  if (!scenarioView) return;
+  scenarioView = undefined;
+  updateSensitivityOption();
+  el("scenario-label").hidden = true;
+  displayedKey = undefined;
+  renderDock();
+  await selectFrame(frameIndex, true);
+}
+
+async function pollResearch() {
+  clearTimeout(researchTimer);
+  try {
+    const data = await api("/api/research/current");
+    if (scenarioView && data.session?.id !== scenarioView.sessionId) await showOriginal();
+    research = data.session;
+    researchAuto = data.auto;
+  } catch {
+    researchAuto = undefined;
+  }
+  renderDock();
+  researchTimer = setTimeout(pollResearch, researchActive(research) ? 2000 : 10000);
+}
+
+el("dock-toggle").addEventListener("click", () => {
+  const open = el("dock-detail").hidden;
+  el("dock-detail").hidden = !open;
+  el("dock-toggle").setAttribute("aria-expanded", String(open));
+});
+el("dock-goal-input").addEventListener("input", renderDock);
+el("dock-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const goal = el("dock-goal-input").value.trim();
+  if (!goal || researchActive(research)) return;
+  researchError = "";
+  el("dock-send").disabled = true;
+  try {
+    research = await post("/api/research", {goal, context: {run_id: shownRunId() || undefined, frame_id: shownFrame?.id}});
+    el("dock-goal-input").value = "";
+  } catch (error) {
+    researchError = error.message;
+    el("dock-detail").hidden = false;
+    el("dock-toggle").setAttribute("aria-expanded", "true");
+  }
+  await pollResearch();
+});
+el("dock-cancel").addEventListener("click", async () => {
+  if (!research) return;
+  await post(`/api/research/${research.id}/cancel`).catch(() => undefined);
+  await pollResearch();
+});
+el("dock-auto").addEventListener("click", async () => {
+  try {
+    researchAuto = await post("/api/research/auto", {enabled: !researchAuto?.enabled});
+  } catch (error) {
+    researchError = error.message;
+  }
+  renderDock();
+});
+el("scenario-original").addEventListener("click", () => void showOriginal());
+el("scenario-prev").addEventListener("click", () => scenarioView && void showScenario(scenarioView.label, scenarioView.index - 1));
+el("scenario-next").addEventListener("click", () => scenarioView && void showScenario(scenarioView.label, scenarioView.index + 1));
+void pollResearch();

@@ -108,30 +108,30 @@ h1 { font-size: 38px; font-weight: 700; color: var(--blue); margin-bottom: 34px;
   <span>↓ 필요한 범위만 조회</span><span></span><span>↑ 통계와 지도에 연결</span>
 </div>
 <div class="layer">
-  <p class="lead"><b>분석 계층</b><br>완료되었거나 저장 중인 결과만 읽습니다. Solar는 물리 계산 단계에서 호출하지 않으며 수심이나 성능 수치를 만들지 않습니다. 저장한 분석은 Solar를 다시 호출하지 않고 엽니다.</p>
+  <p class="lead"><b>분석과 What-if 계층</b><br>계산을 마친 결과만 읽습니다. Solar는 수심이나 성능 수치를 만들지 않습니다. What-if는 완료된 10분 구간의 수심에서 분기해 원본과 따로 계산하고, 원본 파일은 읽기만 합니다.</p>
   <div></div>
   <section class="box agent">
-    <h2>Solar 계획과 해석</h2>
-    <p class="tech">Upstage Solar, 유형별 계획 도구</p>
-    <ul>
-      <li><b>계획</b>질문을 지표, 범위, 시각, 조건식, 정렬로 표현</li>
-      <li><b>해석</b>근거 ID만 인용해 결론, 근거, 한계를 설명</li>
-      <li><b>예산</b>Solar 요청 최대 4회, 재계획 1회, 90초</li>
+    <h2>Solar 계획, 연구, 해석</h2>
+    <p class="tech">Upstage Solar, 계획 도구와 연구 도구</p>
+    <ul class="dense">
+      <li><b>질문 분석</b>질문을 지표, 범위, 시각, 조건식으로 표현 (요청 4회, 90초)</li>
+      <li><b>What-if 연구</b>상태를 보고 가설과 실험 조건을 고르고 후속 실험을 결정 (실험 4회, 요청 6회)</li>
+      <li><b>해석</b>근거 ID만 인용해 결론과 한계를 설명</li>
     </ul>
   </section>
   <div class="arrow">⇄</div>
   <section class="box">
     <h2>검증과 분석 실행</h2>
     <p class="tech">Python, NumPy, Metric Registry</p>
-    <div class="cols"><ul>
+    <div class="cols"><ul class="dense">
       <li><b>계획 검증</b>지표, 시각, 조건, 범위를 실행 전에 확인</li>
       <li><b>분석</b>구, 동별 표, 시계열, 실험 기록 비교</li>
-    </ul><ul>
-      <li><b>근거</b>수치마다 ID, 단위, 대상, 출처</li>
-      <li><b>결과</b>표, 차트, 지도 강조를 규칙으로 생성</li>
+    </ul><ul class="dense">
+      <li><b>What-if 실행기</b>같은 엔진으로 최대 180분 분기 계산, 기준 실험과 차이 계산</li>
+      <li><b>근거와 결과</b>수치마다 ID와 단위, 표, 차트, 시나리오 지도</li>
     </ul></div>
   </section>
 </div>
-<p class="note">모든 계산은 한 대의 컴퓨터에서 실행합니다. 답변의 수치와 단위는 서버가 근거와 대조합니다. 추가 시뮬레이션은 에이전트가 조건을 제안하고 사용자가 승인했을 때만 기존 실행 API로 시작합니다.</p>
+<p class="note">모든 계산은 한 대의 컴퓨터에서 실행합니다. 답변의 수치와 단위는 서버가 근거와 대조합니다. 자율 연구는 실행 중 비가 오는 동안 침수 면적이 늘 때 정해진 실험, 요청, 시간 예산 안에서만 시작합니다.</p>
 </body>
 </html>

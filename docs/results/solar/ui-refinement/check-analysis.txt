@@ -1,0 +1,89 @@
+ok   group A members: 0 vs 0
+ok   group B members: 0 vs 0
+ok   노원구 event_rain_mm: 113.8 vs 113.78748477775522
+ok   노원구 event_flooded_share: 0.06043 vs 0.060432311751572966
+ok   노원구 elevation_mean_m: 83.3 vs 83.30427549910067
+ok   노원구 drainage_mean_mm_h: 77.58 vs 77.58415222167969
+ok   도봉구 event_rain_mm: 111.7 vs 111.73579335793357
+ok   도봉구 event_flooded_share: 0.06633 vs 0.06633383980898633
+ok   도봉구 elevation_mean_m: 109.4 vs 109.4134972925402
+ok   도봉구 drainage_mean_mm_h: 78.41 vs 78.40565490722656
+ok   강남구 rank 1 code: 1168075000 vs 1168075000
+ok   강남구 rank 1 after-rain mean: 0.08084 vs 0.08084439528023599
+ok   강남구 rank 2 code: 1168065600 vs 1168065600
+ok   강남구 rank 2 after-rain mean: 0.05478 vs 0.05478058703865155
+ok   강남구 rank 3 code: 1168074000 vs 1168074000
+ok   강남구 rank 3 after-rain mean: 0.05197 vs 0.05197444831591173
+ok   도봉구 도봉2동 post-rain duration: 12.5 vs 12.5
+ok   도봉구 도봉2동 rain-end area: 117900.0 vs 117900
+ok   도봉구 도봉2동 remaining share: 0.3893 vs 0.3893129770992366
+ok   도봉구 도봉2동 censored: True vs True
+ok   노원구 상계1동 post-rain duration: 12.5 vs 12.5
+ok   노원구 상계1동 rain-end area: 175500.0 vs 175500
+ok   노원구 상계1동 remaining share: 0.2051 vs 0.20512820512820512
+ok   노원구 상계1동 censored: True vs True
+ok   강서구 공항동 post-rain duration: 9.167 vs 9.166666666666666
+ok   강서구 공항동 rain-end area: 84600.0 vs 84600
+ok   강서구 공항동 remaining share: 0.2766 vs 0.2765957446808511
+ok   강서구 공항동 censored: True vs True
+ok   강서구 가양3동 post-rain duration: 9.0 vs 9.0
+ok   강서구 가양3동 rain-end area: 1800.0 vs 1800
+ok   강서구 가양3동 remaining share: 1.0 vs 1.0
+ok   강서구 가양3동 censored: True vs True
+ok   마포구 상암동 post-rain duration: 8.833 vs 8.833333333333334
+ok   마포구 상암동 rain-end area: 75600.0 vs 75600
+ok   마포구 상암동 remaining share: 0.8214 vs 0.8214285714285714
+ok   마포구 상암동 censored: True vs True
+ok   kept valid first sentence: True vs True
+ok   rejected unqualified duration: 1 vs 1
+ok   kept duration lower bound: True vs True
+ok   Seoul event flooded area: 56920000.0 vs 56919600.0
+ok   Seoul peak simultaneous area: 38190000.0 vs 38193300
+ok   no district at 500 mm: 0 vs 0
+ok   no-match status: True vs True
+ok   stored-frame maximum depth: 9.603 vs 9.602863749535315
+ok   lowest speedup rank 1: 1.21 vs 1.2097286754821377
+ok   lowest speedup rank 2: 1.212 vs 1.212154423610789
+ok   lowest speedup rank 3: 1.23 vs 1.230047862569011
+ok   drainage 0.25 reference s: 234.6 vs 234.577865
+ok   drainage 0.25 optimized s: 221.4 vs 221.355298
+ok   drainage 0.25 reduction %: 5.637 vs 5.6367
+ok   drainage 0.25 active: 0.748 vs 0.748044
+ok   drainage 0.5 reference s: 195.5 vs 195.533793
+ok   drainage 0.5 optimized s: 169.2 vs 169.155544
+ok   drainage 0.5 reduction %: 13.49 vs 13.4904
+ok   drainage 0.5 active: 0.6274 vs 0.627382
+ok   drainage 0.75 reference s: 168.6 vs 168.575443
+ok   drainage 0.75 optimized s: 125.8 vs 125.758839
+ok   drainage 0.75 reduction %: 25.4 vs 25.3991
+ok   drainage 0.75 active: 0.4664 vs 0.466439
+ok   drainage 1.0 reference s: 154.2 vs 154.208512
+ok   drainage 1.0 optimized s: 101.4 vs 101.412522
+ok   drainage 1.0 reduction %: 34.24 vs 34.2368
+ok   drainage 1.0 active: 0.3737 vs 0.373714
+ok   threads 1 reference deadline: 0.7708 vs 0.770833
+ok   threads 1 reference e2e p95: 72.33 vs 72.330613
+ok   threads 1 optimized deadline: 0.7708 vs 0.770833
+ok   threads 1 optimized e2e p95: 47.91 vs 47.909223
+ok   threads 2 reference deadline: 0.5417 vs 0.541667
+ok   threads 2 reference e2e p95: 26.99 vs 26.991589
+ok   threads 2 optimized deadline: 0.4792 vs 0.479167
+ok   threads 2 optimized e2e p95: 12.13 vs 12.128363
+ok   threads 4 reference deadline: 0.375 vs 0.375
+ok   threads 4 reference e2e p95: 4.229 vs 4.228724
+ok   threads 4 optimized deadline: 0.0 vs 0.0
+ok   threads 4 optimized e2e p95: 1.668 vs 1.667969
+ok   explicit metrics only: True vs True
+ok   no unrelated asks: 2 vs 2
+ok   both experiment modes: True vs True
+ok   speedup chart retained: True vs True
+ok   natural experiment units: True vs True
+ok   kept experiment first sentence: True vs True
+ok   rejected table reread: 1 vs 1
+ok   rejected: frame metric over the whole event (invalid_plan: INCOMPATIBLE_TIME_SCOPE)
+ok   rejected: unknown metric (invalid_plan: UNKNOWN_METRIC)
+ok   rejected: field of another plan type (invalid_plan: FIELD_NOT_FOR_TYPE)
+ok   rejected: mixed and/or (invalid_plan: CONDITION)
+ok   rejected: time outside the run (insufficient_data: TIME_NOT_STORED)
+ok   rejected: region outside Seoul (insufficient_data: UNKNOWN_REGION)
+{"failures": []}

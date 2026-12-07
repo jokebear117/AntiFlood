@@ -7,12 +7,13 @@ Ratios are 0~1, percentages are named *_pct. Missing data stays NaN and is never
 """
 
 from dataclasses import dataclass
+import json
 
 import numpy as np
 
 from . import drainage, regions
 from .data import CELL_M, INTERVAL, parse_utc, utc
-from .flood_windows import DONG_MAPPING, SNAPSHOT, WINDOWS
+from .flood_windows import DONG_MAPPING, SEOUL_MAPPING, SNAPSHOT, WINDOWS
 from .stream import FLOOD_DEPTH_M
 
 CELL_AREA_M2 = CELL_M ** 2
@@ -410,6 +411,22 @@ def flood_window_distribution(directory, hours, minimum_intervals):
     width = hours * 6
     if width not in WINDOWS or not 1 <= minimum_intervals <= width:
         raise ValueError("Choose 6, 12, or 24 hours and a minimum within that window.")
+    city_path = directory / SEOUL_MAPPING
+    if city_path.is_file():
+        city = np.load(city_path)
+    else:
+        # Older streams can recover the mask from any retained frame grid in the same stream.
+        from .analysis import RunData
+        from .data import dataset_dir
+
+        status = json.loads((directory / "stream.json").read_text(encoding="utf-8"))
+        frame_root = directory.parent.parent / "frames"
+        run_id = next((segment["run_id"] for segment in reversed(status.get("segments") or [])
+                       if segment.get("run_id") and (frame_root / segment["run_id"] / "valid.npy").is_file()), None)
+        if run_id is None:
+            raise FileNotFoundError("This stream has no saved grid for Seoul flood statistics.")
+        run = RunData(frame_root, dataset_dir(), run_id)
+        city = run.seoul[run.valid]
     with np.load(directory / SNAPSHOT) as snapshot:
         as_of = parse_utc(str(snapshot["as_of"]))
         observed = int(snapshot["intervals"])
@@ -422,10 +439,13 @@ def flood_window_distribution(directory, hours, minimum_intervals):
             "window_hours": hours,
             "required_intervals": width,
             "observed_intervals": min(observed, width),
-            "valid_cells": cells,
+            "valid_cells": int(city.sum()),
+            "scope": "seoul",
             "minimum_depth_m": FLOOD_DEPTH_M,
             "minimum_flooded_intervals": minimum_intervals,
         }
+        if city.shape != (cells,):
+            raise ValueError("Flood window and Seoul mask shapes do not match.")
         if key not in snapshot.files:
             return result
         qualifies = snapshot[key] >= minimum_intervals
@@ -433,10 +453,10 @@ def flood_window_distribution(directory, hours, minimum_intervals):
     if ids.shape != (cells,) or qualifies.shape != ids.shape:
         raise ValueError("Flood window and administrative map shapes do not match.")
     dongs = regions.catalog().items["dong"]
-    mapped = ids >= 0
+    mapped = (ids >= 0) & city
     population = np.bincount(ids[mapped], minlength=len(dongs))
     flooded = np.bincount(ids[mapped & qualifies], minlength=len(dongs))
-    totals = int(np.count_nonzero(qualifies))
+    totals = int(np.count_nonzero(qualifies & city))
     ranking = []
     for index in np.flatnonzero(population):
         item = dongs[index]
@@ -447,4 +467,4 @@ def flood_window_distribution(directory, hours, minimum_intervals):
     for position, row in enumerate(ranking, start=1):
         row["rank"] = position if row["flooded_cells"] else None
     return {**result, "window_start": utc(as_of - width * INTERVAL), "flooded_cells": totals,
-            "flooded_share": totals / cells, "dongs": ranking}
+            "flooded_share": totals / result["valid_cells"] if result["valid_cells"] else None, "dongs": ranking}

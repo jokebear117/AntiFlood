@@ -102,6 +102,9 @@ def saved_point(directory, stem, longitude, latitude):
     valid = np.load(valid_path, mmap_mode="r")
     if not (0 <= row < valid.shape[0] and 0 <= col < valid.shape[1] and valid[row, col]):
         return None
+    from . import regions
+
+    inside_seoul = regions.city_index(tuple(meta["grid_transform"]), valid.shape, meta.get("grid_crs", "EPSG:5181"))
     depth = load_depth(directory, stem)
     frame = read_frame(directory, stem, frame_comparisons(directory, info))
     center_x, center_y = affine * (col + .5, row + .5)
@@ -142,6 +145,7 @@ def saved_point(directory, stem, longitude, latitude):
         rain.append({"station_id":gauge["id"], "name":gauge["name"], "mm":frame["rain_interval_mm"][i]})
     return {
         "tile_id": tile_id, "depth_m": float(depth[row, col]), "time": frame["time"],
+        "spatial_scope": "seoul" if inside_seoul[row, col] else "buffer", "grid_cell": [row, col],
         "rain": rain, **detail,
     }
 

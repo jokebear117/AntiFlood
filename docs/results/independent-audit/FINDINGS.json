@@ -82,7 +82,8 @@
    "status": "VERIFIED",
    "note": "re-aggregated exactly from raw local logs; HEAD rerun localized 81.0%",
    "evidence": [
-    "evidence/reaggregate_events.json"
+    "evidence/reaggregate_events.json",
+    "evidence/reproduce_cli.txt"
    ]
   },
   {
@@ -130,14 +131,18 @@
    "claim": "Headline experiments recorded with their code",
    "status": "CONFIRMED DEFECT",
    "defect": "D-03",
-   "evidence": []
+   "evidence": [
+    "evidence/source_digest_match.txt"
+   ]
   },
   {
    "id": "C-13",
    "claim": "Report tables and figures regenerable",
    "status": "CONFIRMED DEFECT",
    "defect": "D-07",
-   "evidence": []
+   "evidence": [
+    "evidence/clean_report_attempt.txt"
+   ]
   },
   {
    "id": "C-14",

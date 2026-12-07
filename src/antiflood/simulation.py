@@ -129,6 +129,8 @@ class SimulationSession:
         self.budget = np.zeros(8)
         self.blocks = BlockGrid(grid.valid, tiles.neighbours, block_cells)
         self.rain_m3 = self.drain_m3 = self.boundary_outflow_m3 = 0.0
+        # Water already on the grid when a branch starts from a saved state; zero for a fresh run.
+        self.initial_m3 = 0.0
         self.threads = threads
         self.worker_count = 0
         self.steps = self.outflow_calls = self.flux_updates = self.active_block_steps = self.receiver_block_steps = 0
@@ -258,8 +260,8 @@ class SimulationSession:
 
     def verify(self):
         total = self.depth.sum() * CELL_M ** 2
-        error = total - (self.rain_m3 - self.drain_m3 - self.boundary_outflow_m3)
-        tolerance = max(1e-7, self.rain_m3 * 1e-10)
+        error = total - (self.initial_m3 + self.rain_m3 - self.drain_m3 - self.boundary_outflow_m3)
+        tolerance = max(1e-7, (self.initial_m3 + self.rain_m3) * 1e-10)
         if not np.isfinite(total) or self.depth.min() < 0 or abs(error) > tolerance:
             raise RuntimeError(f"수량 또는 수심 검증에 실패했습니다. (수량 오차 {error:.6g} m³)")
         return float(total), float(error)

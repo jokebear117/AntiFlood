@@ -28,9 +28,9 @@ from uuid import uuid4
 import numpy as np
 
 from . import history, regions
-from .data import (INTERVAL, KST, ROOT, SEOUL_CRS, YEAR_END, YEAR_START, dataset_dir, load_gauges, load_grid,
+from .data import (CELL_M, INTERVAL, TERRAIN_VERSION, KST, ROOT, SEOUL_CRS, YEAR_END, YEAR_START, dataset_dir, load_gauges, load_grid,
                    make_rain_interval, parse_utc, read_gauge_points, regular_interval_start, utc)
-from .flood_windows import DONG_MAPPING, SNAPSHOT, FloodWindows
+from .flood_windows import DONG_MAPPING, SEOUL_MAPPING, SNAPSHOT, FloodWindows
 from .frames import MapRasters
 from .producer import SOCKET_BUFFER_BYTES
 from .rainfall import QUALITY, SOURCE
@@ -255,6 +255,7 @@ class StreamConsumer:
         self.receiver_counts_before = {}
         self.session = self.directory = self.flood_windows = None
         self.valid_cells = self.grid.valid.ravel()
+        self.seoul_cells = regions.seoul_cells(self.grid.valid, self.grid.affine, SEOUL_CRS).ravel()
         self.frame_index = 0
         # Both describe the open segment only and are reset when a segment opens.
         self.fingerprint = None
@@ -327,6 +328,11 @@ class StreamConsumer:
         if self.flood_windows is None or not self.flood_windows.intervals:
             (self.out / SNAPSHOT).unlink(missing_ok=True)
             return
+        city_mapping = self.out / SEOUL_MAPPING
+        if not city_mapping.is_file():
+            pending = self.out / "flood-window-seoul.tmp.npy"
+            np.save(pending, self.seoul_cells[self.valid_cells])
+            pending.replace(city_mapping)
         mapping = self.out / DONG_MAPPING
         if not mapping.is_file():
             ids = regions.dong_index(tuple(self.grid.affine)[:6], self.grid.valid.shape, str(SEOUL_CRS))
@@ -358,7 +364,8 @@ class StreamConsumer:
             "engine": "CADDIES outflowWCA2Dv1", "manning": 0.04, "threads_requested": self.args.threads,
             "save_every": self.args.save_every, "conditions": {"input_sha256": self.fingerprint,
                                                                "bounds": list(self.grid.wgs_bounds),
-                                                               "boundary": self.grid.boundary_mode, "threads": self.args.threads},
+                                                               "boundary": self.grid.boundary_mode, "threads": self.args.threads,
+                                                               "terrain": TERRAIN_VERSION, "static_sha256": self.static_sha256},
         }
         if status == "completed":
             metadata.update(calculation_seconds=self.calculation, **{key: value for key, value in self.session.metrics().items()
@@ -524,6 +531,7 @@ class StreamConsumer:
         self.calculation += latency
         counted = time.perf_counter()
         wet = session.depth >= FLOOD_DEPTH_M
+        seoul_max_depth = float(session.depth[self.seoul_cells].max()) if self.seoul_cells.any() else None
         flooded, after_rain = self.persistence.add(session.depth, session.gauge_map, filled,
                                                      session.history.full_hour_mm(), wet=wet)
         counted = time.perf_counter() - counted
@@ -542,7 +550,8 @@ class StreamConsumer:
         storage = 0.0
         if self.directory and segment["intervals"] % self.args.save_every == 0:
             _, storage = publish_frame(self.directory, self.grid.valid, session, self.frame_index, latency,
-                                       self.calculation, time.time() - self.began, {"stream": stream})
+                                       self.calculation, time.time() - self.began,
+                                       {"stream": stream, "seoul_max_depth_m": seoul_max_depth})
             self.frame_index += 1
             segment["frames"] = self.frame_index
         else:
@@ -561,6 +570,8 @@ class StreamConsumer:
                   "outflow_calls": int(session.outflow_calls), "flux_updates": int(session.flux_updates),
                   "rain_max_mm": float(filled.max()), "max_depth_m": float(session.depth.max()), "rss_mb": rss_mb(),
                   "flooded_km2": flooded * 900 / 1e6, "flooded_after_rain_km2": after_rain * 900 / 1e6,
+                  "seoul_flooded_km2": int(np.count_nonzero(wet & self.seoul_cells)) * CELL_M ** 2 / 1e6,
+                  "seoul_max_depth_m": seoul_max_depth,
                   "persistence_update_seconds": counted,
                   "flood_window_update_seconds": window_update_time,
                   "flood_window_publication_seconds": window_publication_time,

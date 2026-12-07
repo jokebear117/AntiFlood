@@ -1,0 +1,133 @@
+{
+  "commit": [
+    "f746f73543e54e8611b64dd0797bba1fbe87d59a"
+  ],
+  "dirty": [
+    false
+  ],
+  "threads": [
+    4
+  ],
+  "events": {
+    "extreme": {
+      "intervals": 150,
+      "repeats": [
+        3,
+        3
+      ],
+      "fair_s": [
+        87.851,
+        84.608,
+        86.134
+      ],
+      "optimized_s": [
+        63.286,
+        57.635,
+        63.73
+      ],
+      "fair_median_s": 86.13372578900453,
+      "optimized_median_s": 63.2856041830164,
+      "reduction_pct": 26.526336108991146,
+      "speedup_x": 1.361031895024868,
+      "step_weighted_active_block_pct": 36.71768161770847,
+      "frames_numerically_equal": true,
+      "max_other_cpu_percent": 0
+    },
+    "localized": {
+      "intervals": 32,
+      "repeats": [
+        3,
+        3
+      ],
+      "fair_s": [
+        10.272,
+        9.103,
+        9.732
+      ],
+      "optimized_s": [
+        1.985,
+        1.67,
+        1.823
+      ],
+      "fair_median_s": 9.732189035999909,
+      "optimized_median_s": 1.8231304380024085,
+      "reduction_pct": 81.26700548809166,
+      "speedup_x": 5.338174840996786,
+      "step_weighted_active_block_pct": 2.6652430745822904,
+      "frames_numerically_equal": true,
+      "max_other_cpu_percent": 300
+    },
+    "widespread_long": {
+      "intervals": 166,
+      "repeats": [
+        3,
+        3
+      ],
+      "fair_s": [
+        25.942,
+        20.093,
+        20.847
+      ],
+      "optimized_s": [
+        3.869,
+        3.679,
+        4.074
+      ],
+      "fair_median_s": 20.84655210798519,
+      "optimized_median_s": 3.868959329025529,
+      "reduction_pct": 81.44077107339233,
+      "speedup_x": 5.388154884852664,
+      "step_weighted_active_block_pct": 0.0,
+      "frames_numerically_equal": true,
+      "max_other_cpu_percent": 0
+    },
+    "weak": {
+      "intervals": 55,
+      "repeats": [
+        3,
+        3
+      ],
+      "fair_s": [
+        27.382,
+        26.183,
+        26.991
+      ],
+      "optimized_s": [
+        5.348,
+        5.133,
+        5.517
+      ],
+      "fair_median_s": 26.99126565799088,
+      "optimized_median_s": 5.348128076977446,
+      "reduction_pct": 80.1857084260363,
+      "speedup_x": 5.046862242170778,
+      "step_weighted_active_block_pct": 4.0774666582473,
+      "frames_numerically_equal": true,
+      "max_other_cpu_percent": 0
+    },
+    "dry": {
+      "intervals": 36,
+      "repeats": [
+        3,
+        3
+      ],
+      "fair_s": [
+        4.413,
+        4.313,
+        4.704
+      ],
+      "optimized_s": [
+        0.739,
+        0.754,
+        0.772
+      ],
+      "fair_median_s": 4.413132715988468,
+      "optimized_median_s": 0.7544850760059489,
+      "reduction_pct": 82.903639555808,
+      "speedup_x": 5.849198156907839,
+      "step_weighted_active_block_pct": 0.0,
+      "frames_numerically_equal": true,
+      "max_other_cpu_percent": 0
+    }
+  }
+}

@@ -33,7 +33,7 @@
   "calls_before_receipt": 0,
   "rain_archive_opened": [],
   "dataset_files_opened": [
-   "[local path]"
+   "/root/audit/data_static/raw/rainfall/stations_epsg5181.zip"
   ],
   "other_run_outputs_opened": [],
   "frames": 18
@@ -67,7 +67,7 @@
   "calls_before_receipt": 0,
   "rain_archive_opened": [],
   "dataset_files_opened": [
-   "[local path]"
+   "/root/audit/data_static/raw/rainfall/stations_epsg5181.zip"
   ],
   "other_run_outputs_opened": [],
   "frames": 18
