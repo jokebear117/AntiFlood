@@ -517,7 +517,7 @@ Optimized 8스레드의 스레드별 작업량을 보면, 국지성 호우의 `s
 
 ## 8. 재현
 
-[설치와 실행](RUNNING.md)의 최초 준비를 마친 WSL 가상환경에서 저장소 루트를 기준으로 실행한다. 그림 생성에는 `python -m pip install -e .[report]`가 필요하다. 난수를 쓰지 않으므로 사건 선정, 강우 통계, 수심은 같은 데이터에서 같게 나오고 시간은 환경에 따라 달라진다. 원본 데이터와 수심 프레임은 Git에 넣지 않는다.
+[설치와 실행](RUNNING.md)의 최초 준비를 마친 WSL 가상환경에서 저장소 루트를 기준으로 실행한다. 그림 생성에는 `python -m pip install -e .[report]`가 필요하다. 난수를 쓰지 않으므로 사건 선정, 강우 통계, 수심은 같은 데이터에서 같게 나오고 시간은 환경에 따라 달라진다. 재배포 조건을 확인한 동결 지형과 일부 정적 입력은 저장소에 포함한다. 내려받은 강우 원본과 계산한 수심 프레임은 로컬에 보관한다.
 
 | 명령 | 만드는 결과 |
 |---|---|
@@ -564,3 +564,21 @@ python scripts/openmp-report.py --results outputs/openmp --figures outputs/openm
 | 광역 장시간 | `5db329273ad343c78b36eb455e0d1e96` | `55ad4e74e7264512b222e16e8289f970` |
 | 약한 비 | `c0afaed2bbaa4694a45a3de389e75598` | `4de023a099204b72870f575b2abc2b84` |
 | 무강우 | `5326301b649949c4a2644c3541438ccd` | `f0d5e15df1c34a3f9fc3465f5ff53b23` |
+
+### 8.1 공개 결과 폴더
+
+아래 폴더에는 실험 원시 기록과 집계가 있다. 분석 코드와 재현 스크립트가 하위 경로를 직접 사용한다. 이전 입력과 Original Reference에서 얻은 결과를 현행 동결 입력의 결과와 함께 읽을 때는 표의 비교 기준을 확인한다.
+
+| 폴더 | 내용 | 기준 |
+| --- | --- | --- |
+| [eda/](results/eda/) | 강우 탐색 분석과 대표 사건 선택 | 이전 입력 |
+| [stream/](results/stream/) | 대표 사건별 구간 기록, 입력 속도 실험 | 이전 입력, Original Reference |
+| [block-size/](results/block-size/) | Block 크기 비교 | 이전 입력 |
+| [drainage-sensitivity/](results/drainage-sensitivity/) | 배수 보정계수 민감도 | 이전 입력 |
+| [resource-scaling/](results/resource-scaling/) | 스레드 수 비교 | 이전 입력 |
+| [stream-mining/](results/stream-mining/) | Exact Bit Buffer 선택과 실제 수신기 결과 | 동결 입력 |
+| [solar/](results/solar/) | Solar 분석 평가. 라운드별 상태는 [연구 기록 4.10절](RESEARCH.md#410-solar-분석-평가) | 회차마다 다름 |
+| [system-audit/](results/system-audit/) | 세 계산 모드의 수치 대조 결과 | 동결 입력 |
+| [independent-audit/](results/independent-audit/) | `d5f6ec0` 독립 검증의 판정과 근거 | 이전 입력 |
+| [openmp/](results/openmp/) | OpenMP 스레드 수, 스케줄, 부하 균형, 메모리 대역폭 | 동결 입력 |
+| [netcdf4/](results/netcdf4/) | 완료 실행의 저장 크기와 대표 프레임 읽기 원시 측정값 | 동결 입력 |
