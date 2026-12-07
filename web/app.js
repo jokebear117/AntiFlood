@@ -3106,6 +3106,8 @@ el("stream-open").addEventListener("click", async () => {
 
 // Solar research dock ---------------------------------------------------------------------------------
 // The dock reads the server's research session; every value it shows comes from the backend.
+// Hidden for the distributed systems presentation; the research backend and dock code stay in place.
+const DOCK_VISIBLE = false;
 let research;
 let researchAuto;
 let researchTimer;
@@ -3143,7 +3145,7 @@ function renderDock() {
   const session = research;
   const active = researchActive(session);
   const available = researchAuto?.available !== false;
-  el("dock").hidden = !researchAuto;
+  el("dock").hidden = !DOCK_VISIBLE || !researchAuto;
   el("dock-activity").textContent = active ? session.activity
     : researchAuto?.watching ? (session ? `${session.activity}, watching the simulation` : "Watching the simulation")
     : session?.activity ?? "Ready";
