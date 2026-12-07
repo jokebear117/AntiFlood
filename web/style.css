@@ -160,11 +160,13 @@ progress::-moz-progress-bar { background: var(--ink); }
 .layer-key { display: grid; gap: 6px; color: var(--ink); }
 .layer-key i { display: inline-block; width: 12px; height: 12px; margin-right: 8px; vertical-align: -1px; }
 .depth-key + .layer-key:not([hidden]), #choropleth-key:not([hidden]) { margin-top: var(--space-3); }
+#buffer-key::before { content: ""; display: inline-block; width: 12px; height: 12px; margin-right: 6px; vertical-align: -1px; background: rgba(92, 92, 92, .35); }
 .boundary-key { display: flex; flex-wrap: wrap; gap: 4px var(--space-4); margin-top: var(--space-3); color: var(--text-secondary); font-size: 13px; line-height: 18px; }
 .boundary-key span { display: inline-flex; gap: 6px; align-items: center; }
 .boundary-key span::before { content: ""; width: 16px; border-top: 1.5px dashed var(--map-domain-line); }
 .boundary-key .city-boundary::before { border-top: 1.5px solid var(--map-city-line); }
 .boundary-key .draft-boundary::before { border-top: 2px dashed var(--map-draft-line); }
+.boundary-key span[hidden] { display: none; }
 
 .maplibregl-ctrl-bottom-left .maplibregl-ctrl-scale { margin: 0 0 var(--space-4) var(--space-4) !important; }
 .maplibregl-ctrl-scale { border-color: var(--text-secondary) !important; color: var(--text-secondary); font: 13px/18px var(--font-ui) !important; background: rgba(255, 255, 255, .85) !important; }

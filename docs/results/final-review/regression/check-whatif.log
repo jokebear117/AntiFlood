@@ -1,0 +1,38 @@
+{
+ "same_condition": [
+  {
+   "frame": 101,
+   "time": "2022-08-08T06:10:00Z",
+   "time_matches": true,
+   "max_abs_difference_m": 0.02784320841727006,
+   "flood_iou": 0.9995231282784931
+  },
+  {
+   "frame": 102,
+   "time": "2022-08-08T06:20:00Z",
+   "time_matches": true,
+   "max_abs_difference_m": 0.04074214170946347,
+   "flood_iou": 0.9984438592291118
+  },
+  {
+   "frame": 103,
+   "time": "2022-08-08T06:30:00Z",
+   "time_matches": true,
+   "max_abs_difference_m": 0.04706947441289272,
+   "flood_iou": 0.99839412709337
+  }
+ ],
+ "no_future_data": {
+  "identical_series": true,
+  "identical_depths": true
+ },
+ "reuse": {
+  "second_request_reused": true,
+  "recomputed_bitwise_identical": true
+ },
+ "isolation": {
+  "source_unchanged": true
+ },
+ "mass_error_m3": 4.6566128730773926e-09
+}
+FAIL

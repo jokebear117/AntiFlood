@@ -1,7 +1,7 @@
 """Shared helpers for the independent core-system audit.
 
 The audited source tree is AUDIT_SRC (default: this repository's src). The native engine is the one
-ANTIFLOOD_ENGINE points to. Results go to outputs/audit/independent/.
+ANTIFLOOD_ENGINE points to. Results go to AUDIT_OUT (default outputs/audit/independent/).
 """
 
 import json
@@ -15,7 +15,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[2]
 SRC = Path(os.getenv("AUDIT_SRC", ROOT / "src")).resolve()
 sys.path.insert(0, str(SRC))
-OUT = ROOT / "outputs" / "audit" / "independent"
+OUT = Path(os.getenv("AUDIT_OUT", ROOT / "outputs" / "audit" / "independent"))
 OUT.mkdir(parents=True, exist_ok=True)
 
 from antiflood.simulation import BlockGrid, NativeEngine  # noqa: E402

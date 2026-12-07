@@ -10,7 +10,7 @@ from time import perf_counter
 
 import numpy as np
 
-from . import analysis, experiment_data, metrics, regions
+from . import analysis, boundary, experiment_data, metrics, regions
 from .analysis_plan import same
 
 MAX_EVIDENCE = 90
@@ -25,6 +25,12 @@ class Cancelled(Exception):
 
 def number(value, digits=4):
     return analysis.number(value, digits) if value is not None else None
+
+
+def metric_number(metric, value):
+    if metric_unit(metric) == "m2":
+        return float(value) if value is not None and np.isfinite(value) else None
+    return number(value)
 
 
 def display(value, unit):
@@ -89,7 +95,7 @@ class Result:
         evidence = self.data["evidence"]
         unit = unit if unit is not None else metric_unit(metric)
         item = {"id": f"E{len(evidence) + 1}", "metric": metric, "label": source.pop("label", None) or metric_label(metric),
-                "value": number(value), "unit": unit, "display": display(value, unit), "subject": subject}
+                "value": metric_number(metric, value), "unit": unit, "display": display(value, unit), "subject": subject}
         item.update({k: v for k, v in source.items() if v is not None})
         evidence.append(item)
         return item["id"]
@@ -169,7 +175,7 @@ def area_groups(session, plan):
     if level == "none":
         region = plan["region"]
         if region == "seoul":
-            ids = np.where(regions.run_index(run, "district") >= 0, 0, -1)
+            ids = np.where(run.seoul, 0, -1)
             item = {"code": "seoul", "name": "서울시(계산 범위 안)", "label": "서울시(계산 범위 안)"}
         else:
             ids = np.where(region.mask, 0, -1)
@@ -245,6 +251,12 @@ def regional(session, plan, result, cancelled):
                    if level != "area" else groups.items[0]["label"])
     result.data["scope"] = {"region": scope_label, "group_by": level, "time": time_label, "threshold_m": plan["threshold"],
                             "within": plan.get("within")}
+    result.limit("공간 집계는 계산 범위와 2025년 서울시 경계 안에 중심이 있는 셀을 사용합니다.")
+    if level in regions.LEVELS:
+        result.limit("구와 동은 2022년 행정동 경계로 배정합니다. 배정할 수 없는 서울 셀은 서울 전체 통계에만 포함됩니다.")
+    case = boundary.for_run(run.id, run.info)
+    if case:
+        result.limit("이 강우 사건은 서울 밖 배수 가정에 민감한 셀을 지도에 표시합니다. 해당 지역은 집계에 포함되므로 해석에 주의하세요.")
     names = list(plan["metrics"])
     if "post_rain_flood_h" in names:
         # Regions still flooded when the record ends share the same censored duration; what is left then tells them apart.
@@ -280,7 +292,7 @@ def regional(session, plan, result, cancelled):
         if group:
             row["group"] = group
         for name in shown_names:
-            row[name] = number(columns[name][i])
+            row[name] = metric_number(name, columns[name][i])
         if "peak_simultaneous_frame" in rm.details:
             frame = int(rm.details["peak_simultaneous_frame"][i])
             row["peak_simultaneous_time"] = analysis.kst(run.times[frame])
@@ -542,11 +554,6 @@ def timeseries(session, plan, result, cancelled):
             index = regions.catalog().get(region.kind, region.detail["code"])[0]
             table = analysis.region_series(run, threshold)[region.kind]
             full = {n: table[REGION_SERIES_KEYS[n]][:, index] for n in spatial if n in REGION_SERIES_KEYS}
-        elif region.kind == "all" and set(spatial) <= {"max_depth_m", "rain_60min_mm", "rain_interval_mm"}:
-            full = {"max_depth_m": np.array([f["max_depth_m"] for f in run.frames])} if "max_depth_m" in spatial else {}
-            if "rain_interval_mm" in spatial:
-                weights = session.region_gauges(region)
-                full["rain_interval_mm"] = np.array([np.dot(weights, f["rain_interval_mm"]) / region.cells for f in run.frames])
         else:
             if cancelled():
                 raise Cancelled

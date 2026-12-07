@@ -88,16 +88,21 @@ def region_geojson(run, level, row, basis, threshold):
 
 def bbox_geojson(run, bounds, row, basis, threshold):
     west, south, east, north = bounds
-    feature = {"type": "Feature", "geometry": {"type": "Polygon", "coordinates": [[[west, south], [east, south], [east, north],
-                                                                                    [west, north], [west, south]]]},
+    geometry = {"type": "Polygon", "coordinates": [[[west, south], [east, south], [east, north],
+                                                     [west, north], [west, south]]]}
+    return geojson(run, geometry, row, basis, threshold)
+
+
+def geojson(run, geometry, row, basis, threshold):
+    feature = {"type": "Feature", "geometry": geometry,
                "properties": {**row, "run_id": run.id, "basis": basis["label"], "time_kst": kst_text(basis["time"]),
                               "threshold_m": threshold}}
     return json.dumps({"type": "FeatureCollection", "features": [feature]}, ensure_ascii=False).encode("utf-8")
 
 
-def depth_png(run, depth, basis, title):
+def depth_png(run, depth, basis, title, mask):
     """North-up image on the run grid with district outlines, legend, time and sources."""
-    valid = run.valid
+    valid = mask
     height, width = valid.shape
     indices = np.digitize(np.where(valid, depth, 0), DEPTH_BINS)
     colors = np.asarray(DEPTH_COLORS, dtype=np.float32)[indices]

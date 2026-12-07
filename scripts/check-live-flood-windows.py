@@ -7,6 +7,7 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 import numpy as np
+from rasterio import Affine
 
 from antiflood import comparison, history, regions
 from antiflood.api import app
@@ -59,6 +60,8 @@ def main():
     meta = run["map"]
     ids = regions.dong_index(tuple(meta["grid_transform"]), valid.shape, meta["grid_crs"])[valid]
     np.testing.assert_array_equal(ids, np.load(stream_directory / DONG_MAPPING))
+    city = regions.seoul_cells(valid, Affine(*meta["grid_transform"]), meta["grid_crs"])[valid]
+    ids = np.where(city, ids, -1)
     catalog = regions.catalog().items["dong"]
     os.environ["ANTIFLOOD_OUTPUT"] = str(output)
     uri = f"/api/streams/{run['stream_id']}/flood-windows"
@@ -72,7 +75,8 @@ def main():
             wet = expected[width] >= minimum
             assert result["method"] == "exact_bit_buffer" and result["status"] == "complete"
             assert result["as_of"] == latest_frame["time"]
-            assert result["flooded_cells"] == int(wet.sum())
+            assert result["valid_cells"] == int(city.sum()) and result["scope"] == "seoul"
+            assert result["flooded_cells"] == int(np.count_nonzero(wet & city))
             counts_by_query[str(width)] = result["flooded_cells"]
             rows = {row["code"]: row for row in result["dongs"]}
             for index in np.unique(ids[ids >= 0]):

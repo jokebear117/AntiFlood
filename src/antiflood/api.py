@@ -28,7 +28,7 @@ from starlette.middleware.gzip import GZipMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 import uvicorn
 
-from . import agent, analysis, drainage, exports, history, metrics, observed, regions, research, whatif, whatif_jobs
+from . import agent, analysis, boundary, drainage, exports, history, metrics, observed, regions, research, whatif, whatif_jobs
 from .data import ROOT, SEOUL_CRS, dataset_dir, load_gauges, load_grid, DEFAULT_BOUNDS, MAX_CELLS, dem_paths
 from .dashboard_runs import DashboardRuns, RunConflict
 from .experiment_windows import load_scenarios
@@ -203,10 +203,14 @@ def drainage_point(
     if not (0 <= row < valid.shape[0] and 0 <= col < valid.shape[1] and valid[row, col]):
         raise HTTPException(404, "선택한 위치는 계산 범위 밖입니다.")
     value, kind = float(rate[row, col]), int(source[row, col])
+    inside = regions.city_index(tuple(affine)[:6], valid.shape, str(SEOUL_CRS))[row, col]
+    basis = (drainage.explain(app.state.dataset, x[0], y[0], round(value, 2), kind)
+             if kind != drainage.ASSUMED else f"Assumed rate: {value:g} mm/h.")
     return {
         "drain_mm_h": round(value, 2),
+        "spatial_scope": "seoul" if inside else "buffer",
         "drain_source": drainage.CLASS_NAMES[kind],
-        "basis": drainage.explain(app.state.dataset, x[0], y[0], round(value, 2), kind),
+        "basis": basis,
     }
 
 
@@ -388,6 +392,12 @@ def frame_point(
         raise HTTPException(422, str(exc)) from exc
     if point is None:
         raise HTTPException(404, "선택한 위치는 계산 범위 밖입니다.")
+    case = boundary.for_run(directory.name, history.read_metadata(directory))
+    if case and point["spatial_scope"] == "seoul":
+        path, _ = case
+        row, col = point["grid_cell"]
+        sensitive = boundary.sensitive_mask(path)
+        point["boundary_sensitive"] = bool(sensitive[row, col])
     return point
 
 
@@ -460,9 +470,57 @@ def saved_run(run_id: str):
         if reference_id:
             reference_dir = history.run_directory(app.state.frame_root, reference_id)
             reference = json.loads((reference_dir / "run.json").read_text(encoding="utf8"))
-        return {**info, "id":run_id, "frames":frames, "reference":reference}
+        case = boundary.for_run(run_id, info)
+        return {**info, "id":run_id, "frames":frames, "reference":reference,
+                "boundary_sensitivity": case[1] if case else None}
     except (FileNotFoundError, ValueError, KeyError) as exc:
         raise HTTPException(404, "저장된 실행을 읽을 수 없습니다.") from exc
+
+
+@app.get("/api/region/buffer.png")
+def region_buffer():
+    grid = app.state.preview_grid
+    if grid is None:
+        raise HTTPException(404, "Computed area is unavailable.")
+    mask = grid.valid & ~regions.seoul_cells(grid.valid, grid.affine, SEOUL_CRS)
+    return (Response(array_png(mask, grid.valid, grid.affine, "buffer"), media_type="image/png")
+            if mask.any() else Response(status_code=204))
+
+
+@lru_cache(maxsize=8)
+def saved_buffer(directory):
+    info = history.read_metadata(directory)["map"]
+    valid = np.load(directory / "valid.npy")
+    affine = Affine(*info["grid_transform"])
+    mask = valid & ~regions.seoul_cells(valid, affine, info.get("grid_crs", str(SEOUL_CRS)))
+    return array_png(mask, valid, affine, "buffer") if mask.any() else None
+
+
+@app.get("/api/runs/{run_id}/buffer.png")
+def run_buffer(run_id: str):
+    try:
+        directory = history.run_directory(app.state.frame_root, run_id)
+        image = saved_buffer(directory)
+        return Response(image, media_type="image/png") if image else Response(status_code=204)
+    except (OSError, ValueError, KeyError) as exc:
+        raise HTTPException(404, "Computed area is unavailable.") from exc
+
+
+@app.get("/api/runs/{run_id}/boundary-sensitivity.png")
+def boundary_sensitivity_image(run_id: str):
+    try:
+        directory = history.run_directory(app.state.frame_root, run_id)
+        info = history.read_metadata(directory)
+        case = boundary.for_run(run_id, info)
+        if case is None:
+            raise FileNotFoundError
+        path, _ = case
+        mask = boundary.sensitive_mask(path)
+        affine = Affine(*info["map"]["grid_transform"])
+        return Response(array_png(mask, mask, affine, "boundary-sensitivity"), media_type="image/png",
+                        headers={"Cache-Control": "private, max-age=3600"})
+    except (OSError, ValueError, KeyError) as exc:
+        raise HTTPException(404, "No boundary sensitivity comparison is available for this run.") from exc
 
 
 @app.get("/api/runs/{run_id}/maximum.png")
@@ -504,7 +562,7 @@ class AnalysisContext(BaseModel):
     frame_id: str | None = Field(default=None, pattern=r"^[0-9a-f]{32}_[0-9]{5}$")
     point: tuple[Coordinate, Coordinate] | None = None
     view_bounds: tuple[Coordinate, Coordinate, Coordinate, Coordinate] | None = None
-    layer: Literal["depth", "blocks", "difference", "observed", "drainage"] | None = None
+    layer: Literal["depth", "blocks", "difference", "observed", "drainage", "boundary-sensitivity"] | None = None
     view: Literal["single", "compare"] | None = None
     region: "SelectedRegion | None" = None
     selection_bounds: tuple[Coordinate, Coordinate, Coordinate, Coordinate] | None = None
@@ -711,7 +769,7 @@ def bbox_mask(run, bounds):
     return mask
 
 
-Level = Literal["district", "dong"]
+Level = Literal["district", "dong", "seoul"]
 Threshold = Annotated[float, Query(ge=0.001, le=5)]
 RegionCode = Annotated[str | None, Query(pattern=r"^[0-9]{5,10}$")]
 
@@ -721,6 +779,8 @@ def mask_row(run, mask, when, threshold, label):
     values = np.asarray(depth)[mask]
     cells = int(mask.sum())
     flooded = int((values >= threshold).sum())
+    if not cells:
+        raise analysis.AnalysisError("선택 영역에 계산 범위 안의 서울 격자가 없습니다.")
     gauges = np.bincount(run.gauge_map()[mask], minlength=len(run.info["gauges"]))
     rain = (np.sum([f["rain_interval_mm"] for f in run.frames], axis=0) if when == "event_maximum"
             else np.asarray(run.frames[when]["rain_interval_mm"]))
@@ -735,11 +795,11 @@ def mask_row(run, mask, when, threshold, label):
 def stats_table(run, level, frame, threshold, district, bbox):
     when = resolve_frame(run, frame)
     try:
-        if bbox:
-            mask = bbox_mask(run, parse_bbox(bbox))
-            table = {"level": "bbox", "threshold_m": threshold, "basis": analysis.frame_basis(run, when),
+        if bbox or level == "seoul":
+            mask = bbox_mask(run, parse_bbox(bbox)) if bbox else run.seoul
+            table = {"level": "bbox" if bbox else level, "threshold_m": threshold, "basis": analysis.frame_basis(run, when),
                      "rain_basis": "사건 누적 강우" if when == "event_maximum" else "10분 강우",
-                     "rows": [mask_row(run, mask, when, threshold, "선택 영역")]}
+                     "rows": [mask_row(run, mask, when, threshold, "선택 영역" if bbox else "서울시")]}
         else:
             table = analysis.region_table(run, level, when, threshold, district)
     except FileNotFoundError as exc:
@@ -758,13 +818,16 @@ def region_stats(run_id: str, level: Level = "district", frame: str | None = Non
     _, table = stats_table(run, level, frame, threshold, district, bbox)
     return {"run_id": run.id, "run_label": run.label(), "source": regions.SOURCE, **table,
             "partial_run": not np.allclose(run.info["map"]["bounds"], analysis.PRESETS["seoul"][1], atol=1e-5),
-            "note": "행정구역 통계는 이 실행의 계산 범위 안 유효 격자만 집계합니다. 모의 수심이며 실측값이 아닙니다."}
+            "note": "계산 범위와 2025년 서울 경계 안에 중심이 있는 셀을 집계합니다. 구와 동의 배정에는 2022년 행정동 경계를 사용합니다."}
 
 
 def series_payload(run, level, code, threshold, bbox):
     if bbox:
         values = analysis.mask_series(run, bbox_mask(run, parse_bbox(bbox)), threshold)
         return {"label": "선택 영역", "code": "", "level": "bbox", "values": values, "threshold_m": threshold}
+    if level == "seoul":
+        return {"label": "서울시", "code": "", "level": level, "values": analysis.mask_series(run, run.seoul, threshold),
+                "threshold_m": threshold, "cells": int(run.seoul.sum())}
     if not code:
         raise HTTPException(422, "지역 코드(code) 또는 bbox가 필요합니다.")
     try:
@@ -825,6 +888,9 @@ def export_run(run_id: str, format: Literal["csv", "geotiff", "geojson", "png"],
             _, table = stats_table(run, level, frame, threshold, None if code else district, bbox)
             if bbox:
                 content = exports.bbox_geojson(run, parse_bbox(bbox), table["rows"][0], basis, threshold)
+            elif level == "seoul":
+                content = exports.geojson(run, observed.seoul_administrative_boundary()["features"][0]["geometry"],
+                                          table["rows"][0], basis, threshold)
             else:
                 row = next((r for r in table["rows"] if r["code"] == code), None)
                 if row is None:
@@ -832,17 +898,18 @@ def export_run(run_id: str, format: Literal["csv", "geotiff", "geojson", "png"],
                 content = exports.region_geojson(run, level, row, basis, threshold)
             return attachment(content, exports.filename(run, level if code else "bbox", code, tag, suffix="geojson"), "application/geo+json")
         depth = run.maximum() if when == "event_maximum" else run.depth(when)
-        if format == "png":
-            title = f"{run.label()} 모의 수심"
-            return attachment(exports.depth_png(run, depth, basis, title), exports.filename(run, "depth", tag, suffix="png"), "image/png")
-        mask, label = None, "계산 영역 전체"
-        if code:
+        mask, label = run.seoul, "서울시"
+        if bbox:
+            mask, label = bbox_mask(run, parse_bbox(bbox)), "선택 영역"
+        elif code and level in regions.LEVELS:
             mask = regions.region_mask(run, level, code)
             label = regions.catalog().get(level, code)[1]["name"]
-        elif bbox:
-            mask, label = bbox_mask(run, parse_bbox(bbox)), "선택 영역"
-        if mask is not None and not (mask & run.valid).any():
+        if not mask.any():
             raise HTTPException(409, "선택한 지역은 이 실행의 계산 범위 밖입니다.")
+        if format == "png":
+            title = f"{label} 모의 수심"
+            return attachment(exports.depth_png(run, depth, basis, title, mask),
+                              exports.filename(run, "depth", tag, suffix="png"), "image/png")
         return attachment(exports.geotiff(run, depth, basis, mask, label),
                           exports.filename(run, "depth", code or ("bbox" if bbox else "all"), tag, suffix="tif"), "image/tiff")
     except KeyError as exc:

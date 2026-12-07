@@ -2,9 +2,11 @@
 
 ![강우 입력에서 TCP 계산과 비교 지도로 이어지는 흐름](figures/architecture.png)
 
+[최종 개발 기준선과 완료 실행 저장](#최종-개발-기준선-phase-1)
+
 ## 데이터와 계산 영역
 
-FABDEM 두 타일을 합쳐 EPSG:5181의 30m 격자로 투영한다. 기본 영역은 SGIS의 서울시 경계에 격자 축마다 25셀(750m)을 더한 연속 영역이다. 지도에 행정경계와 실제 계산 영역을 별도로 표시한다. 각 셀에는 12km 안의 가장 가까운 서울시 관측소의 10분 강우를 일정한 비율로 적용한다. TCP 송신기는 동결 강우 배열을 읽고, 대시보드와 CLI는 대표 실험의 시작과 종료를 공통 설정에서 가져온다. [공통 실험 기간](../EXPERIMENT_WINDOWS.json) · [데이터셋 안내](../Dataset/README.md)
+FABDEM 두 타일을 합쳐 EPSG:5181의 30m 격자로 투영한다. 병합 창은 원본 1초 격자의 픽셀 경계에 맞춰 바깥쪽으로 넓히므로 병합 단계에서는 재표본화가 일어나지 않고, 투영 단계의 bilinear 보간만 남는다. 이 지형 처리 버전(`fabdem-v1-2/grid-aligned-merge/bilinear`)은 실행의 `run.json` 조건에 `terrain`으로 남는다. 이 값이 없는 실행은 정렬 수정 전 지형으로 계산한 것으로 보고, 현재 표고와 함께 집계하거나 What-if 분기의 시작점으로 쓰지 않는다. 헤더의 최대 수심과 스트림 패널의 첫 침수 면적은 서울시 경계 안 셀만 집계하고, 완충 영역을 포함한 값은 별도 행에 표시한다. 기본 영역은 SGIS의 서울시 경계에 격자 축마다 25셀(750m)을 더한 연속 영역이다. 지도에 행정경계와 실제 계산 영역을 별도로 표시한다. 각 셀에는 12km 안의 가장 가까운 서울시 관측소의 10분 강우를 일정한 비율로 적용한다. TCP 송신기는 동결 강우 배열을 읽고, 대시보드와 CLI는 대표 실험의 시작과 종료를 공통 설정에서 가져온다. [공통 실험 기간](../EXPERIMENT_WINDOWS.json) · [데이터셋 안내](../Dataset/README.md)
 
 격자 중심을 좌표로 나눠 100m Tile을 만든다. Tile은 지도 표시와 지점 조회 단위다. 물리 계산은 30m 격자의 동서남북 이웃 관계를 그대로 쓴다. 계산 최적화에는 이와 별개로 16×16 격자(480m×480m)의 고정 Block을 실행 시작 때 한 번 만든다. 비교 실험을 위해 스트림 수신기의 `--block-cells`로 8×8과 32×32도 고를 수 있으며, 실행의 `run.json`에 실제 크기(`block_cells`)가 남고 분석 도구는 저장된 크기로 Block 번호를 다시 계산한다. 서울 경계에 걸쳐 일부 격자만 유효한 Block도 같은 방식으로 처리한다. 열린 외곽에서는 바깥의 유효한 DEM 표고를 기준으로 유출을 계산한다.
 
@@ -143,7 +145,7 @@ FastAPI는 `POST /api/agent/analyses`로 분석을 백그라운드 스레드에�
 
 **기준 실험과 비교.** 기준 실험은 같은 Snapshot, 기간, 강우 방식에서 `rain_scale=1`, `drainage_scale=1`로 계산한다. `compare()`는 두 결과의 최종 침수 면적, 기간 중 최대 침수 면적, 한 번이라도 침수된 면적, 최대 수심, 시간별 침수 면적, 자치구별 최종 침수 면적의 차이를 구한다. 강우 배율과 배수 배율을 함께 바꾼 실험은 `attribution: combined`로 표시하고 개별 효과로 해석하지 않는다. 침수 기준은 수심 5cm다.
 
-**저장과 재사용.** 결과는 일반 실행과 같은 형식으로 `outputs/frames/<실험 ID>/`에 저장하고 `run.json`에 `kind: what_if`를 둔다. 그래서 지도 PNG, 지점 조회, 행정구역 통계, 분석 도구를 그대로 쓴다. History 목록에서는 What-if 실행을 숨긴다. 전체 수심은 기본 30분마다와 마지막 구간에 저장하고, 시간별 침수 면적과 최대 수심은 10분마다 숫자로만 남긴다. 실험 ID는 요청 파라미터의 SHA-256 앞 32자리라 같은 요청은 저장된 `whatif.json`을 다시 쓴다.
+**저장과 재사용.** 결과는 일반 실행과 같은 형식으로 `outputs/frames/<실험 ID>/`에 저장하고 `run.json`에 `kind: what_if`를 둔다. 그래서 지도 PNG, 지점 조회, 행정구역 통계, 분석 도구를 그대로 쓴다. History 목록에서는 What-if 실행을 숨긴다. 전체 수심은 기본 30분마다와 마지막 구간에 저장하고, 시간별 침수 면적과 최대 수심은 10분마다 숫자로만 남긴다. 실험 ID는 요청 파라미터의 SHA-256 앞 32자리라 같은 요청은 저장된 `whatif.json`을 다시 쓴다. 저장된 결과의 지형 처리 버전이 현재와 다르면 재사용하지 않는다. 이전 지형의 실행은 분기 시작점으로 받지 않으므로 이전 결과 파일은 덮어쓰이지 않고 그대로 남는다.
 
 **자원.** 동시 실험은 기본 1개이고 기다리는 요청은 줄을 선다. 분기 계산은 기본 2개 스레드로 돌고, Linux에서는 계산 스레드의 nice 값을 10으로 올려 원본 스트림 수신기 프로세스가 CPU를 먼저 쓰게 한다. 원본 스트림의 입력 대기 시간은 적용하지 않고 가능한 한 빨리 계산한다.
 
@@ -175,3 +177,44 @@ Solar 요청은 매번 시스템 지침과 연구 기록 한 덩어리로 새로
 
 API는 `POST /api/what-if`, `GET /api/what-if/{id}`, `GET /api/what-if/compare?baseline=&scenario=`, `POST /api/what-if/{id}/cancel`, `POST /api/research`, `GET /api/research/current`, `GET /api/research/{id}`, `POST /api/research/{id}/cancel`, `POST /api/research/auto`다. `snapshot_id`에 `current`를 주면 실행 중인 계산의 최신 프레임을 쓴다.
 
+## 최종 개발 기준선 (Phase 1)
+
+AntiFlood는 공공 강우의 전처리부터 침수 분석과 지도 조회까지 이어지는 시스템에 각 계층에 맞는 데이터 처리 기술을 적용한다. Phase 1에서 현행 흐름을 확정했고, Phase 2에서 완료 실행을 NetCDF4로 저장하는 변환 명령과 기존 수심 조회를 연결했다.
+
+### 기준선
+
+2026년 12월 7일(KST), 로컬 `cleanup/repository`의 HEAD `30e4e2262018d111a13469c783c7f15dd942c6ca`와 작업 시작 당시의 미커밋 변경을 기준으로 삼았다. `git ls-remote --symref origin HEAD`로 확인한 원격 기본 브랜치 `main`은 `190a98a344fd0283876e7d4cf6b3ba4a59ff7f15`였다. 두 브랜치에는 각자 고유한 커밋이 있다. 로컬 작업 트리와 원격을 비교했을 때 `engine/`, `src/`, `web/` 및 `pyproject.toml`에서 확인된 차이는 `drainage.py`의 기존 배수 래스터 재생성 조건이었다. 배수 처리와 빌드 옵션은 현 작업 트리를 기준으로 삼았다.
+
+시작 시 스테이징된 변경은 없었다. 기존 수정 파일은 `docs/RESEARCH.md`, `docs/VALIDATION.md`, `engine/CMakeLists.txt`, `engine/wca2d.cpp`, `scripts/stream-experiment.py`였고, 미추적 파일 15개는 OpenMP 실험 스크립트와 프로브, 그림, 원시 결과였다. 기준선에서 제품과 의존성에 NetCDF4 저장·조회 경로는 없었다.
+
+### 데이터 흐름과 강의 개념
+
+```text
+공공데이터 전처리 → TCP Producer / Consumer → WCA2D + Block Skipping + OpenMP
+→ 기존 프레임·메타데이터 저장 → Python 분석 / FastAPI → MapLibre 대시보드
+   └ 완료 후 명시적 변환 → NetCDF4 → 기존 공통 수심 조회
+```
+
+| 계층 | 강의 개념과 실제 구현 |
+| --- | --- |
+| 수집·전처리 | 시공간 자료 정렬. `prepare.py`와 `rainfall_build.py`가 공공 강우와 지형 등 입력을 준비한다. 동결 강우를 10분 구간으로 읽고 EPSG:5181의 30m 계산 격자에 관측소와 배수 자료를 대응시킨다. |
+| 스트림 | 강의 4주차의 Data Stream Processing, Sliding Window, Decaying Window. `producer.py`가 관측을 순서대로 TCP로 보내고 `consumer.py`가 기본 4구간의 Queue와 역압으로 입력을 처리한다. `stream.py`의 최근 60분 합계는 무강우 후 침수 집계에도 쓰이고, 감쇠 요약은 화면에 쓴다. Exact Bit Buffer는 수심 5cm 이상 여부를 비트로 쌓아 최근 6·12·24시간의 빈도를 계산한다. |
+| 물리 계산 | `simulation.py`와 `engine/wca2d.cpp`는 WCA2Dv1과 전체 격자 공통 CFL을 사용한다. Original Reference, Fair Reference, Optimized를 유지한다. 기본 16×16 Block은 결과가 0인 유출 계산을 생략하는 기존 구현이다. 100m Tile은 지도 표시와 지점 조회에 쓴다. |
+| 병렬 계산 | 강의 OpenMP와 Lab 10의 공유 메모리, 병렬 루프, Reduction, 스케줄링. 한 노트북의 CPU 스레드가 계산을 나누고 강우·배수·유출량 합계와 CFL에 쓰는 최대 수심을 집계한다. Fair와 Optimized의 기본 스케줄은 강우·배수에 `static`, 유출과 수심 갱신에 `dynamic,4`다. 기존 연구 옵션을 켜면 뒤의 두 루프에서 `schedule(runtime)`을 사용한다. [강의 자료](https://github.com/shinhookang/course410) |
+| 과학 데이터 저장 | `frame_records.py`와 `consumer.py`가 기본 10분 간격으로 float32 수심과 Optimized의 Block 상태를 NPZ에 저장한다. 완료 실행은 `netcdf_storage.py`로 변환할 수 있다. 강의 HDF5와 NetCDF4의 다차원 배열, 좌표와 속성, Chunking과 무손실 압축을 적용했다. [NetCDF-4 형식 명세](https://docs.unidata.ucar.edu/netcdf-c/current/file_format_specifications.html#the-netcdf-4-format) |
+| 분석·시각화 | `analysis.py`가 저장 수심을 행정구역별로 집계하고 Solar는 분석을 계획하고 결과를 해석한다. FastAPI가 기존 API로 제공하고 MapLibre가 지도에 그린다. 프레임 지도와 지점 조회, `analysis.RunData.depth()`가 공통으로 `history.load_depth()`를 쓴다. |
+| 성능 평가 | Lab 10의 Strong Scaling, Speedup, Efficiency, 스케줄 비교는 기존 실험 결과를 활용한다. Reference와 Optimized의 수치 일치는 두 계산의 일치도를 뜻한다. [연구 기록 6.1절](RESEARCH.md#61-동결-입력의-openmp-실험) · [OpenMP 집계](results/openmp/summary.json) |
+
+### 완료 실행의 NetCDF4 저장
+
+사용자가 변환 명령을 실행하면 `netcdf_storage.py`가 실행별 `simulation.nc`를 만든다. `depth(time, y, x)`의 float32 수심(m)을 한 장씩 쓰고 프레임 ID, UTC 시각, affine과 CRS에 따른 셀 중심 좌표, 유효 마스크, 실행 ID와 입력 지문을 함께 저장한다. 사건 최대 수심 파일이 있으면 그 배열을 그대로 복사한다. 시간 Chunk 길이는 한 프레임이고 공간은 최대 256×256셀이다. 전체 프레임 조회 시 다른 시각의 수심을 읽지 않도록 시간 축을 나눴다. 압축은 zlib 레벨 4와 shuffle을 쓴다. 임시 파일은 원본과 대조한 뒤 같은 파일시스템에 원자적으로 공개한다.
+
+`history.load_depth()`가 완료 상태, 실행 및 격자 메타데이터, 프레임 수와 요청한 프레임의 ID 및 시각을 확인하고 해당 수심을 읽는다. 파일이 없거나 사용할 수 없으면 NPZ/NPY로 읽고, 파일을 열거나 확인하는 데 실패하면 원인을 로그에 남긴다. 네이티브 NetCDF 호출은 서버 프로세스 안에서 직렬화한다. 실시간 저장, 체크포인트, 프레임 목록, Block 상태 및 사건 최대 수심 조회는 기존 파일을 사용한다. [실행 방법](RUNNING.md#완료-실행을-netcdf4로-저장) [검증](VALIDATION.md#9-netcdf4-저장과-조회-검증)
+
+새 최적화 연구, SIMD, Adaptive Processing, Parallel Scan, MPI·Spark 등 분산 기술, 컴파일 옵션 변경, 대규모 리팩토링과 성능 실험은 최종 개발 범위에서 제외한다.
+
+### 검증에 사용한 완료 실행
+
+WSL의 `AntiFlood-Probe` 배포판에서 `/root/antiflood-system-evidence-20261206/frames/bfa299a9146b41f7bb5a93aa683cd65b/`를 사용했다. 동결 입력의 국지성 호우(`localized`) 실행으로, 2022년 8월 17일 13:10부터 18:30까지(KST, 입력의 끝 경계 제외) Optimized, 4스레드, 16×16 Block, 배수 계수 1.0, 열린 외곽, 10분 저장 조건이다. 스트림과 실행의 상태는 모두 `completed`였다.
+
+`00000`부터 `00031`까지 NPZ/JSON 32쌍을 읽었다. 저장 시각은 04:20부터 09:30까지(UTC) 10분 간격이고, 수심과 `maximum.npz`는 모두 `(1074, 1328)` float32다. `valid.npy`와 `run.json`의 EPSG:5181 격자 변환도 확인했다. 프레임 순서대로 little-endian float32 수심을 행 우선으로 이어 계산한 SHA-256은 `de1fab21836a19fd53e974c67c1bc400bbfb731d37e0aa2e2844320f870af896`이다. [기존 검증 기록](VALIDATION.md#phase-1에-전달할-저장-결과)

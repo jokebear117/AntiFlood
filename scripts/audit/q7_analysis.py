@@ -19,37 +19,50 @@ STREAMS = ROOT / "outputs/streams"
 THRESHOLD = 0.05
 
 
-def district_index(valid, affine):
-    """Cell-centre membership in each district polygon by an even-odd scanline, written independently of rasterio."""
-    data = json.loads((dataset_dir() / "processed/seoul_admin_regions_20220701.geojson").read_text(encoding="utf-8"))
-    districts = [f for f in data["features"] if f["properties"]["level"] == "district"]
+def scanline_inside(geometry, valid, affine):
+    """Cell-centre membership in a WGS84 polygon by an even-odd scanline, written independently of rasterio."""
     h, w = valid.shape
     x0, y0 = affine.c, affine.f
     row_y = y0 - (np.arange(h) + 0.5) * 30.0
-    index = np.full((h, w), -1, np.int16)
+    geom = transform_geom("EPSG:4326", "EPSG:5181", geometry)
+    polygons = geom["coordinates"] if geom["type"] == "MultiPolygon" else [geom["coordinates"]]
+    toggles = np.zeros((h, w + 1), np.int32)
+    for polygon in polygons:
+        for ring in polygon:
+            ring = np.asarray(ring)
+            xi, yi, xj, yj = ring[:-1, 0], ring[:-1, 1], ring[1:, 0], ring[1:, 1]
+            for a, b, c, d in zip(xi, yi, xj, yj):
+                lo, hi = min(b, d), max(b, d)
+                rows = np.flatnonzero((row_y >= lo) & (row_y < hi)) if b != d else []
+                for r in rows:
+                    py = row_y[r]
+                    if (b > py) == (d > py):
+                        continue
+                    xc = (c - a) * (py - b) / (d - b) + a
+                    cut = int(np.clip(np.ceil((xc - x0) / 30.0 - 0.5), 0, w))  # cells whose centre x < xc
+                    toggles[r, 0] += 1
+                    toggles[r, cut] -= 1
+    return (np.cumsum(toggles, axis=1)[:, :w] % 2 == 1) & valid
+
+
+def city_mask(valid, affine):
+    """2025 Seoul municipal boundary, cell-centre rule, the scope the product uses for Seoul statistics."""
+    data = json.loads((dataset_dir() / "processed/seoul_boundary_2025.geojson").read_text(encoding="utf-8"))
+    return scanline_inside(data["features"][0]["geometry"], valid, affine)
+
+
+def district_index(valid, affine, city=None):
+    """2022 district per cell centre; with `city`, only cells whose centre is also inside the 2025 city count."""
+    data = json.loads((dataset_dir() / "processed/seoul_admin_regions_20220701.geojson").read_text(encoding="utf-8"))
+    districts = [f for f in data["features"] if f["properties"]["level"] == "district"]
+    index = np.full(valid.shape, -1, np.int16)
     overlap = 0
     for k, feature in enumerate(districts):
-        geom = transform_geom("EPSG:4326", "EPSG:5181", feature["geometry"])
-        polygons = geom["coordinates"] if geom["type"] == "MultiPolygon" else [geom["coordinates"]]
-        toggles = np.zeros((h, w + 1), np.int32)
-        for polygon in polygons:
-            for ring in polygon:
-                ring = np.asarray(ring)
-                xi, yi, xj, yj = ring[:-1, 0], ring[:-1, 1], ring[1:, 0], ring[1:, 1]
-                for a, b, c, d in zip(xi, yi, xj, yj):
-                    lo, hi = min(b, d), max(b, d)
-                    rows = np.flatnonzero((row_y >= lo) & (row_y < hi)) if b != d else []
-                    for r in rows:
-                        py = row_y[r]
-                        if (b > py) == (d > py):
-                            continue
-                        xc = (c - a) * (py - b) / (d - b) + a
-                        cut = int(np.clip(np.ceil((xc - x0) / 30.0 - 0.5), 0, w))  # cells whose centre x < xc
-                        toggles[r, 0] += 1
-                        toggles[r, cut] -= 1
-        inside = (np.cumsum(toggles, axis=1)[:, :w] % 2 == 1) & valid
+        inside = scanline_inside(feature["geometry"], valid, affine)
         overlap += int((inside & (index >= 0)).sum())
         index[inside] = k
+    if city is not None:
+        index[~city] = -1
     return index, [f["properties"]["code"] for f in districts], overlap
 
 
@@ -66,13 +79,18 @@ def close(a, b, rel=6e-4):
 def regional(run_id):
     run = analysis.RunData(FRAMES, dataset_dir(), run_id)
     valid = run.valid
-    index, codes, overlap = district_index(valid, run.affine)
+    # The product counts a cell for Seoul and its districts only if its centre is inside the 2025 city (BOUNDARY.md).
+    seoul = city_mask(valid, run.affine)
+    legacy_index, codes, _ = district_index(valid, run.affine)
+    index, codes, overlap = district_index(valid, run.affine, city=seoul)
     product_index = analysis.regions.run_index(run, "district")
     catalog_codes = [item["code"] for item in analysis.regions.catalog().items["district"]]
     remap = np.array([catalog_codes.index(c) for c in codes])
     mine = np.where(index >= 0, remap[np.maximum(index, 0)], -1)
+    legacy = np.where(legacy_index >= 0, remap[np.maximum(legacy_index, 0)], -1)
     agreement = float((mine == product_index)[valid].mean())
-    seoul = mine >= 0
+    legacy_agreement = float((legacy == product_index)[valid].mean())
+    seoul_agreement = float((seoul == run.seoul)[valid].mean())
 
     n = len(run.frames)
     flooded_all, flooded_seoul = [], []
@@ -98,16 +116,20 @@ def regional(run_id):
         tables[str(when)] = {"district_value_mismatches": bad}
     maximum = run.maximum()
     event_area = float(((maximum >= THRESHOLD) & seoul).sum() * 900 / 1e6)
-    # The live stream panel reports flooded_km2 from metrics.ndjson: every valid cell, buffer included.
+    # metrics.ndjson keeps flooded_km2 over every valid cell and, since the boundary fix, seoul_flooded_km2.
     stream_id = run.info.get("stream_id")
     live = None
     if stream_id and (STREAMS / stream_id / "metrics.ndjson").is_file():
         lines = [json.loads(x) for x in (STREAMS / stream_id / "metrics.ndjson").read_text(encoding="utf-8").splitlines()]
         live = {"stream_flooded_km2_at_peak": lines[peak]["flooded_km2"],
+                "stream_seoul_flooded_km2_at_peak": lines[peak].get("seoul_flooded_km2"),
                 "recount_all_valid_km2_float32": flooded_all[peak] * 900 / 1e6,
                 "recount_seoul_only_km2": flooded_seoul[peak] * 900 / 1e6}
     return run, index, seoul, {
-        "run_id": run_id, "district_membership_agreement": agreement, "district_overlap_cells": overlap,
+        "run_id": run_id, "district_rule": "2022 district centre inside the 2025 city centre mask",
+        "district_membership_agreement": agreement, "district_overlap_cells": overlap,
+        "district_membership_agreement_pre_boundary_rule": legacy_agreement,
+        "seoul_mask_agreement": seoul_agreement,
         "seoul_cells": int(seoul.sum()), "buffer_cells": int((valid & ~seoul).sum()),
         "peak_frame": peak, "peak_time": run.frames[peak]["time"],
         "seoul_flooded_km2_at_peak": flooded_seoul[peak] * 900 / 1e6,
@@ -115,7 +137,8 @@ def regional(run_id):
         "max_simultaneous_seoul_flooded_km2": max(flooded_seoul) * 900 / 1e6,
         "event_maximum_seoul_flooded_km2": event_area,
         "tables": tables, "max_relative_difference": float(max(worst)), "live_stream_panel": live,
-        "pass": bool(agreement > 0.999 and all(t["district_value_mismatches"] == 0 for t in tables.values())),
+        "pass": bool(agreement > 0.999 and seoul_agreement > 0.999
+                     and all(t["district_value_mismatches"] == 0 for t in tables.values())),
     }
 
 

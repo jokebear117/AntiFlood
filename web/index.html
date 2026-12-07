@@ -7,7 +7,7 @@
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/assets/vendor/maplibre-gl.css">
   <link rel="stylesheet" href="/assets/style.css?v=whatif-2">
-  <script type="module" src="/assets/app.js?v=whatif-2"></script>
+  <script type="module" src="/assets/app.js?v=boundary-1"></script>
 </head>
 <body>
   <header class="appbar">
@@ -63,6 +63,7 @@
               <button type="button" data-layer="blocks" aria-pressed="false">Blocks requiring flow calculation</button>
               <button type="button" data-layer="observed" aria-pressed="false">Observed flood traces, 2022</button>
               <button type="button" data-layer="drainage" aria-pressed="false">Drainage capacity</button>
+              <button type="button" data-layer="boundary-sensitivity" aria-pressed="false" hidden>Boundary sensitivity</button>
               <span class="menu-title">Overlay</span>
               <button id="region-lines" type="button" class="toggle-option" aria-pressed="true" disabled>District boundaries</button>
               <button id="region-choropleth" type="button" class="toggle-option" aria-pressed="false" disabled>Flooded share by region</button>
@@ -89,6 +90,7 @@
           <div id="layer-key" class="layer-key" hidden></div>
           <div id="choropleth-key" class="layer-key" hidden></div>
           <p id="observed-summary" class="legend-note" hidden></p>
+          <span id="buffer-key" class="legend-note" hidden>Outside Seoul, drainage capacity unverified</span>
           <div class="boundary-key" aria-label="Boundaries on the map">
             <span class="result-boundary">Computed area</span>
             <span class="city-boundary">Seoul</span>
@@ -151,7 +153,7 @@
         <section id="setup-panel" class="panel-content" role="tabpanel" aria-label="Simulation">
           <section id="readouts" class="readouts" aria-label="Values at the selected time" hidden>
             <dl>
-              <div><dt>Deepest water</dt><dd id="depth" class="metric">-</dd></div>
+              <div><dt>Deepest water<small id="depth-scope">In Seoul</small></dt><dd id="depth" class="metric">-</dd></div>
               <div><dt>Rainfall<small>Wettest gauge, 10 min</small></dt><dd id="rain" class="metric">-</dd></div>
             </dl>
           </section>

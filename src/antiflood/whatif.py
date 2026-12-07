@@ -22,8 +22,8 @@ from time import monotonic, perf_counter, time
 
 import numpy as np
 
-from . import analysis, drainage, history
-from .data import CELL_M, INTERVAL, ROOT, RainInterval, dataset_dir, load_grid, parse_utc, utc
+from . import analysis, drainage, history, regions
+from .data import CELL_M, INTERVAL, ROOT, SEOUL_CRS, TERRAIN_VERSION, terrain_current, RainInterval, dataset_dir, load_grid, parse_utc, utc
 from .frame_records import publish_frame
 from .simulation import BLOCK_CELLS, NativeEngine, SimulationSession
 from .stream import FLOOD_DEPTH_M
@@ -33,7 +33,7 @@ LOG = logging.getLogger("antiflood.whatif")
 POLICIES = ("no_rain", "continue_current")
 MAX_HORIZON_MINUTES = int(os.getenv("ANTIFLOOD_WHATIF_MAX_MINUTES", "180"))
 RAIN_SCALE_RANGE = (0.0, 3.0)
-FORMAT = 1
+FORMAT = 2
 CELL_KM2 = CELL_M * CELL_M / 1e6
 
 
@@ -81,7 +81,7 @@ class WhatIfRequest:
         return self == self.baseline()
 
     def key(self):
-        return sha256(json.dumps(asdict(self), sort_keys=True).encode()).hexdigest()[:32]
+        return sha256(json.dumps({"format": FORMAT, **asdict(self)}, sort_keys=True).encode()).hexdigest()[:32]
 
 
 def changed_variables(request, baseline):
@@ -94,7 +94,7 @@ def changed_variables(request, baseline):
 
 
 def flooded_km2(depth, cells):
-    return float(np.count_nonzero(depth[cells] >= FLOOD_DEPTH_M) * CELL_KM2)
+    return float(np.count_nonzero(depth[cells] >= FLOOD_DEPTH_M) * CELL_KM2) if cells.size else None
 
 
 class WhatIfExecutor:
@@ -124,6 +124,8 @@ class WhatIfExecutor:
             raise WhatIfError("The snapshot frame does not exist.") from exc
         if info.get("kind") == "what_if":
             raise WhatIfError("Branch from a frame of an original simulation, not from another what-if run.")
+        if not terrain_current(info):
+            raise WhatIfError("This run was computed with an earlier terrain version. Branch from a run computed with the current terrain.")
         depth = np.asarray(history.load_depth(directory, stem), dtype=np.float64)
         return directory, info, frame, depth
 
@@ -179,7 +181,10 @@ class WhatIfExecutor:
         path = self.path(request) / "whatif.json"
         if path.is_file():
             result = json.loads(path.read_text(encoding="utf-8"))
-            if result.get("format") == FORMAT:
+            info_path = self.path(request) / "run.json"
+            # Earlier results stay on disk but are not served once their terrain version is outdated.
+            if (result.get("format") == FORMAT and info_path.is_file()
+                    and terrain_current(json.loads(info_path.read_text(encoding="utf-8")))):
                 return {**result, "reused": True}
         return None
 
@@ -226,9 +231,10 @@ class WhatIfExecutor:
         rain_mm = self.rainfall(request, frame, gauge_count)
         start = session.time
         intervals = request.horizon_minutes // 10
-        cells = session.cells
+        seoul = regions.seoul_cells(grid.valid, grid.affine, SEOUL_CRS)
+        cells = np.flatnonzero(seoul.ravel())
         initial = {"time": frame["time"], "flooded_area_km2": flooded_km2(session.depth, cells),
-                   "max_depth_m": float(session.depth.max()), "water_m3": session.initial_m3}
+                   "max_depth_m": float(session.depth[cells].max()) if cells.size else None, "water_m3": session.initial_m3}
 
         out = self.path(request)
         if out.exists():
@@ -259,10 +265,10 @@ class WhatIfExecutor:
             calculation += latency
             series.append({"time": utc(session.time), "minutes": (i + 1) * 10,
                            "flooded_area_km2": flooded_km2(session.depth, cells),
-                           "max_depth_m": float(session.depth.max()), "rain_max_mm": float(rain_mm.max())})
+                           "max_depth_m": float(session.depth[cells].max()) if cells.size else None, "rain_max_mm": float(rain_mm.max())})
             if (i + 1) % self.save_every == 0 or i + 1 == intervals:
                 saved, _ = publish_frame(out, grid.valid, session, index, latency, calculation, monotonic() - began,
-                                         {"what_if": True})
+                                         {"what_if": True, "seoul_max_depth_m": series[-1]["max_depth_m"]})
                 frame_ids.append(saved["id"])
                 index += 1
             else:
@@ -286,7 +292,7 @@ class WhatIfExecutor:
             "map": info["map"], "gauges": info["gauges"], "engine": info.get("engine", "CADDIES outflowWCA2Dv1"),
             "manning": session.manning, "threads_requested": self.threads, "save_every": self.save_every,
             "conditions": {"bounds": list(grid.wgs_bounds), "boundary": grid.boundary_mode, "threads": self.threads,
-                           "input_sha256": request.key()},
+                           "input_sha256": request.key(), "terrain": TERRAIN_VERSION},
             "what_if": {**asdict(request), "source_run_id": directory.name},
             "calculation_seconds": calculation, "maximum_depth_m": float(maximum.max()),
         }
@@ -304,7 +310,7 @@ class WhatIfExecutor:
         except (FileNotFoundError, analysis.AnalysisError) as exc:
             LOG.warning("Region statistics unavailable for what-if %s (%s)", out.name, exc)
             regional = []
-        peak = max(series, key=lambda item: item["flooded_area_km2"])
+        peak = max(series, key=lambda item: item["flooded_area_km2"]) if cells.size else None
         result = {
             "format": FORMAT, "id": out.name, "snapshot_id": request.snapshot_id, "source_run_id": directory.name,
             "parameters": asdict(request), "baseline": request.is_baseline(),
@@ -319,8 +325,8 @@ class WhatIfExecutor:
             "initial": initial, "series": series,
             "final": {"flooded_area_km2": series[-1]["flooded_area_km2"], "max_depth_m": series[-1]["max_depth_m"],
                       "water_m3": water},
-            "peak": {"flooded_area_km2": peak["flooded_area_km2"], "time": peak["time"],
-                     "max_depth_m": float(maximum.max()),
+            "peak": {"flooded_area_km2": peak["flooded_area_km2"] if peak else None, "time": peak["time"] if peak else None,
+                     "max_depth_m": float(maximum[seoul].max()) if cells.size else None,
                      "ever_flooded_area_km2": flooded_km2(session.maximum_depth, cells)},
             "districts": regional,
             "map": {"run_id": out.name, "frame_ids": frame_ids, "final_frame_id": frame_ids[-1],
@@ -332,6 +338,7 @@ class WhatIfExecutor:
                         "steps": session.steps, "threads": self.threads, "intervals": intervals,
                         "finished_at": time()},
             "flood_threshold_m": FLOOD_DEPTH_M,
+            "flood_scope": "seoul", "seoul_cells": int(cells.size), "water_balance_scope": "calculation_domain",
             "note": "Simulated with the approximate WCA2D model; not a forecast of real flooding.",
             "reused": False,
         }
@@ -353,16 +360,20 @@ def compare(baseline, scenario):
     if any(baseline["parameters"][k] != scenario["parameters"][k] for k in keys) \
             or baseline["parameters"]["rainfall_policy"] != scenario["parameters"]["rainfall_policy"]:
         raise WhatIfError("Compare runs from the same snapshot, horizon and rainfall policy.")
+    scope = baseline.get("flood_scope", "calculation_domain")
+    if scope != scenario.get("flood_scope", "calculation_domain"):
+        raise WhatIfError("Compare results with the same flood analysis area.")
     first = WhatIfRequest(**baseline["parameters"])
     second = WhatIfRequest(**scenario["parameters"])
     changed = changed_variables(second, first)
 
     def delta(a, b):
-        return {"baseline": a, "scenario": b, "difference": b - a,
-                "relative": (b - a) / a if a else None}
+        difference = b - a if a is not None and b is not None else None
+        return {"baseline": a, "scenario": b, "difference": difference,
+                "relative": difference / a if a and difference is not None else None}
 
     series = [{"time": b["time"], "minutes": b["minutes"], "baseline_km2": b["flooded_area_km2"],
-               "scenario_km2": s["flooded_area_km2"], "difference_km2": s["flooded_area_km2"] - b["flooded_area_km2"]}
+               "scenario_km2": s["flooded_area_km2"], "difference_km2": delta(b["flooded_area_km2"], s["flooded_area_km2"])["difference"]}
               for b, s in zip(baseline["series"], scenario["series"], strict=True)]
     by_code = {row["code"]: row for row in baseline["districts"]}
     districts = []
@@ -375,7 +386,7 @@ def compare(baseline, scenario):
                           "difference_km2": row["flooded_area_km2"] - base["flooded_area_km2"]})
     districts.sort(key=lambda row: -abs(row["difference_km2"]))
     return {
-        "baseline_id": baseline["id"], "scenario_id": scenario["id"], "changed": changed,
+        "baseline_id": baseline["id"], "scenario_id": scenario["id"], "changed": changed, "flood_scope": scope,
         "attribution": "single_variable" if len(changed) == 1 else ("none" if not changed else "combined"),
         "attribution_note": None if len(changed) <= 1 else
         "Rain and drainage both changed, so the difference is their combined effect, not either one alone.",

@@ -9,7 +9,7 @@
 | 현재 결과 | 동결 입력 (OA-1168, OA-22715 실측과 IDW 추정, SHA-256 `dd29a864…`) | Fair Reference | 4.1, 4.2 |
 | 이전 결과 | OA-1168과 최근접 관측소 대체(구간당 3곳까지) | Original Reference | 4.3~4.11 |
 
-이전 결과의 Original Reference에는 Optimized가 가진 Loop Fusion과 Block 순서 배치가 빠져 있어, 단축률에 알고리즘 효과와 구현 효과가 섞여 있다(3.3절). 동결 입력의 대표 사건 성능 표는 4.1절에 있다. 4.1절의 반복 측정은 FABDEM 정렬 수정(`7d51146`) 이후의 지형으로 계산했고, 그 밖의 결과는 수정 전 지형으로 계산했다.
+이전 결과의 Original Reference에는 Optimized가 가진 Loop Fusion과 Block 순서 배치가 빠져 있어, 단축률에 알고리즘 효과와 구현 효과가 섞여 있다(3.3절). 동결 입력의 대표 사건 성능 표는 4.1절에 있다. 4.1절의 반복 측정은 FABDEM 정렬 수정(`7d51146`) 이후의 지형으로 계산했고, 그 밖의 결과는 수정 전 지형으로 계산했다. 수정 전후 판정과 근거는 [최종 검토](audit/FINAL_REVIEW.md)에 있다.
 
 ## 1. 연구 질문과 범위
 
@@ -201,19 +201,19 @@ Upstage Solar는 질문을 지표, 범위, 시각, 조건식으로 된 분석 �
 
 ### 4.1 현재 입력: Fair Reference 비교
 
-동결 입력의 대표 사건 다섯 개를 서울 전역 837,154셀, 16×16 Block, 4스레드, 시설 배수, 열린 외곽 조건에서 Fair Reference와 Optimized로 세 번씩 TCP 실행했다. 첫 반복만 매 구간 수심을 저장했고, 두 번째 반복은 Optimized를 먼저 실행했다. 깨끗한 checkout(`f746f73`)에서 `python scripts/audit/q8_fair_events.py run`으로 측정했고, 원시 기록은 [`results/fair-events/`](results/fair-events/)에 있다.
+동결 입력의 대표 사건 다섯 개를 서울 전역 837,154셀, 16×16 Block, 4스레드, 시설 배수, 열린 외곽 조건에서 Fair Reference와 Optimized로 세 번씩 TCP 실행했다. 모든 반복에서 매 구간 수심을 저장했고, 사건마다 반복 1과 3은 Fair Reference를 먼저, 반복 2는 Optimized를 먼저 실행했다. 실행 중에는 1초마다 측정 밖 프로세스의 CPU 사용과 VM steal 시간을 기록했다. 지형은 FABDEM 정렬 수정(`7d51146`) 이후의 것이다. `7b76bb4` 위의 작업 트리에서 `python scripts/audit/final_timing.py run`으로 측정했고, 코드는 `source_sha256` `3ab098ab…`와 작업 트리 차이 파일로 식별한다. 원시 기록은 [`results/final-timing/`](results/final-timing/)에 있다.
 
 | 사건 (10분 구간 수) | Fair Reference | Optimized | 단축 | 배속 | 활성 Block 비율 (단계 가중) |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| 극한 호우, 8.7~8.8 (150) | 86.13초 | 63.29초 | 26.5% | 1.36배 | 36.7% |
-| 국지성 호우, 8.17 (32) | 9.73초 | 1.82초 | 81.3% | 5.34배 | 2.7% |
-| 광역 장시간 비, 8.30~8.31 (166) | 20.85초 | 3.87초 | 81.4% | 5.39배 | 0% |
-| 약한 비, 8.15~8.16 (55) | 26.99초 | 5.35초 | 80.2% | 5.05배 | 4.1% |
-| 무강우, 8.1 (36) | 4.41초 | 0.75초 | 82.9% | 5.85배 | 0% |
+| 극한 호우, 8.7~8.8 (150) | 91.68초 | 67.07초 | 26.9% | 1.37배 | 36.7% |
+| 국지성 호우, 8.17 (32) | 9.96초 | 1.99초 | 80.0% | 5.00배 | 2.7% |
+| 광역 장시간 비, 8.30~8.31 (166) | 21.56초 | 4.21초 | 80.5% | 5.12배 | 0% |
+| 약한 비, 8.15~8.16 (55) | 27.39초 | 6.01초 | 78.1% | 4.56배 | 4.1% |
+| 무강우, 8.1 (36) | 4.86초 | 0.85초 | 82.5% | 5.73배 | 0% |
 
-다섯 사건 모두 첫 반복에서 저장한 Fair Reference와 Optimized의 프레임이 수치적으로 같았다. 활성 Block 비율이 5% 이하인 네 사건은 계산 시간이 80.2~82.9% 줄었고, 활성 Block이 36.7%인 극한 호우는 26.5% 줄었다. 반복 사이의 범위가 가장 넓은 경우는 광역 장시간 비의 Fair Reference(20.09~25.94초)와 극한 호우의 Optimized(57.64~63.73초)였다.
+시간은 세 반복의 중앙값이고, 단축과 배속은 두 중앙값으로 계산했다. 반복마다 짝지은 배속은 극한 호우 1.35~1.44배, 나머지 네 사건 4.56~5.73배였다. 다섯 사건의 세 반복 모두에서 Fair Reference와 Optimized의 저장 프레임과 사건 최대 수심이 바이트까지 같았다. 실행 중 다른 프로세스의 CPU 사용은 1초 표본 기준 최대 5%였고 steal 시간은 0이었다.
 
-실행 앞뒤로 다른 프로세스의 CPU 사용을 기록했다. 국지성 호우 Fair Reference 첫 반복(10.27초)이 끝난 직후에는 다른 작업의 수신기가 약 3코어를 쓰고 있었다. 이 실행을 빼면 Fair Reference는 9.10초와 9.73초이고 단축은 80.0~81.3%다. 나머지 29회는 앞뒤 모두 다른 프로세스의 CPU 사용이 없었다.
+이 표는 이전 측정(`f746f73`의 `q8_fair_events.py`, [`results/fair-events/`](results/fair-events/))을 대체한다. 이전 측정은 첫 반복만 수심을 저장해 첫 반복이 느린 경향이 있었고, CPU 사용을 실행 앞뒤 1초만 기록했으며, 수치 일치만 확인했다. 두 측정의 결론(희소 사건 약 80%, 극한 호우 약 27% 단축)은 같다. 이번 측정의 극한 호우 Fair Reference 중앙값은 이전보다 약 5.5초 길었다. 계산 시간은 물리 단계만 재고 프레임 저장 시간은 넣지 않으므로 저장의 직접 비용은 아니다. 캐시나 디스크 쓰기의 간접 영향인지는 확인하지 않았다.
 
 4.3절의 이전 결과보다 극한 호우의 단축이 작은 이유는 비교 기준이 다르기 때문이다. Fair Reference는 Optimized의 Loop Fusion과 Block 순서 배치를 함께 쓰므로, Original Reference와 비교할 때 섞이던 구현 효과가 빠진다. 입력과 지형도 다르므로 두 표의 수치를 직접 비교하지 않는다.
 
@@ -405,6 +405,19 @@ Block이 작으면 활성 영역을 촘촘히 감싸 유출 계산이 줄지만 
 
 마지막 두 행은 Original Reference 기준이라 3.3절의 기준선 문제가 그대로 있다. 같은 조건의 Reference가 76.329초와 98.5초로 크게 달랐고 원인은 확인하지 않았다.
 
+### 4.12 완료 실행의 NetCDF4 저장
+
+국지성 호우 완료 실행 한 건에서 동일한 격자 변수의 파일 크기와 대표 수심 프레임의 조회 시간을 비교했다. 크기는 32개 수심, 사건 최대 수심, 유효 마스크를 기준으로 삼았다. 기존 방식에서는 비교용 수심 NPZ에서 Block 상태를 빼고, 사건 최대 수심 NPZ와 마스크 NPY를 합산했다. NetCDF4 크기에는 좌표와 메타데이터가 포함된다.
+
+| 항목 | NPZ/NPY | NetCDF4 |
+| --- | ---: | ---: |
+| 동일 격자 변수의 저장 크기 | 2,402,232 B | 1,537,307 B |
+| 대표 전체 프레임 읽기 중앙값 | 2.56 ms | 8.75 ms |
+
+읽기 시간은 WSL Ubuntu의 같은 파일시스템에서 한 차례 예열한 뒤 프레임 `00016`을 두 형식에서 세 번씩 번갈아 읽어 쟀다. `history.load_depth()`가 파일을 열어 수심 배열을 반환하기까지의 시간이며, NetCDF4의 메타데이터 확인도 포함한다. 변환 명령은 원본 대조와 프로세스 시작을 포함해 1.64초 걸렸다. 원본 실행 폴더의 총량은 14,035,978 B였고 NetCDF4를 함께 보관하니 15,573,285 B가 됐다.
+
+이 실행에서는 시간과 좌표가 붙은 변수들을 한 파일에서 관리할 수 있었고 동일 격자 변수의 파일 크기는 약 36% 줄었다. 대표 프레임 조회는 더 오래 걸렸다. 이 비교는 예열한 단일 프레임과 한 실행에 해당한다. [정합성 및 조회 검증](VALIDATION.md#9-netcdf4-저장과-조회-검증)
+
 ## 5. 정보 손실과 trade-off
 
 설계마다 버리는 정보가 다르다. 근사로 정보를 지우는 설계와 결과가 같다고 보장되는 연산만 지우는 설계를 구분한다. 후자는 Block Skipping 하나이며, 근거는 기존 커널이 수심 1mm 미만 격자의 유출량을 0으로 정한다는 코드 조건이다.
@@ -429,7 +442,86 @@ Block이 작으면 활성 영역을 촘촘히 감싸 유출 계산이 줄지만 
 
 현재 병렬 처리는 C++ 엔진 안의 OpenMP다. 한 스텝은 강우와 배수 반영, 유출 계산, 수심 갱신의 세 단계이며, 각 셀의 결과가 이웃 값과 `dt`에만 의존해 1스레드와 4스레드 결과가 비트 단위로 같다. 이전 입력의 스레드 실험(4.7절)에서 4스레드 효율은 Original Reference 64%, Optimized 71%였고 Karp-Flatt 값은 2스레드보다 4스레드에서 작았다.
 
+### 6.1 동결 입력의 OpenMP 실험
+
+극한 호우의 Optimized는 12스레드에서 37.13초로 자체 1스레드보다 4.36배 빨랐다. 16스레드에서는 두 엔진 모두 계산이 느려졌다. 스케줄은 극한 호우에서 `guided,4`, 국지성 호우의 Optimized에서는 `static,4`가 4·8스레드에서 가장 빨랐다. Strong Scaling 72회, 스케줄 시간 측정 72회, 별도 부하 계측 24회와 Triad 18회를 완료했다. [수치 집계](results/openmp/summary.json), [실행 시간](figures/openmp-runtime.png), [가속비와 효율](figures/openmp-scaling.png), [스케줄과 작업량](figures/openmp-scheduling.png), [Triad와 엔진 확장](figures/openmp-bandwidth.png).
+
+동일한 서울 30m 격자에서 스레드 수를 늘렸을 때 계산 시간이 얼마나 줄어드는지, Block Skipping으로 건너뛰는 계산이 그 변화와 스레드별 작업량에 어떤 영향을 주는지 조사한다. 실험 설계는 DCCS 410의 OpenMP 병렬 루프와 reduction 실습, Lab 10의 Strong Scaling 및 Triad 실험을 따랐다. [08-OpenMP](https://github.com/shinhookang/course410/tree/main/08-OpenMP), [Lab 10 노트북](https://github.com/shinhookang/course410/blob/245f11a112418730ad3588d67c4db596bb48cb7b/30-OpenMPHeat/week10_openmp_heat_en.ipynb).
+
+| 실험 | 입력과 조건 |
+| --- | --- |
+| A. Strong Scaling | 극한 호우 150구간에서 1, 2, 4, 8, 12, 16스레드. 국지성 호우 32구간과 무강우 36구간에서 1, 4, 8스레드. Fair Reference와 Optimized를 각각 3회 실행한다. |
+| B. 스케줄과 부하 균형 | 극한과 국지성 호우에서 두 모드를 4, 8스레드로 실행한다. 유출 계산과 수심 갱신의 두 루프에서만 `static,4`, `dynamic,4`, `guided,4`를 비교한다. 각 시간 측정 3회와 별도 부하 계측 1회를 실행한다. |
+| C. 대역폭 | 1, 2, 4, 8, 12, 16스레드에서 double 배열 3개(각 160MB)에 Triad `a[i] = b[i] + 3*c[i]`를 수행한다. 프로세스당 준비 1회와 측정 10회, 스레드 수당 프로세스 3회를 실행한다. 연속 배정 `static`을 쓰고, 두 읽기와 한 쓰기인 원소당 24B로 명목 GB/s를 계산한다. |
+
+관측 기간은 [동결 사건 목록](../EXPERIMENT_WINDOWS.json)의 극한, 국지성, 무강우를 그대로 사용한다. 두 모드는 초기 수심 0, 시설 배수, 열린 외곽, 공통 CFL, 16×16 Block과 동일한 TCP 재생 및 저장 주기를 쓴다. 송신기는 대기 주기 없이 구간을 보내고, 수신기는 10분 구간마다 수심을 저장한다. 스케줄 비교의 `static,4`는 고정된 4개씩 순환 배정하고 `dynamic,4`는 실행 중 4개씩 배정한다. `guided,4`의 4는 최소 크기다. 강우와 배수 반영의 `static` 루프는 그대로 둔다. [OpenMP 스케줄 설정](https://www.openmp.org/spec-html/5.2/openmpsu283.html).
+
+엔진 시간은 C++ 호출의 벽시계 시간 합계이며 ctypes 호출 비용을 포함한다. 물리 계산 시간은 강우 설정부터 마지막 CFL 스텝까지의 구간별 시간 합계다. TCP 전체 시간은 수신 프로세스 시작 직전부터 송수신 프로세스가 끝날 때까지로, 입력 로딩, 전송, 검증, 저장 및 종료를 포함한다. Optimized의 저장 프레임에는 Block 상태 배열도 들어간다. 각 모드의 가속비는 자체 1스레드 중앙값을 기준으로 계산하고, 병렬 효율은 가속비를 스레드 수로 나눈다. 같은 스레드 수에서 Block Skipping의 시간 단축률은 `1 - T_optimized/T_fair`다. Karp-Flatt 값은 `(1/S - 1/p)/(1 - 1/p)`로 계산한다. 메모리 접근, 스케줄링과 동기화 비용도 반영하는 유효 직렬화 지표다.
+
+부하 계측 빌드는 유출 루프에서 스레드별 배정 Block, 실행 Block, 커널 호출 셀, 1mm 이상 셀을 센다. 수심 갱신 루프에서는 배정 Block과 갱신 셀을 센다. 가장 많은 스레드의 누적 작업량을 전체 평균으로 나누며, 단계별 명시적 배리어에서 누적 대기 시간도 잰다. 누적 작업량은 단계마다 가장 느린 스레드가 바뀌는 상황을 가릴 수 있다. 1mm 이상 셀 수는 유출 커널의 조기 종료를 거른 작업량 지표다. 계측 빌드의 대기 시간에는 배리어와 계측 비용이 들어간다.
+
+실행 환경은 Intel Core Ultra X7 358H, Windows 11 Home 및 WSL2 Ubuntu 24.04.5다. Windows는 물리 코어 16개와 논리 CPU 16개, WSL은 vCPU 0~15를 보고했다. Intel 사양은 P 4개, E 8개, 저전력 E 4개이며 WSL vCPU와 물리 코어 종류의 대응은 확인하지 못했다. 호스트 메모리는 약 31.4GiB이고 WSL에서 약 15.3GiB를 사용할 수 있었다. GCC 13.3.0의 Release 옵션은 `-O3 -DNDEBUG -fPIC -fopenmp`, 런타임은 libgomp 14.2.0이다. OpenMP는 `OMP_PLACES=cores`, `OMP_PROC_BIND=spread`, `OMP_DYNAMIC=FALSE`, `OMP_WAIT_POLICY=ACTIVE`로 실행한다. `SAMSUNG MODE` 전원 구성표에서 시작·종료 시 AC를 확인하며, 반복마다 순서를 고정 시드로 섞고 한 번에 하나씩 실행한다. WSL에서 코어 온도나 주파수 변화는 직접 관측하지 않았다. [호스트 기록](results/openmp/host.json), [Intel 사양](https://www.intel.com/content/www/us/en/products/sku/245527/intel-core-ultra-x7-processor-358h-18m-cache-up-to-4-80-ghz/specifications.html).
+
+#### Strong Scaling 결과
+
+극한 호우에서 두 모드 모두 12스레드의 물리 계산이 가장 빨랐다. Optimized는 1스레드 161.96초에서 12스레드 37.13초로 줄었고, TCP 전체 시간은 168.23초에서 44.26초로 줄었다. 두 모드 모두 12스레드에서 실행한 가장 느린 반복이 16스레드에서 실행한 가장 빠른 반복보다 짧았다. 16스레드 Optimized의 계산 시간은 37.99~63.39초로 반복 간 차이가 컸다. [실행 원본](results/openmp/runs.jsonl).
+
+| 스레드 | Fair 물리 계산 | Optimized 물리 계산 | Fair 가속비 / 효율 | Optimized 가속비 / 효율 | Block Skipping 단축률 |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 212.99초 | 161.96초 | 1.00배 / 100% | 1.00배 / 100% | 24.0% |
+| 2 | 134.12초 | 99.79초 | 1.59배 / 79.4% | 1.62배 / 81.1% | 25.6% |
+| 4 | 87.30초 | 62.53초 | 2.44배 / 61.0% | 2.59배 / 64.8% | 28.4% |
+| 8 | 60.78초 | 43.96초 | 3.50배 / 43.8% | 3.68배 / 46.0% | 27.7% |
+| 12 | 53.59초 | 37.13초 | 3.97배 / 33.1% | 4.36배 / 36.3% | 30.7% |
+| 16 | 69.79초 | 48.39초 | 3.05배 / 19.1% | 3.35배 / 20.9% | 30.7% |
+
+국지성 호우에서 Optimized가 실행한 활성 Block의 스텝 가중 비율은 2.7%였고, 극한 호우는 37.7%, 무강우는 0%였다. 8스레드에서 Block Skipping은 국지성 호우의 물리 계산을 9.21초에서 1.77초로(80.8%), 무강우는 3.40초에서 0.74초로(78.4%) 줄였다. 무강우 Optimized의 4→8스레드 전환은 계산 중앙값을 0.04초 줄이는 데 그쳤다. 이 조건에서는 Block Skipping으로 남은 일이 적어 스레드 수를 늘려 얻는 절대 이득이 작았다.
+
+#### 스케줄과 부하 균형
+
+극한 호우의 Fair와 Optimized, 국지성 호우의 Fair에서 `guided,4`가 4·8스레드 모두 가장 빨랐다. 극한 호우 Optimized 8스레드에서 `guided,4`는 `dynamic,4`보다 물리 계산 중앙값을 3.4% 줄였다. 가장 느린 `guided,4` 실행도 가장 빠른 `dynamic,4` 실행보다 0.57초 짧았다. 국지성 호우의 Optimized에서는 `static,4`가 4·8스레드에서 가장 빨랐고 8스레드에서 `dynamic,4`와의 중앙값 차이는 0.06초였다. `guided,4`는 같은 조건의 `static,4`보다 55.4% 오래 걸렸다. [실행 원본](results/openmp/runs.jsonl).
+
+| 사건 | 모드 | 스레드 | Static 계산 | Dynamic 계산 | Guided 계산 |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 극한 | Fair | 4 | 86.66초 | 86.50초 | 68.96초 |
+| 극한 | Fair | 8 | 80.59초 | 58.68초 | 54.94초 |
+| 극한 | Optimized | 4 | 58.50초 | 56.00초 | 51.82초 |
+| 극한 | Optimized | 8 | 52.05초 | 40.10초 | 38.74초 |
+| 국지성 | Fair | 4 | 12.80초 | 12.19초 | 9.31초 |
+| 국지성 | Fair | 8 | 12.23초 | 8.90초 | 8.02초 |
+| 국지성 | Optimized | 4 | 1.94초 | 2.27초 | 2.72초 |
+| 국지성 | Optimized | 8 | 1.52초 | 1.57초 | 2.36초 |
+
+극한 호우에서 가장 짧은 계산 중앙값은 Strong Scaling의 Optimized 12스레드 `dynamic,4`(37.13초)였다. 4·8스레드로 제한하면 Optimized 8스레드 `guided,4`(38.74초)가 가장 빨랐다. 국지성 호우의 Optimized에서는 같은 스케줄의 성능이 떨어져 단일 스케줄로 모든 강우를 개선할 근거가 부족하다. 연구 결과에 따른 일반 빌드 선택은 기존 `dynamic,4` 유지다.
+
+Optimized 8스레드의 스레드별 작업량을 보면, 국지성 호우의 `static,4`에서 가장 많은 스레드에 배정한 Block은 평균의 1.006배였지만 실제 유출을 계산한 Block은 1.298배였다. 극한 호우의 같은 설정에서 실제 계산 Block의 비율은 1.070배였다. 공간적으로 드문 활성 Block이 일부 스레드에 몰리면 배정 Block 수가 고르게 보여도 유출 작업은 편중될 수 있다.
+
+| 사건 | 스케줄 | 배정 Block 최대/평균 | 유출 계산 Block 최대/평균 | 1mm 이상 유출 셀 최대/평균 | 유출 / 수심 갱신 배리어 대기 |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 극한 | Static | 1.006 | 1.070 | 1.063 | 372.7 / 158.3µs |
+| 극한 | Dynamic | 1.097 | 1.108 | 1.100 | 20.3 / 11.9µs |
+| 극한 | Guided | 1.033 | 1.063 | 1.066 | 165.1 / 41.8µs |
+| 국지성 | Static | 1.006 | 1.298 | 1.197 | 25.0 / 13.5µs |
+| 국지성 | Dynamic | 1.155 | 1.139 | 1.192 | 3.8 / 3.1µs |
+| 국지성 | Guided | 1.064 | 1.128 | 1.224 | 145.9 / 92.6µs |
+
+배리어 대기는 계측 실행에서 각 스레드의 대기를 합산하고 스레드 수와 CFL 스텝 수로 나눴다. 국지성 Optimized의 `guided,4`에서는 1mm 이상 셀의 편중과 배리어 대기가 세 설정 중 가장 컸다. 극한 호우에서는 `guided,4`의 배리어 대기가 `dynamic,4`보다 길었지만 별도로 잰 물리 계산 시간은 더 짧았다. 스케줄은 대기 외에도 일감을 배정하는 횟수와 접근 순서를 바꾼다. 배정 비용을 따로 재지 않았으므로 이번 차이에서 각각의 비중은 알 수 없다.
+
+#### 확장성의 한계
+
+극한 호우에서 2스레드의 Karp-Flatt 값은 Fair 0.259, Optimized 0.232였다. 12스레드에서는 각각 0.184와 0.159로 낮아졌다가 16스레드에서 0.283과 0.252로 다시 높아졌다. 2스레드에서 추정한 값을 고정된 직렬 비율로 놓으면 12스레드 가속비는 Fair 3.12배와 Optimized 3.38배다. 실제 3.97배와 4.36배까지의 상승과 16스레드에서의 하락은 고정 직렬 비율의 Amdahl 모델만으로 설명하기 어렵다.
+
+**Triad 대역폭.** 1, 2, 4, 8, 12, 16스레드의 실행별 중앙값을 다시 중앙값으로 모으면 각각 34.77, 59.81, 79.16, 80.92, 85.81, 86.38GB/s다. 4스레드에서 이미 16스레드 처리량의 91.6%에 도달했다. 엔진은 4→12스레드에서 계속 빨라졌고, 12→16스레드에서 Triad 처리량이 소폭 늘었을 때 오히려 느려졌다. 따라서 연속 배열 대역폭의 둔화만으로 엔진의 동작을 설명할 수 없다. [Triad 원본](results/openmp/triad.jsonl), [STREAM의 바이트 계산 기준](https://www.cs.virginia.edu/stream/ref.html#counting).
+
+엔진 배열에서 선택한 읽기와 쓰기만 합산한 추정치는 12스레드에서 Fair 36.37GB/s, Optimized 26.33GB/s였다. 셀당 강우·배수 순회 20B, 유출 커널 호출 44B, 수심 갱신 44B를 각 실행 횟수에 곱하고 엔진 시간으로 나눴다. 캐시 재사용, 쓰기 할당과 젖은 셀의 추가 이웃 참조를 반영하지 않은 값이라 Triad와의 차이로 실제 DRAM 대역폭 사용량을 구할 수 없다.
+
+스레드별 계측은 4·8스레드에서만 했으므로 16스레드의 성능 하락에서 배리어와 스케줄링이 차지하는 비중은 확인할 수 없다. 스케줄 측정은 한 번 중단했다가 같은 장비, 설정과 입력으로 재개했다. Windows의 백그라운드 부하나 코어 온도·주파수를 일정하게 통제한 실험은 아니므로 반복의 최소·최대 범위도 함께 보존했다. 결과는 이 노트북의 WSL 구성에 해당한다.
+
+### 6.2 MPI에 남은 문제
+
 분산처리 적용 가능성은 [분산처리 조사](DISTRIBUTED_PROCESSING.md)에서 진행 중이다. 현재 30m 격자는 노트북 한 대의 메모리(최대 RSS 약 362MB)와 10분 주기(가장 무거운 구간 약 2.5초)를 이미 감당하므로 성능상 필요는 없다. 조사는 기존 커널을 그대로 쓰는 MPI 행 띠 분할(각 Rank 안에서는 OpenMP)을 권장하며, 두 질문을 다룬다. 유량을 주는 셀과 받는 셀이 다른 Rank에 있어도 결과가 비트 단위로 같은지, 그리고 Block Skipping으로 계산이 한쪽에 몰릴 때 고정 분할의 부하 불균형이 얼마나 큰지다. 저장 프레임으로 계산한 사전 추정에서 Rank 8개의 가장 바쁜 Rank 작업량은 평균의 약 1.36배였다. 구현과 측정이 끝나면 결과를 이 절로 옮긴다.
+
+프로세스가 메모리를 나누어 쓰면 스텝마다 경계 수심과 유량을 교환하고, 다음 공통 CFL 간격을 정할 전역 최대 수심을 모아야 한다. OpenMP의 동적 배정은 한 주소 공간 안에서 Block을 나누므로, MPI에서는 비가 몰린 Rank의 일이 다른 Rank로 저절로 넘어가지 않는다. 계산량 차이가 통신과 전역 동기화에 얼마나 늦게 도착하는지, 경계 교환 후 수심이 비트 단위로 유지되는지는 분산 환경에서 따로 확인해야 한다.
 
 ## 7. 확장성과 한계
 
@@ -437,9 +529,9 @@ Block이 작으면 활성 영역을 촘촘히 감싸 유출 계산이 줄지만 
 
 **확인한 한계.**
 
-- 실제 침수 정확도는 검증하지 않았다. 침수흔적도와의 겹침은 배수 가정에 따라 크게 달라지고(4.5절), 닫힌 함몰부의 최대 수심 9.66m는 실제 수심이 아니다.
+- 실제 침수 정확도는 검증하지 않았다. 침수흔적도와의 겹침은 배수 가정에 따라 크게 달라지고(4.5절), 닫힌 함몰부의 최대 수심(극한 호우에서 정렬 수정 전 지형 9.66m, 수정 후 8.41m)은 실제 수심이 아니다.
 - 활성 Block이 대부분인 조건에서는 Optimized가 Fair Reference보다 느릴 수 있다(4.1절). 전환 규칙은 시험하지 않았다.
-- 동결 입력으로 다시 측정한 성능 결과는 4.1절의 단회 예비 측정뿐이다. 4.3~4.9절의 결론은 이전 입력과 Original Reference 기준이다.
+- 동결 입력에서 4.1절의 반복 비교와 6.1절의 OpenMP 확장 실험을 측정했다. OpenMP 실험은 정렬 수정 전 지형의 기록이다. 4.3~4.9절의 결론은 이전 입력과 Original Reference 기준이다.
 - 스트림은 과거 기록의 재생이며 실시간 관측 API 연동이 아니다. 10분 관측 주기에서는 두 방식 모두 여유가 커서 성능 차이는 입력을 가속한 조건에서만 드러난다.
 - Solar 평가는 질문당 한 번의 기록이라 성공률로 일반화할 수 없다.
 
@@ -454,11 +546,33 @@ Block이 작으면 활성 영역을 촘촘히 감싸 유출 계산이 줄지만 
 | `python scripts/audit-dataset-inputs.py` | `dataset-audit/`의 원본 품질과 공간 점검 파일 |
 | `python scripts/dataset-impact.py` | `dataset-audit/dataset_impact.json` |
 | `python scripts/stream-experiment.py fair-pilot extreme` | 세 모드 단회 비교 (출력 경로의 `experiments/fair-pilot.json`) |
+| `python scripts/audit/final_timing.py run` 뒤 `... report` | 4.1절 Fair Reference 반복 비교 (출력 경로의 `experiments/final-timing/`, 사본은 `docs/results/final-timing/`) |
 | `python scripts/stream-experiment.py capture dry localized weak widespread_long --no-flood-windows` | 스트림 마이닝 입력 프레임 |
 | `python scripts/stream-mining-experiment.py "$ANTIFLOOD_OUTPUT" selection.json` 뒤 `... holdout.json --holdout selection.json` | 4.2절 선택과 보류 결과 |
 | `python scripts/stream-experiment.py events`, `rates`, `year`, `threads`, `blocks`, `drainage`, `memory` 뒤 `report` | 4.3~4.8절 (이전 입력, 이전 코드에서 재현) |
 | `python scripts/check-persistence.py outputs/frames/<실행 ID>` | 4.9절 |
 | `python scripts/solar-cases.py <실행 ID> --out planner`, `python scripts/solar-compare.py` | 4.10절 (Solar API 키 필요) |
+
+6.1절을 재현하려면 Release 빌드 세 개를 준비하고 가상환경에서 아래 명령을 한 줄씩 실행한다. `reference`부터 세 사건의 Original Reference 1스레드 수심 지문을 만들고 후속 실행을 대조한다. 시작과 종료 시점에 AC가 확인된 시간 측정만 집계한다. 중단 후엔 같은 바이너리와 출력 경로로 명령을 다시 실행하면 수치 검증과 전원 확인을 통과한 반복을 건너뛴다. 다른 환경에서 측정할 때는 `--results <새 경로>`를 공통으로 지정한다.
+
+```bash
+cmake -S engine -B build/openmp-default -DCMAKE_BUILD_TYPE=Release
+cmake -S engine -B build/openmp-study -DCMAKE_BUILD_TYPE=Release -DANTIFLOOD_OPENMP_STUDY=ON
+cmake -S engine -B build/openmp-profile -DCMAKE_BUILD_TYPE=Release -DANTIFLOOD_OPENMP_STUDY=ON -DANTIFLOOD_OPENMP_PROFILE=ON
+cmake --build build/openmp-default
+cmake --build build/openmp-study
+cmake --build build/openmp-profile
+g++ -O3 -std=c++17 -fopenmp scripts/probes/openmp_triad.cpp -o build/openmp-triad
+
+python scripts/openmp-experiment.py reference --engine build/openmp-default/antiflood_engine.so
+python scripts/openmp-experiment.py scaling --engine build/openmp-default/antiflood_engine.so
+python scripts/openmp-experiment.py scheduling --engine build/openmp-study/antiflood_engine.so
+python scripts/openmp-experiment.py profile --engine build/openmp-profile/antiflood_engine.so
+python scripts/openmp-experiment.py triad --triad-binary build/openmp-triad
+python scripts/openmp-report.py
+```
+
+Phase 2의 저장 프레임이 있으면 `--historical-extreme <프레임 디렉터리>`로 그 실행과도 대조할 수 있다. 원본은 [실행별 측정](results/openmp/runs.jsonl), [Triad 표본](results/openmp/triad.jsonl), [실행 환경](results/openmp/environment.jsonl)에 보존한다.
 
 이전 결과의 측정 환경은 Intel Core Ultra X7 358H(논리 CPU 16개), WSL2 Ubuntu 24.04.5, Python 3.12.3, NumPy 2.5.5, rasterio 1.5.2, g++ 13.3.0이다. 4.3절과 4.6절의 실험은 커밋되지 않은 코드(소스 해시 `f9e8f6ce0ed4…`)에서 실행해 정확히 같은 코드로 다시 만들 수 없다. 4.4, 4.5, 4.7, 4.8절의 보완 실험은 커밋 `a0dce18`의 별도 worktree에서 실행했고, 실행마다 커밋, 소스와 엔진 해시, 데이터 해시, 환경, 명령을 시작 전에 기록했다. 현재 실험 스크립트는 측정 중 소스가 바뀌면 실행을 거부한다. 도구 반복 호출 구조의 Solar 평가는 커밋 `6ff6de3`을 별도 worktree로 꺼내 실행해야 한다.
 

@@ -224,6 +224,7 @@ function updateDomain(bounds, fit=false) {
     view.getSource("domain").setData(domain);
     view.getSource("outside")?.setData(outsideMask(domain.geometry));
   }
+  void renderBuffer();
   if (fit) fitRegion(bounds);
 }
 // A remembered camera is kept only if it still looks at the computed area at least as closely as fitting it would.
@@ -515,7 +516,9 @@ function renderFrameDetails(frame) {
   el("optimized-title").textContent = referenceOnMain() ? "Reference" : legacyMode(frame?.mode) ? "Earlier algorithm" : "Optimized";
   el("frame-time").textContent = clockText(frame?.time);
   el("frame-date").textContent = frame ? yearDayFormat.format(new Date(frame.time)) : (archivedRun ?? currentRun) ? "Waiting for the first result" : "No simulation open";
-  setMetric(el("depth"), frame ? frame.max_depth_m.toFixed(2) : null, "m");
+  const seoulDepth = frame?.seoul_max_depth_m;
+  setMetric(el("depth"), frame ? (seoulDepth ?? frame.max_depth_m).toFixed(2) : null, "m");
+  el("depth-scope").textContent = frame && seoulDepth == null ? "Whole computed area, including outside Seoul" : "In Seoul";
   setMetric(el("rain"), frame?.rain_max_mm == null ? null : frame.rain_max_mm.toFixed(1), "mm", frame ? "No data" : "-");
   hasReadout = Boolean(frame);
   renderSimulationPanel();
@@ -555,6 +558,7 @@ function resetTimeline(id) {
   frames = [];
   referenceFrames = [];
   currentRun = undefined;
+  updateSensitivityOption();
   stopPlayback();
   frameIndex = -1;
   follow = true;
@@ -599,6 +603,7 @@ async function setRun(run) {
     ? referenceFrames : (await api("/api/runs/" + run.reference_id)).frames);
   if (run.id !== runId) return;
   currentRun = run;
+  updateSensitivityOption();
   referenceFrames = reference || [];
   applyCompareView();
   renderMetrics(shownFrame);
@@ -607,19 +612,51 @@ async function setRun(run) {
 }
 
 function setOverlay(view, image) {
+  setRaster(view, image, "depth", "flood", "domain-outline", overlayOpacity);
+}
+
+function setRaster(view, image, source, name, before, opacity = 1) {
   if (!image) {
-    if (view.getSource("depth")) {
-      view.removeLayer("flood");
-      view.removeSource("depth");
+    if (view.getSource(source)) {
+      view.removeLayer(name);
+      view.removeSource(source);
     }
     return;
   }
-  if (!view.getSource("depth")) {
-    view.addSource("depth", {type:"image", coordinates:metadata.frame_coordinates});
-    view.addLayer({id:"flood",type:"raster",source:"depth",
-      paint:{"raster-fade-duration":0,"raster-resampling":"nearest","raster-opacity":overlayOpacity}}, "domain-outline");
+  if (!view.getSource(source)) {
+    view.addSource(source, {type:"image", coordinates:metadata.frame_coordinates});
+    view.addLayer({id:name, type:"raster", source,
+      paint:{"raster-fade-duration":0,"raster-resampling":"nearest","raster-opacity":opacity}}, before);
   }
-  view.getSource("depth").updateImage({image, coordinates:metadata.frame_coordinates});
+  view.getSource(source).updateImage({image, coordinates:metadata.frame_coordinates});
+}
+
+let bufferRequest;
+async function renderBuffer() {
+  const url = currentRun ? "/api/runs/" + currentRun.id + "/buffer.png" : "/api/region/buffer.png?v=" + regionVersion;
+  if (bufferRequest?.url !== url) {
+    for (const view of readyMaps()) setRaster(view, null, "buffer", "buffer-fill");
+    el("buffer-key").hidden = true;
+    bufferRequest = {url, image: decodeImage(url).catch(() => undefined)};
+  }
+  const request = bufferRequest;
+  const image = await request.image;
+  if (!image || request !== bufferRequest) return;
+  el("buffer-key").hidden = false;
+  for (const view of readyMaps()) {
+    setRaster(view, image, "buffer", "buffer-fill", view.getLayer("flood") ? "flood" : "domain-outline");
+  }
+}
+
+function updateSensitivityOption() {
+  const option = document.querySelector('[data-layer="boundary-sensitivity"]');
+  option.hidden = !currentRun?.boundary_sensitivity || Boolean(scenarioView);
+  if (option.hidden && layer === "boundary-sensitivity") {
+    layer = "depth";
+    option.setAttribute("aria-pressed", "false");
+    document.querySelector('[data-layer="depth"]').setAttribute("aria-pressed", "true");
+    renderLayerLegend();
+  }
 }
 
 async function decodeImage(url) {
@@ -752,12 +789,19 @@ function renderLayerLegend(frame = shownFrame) {
       ["Flow calculation skipped","#8c9ba8"]],
     difference: [["5 cm or more lower","#164fb1"],["1 mm to 5 cm lower","#55a4d5"],["1 mm to 5 cm higher","#f49851"],["5 cm or more higher","#b83a1b"]],
     observed: [["Seoul flood trace map, Aug 8 to 9, 2022","#8e2366"]],
+    "boundary-sensitivity": [["Sensitive to outside drainage","#984715"]],
   }[layer] ?? [];
   for (const [name,color] of entries) addKey(key,name,color);
   if (layer === "difference") {
     const note = document.createElement("span");
     note.className = "legend-note";
     note.textContent = "Optimized depth minus Reference depth";
+    key.append(note);
+  }
+  if (layer === "boundary-sensitivity") {
+    const note = document.createElement("span");
+    note.className = "legend-note";
+    note.textContent = "For this event at 5 and 78.7 mm/h outside Seoul. Peak depth changed by 5 cm or more, or crossed the 5 cm flood threshold. Use caution in shaded areas.";
     key.append(note);
   }
   const summary = el("observed-summary");
@@ -806,22 +850,25 @@ async function selectFrame(index, force = false) {
       (!blockLayer || stream.mode === "optimized") && "/api/frames/" + stream.id + ".png" + suffix;
     const observation = layer === "observed";
     const drainageLayer = layer === "drainage";
+    const sensitivityLayer = layer === "boundary-sensitivity";
     if (observation && !observedData) observedData = await api("/api/map/observed");
-    if (drainageLayer) {
-      const url = currentRun ? "/api/runs/" + currentRun.id + "/drainage.png" : "/api/region/drainage.png?v=" + regionVersion;
+    if (drainageLayer || sensitivityLayer) {
+      const name = sensitivityLayer ? "boundary-sensitivity" : "drainage";
+      const url = currentRun ? "/api/runs/" + currentRun.id + "/" + name + ".png" : "/api/region/drainage.png?v=" + regionVersion;
       const image = await decodeImage(url).catch(() => undefined);
       if (version !== viewVersion) return;
       for (const view of readyMaps()) {
         setOverlay(view, image);
         setVisibility(view, "observed-fill", false);
-        setVisibility(view, "pumps", true);
+        setVisibility(view, "pumps", drainageLayer);
       }
       el("reference-empty").hidden = el("optimized-empty").hidden = true;
       shownFrame = shown;
       displayedKey = key;
       renderFrameDetails(shown);
       updateGauges();
-      mapMessage(image ? "" : "This run has no stored drainage map. Run a new simulation to see it.");
+      mapMessage(image ? "" : sensitivityLayer ? "Boundary sensitivity is unavailable for this run." :
+        "This run has no stored drainage map. Run a new simulation to see it.");
       if (selectedPoint) await showPoint(selectedPoint, shown);
       return;
     }
@@ -913,7 +960,8 @@ async function showPoint(point, frame = shownFrame) {
   const version = ++pointVersion;
   const search = new URLSearchParams({lon:point.lng,lat:point.lat});
   // The drainage rate is an input, so it can be inspected before any result exists.
-  const drainSearch = new URLSearchParams({lon:point.lng,lat:point.lat,...(currentRun ? {run:currentRun.id} : {})});
+  const pointRun = frame?.id.slice(0, 32) || currentRun?.id;
+  const drainSearch = new URLSearchParams({lon:point.lng,lat:point.lat,...(pointRun ? {run:pointRun} : {})});
   let drainError = "";
   const drainInfo = await api("/api/drainage/point?" + drainSearch).catch((error) => { drainError = error.message; return null; });
   if (version !== pointVersion) return;
@@ -921,7 +969,8 @@ async function showPoint(point, frame = shownFrame) {
   const drain = drainInfo ? "\nDrainage basis: " + drainInfo.basis : "";
   const drainLine = drainInfo ? `Drainage capacity ${num(drainInfo.drain_mm_h)} mm/h` + (drainKind ? `, ${drainKind}` : "") : "";
   if (!frame) {
-    el("point-reading").textContent = drainInfo ? drainLine : drainError;
+    el("point-reading").textContent = drainInfo ? drainLine + (drainInfo.spatial_scope === "buffer" ?
+      "\nOutside Seoul. Drainage capacity is unverified." : "") : drainError;
     el("point").textContent = drainInfo ? drain.trimStart() + "\nOpen a result to read water depth at this point too." : drainError;
     return;
   }
@@ -929,8 +978,10 @@ async function showPoint(point, frame = shownFrame) {
     const result = await api("/api/frames/" + frame.id + "/point?" + search);
     if (version !== pointVersion) return;
     const ref = result.reference_depth_m;
-    el("point-reading").textContent = `Water depth ${num(result.depth_m*1000, 1)} mm` +
-      (!referenceMode(frame.mode) && ref != null ? `, Reference ${num(ref*1000, 1)} mm` : "") + (drainLine ? "\n" + drainLine : "");
+    const scopeNote = result.spatial_scope === "buffer" ? "\nOutside Seoul. Drainage capacity is unverified." :
+      result.boundary_sensitive ? "\nSensitive to outside drainage in this event. Interpret with caution." : "";
+    el("point-reading").textContent = `Simulated water depth ${num(result.depth_m*1000, 1)} mm` +
+      (!referenceMode(frame.mode) && ref != null ? `, Reference ${num(ref*1000, 1)} mm` : "") + (drainLine ? "\n" + drainLine : "") + scopeNote;
     const blockState = {active: "flow calculated", receiver: "only inflow from neighbors",
       skipped: "flow calculation skipped"}[result.block_state];
     el("point").textContent =
@@ -1125,7 +1176,7 @@ function renderScale() {
   el("legend-note").textContent = drainage ? "Estimated from facility data; grey is an assumed rate" : "";
   el("legend-note").hidden = !drainage;
   el("legend-title").title = drainage ? "" : "Depths under 1 mm are not shown";
-  el("legend").closest(".depth-key").hidden = layer === "blocks" || layer === "difference";
+  el("legend").closest(".depth-key").hidden = ["blocks", "difference", "boundary-sensitivity"].includes(layer);
   el("legend").replaceChildren();
   // A scale, not ranges: each swatch is labelled with the value where it starts.
   bins.forEach((bin, i) => {
@@ -1375,6 +1426,7 @@ async function initMap() {
   const bounds = [[west, south], [east, north]];
   const tileTemplate = `${window.location.origin}/api/terrain/{z}/{x}/{y}.png`;
   const rasterBounds = [126.7,37.4,127.2,37.72];
+  const cityBoundary = await api("/api/map/seoul");
   const coverage = metadata.dem_bounds.map(([w,s,e,n])=>polygon([Math.max(w,126.7),Math.max(s,37.4),Math.min(e,127.2),Math.min(n,37.72)]));
   const createMap = (container) => new Map({
     container, bounds, fitBoundsOptions: {padding: 45},
@@ -1395,7 +1447,7 @@ async function initMap() {
         regions: {type:"geojson",data:regionBoundaries ?? {type:"FeatureCollection",features:[]},promoteId:"code",
                   attribution:"Statistics Korea SGIS boundaries 2022-07-01 (KOGL Type 1), vuski/admdongkor (CC BY 4.0)"},
         pumps: {type:"geojson",data:"/api/map/pumps",attribution:"Seoul Open Data OA-21179 pumping stations"},
-        city: {type:"geojson",data:"/api/map/seoul", attribution:"Statistics Korea SGIS city boundary (2025)"},
+        city: {type:"geojson",data:cityBoundary, attribution:"Statistics Korea SGIS city boundary (2025)"},
         domain: {type: "geojson", data: {
           type: "Feature", properties: {},
           geometry: {type: "Polygon", coordinates: [[[west, south], [east, south], [east, north], [west, north], [west, south]]]},
@@ -1547,7 +1599,7 @@ async function init() {
     renderState({status: health.stream_ready ? "ready" : "error", error: health.error});
     if (health.regions_ready) {
       [regionCatalog, regionBoundaries] = await Promise.all([api("/api/regions"), api("/api/regions/boundaries")]).catch(() => []);
-      if (regionCatalog) el("region-source").textContent = `Regions are Statistics Korea SGIS neighborhood boundaries of July 1, 2022. Each grid cell belongs to the neighborhood containing its center; the 750 m buffer outside Seoul belongs to no district. Licence: ${regionCatalog.source.license}.`;
+      if (regionCatalog) el("region-source").textContent = `Regions are Statistics Korea SGIS neighborhood boundaries of July 1, 2022. A cell counts only if its center is inside the 2025 Seoul boundary and a 2022 neighborhood. Licence: ${regionCatalog.source.license}.`;
     }
     if (!regionBoundaries) el("region-status").textContent = "Region boundaries are missing, so region statistics are not available. Run python -m antiflood.prepare to create them.";
     restoreUiState();
@@ -1565,6 +1617,9 @@ async function init() {
       if (!replayState.run_id && (remembered || demo)) {
         chooseHistory((remembered || demo).id);
         await openHistory(false, remembered ? savedUi.frameId : undefined);
+        if (archivedRun?.boundary_sensitivity && savedUi.layer === "boundary-sensitivity") {
+          document.querySelector('[data-layer="boundary-sensitivity"]').click();
+        }
         if (remembered && savedUi.center && mapReady && cameraShowsArea(savedUi.center, savedUi.zoom, mapBounds)) {
           fittedBounds = undefined;
           map.jumpTo({center: savedUi.center, zoom: savedUi.zoom});
@@ -2292,6 +2347,7 @@ async function reuseRun(id) {
 el("play").addEventListener("click", togglePlayback);
 for (const button of document.querySelectorAll("[data-layer]")) {
   button.addEventListener("click", () => {
+    if (button.hidden) return;
     layer = button.dataset.layer;
     for (const option of document.querySelectorAll("[data-layer]")) {
       option.setAttribute("aria-pressed", String(option === button));
@@ -3055,7 +3111,8 @@ function renderStream(stream) {
     [paced ? "From scheduled arrival to result" : "From arrival to result", streamSeconds(e2e)],
     ["Sending delayed by a busy receiver", paced ? streamSeconds(latest.sent_at - latest.scheduled_at) : "Not applicable"],
     ["Inputs in, results out", stream.recent ? `${stream.recent.input_rate_per_s.toFixed(2)} and ${stream.recent.throughput_per_s.toFixed(2)} per second` : "-"],
-    ["Flooded area, 5 cm or more", latest.flooded_km2 != null ? `${latest.flooded_km2.toFixed(2)} km²` : "-"],
+    ["Flooded area in Seoul, 5 cm or more", latest.seoul_flooded_km2 != null ? `${latest.seoul_flooded_km2.toFixed(2)} km²` : "-"],
+    ["Flooded area including outside Seoul", latest.flooded_km2 != null ? `${latest.flooded_km2.toFixed(2)} km²` : "-"],
     ["Of which no rain in the last 60 min", latest.flooded_after_rain_km2 != null ? `${latest.flooded_after_rain_km2.toFixed(2)} km²` : "-"],
     ["Stations with estimated rainfall", latest.substituted?.length ? latest.substituted.map(displayText).join(", ") : "None"],
   ];
@@ -3330,6 +3387,7 @@ async function showScenario(label, index) {
     const saved = run.frames;
     const position = Math.max(0, Math.min(index ?? saved.length - 1, saved.length - 1));
     scenarioView = {sessionId: session.id, label, index: position, runId, experiment};
+    updateSensitivityOption();
     const image = await decodeImage("/api/frames/" + saved[position].id + ".png");
     if (scenarioView?.runId !== runId || scenarioView.index !== position) return;
     setScenarioOverlay(image, run.map.frame_coordinates);
@@ -3351,6 +3409,7 @@ async function showScenario(label, index) {
 async function showOriginal() {
   if (!scenarioView) return;
   scenarioView = undefined;
+  updateSensitivityOption();
   el("scenario-label").hidden = true;
   displayedKey = undefined;
   renderDock();

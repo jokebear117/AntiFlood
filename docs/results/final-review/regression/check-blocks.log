@@ -1,0 +1,6 @@
+OK 8x8, 1 thread(s), identical depths. 392759 of 891200 outflow calls and 423479 flux updates computed
+OK 8x8, 4 thread(s), identical depths. 392759 of 891200 outflow calls and 423479 flux updates computed
+OK 16x16, 1 thread(s), identical depths. 437815 of 891200 outflow calls and 470455 flux updates computed
+OK 16x16, 4 thread(s), identical depths. 437815 of 891200 outflow calls and 470455 flux updates computed
+OK 32x32, 1 thread(s), identical depths. 473655 of 891200 outflow calls and 502710 flux updates computed
+OK 32x32, 4 thread(s), identical depths. 473655 of 891200 outflow calls and 502710 flux updates computed

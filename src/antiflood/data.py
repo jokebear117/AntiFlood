@@ -118,6 +118,14 @@ def dem_paths(dataset):
     return sorted((dataset / "raw/dem").glob("N37E12[67]_FABDEM_V1-2.tif"))
 
 
+# Runs saved before the FABDEM merge window was aligned (7d51146) carry no terrain entry in their conditions.
+TERRAIN_VERSION = "fabdem-v1-2/grid-aligned-merge/bilinear"
+
+
+def terrain_current(info):
+    return (info.get("conditions") or {}).get("terrain") == TERRAIN_VERSION
+
+
 def read_elevation(dataset, destination, affine, crs):
     """Merge only the requested window, so the longitude seam is interpolated together."""
     paths = dem_paths(dataset)
@@ -142,11 +150,11 @@ def read_elevation(dataset, destination, affine, crs):
         )
 
 
-def seoul_mask(shape, affine, all_touched=True):
+def seoul_mask(shape, affine, all_touched=True, crs=SEOUL_CRS):
     from .observed import seoul_administrative_boundary
 
     geometry = seoul_administrative_boundary()["features"][0]["geometry"]
-    projected = transform_geom("EPSG:4326", SEOUL_CRS, geometry)
+    projected = transform_geom("EPSG:4326", crs, geometry)
     return rasterize([projected], out_shape=shape, transform=affine, all_touched=all_touched).astype(bool)
 
 

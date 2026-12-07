@@ -2,7 +2,7 @@
 
 The boundaries come from SGIS administrative-dong polygons (2022-07-01 edition, via vuski/admdongkor).
 `python -m antiflood.regions` builds the processed GeoJSON once; the server only reads it. Every cell
-whose center lies in a dong gets that dong's index; cells outside Seoul (the 750 m buffer) get -1.
+whose center lies in both the 2025 city and a 2022 dong gets that dong's index.
 """
 
 from functools import lru_cache
@@ -147,13 +147,27 @@ def catalog():
 
 @lru_cache(maxsize=4)
 def dong_index(grid_transform, shape, crs):
-    """Dong index per cell (cell-center rule), -1 outside Seoul. Reused for every run on the same grid."""
+    """Unclipped 2022 dong index per cell center, reused on the same grid."""
     items = catalog().features["dong"]
     shapes = ((transform_geom("EPSG:4326", crs, f["geometry"]), i) for i, f in enumerate(items))
     index = rasterize(shapes, out_shape=shape, transform=Affine(*grid_transform), fill=OUTSIDE,
                       all_touched=False, dtype="int16")
     index.setflags(write=False)
     return index
+
+
+@lru_cache(maxsize=4)
+def city_index(grid_transform, shape, crs):
+    """2025 Seoul municipal boundary, evaluated at each cell center."""
+    from .data import seoul_mask
+
+    inside = seoul_mask(shape, Affine(*grid_transform), all_touched=False, crs=crs)
+    inside.setflags(write=False)
+    return inside
+
+
+def seoul_cells(valid, affine, crs):
+    return valid & city_index(tuple(affine)[:6], valid.shape, str(crs))
 
 
 def run_index(run, level):
@@ -166,7 +180,7 @@ def run_index(run, level):
         ids = np.where(dong >= 0, catalog().dong_parent[np.maximum(dong, 0)], OUTSIDE).astype(np.int16)
     else:
         raise KeyError("행정구역 수준은 district 또는 dong입니다.")
-    ids[~run.valid] = OUTSIDE
+    ids[~seoul_cells(run.valid, run.affine, run.crs)] = OUTSIDE
     return ids
 
 

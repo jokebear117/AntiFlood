@@ -132,14 +132,15 @@ def wait_for_ac():
 
 
 def stream_run(window_id, mode, speed, save_every, port=0, queue=4, threads=THREADS, block_cells=16,
-               drainage_scale=1.0, flood_windows=True):
+               drainage_scale=1.0, flood_windows=True, consumer_command=None):
     if not PROVENANCE:
         PROVENANCE.update(environment())
     wait_for_ac()
     ac_before = on_ac_power()
     env = {**os.environ, "ANTIFLOOD_OUTPUT": str(OUTPUT)}
     began = time.time()
-    consumer_args = [PYTHON, "-m", "antiflood.consumer", "--mode", mode, "--queue", str(queue),
+    process_started = time.perf_counter()
+    consumer_args = [*(consumer_command or [PYTHON, "-m", "antiflood.consumer"]), "--mode", mode, "--queue", str(queue),
                      "--threads", str(threads), "--save-every", str(save_every), "--port", str(port),
                      "--block-cells", str(block_cells), "--drainage-scale", str(drainage_scale)]
     if not flood_windows:
@@ -154,6 +155,7 @@ def stream_run(window_id, mode, speed, save_every, port=0, queue=4, threads=THRE
         if producer.returncode and consumer.poll() is None:
             consumer.terminate()
         out, _ = consumer.communicate()
+        process_wall = time.perf_counter() - process_started
     finally:
         if consumer.poll() is None:
             consumer.terminate()
@@ -175,7 +177,8 @@ def stream_run(window_id, mode, speed, save_every, port=0, queue=4, threads=THRE
             "save_every": save_every, "queue": queue, "flood_windows": flood_windows,
             "threads": threads, "block_cells": block_cells, "drainage_scale": drainage_scale,
             "producer_exit": producer.returncode, "run_ids": run_ids, "run_started_at": began,
-            "ac_power_before": ac_before, "ac_power_after": on_ac_power(), **summary}
+            "ac_power_before": ac_before, "ac_power_after": on_ac_power(),
+            "process_wall_seconds": process_wall, **summary}
 
 
 def fair_pilot(window):

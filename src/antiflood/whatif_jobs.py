@@ -83,6 +83,8 @@ class WhatIfJobs:
         if not path.is_file():
             return None
         result = json.loads(path.read_text(encoding="utf-8"))
+        result.setdefault("flood_scope", "calculation_domain")
+        result.setdefault("water_balance_scope", "calculation_domain")
         return {"id": job_id, "status": "completed", "progress": 1.0, "parameters": result["parameters"],
                 "error": None, "result": result}
 

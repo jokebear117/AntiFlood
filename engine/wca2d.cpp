@@ -147,6 +147,11 @@ extern "C" int wca_reference_step(
 }
 
 namespace {
+#ifdef ANTIFLOOD_OPENMP_PROFILE
+thread_local double* profile_totals = nullptr;
+constexpr int PROFILE_COLUMNS = 8;
+#endif
+
 // A block whose cells are all below IGNORE_WD after source/drain emits no flux.
 // The skipping specialization does not compute its outflow and reads it as zero.
 // Only active blocks and their four edge neighbours can change by flow in this step, and flow
@@ -171,6 +176,9 @@ int block_step(
     int receiver_blocks = 0;
     int team_size = 0;
     const double area = length * length;
+#ifdef ANTIFLOOD_OPENMP_PROFILE
+    double* const totals = profile_totals;
+#endif
     if (block_count > 0) {
         #pragma omp parallel num_threads(threads) \
             reduction(+:rainfall_depth, drained_depth, boundary_outflow, kernel_cells, flux_cells, \
@@ -206,8 +214,21 @@ int block_step(
             }
 
             // Outflow reads neighbouring depths, so it starts only after every source update.
+#ifdef ANTIFLOOD_OPENMP_PROFILE
+            int outflow_assigned_blocks = 0;
+            int outflow_executed_blocks = 0;
+            int wet_kernel_cells = 0;
+            int flux_assigned_blocks = 0;
+            #pragma omp for schedule(runtime) nowait
+#elif defined(ANTIFLOOD_OPENMP_STUDY)
+            #pragma omp for schedule(runtime)
+#else
             #pragma omp for schedule(dynamic, 4)
+#endif
             for (int block = 0; block < block_count; ++block) {
+#ifdef ANTIFLOOD_OPENMP_PROFILE
+                ++outflow_assigned_blocks;
+#endif
                 if constexpr (SkipZeroFlowBlocks) {
                     if (!block_active[block]) {
                         uint8_t state = 0;
@@ -221,15 +242,34 @@ int block_step(
                     }
                     block_state[block] = 2;
                 }
+#ifdef ANTIFLOOD_OPENMP_PROFILE
+                ++outflow_executed_blocks;
+#endif
                 for (int index = block_start[block]; index < block_start[block + 1]; ++index) {
-                    outflow_cell(elevation, exterior, depth, neighbours, block_cells[index],
-                                 length, dt, manning, outflow);
+                    const int id = block_cells[index];
+#ifdef ANTIFLOOD_OPENMP_PROFILE
+                    wet_kernel_cells += depth[id] >= IGNORE_WD;
+#endif
+                    outflow_cell(elevation, exterior, depth, neighbours, id, length, dt, manning, outflow);
                 }
                 kernel_cells += block_start[block + 1] - block_start[block];
             }
 
+#ifdef ANTIFLOOD_OPENMP_PROFILE
+            const double outflow_arrival = omp_get_wtime();
+            #pragma omp barrier
+            const double outflow_wait = omp_get_wtime() - outflow_arrival;
+
+            #pragma omp for schedule(runtime) nowait
+#elif defined(ANTIFLOOD_OPENMP_STUDY)
+            #pragma omp for schedule(runtime)
+#else
             #pragma omp for schedule(dynamic, 4)
+#endif
             for (int block = 0; block < block_count; ++block) {
+#ifdef ANTIFLOOD_OPENMP_PROFILE
+                ++flux_assigned_blocks;
+#endif
                 const uint8_t state = SkipZeroFlowBlocks ? block_state[block] : 2;
                 if (state == 2) {
                     for (int index = block_start[block]; index < block_start[block + 1]; ++index) {
@@ -269,6 +309,23 @@ int block_step(
                     flux_cells += boundary_start[block + 1] - boundary_start[block];
                 }
             }
+#ifdef ANTIFLOOD_OPENMP_PROFILE
+            const double flux_arrival = omp_get_wtime();
+            #pragma omp barrier
+            const double flux_wait = omp_get_wtime() - flux_arrival;
+
+            if (totals) {
+                double* const row = totals + omp_get_thread_num() * PROFILE_COLUMNS;
+                row[0] += outflow_assigned_blocks;
+                row[1] += outflow_executed_blocks;
+                row[2] += static_cast<double>(kernel_cells);
+                row[3] += wet_kernel_cells;
+                row[4] += flux_assigned_blocks;
+                row[5] += static_cast<double>(flux_cells);
+                row[6] += outflow_wait;
+                row[7] += flux_wait;
+            }
+#endif
         }
     }
     budget[0] = rainfall_depth * area;
@@ -282,6 +339,21 @@ int block_step(
     return team_size;
 }
 }
+
+#ifdef ANTIFLOOD_OPENMP_STUDY
+extern "C" int wca_openmp_get_schedule(int* chunk_size) {
+    omp_sched_t kind;
+    omp_get_schedule(&kind, chunk_size);
+    return static_cast<int>(kind);
+}
+#endif
+
+#ifdef ANTIFLOOD_OPENMP_PROFILE
+// Pass caller-owned storage for threads x PROFILE_COLUMNS doubles, or nullptr to detach it.
+extern "C" void wca_openmp_set_profile(double* totals) {
+    profile_totals = totals;
+}
+#endif
 
 // Fair Reference executes all blocks with the same three passes and scheduling policy.
 extern "C" int wca_fair_step(

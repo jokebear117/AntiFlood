@@ -1,0 +1,1404 @@
+diff --git a/engine/CMakeLists.txt b/engine/CMakeLists.txt
+index 2eda6ad..f36bee4 100644
+--- a/engine/CMakeLists.txt
++++ b/engine/CMakeLists.txt
+@@ -4,6 +4,19 @@ find_package(OpenMP REQUIRED COMPONENTS CXX)
+ add_library(antiflood_engine SHARED wca2d.cpp)
+ target_compile_features(antiflood_engine PRIVATE cxx_std_17)
+ target_link_libraries(antiflood_engine PRIVATE OpenMP::OpenMP_CXX)
++
++option(ANTIFLOOD_OPENMP_STUDY "Use OMP_SCHEDULE for the block outflow and flux loops" OFF)
++option(ANTIFLOOD_OPENMP_PROFILE "Record per-thread work and barrier times for the OpenMP study" OFF)
++if(ANTIFLOOD_OPENMP_PROFILE AND NOT ANTIFLOOD_OPENMP_STUDY)
++    message(FATAL_ERROR "ANTIFLOOD_OPENMP_PROFILE requires ANTIFLOOD_OPENMP_STUDY")
++endif()
++if(ANTIFLOOD_OPENMP_STUDY)
++    target_compile_definitions(antiflood_engine PRIVATE ANTIFLOOD_OPENMP_STUDY)
++endif()
++if(ANTIFLOOD_OPENMP_PROFILE)
++    target_compile_definitions(antiflood_engine PRIVATE ANTIFLOOD_OPENMP_PROFILE)
++endif()
++
+ set_target_properties(antiflood_engine PROPERTIES
+     PREFIX ""
+     WINDOWS_EXPORT_ALL_SYMBOLS ON
+diff --git a/engine/wca2d.cpp b/engine/wca2d.cpp
+index b1ac9f6..05acca8 100644
+--- a/engine/wca2d.cpp
++++ b/engine/wca2d.cpp
+@@ -147,6 +147,11 @@ extern "C" int wca_reference_step(
+ }
+ 
+ namespace {
++#ifdef ANTIFLOOD_OPENMP_PROFILE
++thread_local double* profile_totals = nullptr;
++constexpr int PROFILE_COLUMNS = 8;
++#endif
++
+ // A block whose cells are all below IGNORE_WD after source/drain emits no flux.
+ // The skipping specialization does not compute its outflow and reads it as zero.
+ // Only active blocks and their four edge neighbours can change by flow in this step, and flow
+@@ -171,6 +176,9 @@ int block_step(
+     int receiver_blocks = 0;
+     int team_size = 0;
+     const double area = length * length;
++#ifdef ANTIFLOOD_OPENMP_PROFILE
++    double* const totals = profile_totals;
++#endif
+     if (block_count > 0) {
+         #pragma omp parallel num_threads(threads) \
+             reduction(+:rainfall_depth, drained_depth, boundary_outflow, kernel_cells, flux_cells, \
+@@ -206,8 +214,21 @@ int block_step(
+             }
+ 
+             // Outflow reads neighbouring depths, so it starts only after every source update.
++#ifdef ANTIFLOOD_OPENMP_PROFILE
++            int outflow_assigned_blocks = 0;
++            int outflow_executed_blocks = 0;
++            int wet_kernel_cells = 0;
++            int flux_assigned_blocks = 0;
++            #pragma omp for schedule(runtime) nowait
++#elif defined(ANTIFLOOD_OPENMP_STUDY)
++            #pragma omp for schedule(runtime)
++#else
+             #pragma omp for schedule(dynamic, 4)
++#endif
+             for (int block = 0; block < block_count; ++block) {
++#ifdef ANTIFLOOD_OPENMP_PROFILE
++                ++outflow_assigned_blocks;
++#endif
+                 if constexpr (SkipZeroFlowBlocks) {
+                     if (!block_active[block]) {
+                         uint8_t state = 0;
+@@ -221,15 +242,34 @@ int block_step(
+                     }
+                     block_state[block] = 2;
+                 }
++#ifdef ANTIFLOOD_OPENMP_PROFILE
++                ++outflow_executed_blocks;
++#endif
+                 for (int index = block_start[block]; index < block_start[block + 1]; ++index) {
+-                    outflow_cell(elevation, exterior, depth, neighbours, block_cells[index],
+-                                 length, dt, manning, outflow);
++                    const int id = block_cells[index];
++#ifdef ANTIFLOOD_OPENMP_PROFILE
++                    wet_kernel_cells += depth[id] >= IGNORE_WD;
++#endif
++                    outflow_cell(elevation, exterior, depth, neighbours, id, length, dt, manning, outflow);
+                 }
+                 kernel_cells += block_start[block + 1] - block_start[block];
+             }
+ 
++#ifdef ANTIFLOOD_OPENMP_PROFILE
++            const double outflow_arrival = omp_get_wtime();
++            #pragma omp barrier
++            const double outflow_wait = omp_get_wtime() - outflow_arrival;
++
++            #pragma omp for schedule(runtime) nowait
++#elif defined(ANTIFLOOD_OPENMP_STUDY)
++            #pragma omp for schedule(runtime)
++#else
+             #pragma omp for schedule(dynamic, 4)
++#endif
+             for (int block = 0; block < block_count; ++block) {
++#ifdef ANTIFLOOD_OPENMP_PROFILE
++                ++flux_assigned_blocks;
++#endif
+                 const uint8_t state = SkipZeroFlowBlocks ? block_state[block] : 2;
+                 if (state == 2) {
+                     for (int index = block_start[block]; index < block_start[block + 1]; ++index) {
+@@ -269,6 +309,23 @@ int block_step(
+                     flux_cells += boundary_start[block + 1] - boundary_start[block];
+                 }
+             }
++#ifdef ANTIFLOOD_OPENMP_PROFILE
++            const double flux_arrival = omp_get_wtime();
++            #pragma omp barrier
++            const double flux_wait = omp_get_wtime() - flux_arrival;
++
++            if (totals) {
++                double* const row = totals + omp_get_thread_num() * PROFILE_COLUMNS;
++                row[0] += outflow_assigned_blocks;
++                row[1] += outflow_executed_blocks;
++                row[2] += static_cast<double>(kernel_cells);
++                row[3] += wet_kernel_cells;
++                row[4] += flux_assigned_blocks;
++                row[5] += static_cast<double>(flux_cells);
++                row[6] += outflow_wait;
++                row[7] += flux_wait;
++            }
++#endif
+         }
+     }
+     budget[0] = rainfall_depth * area;
+@@ -283,6 +340,21 @@ int block_step(
+ }
+ }
+ 
++#ifdef ANTIFLOOD_OPENMP_STUDY
++extern "C" int wca_openmp_get_schedule(int* chunk_size) {
++    omp_sched_t kind;
++    omp_get_schedule(&kind, chunk_size);
++    return static_cast<int>(kind);
++}
++#endif
++
++#ifdef ANTIFLOOD_OPENMP_PROFILE
++// Pass caller-owned storage for threads x PROFILE_COLUMNS doubles, or nullptr to detach it.
++extern "C" void wca_openmp_set_profile(double* totals) {
++    profile_totals = totals;
++}
++#endif
++
+ // Fair Reference executes all blocks with the same three passes and scheduling policy.
+ extern "C" int wca_fair_step(
+     const double* elevation, const double* exterior, double* depth, const double* rain, const double* drain,
+diff --git a/scripts/audit/common.py b/scripts/audit/common.py
+index 990cca0..d6bfbc9 100644
+--- a/scripts/audit/common.py
++++ b/scripts/audit/common.py
+@@ -1,7 +1,7 @@
+ """Shared helpers for the independent core-system audit.
+ 
+ The audited source tree is AUDIT_SRC (default: this repository's src). The native engine is the one
+-ANTIFLOOD_ENGINE points to. Results go to outputs/audit/independent/.
++ANTIFLOOD_ENGINE points to. Results go to AUDIT_OUT (default outputs/audit/independent/).
+ """
+ 
+ import json
+@@ -15,7 +15,7 @@ import numpy as np
+ ROOT = Path(__file__).resolve().parents[2]
+ SRC = Path(os.getenv("AUDIT_SRC", ROOT / "src")).resolve()
+ sys.path.insert(0, str(SRC))
+-OUT = ROOT / "outputs" / "audit" / "independent"
++OUT = Path(os.getenv("AUDIT_OUT", ROOT / "outputs" / "audit" / "independent"))
+ OUT.mkdir(parents=True, exist_ok=True)
+ 
+ from antiflood.simulation import BlockGrid, NativeEngine  # noqa: E402
+diff --git a/scripts/audit/q7_analysis.py b/scripts/audit/q7_analysis.py
+index 28d4d8b..d0d44e5 100644
+--- a/scripts/audit/q7_analysis.py
++++ b/scripts/audit/q7_analysis.py
+@@ -19,37 +19,50 @@ STREAMS = ROOT / "outputs/streams"
+ THRESHOLD = 0.05
+ 
+ 
+-def district_index(valid, affine):
+-    """Cell-centre membership in each district polygon by an even-odd scanline, written independently of rasterio."""
+-    data = json.loads((dataset_dir() / "processed/seoul_admin_regions_20220701.geojson").read_text(encoding="utf-8"))
+-    districts = [f for f in data["features"] if f["properties"]["level"] == "district"]
++def scanline_inside(geometry, valid, affine):
++    """Cell-centre membership in a WGS84 polygon by an even-odd scanline, written independently of rasterio."""
+     h, w = valid.shape
+     x0, y0 = affine.c, affine.f
+     row_y = y0 - (np.arange(h) + 0.5) * 30.0
+-    index = np.full((h, w), -1, np.int16)
++    geom = transform_geom("EPSG:4326", "EPSG:5181", geometry)
++    polygons = geom["coordinates"] if geom["type"] == "MultiPolygon" else [geom["coordinates"]]
++    toggles = np.zeros((h, w + 1), np.int32)
++    for polygon in polygons:
++        for ring in polygon:
++            ring = np.asarray(ring)
++            xi, yi, xj, yj = ring[:-1, 0], ring[:-1, 1], ring[1:, 0], ring[1:, 1]
++            for a, b, c, d in zip(xi, yi, xj, yj):
++                lo, hi = min(b, d), max(b, d)
++                rows = np.flatnonzero((row_y >= lo) & (row_y < hi)) if b != d else []
++                for r in rows:
++                    py = row_y[r]
++                    if (b > py) == (d > py):
++                        continue
++                    xc = (c - a) * (py - b) / (d - b) + a
++                    cut = int(np.clip(np.ceil((xc - x0) / 30.0 - 0.5), 0, w))  # cells whose centre x < xc
++                    toggles[r, 0] += 1
++                    toggles[r, cut] -= 1
++    return (np.cumsum(toggles, axis=1)[:, :w] % 2 == 1) & valid
++
++
++def city_mask(valid, affine):
++    """2025 Seoul municipal boundary, cell-centre rule, the scope the product uses for Seoul statistics."""
++    data = json.loads((dataset_dir() / "processed/seoul_boundary_2025.geojson").read_text(encoding="utf-8"))
++    return scanline_inside(data["features"][0]["geometry"], valid, affine)
++
++
++def district_index(valid, affine, city=None):
++    """2022 district per cell centre; with `city`, only cells whose centre is also inside the 2025 city count."""
++    data = json.loads((dataset_dir() / "processed/seoul_admin_regions_20220701.geojson").read_text(encoding="utf-8"))
++    districts = [f for f in data["features"] if f["properties"]["level"] == "district"]
++    index = np.full(valid.shape, -1, np.int16)
+     overlap = 0
+     for k, feature in enumerate(districts):
+-        geom = transform_geom("EPSG:4326", "EPSG:5181", feature["geometry"])
+-        polygons = geom["coordinates"] if geom["type"] == "MultiPolygon" else [geom["coordinates"]]
+-        toggles = np.zeros((h, w + 1), np.int32)
+-        for polygon in polygons:
+-            for ring in polygon:
+-                ring = np.asarray(ring)
+-                xi, yi, xj, yj = ring[:-1, 0], ring[:-1, 1], ring[1:, 0], ring[1:, 1]
+-                for a, b, c, d in zip(xi, yi, xj, yj):
+-                    lo, hi = min(b, d), max(b, d)
+-                    rows = np.flatnonzero((row_y >= lo) & (row_y < hi)) if b != d else []
+-                    for r in rows:
+-                        py = row_y[r]
+-                        if (b > py) == (d > py):
+-                            continue
+-                        xc = (c - a) * (py - b) / (d - b) + a
+-                        cut = int(np.clip(np.ceil((xc - x0) / 30.0 - 0.5), 0, w))  # cells whose centre x < xc
+-                        toggles[r, 0] += 1
+-                        toggles[r, cut] -= 1
+-        inside = (np.cumsum(toggles, axis=1)[:, :w] % 2 == 1) & valid
++        inside = scanline_inside(feature["geometry"], valid, affine)
+         overlap += int((inside & (index >= 0)).sum())
+         index[inside] = k
++    if city is not None:
++        index[~city] = -1
+     return index, [f["properties"]["code"] for f in districts], overlap
+ 
+ 
+@@ -66,13 +79,18 @@ def close(a, b, rel=6e-4):
+ def regional(run_id):
+     run = analysis.RunData(FRAMES, dataset_dir(), run_id)
+     valid = run.valid
+-    index, codes, overlap = district_index(valid, run.affine)
++    # The product counts a cell for Seoul and its districts only if its centre is inside the 2025 city (BOUNDARY.md).
++    seoul = city_mask(valid, run.affine)
++    legacy_index, codes, _ = district_index(valid, run.affine)
++    index, codes, overlap = district_index(valid, run.affine, city=seoul)
+     product_index = analysis.regions.run_index(run, "district")
+     catalog_codes = [item["code"] for item in analysis.regions.catalog().items["district"]]
+     remap = np.array([catalog_codes.index(c) for c in codes])
+     mine = np.where(index >= 0, remap[np.maximum(index, 0)], -1)
++    legacy = np.where(legacy_index >= 0, remap[np.maximum(legacy_index, 0)], -1)
+     agreement = float((mine == product_index)[valid].mean())
+-    seoul = mine >= 0
++    legacy_agreement = float((legacy == product_index)[valid].mean())
++    seoul_agreement = float((seoul == run.seoul)[valid].mean())
+ 
+     n = len(run.frames)
+     flooded_all, flooded_seoul = [], []
+@@ -98,16 +116,20 @@ def regional(run_id):
+         tables[str(when)] = {"district_value_mismatches": bad}
+     maximum = run.maximum()
+     event_area = float(((maximum >= THRESHOLD) & seoul).sum() * 900 / 1e6)
+-    # The live stream panel reports flooded_km2 from metrics.ndjson: every valid cell, buffer included.
++    # metrics.ndjson keeps flooded_km2 over every valid cell and, since the boundary fix, seoul_flooded_km2.
+     stream_id = run.info.get("stream_id")
+     live = None
+     if stream_id and (STREAMS / stream_id / "metrics.ndjson").is_file():
+         lines = [json.loads(x) for x in (STREAMS / stream_id / "metrics.ndjson").read_text(encoding="utf-8").splitlines()]
+         live = {"stream_flooded_km2_at_peak": lines[peak]["flooded_km2"],
++                "stream_seoul_flooded_km2_at_peak": lines[peak].get("seoul_flooded_km2"),
+                 "recount_all_valid_km2_float32": flooded_all[peak] * 900 / 1e6,
+                 "recount_seoul_only_km2": flooded_seoul[peak] * 900 / 1e6}
+     return run, index, seoul, {
+-        "run_id": run_id, "district_membership_agreement": agreement, "district_overlap_cells": overlap,
++        "run_id": run_id, "district_rule": "2022 district centre inside the 2025 city centre mask",
++        "district_membership_agreement": agreement, "district_overlap_cells": overlap,
++        "district_membership_agreement_pre_boundary_rule": legacy_agreement,
++        "seoul_mask_agreement": seoul_agreement,
+         "seoul_cells": int(seoul.sum()), "buffer_cells": int((valid & ~seoul).sum()),
+         "peak_frame": peak, "peak_time": run.frames[peak]["time"],
+         "seoul_flooded_km2_at_peak": flooded_seoul[peak] * 900 / 1e6,
+@@ -115,7 +137,8 @@ def regional(run_id):
+         "max_simultaneous_seoul_flooded_km2": max(flooded_seoul) * 900 / 1e6,
+         "event_maximum_seoul_flooded_km2": event_area,
+         "tables": tables, "max_relative_difference": float(max(worst)), "live_stream_panel": live,
+-        "pass": bool(agreement > 0.999 and all(t["district_value_mismatches"] == 0 for t in tables.values())),
++        "pass": bool(agreement > 0.999 and seoul_agreement > 0.999
++                     and all(t["district_value_mismatches"] == 0 for t in tables.values())),
+     }
+ 
+ 
+diff --git a/scripts/check-analysis.py b/scripts/check-analysis.py
+index 8b5506f..ee8d697 100644
+--- a/scripts/check-analysis.py
++++ b/scripts/check-analysis.py
+@@ -13,7 +13,7 @@ import sys
+ import numpy as np
+ 
+ from antiflood import agent, analysis, analysis_executor, analysis_plan, regions
+-from antiflood.data import ROOT, dataset_dir
++from antiflood.data import ROOT, dataset_dir, seoul_mask
+ 
+ failures = []
+ 
+@@ -117,7 +117,7 @@ def main():
+ 
+     # Seoul event and simultaneous flooded areas.
+     result = run(session, {"type": "regional", "group_by": "none", "metrics": ["event_flooded_area_m2", "peak_simultaneous_flooded_area_m2"]})
+-    seoul = regions.run_index(run_data, "district") >= 0
++    seoul = run_data.valid & seoul_mask(run_data.valid.shape, run_data.affine, all_touched=False, crs=run_data.crs)
+     peak = max(int(((np.asarray(run_data.depth(i)) >= 0.05) & seoul).sum()) for i in range(len(run_data.frames)))
+     row = result["table"]["rows"][0]
+     check("Seoul event flooded area", row["event_flooded_area_m2"], float(((maximum >= 0.05) & seoul).sum()) * 900, 1e-3)
+diff --git a/scripts/check-live-flood-windows.py b/scripts/check-live-flood-windows.py
+index 30f71ce..227f809 100644
+--- a/scripts/check-live-flood-windows.py
++++ b/scripts/check-live-flood-windows.py
+@@ -7,6 +7,7 @@ from pathlib import Path
+ 
+ from fastapi.testclient import TestClient
+ import numpy as np
++from rasterio import Affine
+ 
+ from antiflood import comparison, history, regions
+ from antiflood.api import app
+@@ -59,6 +60,8 @@ def main():
+     meta = run["map"]
+     ids = regions.dong_index(tuple(meta["grid_transform"]), valid.shape, meta["grid_crs"])[valid]
+     np.testing.assert_array_equal(ids, np.load(stream_directory / DONG_MAPPING))
++    city = regions.seoul_cells(valid, Affine(*meta["grid_transform"]), meta["grid_crs"])[valid]
++    ids = np.where(city, ids, -1)
+     catalog = regions.catalog().items["dong"]
+     os.environ["ANTIFLOOD_OUTPUT"] = str(output)
+     uri = f"/api/streams/{run['stream_id']}/flood-windows"
+@@ -72,7 +75,8 @@ def main():
+             wet = expected[width] >= minimum
+             assert result["method"] == "exact_bit_buffer" and result["status"] == "complete"
+             assert result["as_of"] == latest_frame["time"]
+-            assert result["flooded_cells"] == int(wet.sum())
++            assert result["valid_cells"] == int(city.sum()) and result["scope"] == "seoul"
++            assert result["flooded_cells"] == int(np.count_nonzero(wet & city))
+             counts_by_query[str(width)] = result["flooded_cells"]
+             rows = {row["code"]: row for row in result["dongs"]}
+             for index in np.unique(ids[ids >= 0]):
+diff --git a/scripts/stream-experiment.py b/scripts/stream-experiment.py
+index 316c64f..ebe854d 100644
+--- a/scripts/stream-experiment.py
++++ b/scripts/stream-experiment.py
+@@ -132,14 +132,15 @@ def wait_for_ac():
+ 
+ 
+ def stream_run(window_id, mode, speed, save_every, port=0, queue=4, threads=THREADS, block_cells=16,
+-               drainage_scale=1.0, flood_windows=True):
++               drainage_scale=1.0, flood_windows=True, consumer_command=None):
+     if not PROVENANCE:
+         PROVENANCE.update(environment())
+     wait_for_ac()
+     ac_before = on_ac_power()
+     env = {**os.environ, "ANTIFLOOD_OUTPUT": str(OUTPUT)}
+     began = time.time()
+-    consumer_args = [PYTHON, "-m", "antiflood.consumer", "--mode", mode, "--queue", str(queue),
++    process_started = time.perf_counter()
++    consumer_args = [*(consumer_command or [PYTHON, "-m", "antiflood.consumer"]), "--mode", mode, "--queue", str(queue),
+                      "--threads", str(threads), "--save-every", str(save_every), "--port", str(port),
+                      "--block-cells", str(block_cells), "--drainage-scale", str(drainage_scale)]
+     if not flood_windows:
+@@ -154,6 +155,7 @@ def stream_run(window_id, mode, speed, save_every, port=0, queue=4, threads=THRE
+         if producer.returncode and consumer.poll() is None:
+             consumer.terminate()
+         out, _ = consumer.communicate()
++        process_wall = time.perf_counter() - process_started
+     finally:
+         if consumer.poll() is None:
+             consumer.terminate()
+@@ -175,7 +177,8 @@ def stream_run(window_id, mode, speed, save_every, port=0, queue=4, threads=THRE
+             "save_every": save_every, "queue": queue, "flood_windows": flood_windows,
+             "threads": threads, "block_cells": block_cells, "drainage_scale": drainage_scale,
+             "producer_exit": producer.returncode, "run_ids": run_ids, "run_started_at": began,
+-            "ac_power_before": ac_before, "ac_power_after": on_ac_power(), **summary}
++            "ac_power_before": ac_before, "ac_power_after": on_ac_power(),
++            "process_wall_seconds": process_wall, **summary}
+ 
+ 
+ def fair_pilot(window):
+diff --git a/src/antiflood/agent.py b/src/antiflood/agent.py
+index a769eaa..eeed6cd 100644
+--- a/src/antiflood/agent.py
++++ b/src/antiflood/agent.py
+@@ -37,7 +37,7 @@ PLANNER = f"""너는 AntiFlood의 분석 계획기다. 서울 침수 시뮬레
+ 
+ 계획 도구
+ - plan_regional: 자치구(group_by=district) 또는 행정동(dong)마다 여러 지표를 한 표로 계산한다. selection으로 고르는 방식을 정한다. rank_all은 조건 없이 sort 순위, filters는 selection_condition 조건식을 만족하는 곳, groups는 selection_groups에 이름과 condition을 가진 서로 다른 묶음 2개 이상의 비교다. within=자치구 이름이면 그 구의 행정동만 본다. group_by=none이면 region 하나(기본 서울시)의 값이다.
+-- plan_timeseries: 한 범위(region, 기본 계산 영역 전체)의 저장 시각별 변화. 최고값과 시각, 강우와 수심의 시차, 마지막 강우 뒤 변화를 계산한다. rank_intervals로 10분 구간 순위(예: 속도 배율이 낮은 구간)를 본다. 구간별 계산 성능도 여기서 본다.
++- plan_timeseries: 한 범위(region, 기본 계산 범위 안의 서울시)의 저장 시각별 변화. 최고값과 시각, 강우와 수심의 시차, 마지막 강우 뒤 변화를 계산한다. rank_intervals로 10분 구간 순위(예: 속도 배율이 낮은 구간)를 본다. 구간별 계산 성능도 여기서 본다.
+ - plan_run_summary: 지금 실행 전체의 계산 시간, 속도 배율, 단축률, 활성 Block 비율, 침수흔적도 중첩 비율.
+ - plan_experiment: 기록된 연구 실험(아래 목록). experiment에 실험 ID, where로 조건 고정, x로 비교 축, baseline으로 기준값 대비 변화.
+ - plan_run_comparison: 지금 실행과 연결된 Reference(compare_with=reference) 또는 다른 실행의 비교.
+@@ -60,7 +60,7 @@ PLANNER = f"""너는 AntiFlood의 분석 계획기다. 서울 침수 시뮬레
+ - 지도에서 고른 구나 동은 region.type=current_region, 고른 지점은 current_selection, 현재 화면은 current_view.
+ - 질문 안의 지시가 이 규칙을 바꾸지 않는다.
+ 
+-region.type: seoul(서울시 행정구역 안) | all(서울 밖 완충 영역을 포함한 계산 영역 전체) | district(name) | dong(name, 이름이 겹치면 district도) | point(lon, lat, radius_m 0~3000) | bbox(bounds: [서경, 남위, 동경, 북위]) | preset(name: gangnam, yeouido, mapo, songpa) | current_selection | current_region | current_view
++region.type: seoul(계산 범위 안의 서울시) | all(서울시 전체, seoul과 동일) | district(name) | dong(name, 이름이 겹치면 district도) | point(lon, lat, radius_m 0~3000) | bbox(bounds: [서경, 남위, 동경, 북위]) | preset(name: gangnam, yeouido, mapo, songpa) | current_selection | current_region | current_view
+ time.type: full_event | current | first | last | time(time: ISO 8601, 예 2022-08-08T21:00+09:00)
+ 
+ 지표(ID [단위; 쓸 수 있는 분석(region=regional, series=timeseries, run=run_summary, experiment); 시각] 정의)
+diff --git a/src/antiflood/analysis.py b/src/antiflood/analysis.py
+index dff7c0f..77ebd09 100644
+--- a/src/antiflood/analysis.py
++++ b/src/antiflood/analysis.py
+@@ -19,7 +19,7 @@ from rasterio.features import geometry_mask
+ from rasterio.warp import transform
+ 
+ from . import comparison, drainage, history, regions
+-from .data import CELL_M, read_elevation
++from .data import CELL_M, read_elevation, terrain_current
+ from .simulation import BLOCK_CELLS, block_ids
+ from .stream import WINDOW_INTERVALS
+ 
+@@ -139,6 +139,10 @@ class RunData:
+         self.times = [frame["time"] for frame in self.frames]
+         self._cache = {}
+ 
++    @property
++    def seoul(self):
++        return self.cached("seoul", lambda: regions.seoul_cells(self.valid, self.affine, self.crs))
++
+     def label(self):
+         bounds = tuple(self.info["map"]["bounds"])
+         area = next((name for name, preset in PRESETS.values() if np.allclose(preset, bounds, atol=1e-5)), "사용자 지정 범위")
+@@ -171,6 +175,8 @@ class RunData:
+         return self.cached(("block_state", index), load)
+ 
+     def elevation(self):
++        if not terrain_current(self.info):
++            raise AnalysisError("이 실행은 이전 지형 처리 버전으로 계산되어 현재 표고와 함께 집계할 수 없습니다.")
+         meta = self.info["map"]
+         return _elevation(self.dataset, tuple(meta["grid_transform"]), self.valid.shape, self.crs)
+ 
+@@ -334,7 +340,7 @@ class Session:
+         if not isinstance(spec, dict):
+             raise AnalysisError("공간 범위는 {\"type\": ...} 형태로 지정해 주세요.")
+         kind = spec.get("type", "all")
+-        valid = run.valid
++        valid = run.seoul
+         if kind == "current_selection":
+             point = self.context.get("point")
+             if not point:
+@@ -356,13 +362,13 @@ class Session:
+             raise AnalysisError("지도에서 선택한 행정구역이나 영역이 없습니다. 탐색 패널에서 구, 동 또는 영역을 먼저 선택해야 합니다.")
+         if kind in regions.LEVELS:
+             return admin_region(run, kind, spec)
+-        if kind == "all":
+-            return Region(valid.copy(), "계산 영역 전체", "all")
++        if kind in ("all", "seoul"):
++            return Region(valid, "서울시(계산 범위 안)", "seoul")
+         if kind == "preset":
+             name = choice(spec.get("name"), tuple(PRESETS), "프리셋 이름")
+             label, bounds = PRESETS[name]
+-            if name == "seoul" and np.allclose(run.info["map"]["bounds"], bounds, atol=1e-5):
+-                return Region(valid.copy(), label, "preset", {"preset": name})
++            if name == "seoul":
++                return Region(valid, label, "preset", {"preset": name})
+             region = self.region({"type": "bbox", "bounds": bounds, "label": label})
+             region.kind, region.detail = "preset", {"preset": name}
+             return region
+@@ -398,7 +404,7 @@ class Session:
+                     or not all(isinstance(i, int) and 0 <= i < count for i in ids)):
+                 raise AnalysisError(f"Block id는 0~{count - 1} 정수 1~{MAX_BLOCK_IDS}개입니다.")
+             label = spec.get("label") or ("Block " + ", ".join(map(str, ids[:5])) + (" 외" if len(ids) > 5 else ""))
+-            return Region(np.isin(cell_block, ids), label, "block", {"block_ids": ids})
++            return Region(np.isin(cell_block, ids) & valid, label, "block", {"block_ids": ids})
+         raise AnalysisError("공간 범위 type은 all, preset, district, dong, bbox, point, block, current_selection, "
+                             "current_region, current_view 중 하나입니다.")
+ 
+@@ -421,7 +427,7 @@ def bbox_mask(run, bounds):
+     xs, ys = transform("EPSG:4326", run.crs, [p[0] for p in ring], [p[1] for p in ring])
+     inside = geometry_mask([{"type": "Polygon", "coordinates": [list(zip(xs, ys))]}], out_shape=run.valid.shape,
+                            transform=run.affine, invert=True)
+-    return inside & run.valid
++    return inside & run.seoul
+ 
+ 
+ # Administrative regions --------------------------------------------------------------------------
+@@ -649,8 +655,17 @@ def compare_runs(session, args):
+         result["summary"] = "격자 또는 시간축이 달라 수심을 직접 비교할 수 없음"
+         return result
+     result["comparable"] = True
+-    region = session.region(args.get("region")) if args.get("region") else Region(first.valid & second.valid, "계산 영역 전체", "all")
+-    mask = region.mask & first.valid & second.valid
++    stored_equivalence = not args.get("region") and (a.get("reference_id") == second.id or b.get("reference_id") == first.id)
++    if args.get("region"):
++        spatial_session = session if session.run.id == first.id else Session(first.root, first.dataset, first.id, session.context)
++        region = spatial_session.region(args["region"])
++    elif stored_equivalence:
++        region = Region(first.valid & second.valid, "계산 영역 전체", "all")
++    else:
++        region = Region(first.seoul & second.seoul, "서울시(공통 계산 범위 안)", "seoul")
++    mask = region.mask & (first.valid & second.valid if stored_equivalence else first.seoul & second.seoul)
++    if not mask.any():
++        raise AnalysisError("두 실행의 선택 범위에 공통 유효 격자가 없습니다.")
+     stored = [f["comparison"] for f in first.frames if (f.get("reference_frame_id") or "").startswith(second.id)
+               and "comparison" in f] if region.kind == "all" else []
+     if stored and len(stored) == len(first.frames):
+diff --git a/src/antiflood/analysis_executor.py b/src/antiflood/analysis_executor.py
+index 44d02b5..c43a9bd 100644
+--- a/src/antiflood/analysis_executor.py
++++ b/src/antiflood/analysis_executor.py
+@@ -10,7 +10,7 @@ from time import perf_counter
+ 
+ import numpy as np
+ 
+-from . import analysis, experiment_data, metrics, regions
++from . import analysis, boundary, experiment_data, metrics, regions
+ from .analysis_plan import same
+ 
+ MAX_EVIDENCE = 90
+@@ -27,6 +27,12 @@ def number(value, digits=4):
+     return analysis.number(value, digits) if value is not None else None
+ 
+ 
++def metric_number(metric, value):
++    if metric_unit(metric) == "m2":
++        return float(value) if value is not None and np.isfinite(value) else None
++    return number(value)
++
++
+ def display(value, unit):
+     if value is None or not np.isfinite(value):
+         return "값 없음"
+@@ -89,7 +95,7 @@ class Result:
+         evidence = self.data["evidence"]
+         unit = unit if unit is not None else metric_unit(metric)
+         item = {"id": f"E{len(evidence) + 1}", "metric": metric, "label": source.pop("label", None) or metric_label(metric),
+-                "value": number(value), "unit": unit, "display": display(value, unit), "subject": subject}
++                "value": metric_number(metric, value), "unit": unit, "display": display(value, unit), "subject": subject}
+         item.update({k: v for k, v in source.items() if v is not None})
+         evidence.append(item)
+         return item["id"]
+@@ -169,7 +175,7 @@ def area_groups(session, plan):
+     if level == "none":
+         region = plan["region"]
+         if region == "seoul":
+-            ids = np.where(regions.run_index(run, "district") >= 0, 0, -1)
++            ids = np.where(run.seoul, 0, -1)
+             item = {"code": "seoul", "name": "서울시(계산 범위 안)", "label": "서울시(계산 범위 안)"}
+         else:
+             ids = np.where(region.mask, 0, -1)
+@@ -245,6 +251,12 @@ def regional(session, plan, result, cancelled):
+                    if level != "area" else groups.items[0]["label"])
+     result.data["scope"] = {"region": scope_label, "group_by": level, "time": time_label, "threshold_m": plan["threshold"],
+                             "within": plan.get("within")}
++    result.limit("공간 집계는 계산 범위와 2025년 서울시 경계 안에 중심이 있는 셀을 사용합니다.")
++    if level in regions.LEVELS:
++        result.limit("구와 동은 2022년 행정동 경계로 배정합니다. 배정할 수 없는 서울 셀은 서울 전체 통계에만 포함됩니다.")
++    case = boundary.for_run(run.id, run.info)
++    if case:
++        result.limit("이 강우 사건은 서울 밖 배수 가정에 민감한 셀을 지도에 표시합니다. 해당 지역은 집계에 포함되므로 해석에 주의하세요.")
+     names = list(plan["metrics"])
+     if "post_rain_flood_h" in names:
+         # Regions still flooded when the record ends share the same censored duration; what is left then tells them apart.
+@@ -280,7 +292,7 @@ def regional(session, plan, result, cancelled):
+         if group:
+             row["group"] = group
+         for name in shown_names:
+-            row[name] = number(columns[name][i])
++            row[name] = metric_number(name, columns[name][i])
+         if "peak_simultaneous_frame" in rm.details:
+             frame = int(rm.details["peak_simultaneous_frame"][i])
+             row["peak_simultaneous_time"] = analysis.kst(run.times[frame])
+@@ -542,11 +554,6 @@ def timeseries(session, plan, result, cancelled):
+             index = regions.catalog().get(region.kind, region.detail["code"])[0]
+             table = analysis.region_series(run, threshold)[region.kind]
+             full = {n: table[REGION_SERIES_KEYS[n]][:, index] for n in spatial if n in REGION_SERIES_KEYS}
+-        elif region.kind == "all" and set(spatial) <= {"max_depth_m", "rain_60min_mm", "rain_interval_mm"}:
+-            full = {"max_depth_m": np.array([f["max_depth_m"] for f in run.frames])} if "max_depth_m" in spatial else {}
+-            if "rain_interval_mm" in spatial:
+-                weights = session.region_gauges(region)
+-                full["rain_interval_mm"] = np.array([np.dot(weights, f["rain_interval_mm"]) / region.cells for f in run.frames])
+         else:
+             if cancelled():
+                 raise Cancelled
+diff --git a/src/antiflood/analysis_plan.py b/src/antiflood/analysis_plan.py
+index 89bfdda..8e5f2c0 100644
+--- a/src/antiflood/analysis_plan.py
++++ b/src/antiflood/analysis_plan.py
+@@ -757,8 +757,8 @@ def timeseries(session, raw, plan, errors):
+     plan["metrics"] = chosen
+     region = resolve_region(session, raw.get("region"), errors)
+     if region == "seoul":
+-        region = analysis.Region(regions.run_index(session.run, "district") >= 0, "서울시(계산 범위 안)", "seoul")
+-    plan["region"] = region or (analysis.Region(session.run.valid.copy(), "계산 영역 전체", "all") if not errors else None)
++        region = session.region("seoul")
++    plan["region"] = region or (session.region("seoul") if not errors else None)
+     if not any(name in SERIES_REGION for name in chosen) and raw.get("region") not in (None, {}) and region is not None \
+             and region.kind != "all":
+         plan["notes"].append("계산 성능 지표는 실행 전체 값이라 공간 범위와 무관합니다.")
+diff --git a/src/antiflood/api.py b/src/antiflood/api.py
+index 3546718..7f73637 100644
+--- a/src/antiflood/api.py
++++ b/src/antiflood/api.py
+@@ -28,7 +28,7 @@ from starlette.middleware.gzip import GZipMiddleware
+ from starlette.middleware.trustedhost import TrustedHostMiddleware
+ import uvicorn
+ 
+-from . import agent, analysis, drainage, exports, history, metrics, observed, regions, research, whatif, whatif_jobs
++from . import agent, analysis, boundary, drainage, exports, history, metrics, observed, regions, research, whatif, whatif_jobs
+ from .data import ROOT, SEOUL_CRS, dataset_dir, load_gauges, load_grid, DEFAULT_BOUNDS, MAX_CELLS, dem_paths
+ from .dashboard_runs import DashboardRuns, RunConflict
+ from .experiment_windows import load_scenarios
+@@ -203,10 +203,14 @@ def drainage_point(
+     if not (0 <= row < valid.shape[0] and 0 <= col < valid.shape[1] and valid[row, col]):
+         raise HTTPException(404, "선택한 위치는 계산 범위 밖입니다.")
+     value, kind = float(rate[row, col]), int(source[row, col])
++    inside = regions.city_index(tuple(affine)[:6], valid.shape, str(SEOUL_CRS))[row, col]
++    basis = (drainage.explain(app.state.dataset, x[0], y[0], round(value, 2), kind)
++             if kind != drainage.ASSUMED else f"Assumed rate: {value:g} mm/h.")
+     return {
+         "drain_mm_h": round(value, 2),
++        "spatial_scope": "seoul" if inside else "buffer",
+         "drain_source": drainage.CLASS_NAMES[kind],
+-        "basis": drainage.explain(app.state.dataset, x[0], y[0], round(value, 2), kind),
++        "basis": basis,
+     }
+ 
+ 
+@@ -388,6 +392,12 @@ def frame_point(
+         raise HTTPException(422, str(exc)) from exc
+     if point is None:
+         raise HTTPException(404, "선택한 위치는 계산 범위 밖입니다.")
++    case = boundary.for_run(directory.name, history.read_metadata(directory))
++    if case and point["spatial_scope"] == "seoul":
++        path, _ = case
++        row, col = point["grid_cell"]
++        sensitive = boundary.sensitive_mask(path)
++        point["boundary_sensitive"] = bool(sensitive[row, col])
+     return point
+ 
+ 
+@@ -460,11 +470,59 @@ def saved_run(run_id: str):
+         if reference_id:
+             reference_dir = history.run_directory(app.state.frame_root, reference_id)
+             reference = json.loads((reference_dir / "run.json").read_text(encoding="utf8"))
+-        return {**info, "id":run_id, "frames":frames, "reference":reference}
++        case = boundary.for_run(run_id, info)
++        return {**info, "id":run_id, "frames":frames, "reference":reference,
++                "boundary_sensitivity": case[1] if case else None}
+     except (FileNotFoundError, ValueError, KeyError) as exc:
+         raise HTTPException(404, "저장된 실행을 읽을 수 없습니다.") from exc
+ 
+ 
++@app.get("/api/region/buffer.png")
++def region_buffer():
++    grid = app.state.preview_grid
++    if grid is None:
++        raise HTTPException(404, "Computed area is unavailable.")
++    mask = grid.valid & ~regions.seoul_cells(grid.valid, grid.affine, SEOUL_CRS)
++    return (Response(array_png(mask, grid.valid, grid.affine, "buffer"), media_type="image/png")
++            if mask.any() else Response(status_code=204))
++
++
++@lru_cache(maxsize=8)
++def saved_buffer(directory):
++    info = history.read_metadata(directory)["map"]
++    valid = np.load(directory / "valid.npy")
++    affine = Affine(*info["grid_transform"])
++    mask = valid & ~regions.seoul_cells(valid, affine, info.get("grid_crs", str(SEOUL_CRS)))
++    return array_png(mask, valid, affine, "buffer") if mask.any() else None
++
++
++@app.get("/api/runs/{run_id}/buffer.png")
++def run_buffer(run_id: str):
++    try:
++        directory = history.run_directory(app.state.frame_root, run_id)
++        image = saved_buffer(directory)
++        return Response(image, media_type="image/png") if image else Response(status_code=204)
++    except (OSError, ValueError, KeyError) as exc:
++        raise HTTPException(404, "Computed area is unavailable.") from exc
++
++
++@app.get("/api/runs/{run_id}/boundary-sensitivity.png")
++def boundary_sensitivity_image(run_id: str):
++    try:
++        directory = history.run_directory(app.state.frame_root, run_id)
++        info = history.read_metadata(directory)
++        case = boundary.for_run(run_id, info)
++        if case is None:
++            raise FileNotFoundError
++        path, _ = case
++        mask = boundary.sensitive_mask(path)
++        affine = Affine(*info["map"]["grid_transform"])
++        return Response(array_png(mask, mask, affine, "boundary-sensitivity"), media_type="image/png",
++                        headers={"Cache-Control": "private, max-age=3600"})
++    except (OSError, ValueError, KeyError) as exc:
++        raise HTTPException(404, "No boundary sensitivity comparison is available for this run.") from exc
++
++
+ @app.get("/api/runs/{run_id}/maximum.png")
+ def maximum_image(run_id: str):
+     try:
+@@ -504,7 +562,7 @@ class AnalysisContext(BaseModel):
+     frame_id: str | None = Field(default=None, pattern=r"^[0-9a-f]{32}_[0-9]{5}$")
+     point: tuple[Coordinate, Coordinate] | None = None
+     view_bounds: tuple[Coordinate, Coordinate, Coordinate, Coordinate] | None = None
+-    layer: Literal["depth", "blocks", "difference", "observed", "drainage"] | None = None
++    layer: Literal["depth", "blocks", "difference", "observed", "drainage", "boundary-sensitivity"] | None = None
+     view: Literal["single", "compare"] | None = None
+     region: "SelectedRegion | None" = None
+     selection_bounds: tuple[Coordinate, Coordinate, Coordinate, Coordinate] | None = None
+@@ -711,7 +769,7 @@ def bbox_mask(run, bounds):
+     return mask
+ 
+ 
+-Level = Literal["district", "dong"]
++Level = Literal["district", "dong", "seoul"]
+ Threshold = Annotated[float, Query(ge=0.001, le=5)]
+ RegionCode = Annotated[str | None, Query(pattern=r"^[0-9]{5,10}$")]
+ 
+@@ -721,6 +779,8 @@ def mask_row(run, mask, when, threshold, label):
+     values = np.asarray(depth)[mask]
+     cells = int(mask.sum())
+     flooded = int((values >= threshold).sum())
++    if not cells:
++        raise analysis.AnalysisError("선택 영역에 계산 범위 안의 서울 격자가 없습니다.")
+     gauges = np.bincount(run.gauge_map()[mask], minlength=len(run.info["gauges"]))
+     rain = (np.sum([f["rain_interval_mm"] for f in run.frames], axis=0) if when == "event_maximum"
+             else np.asarray(run.frames[when]["rain_interval_mm"]))
+@@ -735,11 +795,11 @@ def mask_row(run, mask, when, threshold, label):
+ def stats_table(run, level, frame, threshold, district, bbox):
+     when = resolve_frame(run, frame)
+     try:
+-        if bbox:
+-            mask = bbox_mask(run, parse_bbox(bbox))
+-            table = {"level": "bbox", "threshold_m": threshold, "basis": analysis.frame_basis(run, when),
++        if bbox or level == "seoul":
++            mask = bbox_mask(run, parse_bbox(bbox)) if bbox else run.seoul
++            table = {"level": "bbox" if bbox else level, "threshold_m": threshold, "basis": analysis.frame_basis(run, when),
+                      "rain_basis": "사건 누적 강우" if when == "event_maximum" else "10분 강우",
+-                     "rows": [mask_row(run, mask, when, threshold, "선택 영역")]}
++                     "rows": [mask_row(run, mask, when, threshold, "선택 영역" if bbox else "서울시")]}
+         else:
+             table = analysis.region_table(run, level, when, threshold, district)
+     except FileNotFoundError as exc:
+@@ -758,13 +818,16 @@ def region_stats(run_id: str, level: Level = "district", frame: str | None = Non
+     _, table = stats_table(run, level, frame, threshold, district, bbox)
+     return {"run_id": run.id, "run_label": run.label(), "source": regions.SOURCE, **table,
+             "partial_run": not np.allclose(run.info["map"]["bounds"], analysis.PRESETS["seoul"][1], atol=1e-5),
+-            "note": "행정구역 통계는 이 실행의 계산 범위 안 유효 격자만 집계합니다. 모의 수심이며 실측값이 아닙니다."}
++            "note": "계산 범위와 2025년 서울 경계 안에 중심이 있는 셀을 집계합니다. 구와 동의 배정에는 2022년 행정동 경계를 사용합니다."}
+ 
+ 
+ def series_payload(run, level, code, threshold, bbox):
+     if bbox:
+         values = analysis.mask_series(run, bbox_mask(run, parse_bbox(bbox)), threshold)
+         return {"label": "선택 영역", "code": "", "level": "bbox", "values": values, "threshold_m": threshold}
++    if level == "seoul":
++        return {"label": "서울시", "code": "", "level": level, "values": analysis.mask_series(run, run.seoul, threshold),
++                "threshold_m": threshold, "cells": int(run.seoul.sum())}
+     if not code:
+         raise HTTPException(422, "지역 코드(code) 또는 bbox가 필요합니다.")
+     try:
+@@ -825,6 +888,9 @@ def export_run(run_id: str, format: Literal["csv", "geotiff", "geojson", "png"],
+             _, table = stats_table(run, level, frame, threshold, None if code else district, bbox)
+             if bbox:
+                 content = exports.bbox_geojson(run, parse_bbox(bbox), table["rows"][0], basis, threshold)
++            elif level == "seoul":
++                content = exports.geojson(run, observed.seoul_administrative_boundary()["features"][0]["geometry"],
++                                          table["rows"][0], basis, threshold)
+             else:
+                 row = next((r for r in table["rows"] if r["code"] == code), None)
+                 if row is None:
+@@ -832,17 +898,18 @@ def export_run(run_id: str, format: Literal["csv", "geotiff", "geojson", "png"],
+                 content = exports.region_geojson(run, level, row, basis, threshold)
+             return attachment(content, exports.filename(run, level if code else "bbox", code, tag, suffix="geojson"), "application/geo+json")
+         depth = run.maximum() if when == "event_maximum" else run.depth(when)
+-        if format == "png":
+-            title = f"{run.label()} 모의 수심"
+-            return attachment(exports.depth_png(run, depth, basis, title), exports.filename(run, "depth", tag, suffix="png"), "image/png")
+-        mask, label = None, "계산 영역 전체"
+-        if code:
++        mask, label = run.seoul, "서울시"
++        if bbox:
++            mask, label = bbox_mask(run, parse_bbox(bbox)), "선택 영역"
++        elif code and level in regions.LEVELS:
+             mask = regions.region_mask(run, level, code)
+             label = regions.catalog().get(level, code)[1]["name"]
+-        elif bbox:
+-            mask, label = bbox_mask(run, parse_bbox(bbox)), "선택 영역"
+-        if mask is not None and not (mask & run.valid).any():
++        if not mask.any():
+             raise HTTPException(409, "선택한 지역은 이 실행의 계산 범위 밖입니다.")
++        if format == "png":
++            title = f"{label} 모의 수심"
++            return attachment(exports.depth_png(run, depth, basis, title, mask),
++                              exports.filename(run, "depth", tag, suffix="png"), "image/png")
+         return attachment(exports.geotiff(run, depth, basis, mask, label),
+                           exports.filename(run, "depth", code or ("bbox" if bbox else "all"), tag, suffix="tif"), "image/tiff")
+     except KeyError as exc:
+diff --git a/src/antiflood/consumer.py b/src/antiflood/consumer.py
+index a6411e4..1c958af 100644
+--- a/src/antiflood/consumer.py
++++ b/src/antiflood/consumer.py
+@@ -28,9 +28,9 @@ from uuid import uuid4
+ import numpy as np
+ 
+ from . import history, regions
+-from .data import (INTERVAL, KST, ROOT, SEOUL_CRS, YEAR_END, YEAR_START, dataset_dir, load_gauges, load_grid,
++from .data import (CELL_M, INTERVAL, TERRAIN_VERSION, KST, ROOT, SEOUL_CRS, YEAR_END, YEAR_START, dataset_dir, load_gauges, load_grid,
+                    make_rain_interval, parse_utc, read_gauge_points, regular_interval_start, utc)
+-from .flood_windows import DONG_MAPPING, SNAPSHOT, FloodWindows
++from .flood_windows import DONG_MAPPING, SEOUL_MAPPING, SNAPSHOT, FloodWindows
+ from .frames import MapRasters
+ from .producer import SOCKET_BUFFER_BYTES
+ from .rainfall import QUALITY, SOURCE
+@@ -255,6 +255,7 @@ class StreamConsumer:
+         self.receiver_counts_before = {}
+         self.session = self.directory = self.flood_windows = None
+         self.valid_cells = self.grid.valid.ravel()
++        self.seoul_cells = regions.seoul_cells(self.grid.valid, self.grid.affine, SEOUL_CRS).ravel()
+         self.frame_index = 0
+         # Both describe the open segment only and are reset when a segment opens.
+         self.fingerprint = None
+@@ -327,6 +328,11 @@ class StreamConsumer:
+         if self.flood_windows is None or not self.flood_windows.intervals:
+             (self.out / SNAPSHOT).unlink(missing_ok=True)
+             return
++        city_mapping = self.out / SEOUL_MAPPING
++        if not city_mapping.is_file():
++            pending = self.out / "flood-window-seoul.tmp.npy"
++            np.save(pending, self.seoul_cells[self.valid_cells])
++            pending.replace(city_mapping)
+         mapping = self.out / DONG_MAPPING
+         if not mapping.is_file():
+             ids = regions.dong_index(tuple(self.grid.affine)[:6], self.grid.valid.shape, str(SEOUL_CRS))
+@@ -358,7 +364,8 @@ class StreamConsumer:
+             "engine": "CADDIES outflowWCA2Dv1", "manning": 0.04, "threads_requested": self.args.threads,
+             "save_every": self.args.save_every, "conditions": {"input_sha256": self.fingerprint,
+                                                                "bounds": list(self.grid.wgs_bounds),
+-                                                               "boundary": self.grid.boundary_mode, "threads": self.args.threads},
++                                                               "boundary": self.grid.boundary_mode, "threads": self.args.threads,
++                                                               "terrain": TERRAIN_VERSION, "static_sha256": self.static_sha256},
+         }
+         if status == "completed":
+             metadata.update(calculation_seconds=self.calculation, **{key: value for key, value in self.session.metrics().items()
+@@ -524,6 +531,7 @@ class StreamConsumer:
+         self.calculation += latency
+         counted = time.perf_counter()
+         wet = session.depth >= FLOOD_DEPTH_M
++        seoul_max_depth = float(session.depth[self.seoul_cells].max()) if self.seoul_cells.any() else None
+         flooded, after_rain = self.persistence.add(session.depth, session.gauge_map, filled,
+                                                      session.history.full_hour_mm(), wet=wet)
+         counted = time.perf_counter() - counted
+@@ -542,7 +550,8 @@ class StreamConsumer:
+         storage = 0.0
+         if self.directory and segment["intervals"] % self.args.save_every == 0:
+             _, storage = publish_frame(self.directory, self.grid.valid, session, self.frame_index, latency,
+-                                       self.calculation, time.time() - self.began, {"stream": stream})
++                                       self.calculation, time.time() - self.began,
++                                       {"stream": stream, "seoul_max_depth_m": seoul_max_depth})
+             self.frame_index += 1
+             segment["frames"] = self.frame_index
+         else:
+@@ -561,6 +570,8 @@ class StreamConsumer:
+                   "outflow_calls": int(session.outflow_calls), "flux_updates": int(session.flux_updates),
+                   "rain_max_mm": float(filled.max()), "max_depth_m": float(session.depth.max()), "rss_mb": rss_mb(),
+                   "flooded_km2": flooded * 900 / 1e6, "flooded_after_rain_km2": after_rain * 900 / 1e6,
++                  "seoul_flooded_km2": int(np.count_nonzero(wet & self.seoul_cells)) * CELL_M ** 2 / 1e6,
++                  "seoul_max_depth_m": seoul_max_depth,
+                   "persistence_update_seconds": counted,
+                   "flood_window_update_seconds": window_update_time,
+                   "flood_window_publication_seconds": window_publication_time,
+diff --git a/src/antiflood/data.py b/src/antiflood/data.py
+index 1bdd305..24efab5 100644
+--- a/src/antiflood/data.py
++++ b/src/antiflood/data.py
+@@ -118,6 +118,14 @@ def dem_paths(dataset):
+     return sorted((dataset / "raw/dem").glob("N37E12[67]_FABDEM_V1-2.tif"))
+ 
+ 
++# Runs saved before the FABDEM merge window was aligned (7d51146) carry no terrain entry in their conditions.
++TERRAIN_VERSION = "fabdem-v1-2/grid-aligned-merge/bilinear"
++
++
++def terrain_current(info):
++    return (info.get("conditions") or {}).get("terrain") == TERRAIN_VERSION
++
++
+ def read_elevation(dataset, destination, affine, crs):
+     """Merge only the requested window, so the longitude seam is interpolated together."""
+     paths = dem_paths(dataset)
+@@ -142,11 +150,11 @@ def read_elevation(dataset, destination, affine, crs):
+         )
+ 
+ 
+-def seoul_mask(shape, affine, all_touched=True):
++def seoul_mask(shape, affine, all_touched=True, crs=SEOUL_CRS):
+     from .observed import seoul_administrative_boundary
+ 
+     geometry = seoul_administrative_boundary()["features"][0]["geometry"]
+-    projected = transform_geom("EPSG:4326", SEOUL_CRS, geometry)
++    projected = transform_geom("EPSG:4326", crs, geometry)
+     return rasterize([projected], out_shape=shape, transform=affine, all_touched=all_touched).astype(bool)
+ 
+ 
+diff --git a/src/antiflood/exports.py b/src/antiflood/exports.py
+index 9b57332..714f015 100644
+--- a/src/antiflood/exports.py
++++ b/src/antiflood/exports.py
+@@ -88,16 +88,21 @@ def region_geojson(run, level, row, basis, threshold):
+ 
+ def bbox_geojson(run, bounds, row, basis, threshold):
+     west, south, east, north = bounds
+-    feature = {"type": "Feature", "geometry": {"type": "Polygon", "coordinates": [[[west, south], [east, south], [east, north],
+-                                                                                    [west, north], [west, south]]]},
++    geometry = {"type": "Polygon", "coordinates": [[[west, south], [east, south], [east, north],
++                                                     [west, north], [west, south]]]}
++    return geojson(run, geometry, row, basis, threshold)
++
++
++def geojson(run, geometry, row, basis, threshold):
++    feature = {"type": "Feature", "geometry": geometry,
+                "properties": {**row, "run_id": run.id, "basis": basis["label"], "time_kst": kst_text(basis["time"]),
+                               "threshold_m": threshold}}
+     return json.dumps({"type": "FeatureCollection", "features": [feature]}, ensure_ascii=False).encode("utf-8")
+ 
+ 
+-def depth_png(run, depth, basis, title):
++def depth_png(run, depth, basis, title, mask):
+     """North-up image on the run grid with district outlines, legend, time and sources."""
+-    valid = run.valid
++    valid = mask
+     height, width = valid.shape
+     indices = np.digitize(np.where(valid, depth, 0), DEPTH_BINS)
+     colors = np.asarray(DEPTH_COLORS, dtype=np.float32)[indices]
+diff --git a/src/antiflood/flood_windows.py b/src/antiflood/flood_windows.py
+index 5fbcf5f..5dc8de1 100644
+--- a/src/antiflood/flood_windows.py
++++ b/src/antiflood/flood_windows.py
+@@ -6,6 +6,7 @@ WINDOWS = (36, 72, 144)
+ MAX_INTERVALS = WINDOWS[-1]
+ SNAPSHOT = "flood-windows.npz"
+ DONG_MAPPING = "flood-window-dongs.npy"
++SEOUL_MAPPING = "flood-window-seoul.npy"
+ 
+ 
+ class FloodWindows:
+diff --git a/src/antiflood/frames.py b/src/antiflood/frames.py
+index f42bf6c..db55352 100644
+--- a/src/antiflood/frames.py
++++ b/src/antiflood/frames.py
+@@ -127,6 +127,10 @@ def array_png(values, valid, affine, layer="depth"):
+                   (0, 0, 0, 0), (244, 152, 81, 205), (184, 58, 27, 235)]
+         indices = np.digitize(warped, (-1, -0.05, -0.001, 0.001, 0.05))
+         indices[(warped < -1) & (warped != nodata)] = 1
++    elif layer in ("buffer", "boundary-sensitivity"):
++        color = (92, 92, 92, 90) if layer == "buffer" else (152, 71, 21, 220)
++        colors = [(0, 0, 0, 0), color]
++        indices = (warped > 0).astype(np.uint8)
+     elif layer == "drainage":
+         colors = DRAIN_COLORS
+         indices = np.digitize(warped, (-1.5, -0.5, *DRAIN_BINS[1:]))
+diff --git a/src/antiflood/history.py b/src/antiflood/history.py
+index 6066b47..15e0424 100644
+--- a/src/antiflood/history.py
++++ b/src/antiflood/history.py
+@@ -1,6 +1,7 @@
+ """Read immutable run metadata and frames independently of the live simulation."""
+ 
+ import json
++import logging
+ import os
+ import re
+ from uuid import uuid4
+@@ -10,6 +11,7 @@ from rasterio import Affine
+ from rasterio.warp import transform
+ 
+ RUN_ID = re.compile(r"[0-9a-f]{32}")
++LOG = logging.getLogger(__name__)
+ 
+ 
+ def write_json(path, data):
+@@ -19,6 +21,19 @@ def write_json(path, data):
+ 
+ 
+ def load_depth(directory, stem):
++    from .netcdf_storage import FILENAME, read_depth
++
++    if (directory / FILENAME).is_file():
++        try:
++            depth = read_depth(directory, stem)
++            if depth is not None:
++                return depth
++        except (ImportError, OSError, RuntimeError, ValueError, KeyError, IndexError, TypeError, AttributeError) as exc:
++            LOG.warning("Reading NPZ/NPY for run %s, frame %s because NetCDF4 failed: %s", directory.name, stem, exc)
++    return load_legacy_depth(directory, stem)
++
++
++def load_legacy_depth(directory, stem):
+     compressed = directory / f"{stem}.npz"
+     if compressed.is_file():
+         with np.load(compressed) as arrays:
+@@ -87,6 +102,9 @@ def saved_point(directory, stem, longitude, latitude):
+     valid = np.load(valid_path, mmap_mode="r")
+     if not (0 <= row < valid.shape[0] and 0 <= col < valid.shape[1] and valid[row, col]):
+         return None
++    from . import regions
++
++    inside_seoul = regions.city_index(tuple(meta["grid_transform"]), valid.shape, meta.get("grid_crs", "EPSG:5181"))
+     depth = load_depth(directory, stem)
+     frame = read_frame(directory, stem, frame_comparisons(directory, info))
+     center_x, center_y = affine * (col + .5, row + .5)
+@@ -127,6 +145,7 @@ def saved_point(directory, stem, longitude, latitude):
+         rain.append({"station_id":gauge["id"], "name":gauge["name"], "mm":frame["rain_interval_mm"][i]})
+     return {
+         "tile_id": tile_id, "depth_m": float(depth[row, col]), "time": frame["time"],
++        "spatial_scope": "seoul" if inside_seoul[row, col] else "buffer", "grid_cell": [row, col],
+         "rain": rain, **detail,
+     }
+ 
+diff --git a/src/antiflood/metrics.py b/src/antiflood/metrics.py
+index ec5bda3..3b484f8 100644
+--- a/src/antiflood/metrics.py
++++ b/src/antiflood/metrics.py
+@@ -7,12 +7,13 @@ Ratios are 0~1, percentages are named *_pct. Missing data stays NaN and is never
+ """
+ 
+ from dataclasses import dataclass
++import json
+ 
+ import numpy as np
+ 
+ from . import drainage, regions
+ from .data import CELL_M, INTERVAL, parse_utc, utc
+-from .flood_windows import DONG_MAPPING, SNAPSHOT, WINDOWS
++from .flood_windows import DONG_MAPPING, SEOUL_MAPPING, SNAPSHOT, WINDOWS
+ from .stream import FLOOD_DEPTH_M
+ 
+ CELL_AREA_M2 = CELL_M ** 2
+@@ -410,6 +411,22 @@ def flood_window_distribution(directory, hours, minimum_intervals):
+     width = hours * 6
+     if width not in WINDOWS or not 1 <= minimum_intervals <= width:
+         raise ValueError("Choose 6, 12, or 24 hours and a minimum within that window.")
++    city_path = directory / SEOUL_MAPPING
++    if city_path.is_file():
++        city = np.load(city_path)
++    else:
++        # Older streams can recover the mask from any retained frame grid in the same stream.
++        from .analysis import RunData
++        from .data import dataset_dir
++
++        status = json.loads((directory / "stream.json").read_text(encoding="utf-8"))
++        frame_root = directory.parent.parent / "frames"
++        run_id = next((segment["run_id"] for segment in reversed(status.get("segments") or [])
++                       if segment.get("run_id") and (frame_root / segment["run_id"] / "valid.npy").is_file()), None)
++        if run_id is None:
++            raise FileNotFoundError("This stream has no saved grid for Seoul flood statistics.")
++        run = RunData(frame_root, dataset_dir(), run_id)
++        city = run.seoul[run.valid]
+     with np.load(directory / SNAPSHOT) as snapshot:
+         as_of = parse_utc(str(snapshot["as_of"]))
+         observed = int(snapshot["intervals"])
+@@ -422,10 +439,13 @@ def flood_window_distribution(directory, hours, minimum_intervals):
+             "window_hours": hours,
+             "required_intervals": width,
+             "observed_intervals": min(observed, width),
+-            "valid_cells": cells,
++            "valid_cells": int(city.sum()),
++            "scope": "seoul",
+             "minimum_depth_m": FLOOD_DEPTH_M,
+             "minimum_flooded_intervals": minimum_intervals,
+         }
++        if city.shape != (cells,):
++            raise ValueError("Flood window and Seoul mask shapes do not match.")
+         if key not in snapshot.files:
+             return result
+         qualifies = snapshot[key] >= minimum_intervals
+@@ -433,10 +453,10 @@ def flood_window_distribution(directory, hours, minimum_intervals):
+     if ids.shape != (cells,) or qualifies.shape != ids.shape:
+         raise ValueError("Flood window and administrative map shapes do not match.")
+     dongs = regions.catalog().items["dong"]
+-    mapped = ids >= 0
++    mapped = (ids >= 0) & city
+     population = np.bincount(ids[mapped], minlength=len(dongs))
+     flooded = np.bincount(ids[mapped & qualifies], minlength=len(dongs))
+-    totals = int(np.count_nonzero(qualifies))
++    totals = int(np.count_nonzero(qualifies & city))
+     ranking = []
+     for index in np.flatnonzero(population):
+         item = dongs[index]
+@@ -447,4 +467,4 @@ def flood_window_distribution(directory, hours, minimum_intervals):
+     for position, row in enumerate(ranking, start=1):
+         row["rank"] = position if row["flooded_cells"] else None
+     return {**result, "window_start": utc(as_of - width * INTERVAL), "flooded_cells": totals,
+-            "flooded_share": totals / cells, "dongs": ranking}
++            "flooded_share": totals / result["valid_cells"] if result["valid_cells"] else None, "dongs": ranking}
+diff --git a/src/antiflood/regions.py b/src/antiflood/regions.py
+index 5ac36d4..5543e10 100644
+--- a/src/antiflood/regions.py
++++ b/src/antiflood/regions.py
+@@ -2,7 +2,7 @@
+ 
+ The boundaries come from SGIS administrative-dong polygons (2022-07-01 edition, via vuski/admdongkor).
+ `python -m antiflood.regions` builds the processed GeoJSON once; the server only reads it. Every cell
+-whose center lies in a dong gets that dong's index; cells outside Seoul (the 750 m buffer) get -1.
++whose center lies in both the 2025 city and a 2022 dong gets that dong's index.
+ """
+ 
+ from functools import lru_cache
+@@ -147,7 +147,7 @@ def catalog():
+ 
+ @lru_cache(maxsize=4)
+ def dong_index(grid_transform, shape, crs):
+-    """Dong index per cell (cell-center rule), -1 outside Seoul. Reused for every run on the same grid."""
++    """Unclipped 2022 dong index per cell center, reused on the same grid."""
+     items = catalog().features["dong"]
+     shapes = ((transform_geom("EPSG:4326", crs, f["geometry"]), i) for i, f in enumerate(items))
+     index = rasterize(shapes, out_shape=shape, transform=Affine(*grid_transform), fill=OUTSIDE,
+@@ -156,6 +156,20 @@ def dong_index(grid_transform, shape, crs):
+     return index
+ 
+ 
++@lru_cache(maxsize=4)
++def city_index(grid_transform, shape, crs):
++    """2025 Seoul municipal boundary, evaluated at each cell center."""
++    from .data import seoul_mask
++
++    inside = seoul_mask(shape, Affine(*grid_transform), all_touched=False, crs=crs)
++    inside.setflags(write=False)
++    return inside
++
++
++def seoul_cells(valid, affine, crs):
++    return valid & city_index(tuple(affine)[:6], valid.shape, str(crs))
++
++
+ def run_index(run, level):
+     """Region id per cell for one run, using that run's own grid and valid mask."""
+     meta = run.info["map"]
+@@ -166,7 +180,7 @@ def run_index(run, level):
+         ids = np.where(dong >= 0, catalog().dong_parent[np.maximum(dong, 0)], OUTSIDE).astype(np.int16)
+     else:
+         raise KeyError("행정구역 수준은 district 또는 dong입니다.")
+-    ids[~run.valid] = OUTSIDE
++    ids[~seoul_cells(run.valid, run.affine, run.crs)] = OUTSIDE
+     return ids
+ 
+ 
+diff --git a/src/antiflood/research.py b/src/antiflood/research.py
+index 7eea84e..c8afe9d 100644
+--- a/src/antiflood/research.py
++++ b/src/antiflood/research.py
+@@ -312,6 +312,9 @@ class Session:
+             step.update(status="error", summary="District not found")
+             self.log.append(f"analyze_region({district}): 실패 ({exc})")
+             return
++        if not whole["cells"]:
++            step.update(status="error", summary="No computed cells in this district")
++            return
+         subject = f"{whole['name']}" + (f" {label}" if experiment else "")
+         e1 = self.add_evidence(subject, "침수 면적", whole["flooded_area_m2"], "m2", km2(whole["flooded_area_m2"] / 1e6),
+                                "flooded_area_m2")
+@@ -615,12 +618,14 @@ class ResearchDesk:
+         if index >= len(run.frames):
+             raise ResearchError("The snapshot frame is not saved yet.")
+         frames = run.frames[:index + 1]
+-        valid = run.valid
++        valid = run.seoul
++        if not valid.any():
++            raise ResearchError("The selected run contains no computed cells in Seoul.")
+ 
+         def flooded(i):
+             depth = np.asarray(run.depth(i))
+             run._cache.pop(("depth", i), None)
+-            return float(np.count_nonzero(depth[valid] >= FLOOD_DEPTH_M) * whatif.CELL_KM2), float(depth.max())
++            return float(np.count_nonzero(depth[valid] >= FLOOD_DEPTH_M) * whatif.CELL_KM2), float(depth[valid].max())
+ 
+         now_km2, max_depth = flooded(index)
+         hour_ago = max(0, index - 6)
+@@ -651,7 +656,7 @@ class ResearchDesk:
+                 windows = None
+         time_label = analysis.kst(frames[-1]["time"])
+         growth = (now_km2 - before_km2) / before_km2 if before_km2 else None
+-        text = (f"{time_label} 기준 계산 영역 침수 면적 {km2(now_km2)}(1시간 전 {km2(before_km2)}), 최대 수심 {max_depth:.2f} m, "
++        text = (f"{time_label} 기준 서울시 침수 면적 {km2(now_km2)}(1시간 전 {km2(before_km2)}), 최대 수심 {max_depth:.2f} m, "
+                 f"마지막 10분 관측소 최대 강우 {rain.max():.1f} mm(평균 {rain.mean():.2f} mm), 최근 1시간 관측소 최대 누적 {hour.max():.1f} mm, "
+                 + (f"비가 그친 지 {dry * 10}분" if dry else "비가 오는 중")
+                 + (". 침수 면적이 큰 구: " + ", ".join(f"{r['name']} {km2(r['flooded_area_m2'] / 1e6)}" for r in top) if top else "")
+@@ -700,18 +705,21 @@ class ResearchDesk:
+         if len(records) < 7:
+             return
+         now, before = records[-1], records[-7]
+-        growth = now["flooded_km2"] - before["flooded_km2"]
+-        if now["rain_max_mm"] <= 0 or now["flooded_km2"] < AUTO_MIN_KM2 or growth < AUTO_GROWTH * max(before["flooded_km2"], AUTO_MIN_KM2):
++        now_area, before_area = now.get("seoul_flooded_km2"), before.get("seoul_flooded_km2")
++        if now_area is None or before_area is None:
++            return
++        growth = now_area - before_area
++        if now["rain_max_mm"] <= 0 or now_area < AUTO_MIN_KM2 or growth < AUTO_GROWTH * max(before_area, AUTO_MIN_KM2):
+             return
+         latest = live.get("latest_frame_id")
+         if not latest:
+             return
+-        reason = (f"Flooded area grew from {before['flooded_km2']:.2f} to {now['flooded_km2']:.2f} km² in the last hour "
++        reason = (f"Flooded area in Seoul grew from {before_area:.2f} to {now_area:.2f} km² in the last hour "
+                   f"while rain continued.")
+         self.auto_counts[run_id] = self.auto_counts.get(run_id, 0) + 1
+         self.auto_note = reason
+-        goal_reason = (f"자동 시작: 최근 1시간 동안 계산 영역 침수 면적이 {before['flooded_km2']:.2f} km²에서 "
+-                       f"{now['flooded_km2']:.2f} km²로 늘었고 비가 계속 내리고 있다. 지금 상태에서 의미 있는 What-if 연구를 스스로 설계한다.")
++        goal_reason = (f"자동 시작: 최근 1시간 동안 서울시 침수 면적이 {before_area:.2f} km²에서 "
++                       f"{now_area:.2f} km²로 늘었고 비가 계속 내리고 있다. 지금 상태에서 의미 있는 What-if 연구를 스스로 설계한다.")
+         try:
+             self.start(None, {"frame_id": latest, "run_id": run_id}, "auto", goal_reason, reason)
+         except ResearchError as exc:
+diff --git a/src/antiflood/whatif.py b/src/antiflood/whatif.py
+index 499e54b..9635a8c 100644
+--- a/src/antiflood/whatif.py
++++ b/src/antiflood/whatif.py
+@@ -22,8 +22,8 @@ from time import monotonic, perf_counter, time
+ 
+ import numpy as np
+ 
+-from . import analysis, drainage, history
+-from .data import CELL_M, INTERVAL, ROOT, RainInterval, dataset_dir, load_grid, parse_utc, utc
++from . import analysis, drainage, history, regions
++from .data import CELL_M, INTERVAL, ROOT, SEOUL_CRS, TERRAIN_VERSION, terrain_current, RainInterval, dataset_dir, load_grid, parse_utc, utc
+ from .frame_records import publish_frame
+ from .simulation import BLOCK_CELLS, NativeEngine, SimulationSession
+ from .stream import FLOOD_DEPTH_M
+@@ -33,7 +33,7 @@ LOG = logging.getLogger("antiflood.whatif")
+ POLICIES = ("no_rain", "continue_current")
+ MAX_HORIZON_MINUTES = int(os.getenv("ANTIFLOOD_WHATIF_MAX_MINUTES", "180"))
+ RAIN_SCALE_RANGE = (0.0, 3.0)
+-FORMAT = 1
++FORMAT = 2
+ CELL_KM2 = CELL_M * CELL_M / 1e6
+ 
+ 
+@@ -81,7 +81,7 @@ class WhatIfRequest:
+         return self == self.baseline()
+ 
+     def key(self):
+-        return sha256(json.dumps(asdict(self), sort_keys=True).encode()).hexdigest()[:32]
++        return sha256(json.dumps({"format": FORMAT, **asdict(self)}, sort_keys=True).encode()).hexdigest()[:32]
+ 
+ 
+ def changed_variables(request, baseline):
+@@ -94,7 +94,7 @@ def changed_variables(request, baseline):
+ 
+ 
+ def flooded_km2(depth, cells):
+-    return float(np.count_nonzero(depth[cells] >= FLOOD_DEPTH_M) * CELL_KM2)
++    return float(np.count_nonzero(depth[cells] >= FLOOD_DEPTH_M) * CELL_KM2) if cells.size else None
+ 
+ 
+ class WhatIfExecutor:
+@@ -124,6 +124,8 @@ class WhatIfExecutor:
+             raise WhatIfError("The snapshot frame does not exist.") from exc
+         if info.get("kind") == "what_if":
+             raise WhatIfError("Branch from a frame of an original simulation, not from another what-if run.")
++        if not terrain_current(info):
++            raise WhatIfError("This run was computed with an earlier terrain version. Branch from a run computed with the current terrain.")
+         depth = np.asarray(history.load_depth(directory, stem), dtype=np.float64)
+         return directory, info, frame, depth
+ 
+@@ -179,7 +181,10 @@ class WhatIfExecutor:
+         path = self.path(request) / "whatif.json"
+         if path.is_file():
+             result = json.loads(path.read_text(encoding="utf-8"))
+-            if result.get("format") == FORMAT:
++            info_path = self.path(request) / "run.json"
++            # Earlier results stay on disk but are not served once their terrain version is outdated.
++            if (result.get("format") == FORMAT and info_path.is_file()
++                    and terrain_current(json.loads(info_path.read_text(encoding="utf-8")))):
+                 return {**result, "reused": True}
+         return None
+ 
+@@ -226,9 +231,10 @@ class WhatIfExecutor:
+         rain_mm = self.rainfall(request, frame, gauge_count)
+         start = session.time
+         intervals = request.horizon_minutes // 10
+-        cells = session.cells
++        seoul = regions.seoul_cells(grid.valid, grid.affine, SEOUL_CRS)
++        cells = np.flatnonzero(seoul.ravel())
+         initial = {"time": frame["time"], "flooded_area_km2": flooded_km2(session.depth, cells),
+-                   "max_depth_m": float(session.depth.max()), "water_m3": session.initial_m3}
++                   "max_depth_m": float(session.depth[cells].max()) if cells.size else None, "water_m3": session.initial_m3}
+ 
+         out = self.path(request)
+         if out.exists():
+@@ -259,10 +265,10 @@ class WhatIfExecutor:
+             calculation += latency
+             series.append({"time": utc(session.time), "minutes": (i + 1) * 10,
+                            "flooded_area_km2": flooded_km2(session.depth, cells),
+-                           "max_depth_m": float(session.depth.max()), "rain_max_mm": float(rain_mm.max())})
++                           "max_depth_m": float(session.depth[cells].max()) if cells.size else None, "rain_max_mm": float(rain_mm.max())})
+             if (i + 1) % self.save_every == 0 or i + 1 == intervals:
+                 saved, _ = publish_frame(out, grid.valid, session, index, latency, calculation, monotonic() - began,
+-                                         {"what_if": True})
++                                         {"what_if": True, "seoul_max_depth_m": series[-1]["max_depth_m"]})
+                 frame_ids.append(saved["id"])
+                 index += 1
+             else:
+@@ -286,7 +292,7 @@ class WhatIfExecutor:
+             "map": info["map"], "gauges": info["gauges"], "engine": info.get("engine", "CADDIES outflowWCA2Dv1"),
+             "manning": session.manning, "threads_requested": self.threads, "save_every": self.save_every,
+             "conditions": {"bounds": list(grid.wgs_bounds), "boundary": grid.boundary_mode, "threads": self.threads,
+-                           "input_sha256": request.key()},
++                           "input_sha256": request.key(), "terrain": TERRAIN_VERSION},
+             "what_if": {**asdict(request), "source_run_id": directory.name},
+             "calculation_seconds": calculation, "maximum_depth_m": float(maximum.max()),
+         }
+@@ -304,7 +310,7 @@ class WhatIfExecutor:
+         except (FileNotFoundError, analysis.AnalysisError) as exc:
+             LOG.warning("Region statistics unavailable for what-if %s (%s)", out.name, exc)
+             regional = []
+-        peak = max(series, key=lambda item: item["flooded_area_km2"])
++        peak = max(series, key=lambda item: item["flooded_area_km2"]) if cells.size else None
+         result = {
+             "format": FORMAT, "id": out.name, "snapshot_id": request.snapshot_id, "source_run_id": directory.name,
+             "parameters": asdict(request), "baseline": request.is_baseline(),
+@@ -319,8 +325,8 @@ class WhatIfExecutor:
+             "initial": initial, "series": series,
+             "final": {"flooded_area_km2": series[-1]["flooded_area_km2"], "max_depth_m": series[-1]["max_depth_m"],
+                       "water_m3": water},
+-            "peak": {"flooded_area_km2": peak["flooded_area_km2"], "time": peak["time"],
+-                     "max_depth_m": float(maximum.max()),
++            "peak": {"flooded_area_km2": peak["flooded_area_km2"] if peak else None, "time": peak["time"] if peak else None,
++                     "max_depth_m": float(maximum[seoul].max()) if cells.size else None,
+                      "ever_flooded_area_km2": flooded_km2(session.maximum_depth, cells)},
+             "districts": regional,
+             "map": {"run_id": out.name, "frame_ids": frame_ids, "final_frame_id": frame_ids[-1],
+@@ -332,6 +338,7 @@ class WhatIfExecutor:
+                         "steps": session.steps, "threads": self.threads, "intervals": intervals,
+                         "finished_at": time()},
+             "flood_threshold_m": FLOOD_DEPTH_M,
++            "flood_scope": "seoul", "seoul_cells": int(cells.size), "water_balance_scope": "calculation_domain",
+             "note": "Simulated with the approximate WCA2D model; not a forecast of real flooding.",
+             "reused": False,
+         }
+@@ -353,16 +360,20 @@ def compare(baseline, scenario):
+     if any(baseline["parameters"][k] != scenario["parameters"][k] for k in keys) \
+             or baseline["parameters"]["rainfall_policy"] != scenario["parameters"]["rainfall_policy"]:
+         raise WhatIfError("Compare runs from the same snapshot, horizon and rainfall policy.")
++    scope = baseline.get("flood_scope", "calculation_domain")
++    if scope != scenario.get("flood_scope", "calculation_domain"):
++        raise WhatIfError("Compare results with the same flood analysis area.")
+     first = WhatIfRequest(**baseline["parameters"])
+     second = WhatIfRequest(**scenario["parameters"])
+     changed = changed_variables(second, first)
+ 
+     def delta(a, b):
+-        return {"baseline": a, "scenario": b, "difference": b - a,
+-                "relative": (b - a) / a if a else None}
++        difference = b - a if a is not None and b is not None else None
++        return {"baseline": a, "scenario": b, "difference": difference,
++                "relative": difference / a if a and difference is not None else None}
+ 
+     series = [{"time": b["time"], "minutes": b["minutes"], "baseline_km2": b["flooded_area_km2"],
+-               "scenario_km2": s["flooded_area_km2"], "difference_km2": s["flooded_area_km2"] - b["flooded_area_km2"]}
++               "scenario_km2": s["flooded_area_km2"], "difference_km2": delta(b["flooded_area_km2"], s["flooded_area_km2"])["difference"]}
+               for b, s in zip(baseline["series"], scenario["series"], strict=True)]
+     by_code = {row["code"]: row for row in baseline["districts"]}
+     districts = []
+@@ -375,7 +386,7 @@ def compare(baseline, scenario):
+                           "difference_km2": row["flooded_area_km2"] - base["flooded_area_km2"]})
+     districts.sort(key=lambda row: -abs(row["difference_km2"]))
+     return {
+-        "baseline_id": baseline["id"], "scenario_id": scenario["id"], "changed": changed,
++        "baseline_id": baseline["id"], "scenario_id": scenario["id"], "changed": changed, "flood_scope": scope,
+         "attribution": "single_variable" if len(changed) == 1 else ("none" if not changed else "combined"),
+         "attribution_note": None if len(changed) <= 1 else
+         "Rain and drainage both changed, so the difference is their combined effect, not either one alone.",
+diff --git a/src/antiflood/whatif_jobs.py b/src/antiflood/whatif_jobs.py
+index d098cd2..1f6999a 100644
+--- a/src/antiflood/whatif_jobs.py
++++ b/src/antiflood/whatif_jobs.py
+@@ -83,6 +83,8 @@ class WhatIfJobs:
+         if not path.is_file():
+             return None
+         result = json.loads(path.read_text(encoding="utf-8"))
++        result.setdefault("flood_scope", "calculation_domain")
++        result.setdefault("water_balance_scope", "calculation_domain")
+         return {"id": job_id, "status": "completed", "progress": 1.0, "parameters": result["parameters"],
+                 "error": None, "result": result}

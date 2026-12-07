@@ -6,6 +6,7 @@ WINDOWS = (36, 72, 144)
 MAX_INTERVALS = WINDOWS[-1]
 SNAPSHOT = "flood-windows.npz"
 DONG_MAPPING = "flood-window-dongs.npy"
+SEOUL_MAPPING = "flood-window-seoul.npy"
 
 
 class FloodWindows:

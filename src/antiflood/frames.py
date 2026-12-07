@@ -127,6 +127,10 @@ def array_png(values, valid, affine, layer="depth"):
                   (0, 0, 0, 0), (244, 152, 81, 205), (184, 58, 27, 235)]
         indices = np.digitize(warped, (-1, -0.05, -0.001, 0.001, 0.05))
         indices[(warped < -1) & (warped != nodata)] = 1
+    elif layer in ("buffer", "boundary-sensitivity"):
+        color = (92, 92, 92, 90) if layer == "buffer" else (152, 71, 21, 220)
+        colors = [(0, 0, 0, 0), color]
+        indices = (warped > 0).astype(np.uint8)
     elif layer == "drainage":
         colors = DRAIN_COLORS
         indices = np.digitize(warped, (-1.5, -0.5, *DRAIN_BINS[1:]))

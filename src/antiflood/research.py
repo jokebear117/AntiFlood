@@ -312,6 +312,9 @@ class Session:
             step.update(status="error", summary="District not found")
             self.log.append(f"analyze_region({district}): 실패 ({exc})")
             return
+        if not whole["cells"]:
+            step.update(status="error", summary="No computed cells in this district")
+            return
         subject = f"{whole['name']}" + (f" {label}" if experiment else "")
         e1 = self.add_evidence(subject, "침수 면적", whole["flooded_area_m2"], "m2", km2(whole["flooded_area_m2"] / 1e6),
                                "flooded_area_m2")
@@ -615,12 +618,14 @@ class ResearchDesk:
         if index >= len(run.frames):
             raise ResearchError("The snapshot frame is not saved yet.")
         frames = run.frames[:index + 1]
-        valid = run.valid
+        valid = run.seoul
+        if not valid.any():
+            raise ResearchError("The selected run contains no computed cells in Seoul.")
 
         def flooded(i):
             depth = np.asarray(run.depth(i))
             run._cache.pop(("depth", i), None)
-            return float(np.count_nonzero(depth[valid] >= FLOOD_DEPTH_M) * whatif.CELL_KM2), float(depth.max())
+            return float(np.count_nonzero(depth[valid] >= FLOOD_DEPTH_M) * whatif.CELL_KM2), float(depth[valid].max())
 
         now_km2, max_depth = flooded(index)
         hour_ago = max(0, index - 6)
@@ -651,7 +656,7 @@ class ResearchDesk:
                 windows = None
         time_label = analysis.kst(frames[-1]["time"])
         growth = (now_km2 - before_km2) / before_km2 if before_km2 else None
-        text = (f"{time_label} 기준 계산 영역 침수 면적 {km2(now_km2)}(1시간 전 {km2(before_km2)}), 최대 수심 {max_depth:.2f} m, "
+        text = (f"{time_label} 기준 서울시 침수 면적 {km2(now_km2)}(1시간 전 {km2(before_km2)}), 최대 수심 {max_depth:.2f} m, "
                 f"마지막 10분 관측소 최대 강우 {rain.max():.1f} mm(평균 {rain.mean():.2f} mm), 최근 1시간 관측소 최대 누적 {hour.max():.1f} mm, "
                 + (f"비가 그친 지 {dry * 10}분" if dry else "비가 오는 중")
                 + (". 침수 면적이 큰 구: " + ", ".join(f"{r['name']} {km2(r['flooded_area_m2'] / 1e6)}" for r in top) if top else "")
@@ -700,18 +705,21 @@ class ResearchDesk:
         if len(records) < 7:
             return
         now, before = records[-1], records[-7]
-        growth = now["flooded_km2"] - before["flooded_km2"]
-        if now["rain_max_mm"] <= 0 or now["flooded_km2"] < AUTO_MIN_KM2 or growth < AUTO_GROWTH * max(before["flooded_km2"], AUTO_MIN_KM2):
+        now_area, before_area = now.get("seoul_flooded_km2"), before.get("seoul_flooded_km2")
+        if now_area is None or before_area is None:
+            return
+        growth = now_area - before_area
+        if now["rain_max_mm"] <= 0 or now_area < AUTO_MIN_KM2 or growth < AUTO_GROWTH * max(before_area, AUTO_MIN_KM2):
             return
         latest = live.get("latest_frame_id")
         if not latest:
             return
-        reason = (f"Flooded area grew from {before['flooded_km2']:.2f} to {now['flooded_km2']:.2f} km² in the last hour "
+        reason = (f"Flooded area in Seoul grew from {before_area:.2f} to {now_area:.2f} km² in the last hour "
                   f"while rain continued.")
         self.auto_counts[run_id] = self.auto_counts.get(run_id, 0) + 1
         self.auto_note = reason
-        goal_reason = (f"자동 시작: 최근 1시간 동안 계산 영역 침수 면적이 {before['flooded_km2']:.2f} km²에서 "
-                       f"{now['flooded_km2']:.2f} km²로 늘었고 비가 계속 내리고 있다. 지금 상태에서 의미 있는 What-if 연구를 스스로 설계한다.")
+        goal_reason = (f"자동 시작: 최근 1시간 동안 서울시 침수 면적이 {before_area:.2f} km²에서 "
+                       f"{now_area:.2f} km²로 늘었고 비가 계속 내리고 있다. 지금 상태에서 의미 있는 What-if 연구를 스스로 설계한다.")
         try:
             self.start(None, {"frame_id": latest, "run_id": run_id}, "auto", goal_reason, reason)
         except ResearchError as exc:
