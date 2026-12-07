@@ -65,6 +65,11 @@ def validate_header(dataset, attrs, count, shape):
     if (depth.dimensions != ("time", "y", "x") or depth.shape != (count, *shape)
             or depth.dtype != np.dtype("float32") or depth.units != "m"):
         raise ValueError("NetCDF4 depth has an unexpected shape, type or unit.")
+    if depth.grid_mapping != "crs":
+        raise ValueError("NetCDF4 depth does not identify its grid mapping.")
+    mapping = dataset["crs"]
+    if mapping.ndim != 0 or CRS.from_wkt(mapping.crs_wkt) != CRS.from_user_input(attrs["grid_crs"]):
+        raise ValueError("NetCDF4 grid mapping differs from the run CRS.")
     if (dataset["frame_id"].dimensions != ("time",) or dataset["time"].dimensions != ("time",)
             or dataset["time"].dtype != np.dtype("int64") or dataset["time"].units != TIME_UNITS):
         raise ValueError("NetCDF4 frame coordinates have unexpected dimensions, type or units.")
