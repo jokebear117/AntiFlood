@@ -126,10 +126,15 @@ def read_elevation(dataset, destination, affine, crs):
     height, width = destination.shape
     bounds = transform_bounds(crs, "EPSG:4326", *rasterio.transform.array_bounds(height, width, affine))
     pad = 2 / 3600
-    bounds = (bounds[0]-pad, bounds[1]-pad, bounds[2]+pad, bounds[3]+pad)
     with ExitStack() as stack:
         sources = [stack.enter_context(rasterio.open(path)) for path in paths]
-        mosaic, mosaic_affine = merge(sources, bounds=bounds, nodata=-9999)
+        # merge resamples by nearest neighbour unless the bounds lie on the source pixel grid, which shifts the DEM.
+        grid = sources[0].transform
+        left = grid.c + np.floor((bounds[0] - pad - grid.c) / grid.a) * grid.a
+        right = grid.c + np.ceil((bounds[2] + pad - grid.c) / grid.a) * grid.a
+        top = grid.f + np.floor((bounds[3] + pad - grid.f) / grid.e) * grid.e
+        bottom = grid.f + np.ceil((bounds[1] - pad - grid.f) / grid.e) * grid.e
+        mosaic, mosaic_affine = merge(sources, bounds=(left, bottom, right, top), nodata=-9999)
         reproject(
             mosaic[0], destination, src_transform=mosaic_affine, src_crs=sources[0].crs,
             src_nodata=-9999, dst_transform=affine, dst_crs=crs,
