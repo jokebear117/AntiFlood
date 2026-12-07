@@ -1,0 +1,272 @@
+{
+  "archive": {
+    "path": "Dataset/raw/rainfall/rainfall_2022.zip",
+    "bytes": 6402218,
+    "sha256": "f324bb48680e539269768d576efdc6b5fffa170058153c29ff04305747ac8035"
+  },
+  "location_archive": {
+    "path": "Dataset/raw/rainfall/stations_epsg5181.zip",
+    "bytes": 2980,
+    "sha256": "7b2818a9e92f9c02608f40eb6f57e99d35ad265fc0b20562250c3c3eece0d42e"
+  },
+  "timezone": "Asia/Seoul",
+  "source_interval_rule": "HH:x0:00 through HH:x9:59 (right-open next HH:x0)",
+  "files": [
+    {
+      "file": "서울시_강우량_정보_2022년01월.csv",
+      "first_kst": "2022-01-01T00:00:00",
+      "last_kst": "2022-01-31T13:59:00",
+      "rows": 89889,
+      "irregular_rows": 394,
+      "positive_irregular_rows": 0,
+      "regular_rows": 89495
+    },
+    {
+      "file": "서울시_강우량_정보_2022년02월.csv",
+      "first_kst": "2022-02-03T09:59:00",
+      "last_kst": "2022-02-28T23:59:00",
+      "rows": 164329,
+      "regular_rows": 163425,
+      "irregular_rows": 904,
+      "positive_irregular_rows": 0
+    },
+    {
+      "file": "서울시_강우량_정보_2022년03월.csv",
+      "first_kst": "2022-03-01T00:09:00",
+      "last_kst": "2022-03-31T23:59:00",
+      "rows": 202024,
+      "regular_rows": 200991,
+      "irregular_rows": 1033,
+      "positive_irregular_rows": 15
+    },
+    {
+      "file": "서울시_강우량_정보_2022년04월.csv",
+      "first_kst": "2022-04-01T00:09:00",
+      "last_kst": "2022-04-30T23:59:00",
+      "rows": 199825,
+      "regular_rows": 199337,
+      "irregular_rows": 488,
+      "positive_irregular_rows": 1
+    },
+    {
+      "file": "서울시_강우량_정보_2022년05월.csv",
+      "first_kst": "2022-05-01T00:09:00",
+      "last_kst": "2022-05-31T23:59:00",
+      "rows": 202621,
+      "regular_rows": 200611,
+      "irregular_rows": 2010,
+      "positive_irregular_rows": 2
+    },
+    {
+      "file": "서울시_강우량_정보_2022년06월.csv",
+      "first_kst": "2022-06-01T00:07:00",
+      "last_kst": "2022-06-30T23:59:00",
+      "rows": 205145,
+      "irregular_rows": 4349,
+      "positive_irregular_rows": 944,
+      "regular_rows": 200796
+    },
+    {
+      "file": "서울시_강우량_정보_2022년07월.csv",
+      "first_kst": "2022-07-01T00:09:00",
+      "last_kst": "2022-07-31T23:59:00",
+      "rows": 208528,
+      "regular_rows": 208201,
+      "irregular_rows": 327,
+      "positive_irregular_rows": 11
+    },
+    {
+      "file": "서울시_강우량_정보_2022년08월.csv",
+      "first_kst": "2022-08-01T00:09:00",
+      "last_kst": "2022-08-31T23:59:00",
+      "rows": 212458,
+      "regular_rows": 211470,
+      "irregular_rows": 988,
+      "positive_irregular_rows": 293
+    },
+    {
+      "file": "서울시_강우량_정보_2022년09월.csv",
+      "first_kst": "2022-09-01T00:09:00",
+      "last_kst": "2022-09-30T23:59:00",
+      "rows": 206030,
+      "regular_rows": 201077,
+      "irregular_rows": 4953,
+      "positive_irregular_rows": 929
+    },
+    {
+      "file": "서울시_강우량_정보_2022년10월.csv",
+      "first_kst": "2022-10-01T00:09:00",
+      "last_kst": "2022-10-31T23:59:00",
+      "rows": 211667,
+      "regular_rows": 210299,
+      "irregular_rows": 1368,
+      "positive_irregular_rows": 0
+    },
+    {
+      "file": "서울시_강우량_정보_2022년11월.csv",
+      "first_kst": "2022-11-01T00:09:00",
+      "last_kst": "2022-11-30T23:59:00",
+      "rows": 201932,
+      "regular_rows": 200932,
+      "irregular_rows": 1000,
+      "positive_irregular_rows": 50
+    },
+    {
+      "file": "서울시_강우량_정보_2022년12월.csv",
+      "first_kst": "2022-12-01T00:09:00",
+      "last_kst": "2022-12-31T23:59:00",
+      "rows": 199681,
+      "regular_rows": 199401,
+      "irregular_rows": 280,
+      "positive_irregular_rows": 1
+    }
+  ],
+  "row_counts": {
+    "rows": 2304129,
+    "regular_rows": 2286035,
+    "irregular_rows": 18094,
+    "positive_irregular_rows": 2246
+  },
+  "validity": {
+    "blank": 0,
+    "negative": 0,
+    "non_finite_or_nonnumeric": 0,
+    "duplicate_regular_rows": 0,
+    "conflicting_regular_rows": 0,
+    "ordering_violations": 0,
+    "outside_year": 0
+  },
+  "off_grid_minute_mod_10_and_second": {
+    "8:00": 11175,
+    "7:00": 2860,
+    "6:00": 1036,
+    "5:00": 870,
+    "4:00": 710,
+    "3:00": 533,
+    "1:00": 348,
+    "2:00": 237,
+    "0:00": 220,
+    "9:59": 105
+  },
+  "stations_seen": 48,
+  "stations_located": 47,
+  "station_ids_without_location": [
+    "1104"
+  ],
+  "locations_without_observation": [],
+  "codes_with_multiple_names": {},
+  "reference_intervals": 52560,
+  "located_station_slots": 2470320,
+  "observed_located_slots": 2237837,
+  "observed_located_share": 0.9058895203860229,
+  "missing_located_slots": 232483,
+  "missing_located_slots_with_off_grid_same_bucket": 17786,
+  "missing_located_slots_without_off_grid_same_bucket": 214697,
+  "slots_with_all_47": 19985,
+  "slots_with_all_47_share": 0.3802321156773212,
+  "slots_with_one_or_more_wet_located_gauges": 4007,
+  "old_policy_usable_intervals": 42379,
+  "old_policy_usable_share": 0.8062975646879756,
+  "old_policy_gap_intervals": 10181,
+  "old_policy_segment_transitions": 1018,
+  "longest_no_report": {
+    "start_kst": "2022-01-31T14:00:00",
+    "end_exclusive_kst": "2022-02-03T09:50:00",
+    "intervals": 407,
+    "hours": 67.83333333333333
+  },
+  "no_report_intervals": 1056,
+  "no_report_gaps_of_at_least_24h": [
+    {
+      "start_kst": "2022-01-01T00:00:00",
+      "end_exclusive_kst": "2022-01-02T11:20:00",
+      "intervals": 212,
+      "hours": 35.333333333333336
+    },
+    {
+      "start_kst": "2022-01-31T14:00:00",
+      "end_exclusive_kst": "2022-02-03T09:50:00",
+      "intervals": 407,
+      "hours": 67.83333333333333
+    }
+  ],
+  "january_archive_last_kst": "2022-01-31T13:59:00",
+  "january_tail_intervals_absent": 60,
+  "extreme_event": {
+    "start_kst": "2022-08-07T22:10:00",
+    "end_exclusive_kst": "2022-08-09T07:10:00",
+    "intervals": 198,
+    "hours": 33.0,
+    "missing_located_slots": 96,
+    "intervals_with_missing": 48,
+    "maximum_concurrent_missing": 2,
+    "legacy_policy_gap_intervals": 0,
+    "max_observed_mm": 28.5
+  },
+  "1104": {
+    "station_id": "1104",
+    "station_names": "서소문",
+    "located": false,
+    "east_m": "",
+    "north_m": "",
+    "regular_valid": 48198,
+    "missing": 4362,
+    "coverage": 0.9170091324200913,
+    "irregular_only_slots": 308,
+    "first_raw_row_kst": "2022-01-01T00:03:00",
+    "last_raw_row_kst": "2022-12-31T23:59:00",
+    "first_interval_kst": "2022-01-20T12:00:00",
+    "last_interval_kst": "2022-12-31T23:50:00",
+    "max_observed_mm": 25.0,
+    "total_recorded_mm": 1644.5,
+    "longest_gap_start_kst": "2022-01-01T00:00:00",
+    "longest_gap_end_exclusive_kst": "2022-01-20T12:00:00",
+    "longest_gap_intervals": 2808,
+    "longest_gap_hours": 468.0,
+    "missing_01": 2880,
+    "missing_02": 416,
+    "missing_03": 74,
+    "missing_04": 3,
+    "missing_05": 464,
+    "missing_06": 85,
+    "missing_07": 71,
+    "missing_08": 58,
+    "missing_09": 103,
+    "missing_10": 110,
+    "missing_11": 45,
+    "missing_12": 53
+  },
+  "2002": {
+    "station_id": "2002",
+    "station_names": "개봉2동",
+    "located": true,
+    "east_m": 187316.8,
+    "north_m": 443495.4,
+    "regular_valid": 30629,
+    "missing": 21931,
+    "coverage": 0.5827435312024353,
+    "irregular_only_slots": 288,
+    "first_raw_row_kst": "2022-05-12T09:29:00",
+    "last_raw_row_kst": "2022-12-31T23:59:00",
+    "first_interval_kst": "2022-05-12T09:20:00",
+    "last_interval_kst": "2022-12-31T23:50:00",
+    "max_observed_mm": 24.5,
+    "total_recorded_mm": 1716.5,
+    "longest_gap_start_kst": "2022-01-01T00:00:00",
+    "longest_gap_end_exclusive_kst": "2022-05-12T09:20:00",
+    "longest_gap_intervals": 18920,
+    "longest_gap_hours": 3153.3333333333335,
+    "missing_01": 4464,
+    "missing_02": 4032,
+    "missing_03": 4464,
+    "missing_04": 4320,
+    "missing_05": 2801,
+    "missing_06": 830,
+    "missing_07": 722,
+    "missing_08": 36,
+    "missing_09": 141,
+    "missing_10": 26,
+    "missing_11": 40,
+    "missing_12": 55
+  }
+}

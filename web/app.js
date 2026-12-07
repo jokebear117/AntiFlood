@@ -102,7 +102,7 @@ function placeName(name) {
 }
 // Romanizes place names inside text from the server; other Korean text is left as it is.
 const displayText = (text) => String(text ?? "").replace(/[가-힣]+(?:\d+(?:[.,·]\d+)*가?)?[구동](?![가-힣])/g, placeName);
-const scenarioOption = (scenario) => new Option(periodLabel(scenario), scenario.id);
+const scenarioOption = (scenario) => new Option(`${scenario.title}, ${periodLabel(scenario)}`, scenario.id);
 
 let health;
 let catalog = [];
@@ -483,7 +483,7 @@ function renderState(state) {
   el("live").hidden = !archivedRun || !state.run_id || archivedRun.id === state.run_id;
   el("live").textContent = hasSession ? "Show running simulation" : "Show latest simulation";
   const primary = el("primary");
-  primary.disabled = busy || !health?.replay_ready || hasSession || !regionReady || selecting || !catalog.length;
+  primary.disabled = busy || !health?.stream_ready || hasSession || !regionReady || selecting || !catalog.length;
   const pause = el("pause");
   pause.dataset.operation = state.status === "paused" ? "resume" : "pause";
   pause.textContent = actionLabels[pause.dataset.operation];
@@ -492,7 +492,7 @@ function renderState(state) {
   el("progress-title").textContent = state.status === "running" && !state.simulated_time_utc ? "Preparing simulation" : statusLabels[state.status] ?? "Running";
   el("progress-label").textContent = percentDone;
   el("computed-time").textContent = state.simulated_time_utc ? `Computed through ${clockText(state.simulated_time_utc)}, ${dayFormat.format(new Date(state.simulated_time_utc))}` : "";
-  for (const id of ["area","drain","drainage","threads","boundary","mode"]) el(id).disabled = busy || hasSession;
+  for (const id of ["area","drain","drainage","threads","boundary","mode","input-speed"]) el(id).disabled = busy || hasSession;
   el("select-area").hidden = el("area").value !== "custom";
   el("select-area").disabled = busy || hasSession || !mapReady;
   el("scenario").disabled = busy || hasSession || catalog.length === 0;
@@ -520,7 +520,7 @@ function renderFrameDetails(frame) {
   renderSimulationPanel();
   const blockFrame = frame?.mode === "optimized" ? frame : undefined;
   el("cells").textContent = frame?.valid_cell_count == null ? "-" : frame.valid_cell_count.toLocaleString("en-US");
-  el("blocks").textContent = blockFrame ? percent(blockFrame.active_block_ratio) : frame?.mode === "reference" ? "All (Reference)" : "-";
+  el("blocks").textContent = blockFrame ? percent(blockFrame.active_block_ratio) : referenceMode(frame?.mode) ? "All blocks" : "-";
   const compactCount = (value) => value == null ? "-" : Number(value).toLocaleString("en-US", {notation: "compact", maximumFractionDigits: 2});
   el("kernel-calls").textContent = frame ? compactCount(frame.cumulative_cell_updates) : "-";
   el("flux-calls").textContent = frame ? compactCount(frame.cumulative_flux_updates) : "-";
@@ -585,9 +585,10 @@ function updateTimeline() {
 const num = (value, digits = 1) => Number(value).toLocaleString("en-US", {maximumFractionDigits: digits});
 const percent = (value) => value == null ? "-" : num(value * 100) + "%";
 // Archived runs of the retired adaptive algorithm keep their own label and never read as the optimized method.
-const legacyMode = (mode) => mode != null && mode !== "reference" && mode !== "optimized";
-const modeName = (mode) => mode === "reference" ? "Reference" : mode === "optimized" ? "Optimized" :
-  mode ? "Earlier algorithm" : "Archived";
+const referenceMode = (mode) => mode === "fair" || mode === "reference";
+const legacyMode = (mode) => mode != null && !referenceMode(mode) && mode !== "optimized";
+const modeName = (mode) => ({fair:"Fair Reference", reference:"Original Reference", optimized:"Optimized"})[mode] ??
+  (mode ? "Earlier algorithm" : "Archived");
 const change = (value, less, more) => value == null ? "-" : `${num(Math.abs(value) * 100)}% ${value >= 0 ? less : more}`;
 const readyMaps = () => [mapReady && map, referenceReady && referenceMap].filter(Boolean);
 const timelineFrames = () => referenceFrames.length > frames.length ? referenceFrames : frames;
@@ -655,12 +656,14 @@ function renderMetrics(frame) {
   const data = frame?.comparison;
   const own = frame?.calculation_seconds;
   const run = currentRun?.reference_id && currentRun.status === "completed" ? currentRun : null;
-  // Stream comparisons store no per-time comparison, so the run totals stand in for them.
+  // Some archived stream comparisons store only the run totals.
   const total = !data && run?.performance ? run.performance : null;
   const summary = data ?? total;
   el("metric-scope").textContent = data ? "Up to selected time" : total ? "Whole event" : "";
-  const referenceSeconds = total ? run.reference?.calculation_seconds : frame?.mode === "reference" ? own : data?.reference_seconds;
+  const referenceSeconds = total ? run.reference?.calculation_seconds : referenceMode(frame?.mode) ? own : data?.reference_seconds;
   const optimizedSeconds = total ? run.calculation_seconds : frame?.mode === "optimized" ? own : null;
+  const reference = currentRun?.reference?.mode ?? (referenceMode(frame?.mode) ? frame.mode : null);
+  el("reference-bar").closest(".method-bar").querySelector(".method-name").textContent = reference ? modeName(reference) : "Reference";
   el("reference-time").textContent = seconds(referenceSeconds);
   el("calculation-time").textContent = seconds(optimizedSeconds);
   // Both bars share one scale: the longer of the two times fills the track.
@@ -759,7 +762,7 @@ function renderLayerLegend(frame = shownFrame) {
   const summary = el("observed-summary");
   summary.hidden = layer !== "observed";
   const ref = currentRun?.reference?.observed_overlap ??
-    (currentRun?.mode === "reference" ? currentRun.observed_overlap : null);
+    (referenceMode(currentRun?.mode) ? currentRun.observed_overlap : null);
   const stream = currentRun?.mode === "optimized" ? currentRun.observed_overlap : null;
   summary.textContent = ref || stream
     ? "Share of the traced area where the simulated maximum depth reached 5 cm: Reference " + percent(ref?.observed_coverage) +
@@ -773,8 +776,8 @@ async function selectFrame(index, force = false) {
   renderCharts();
   const frame = frames[index];
   const pair = frame?.reference_frame_id ? referenceFrames.find(item => item.id === frame.reference_frame_id) : referenceFrames[index];
-  const ref = frame?.mode === "reference" ? frame : pair;
-  const stream = frame?.mode === "reference" ? undefined : frame;
+  const ref = referenceMode(frame?.mode) ? frame : pair;
+  const stream = referenceMode(frame?.mode) ? undefined : frame;
   const shown = frame ?? ref;
   const key = [shown?.id, layer].join("/");
   if (!force && key === pendingFrame) return;
@@ -823,8 +826,8 @@ async function selectFrame(index, force = false) {
     const maximumUrl = (id) => id && "/api/runs/" + id + "/maximum.png";
     const [refImage, streamImage] = await Promise.all([
       (referenceReady || referenceOnMain()) && decodeImage(observation
-        ? maximumUrl(currentRun?.reference_id ?? (completed && currentRun?.mode === "reference" && currentRun?.id)) : refUrl),
-      decodeImage(observation ? maximumUrl(completed && currentRun?.mode !== "reference" && currentRun?.id) : streamUrl),
+        ? maximumUrl(currentRun?.reference_id ?? (completed && referenceMode(currentRun?.mode) && currentRun?.id)) : refUrl),
+      decodeImage(observation ? maximumUrl(completed && !referenceMode(currentRun?.mode) && currentRun?.id) : streamUrl),
     ]);
     if (version !== viewVersion) return;
     // A run computed only with the reference method still shows its depth on the single map.
@@ -924,7 +927,7 @@ async function showPoint(point, frame = shownFrame) {
     if (version !== pointVersion) return;
     const ref = result.reference_depth_m;
     el("point-reading").textContent = `Water depth ${num(result.depth_m*1000, 1)} mm` +
-      (frame.mode !== "reference" && ref != null ? `, Reference ${num(ref*1000, 1)} mm` : "") + (drainLine ? "\n" + drainLine : "");
+      (!referenceMode(frame.mode) && ref != null ? `, Reference ${num(ref*1000, 1)} mm` : "") + (drainLine ? "\n" + drainLine : "");
     const blockState = {active: "flow calculated", receiver: "only inflow from neighbors",
       skipped: "flow calculation skipped"}[result.block_state];
     el("point").textContent =
@@ -933,7 +936,7 @@ async function showPoint(point, frame = shownFrame) {
       (result.rain_interval_mm == null ? "" :
       "\nGauge rainfall: " + num(result.rain_interval_mm) + " mm in 10 min, " + num(result.sliding_mm) +
       " mm in the last 60 min, decaying total " + num(result.decaying_mm) + " mm") +
-      (frame.mode === "reference" ? "" :
+      (referenceMode(frame.mode) ? "" :
         "\nDepth: Reference " + (ref == null ? "not available" : num(ref*1000,2) + " mm") +
         ", " + modeName(frame.mode) + " " + num(result.depth_m*1000,2) + " mm" +
         (ref == null ? "" : ", difference " + num(result.difference_m*1000,2) + " mm")) +
@@ -985,7 +988,7 @@ function stepFrame(target) {
 }
 
 async function poll() {
-  if (polling || busy || !health?.replay_ready) return;
+  if (polling || busy || !health?.stream_ready) return;
   polling = true;
   const version = commandVersion;
   try {
@@ -1017,10 +1020,14 @@ async function poll() {
     }
     const completed = state.status === "completed" && previousStatus !== "completed" && state.run_id;
     if (completed) {
-      await setRun(await api(`/api/runs/${state.run_id}`));
+      const run = await api(`/api/runs/${state.run_id}`);
+      if (version !== commandVersion) return;
+      frames = run.frames;
+      await setRun(run);
+      renderCharts();
     }
-    if (follow && frames.length) await selectFrame(frames.length - 1, Boolean(completed && layer === "observed"));
-    else if (completed && layer === "observed") await selectFrame(frameIndex, true);
+    if (follow && frames.length) await selectFrame(frames.length - 1, Boolean(completed));
+    else if (completed && frameIndex >= 0) await selectFrame(frameIndex, true);
     else if (frameIndex >= 0 && frames[frameIndex]?.id !== shownFrame?.id) await selectFrame(frameIndex);
     updateTimeline();
     if ((state.status === "completed" || state.status === "error") && previousStatus !== state.status) void refreshHistory();
@@ -1039,7 +1046,7 @@ async function command(operation, startBody) {
   notice("");
   renderState(replayState);
   try {
-    const body = operation === "start" ? startBody ?? {...settings(),scenario_id: el("scenario").value,mode:el("mode").value} : undefined;
+    const body = operation === "start" ? startBody ?? {...settings(),scenario_id:el("scenario").value,mode:el("mode").value,speed:Number(el("input-speed").value)} : undefined;
     const state = await post(`/api/simulation/${operation}`, body);
     const wasViewingArchive = Boolean(archivedRun);
     if (operation === "start" || operation === "reset") {
@@ -1047,8 +1054,8 @@ async function command(operation, startBody) {
       el("history-info").hidden = true;
     }
     if (state.run_id !== runId || (wasViewingArchive && !archivedRun)) resetTimeline(state.run_id);
+    if (operation === "start") setupOpen = false;
     if (operation === "start" && state.run_id && state.status !== "error") {
-      setupOpen = false;
       const run = await api(`/api/runs/${state.run_id}`);
       await setRun(run);
       metadata = {...metadata,...run.map};
@@ -1175,8 +1182,8 @@ function chartKey(entries) {
 
 function seriesByMode() {
   return {
-    stream: frames.filter(item => item.mode !== "reference"),
-    reference: referenceFrames.length ? referenceFrames : frames.filter(item => item.mode === "reference"),
+    stream: frames.filter(item => !referenceMode(item.mode)),
+    reference: referenceFrames.length ? referenceFrames : frames.filter(item => referenceMode(item.mode)),
   };
 }
 
@@ -1534,7 +1541,7 @@ async function init() {
     el("question").disabled = el("ask").disabled = !health.agent_ready;
     el("agent-availability").hidden = health.agent_ready;
     el("agent-availability").textContent = "Questions need an Upstage API key. Add UPSTAGE_API_KEY to the server's .env file and restart the server. Everything else works without it.";
-    renderState({status: health.replay_ready ? "ready" : "error", error: health.error});
+    renderState({status: health.stream_ready ? "ready" : "error", error: health.error});
     if (health.regions_ready) {
       [regionCatalog, regionBoundaries] = await Promise.all([api("/api/regions"), api("/api/regions/boundaries")]).catch(() => []);
       if (regionCatalog) el("region-source").textContent = `Regions are Statistics Korea SGIS neighborhood boundaries of July 1, 2022. Each grid cell belongs to the neighborhood containing its center; the 750 m buffer outside Seoul belongs to no district. Licence: ${regionCatalog.source.license}.`;
@@ -1544,7 +1551,7 @@ async function init() {
     await initMap();
     await previewRegion(false);
     const runs = await refreshHistory();
-    if (health.replay_ready) {
+    if (health.stream_ready) {
       await poll();
       // A first visit opens a finished Seoul-wide comparison, preferring the rainfall period offered for a new simulation.
       const complete = runs.filter(run => run.reference_id && run.mode === "optimized" && run.status === "completed" &&
@@ -2268,11 +2275,16 @@ async function reuseRun(id) {
   el("boundary").value=config.boundary;
   el("drainage").value=config.drainage ?? (run.map.drainage_source === "facility" ? "facility" : "uniform");
   el("drainage").dispatchEvent(new Event("change"));
-  el("mode").value=run.reference_id ? "compare" : (run.mode === "reference" ? "reference" : "optimized");
+  el("mode").value=run.reference_id ? "compare" : (referenceMode(run.mode) ? run.mode : "optimized");
+  const inputSpeed = String(run.speed ?? 0);
+  el("input-speed").value = [...el("input-speed").options].some(option => option.value === inputSpeed) ? inputSpeed : "0";
   el("area").value=presetKey(selectedBounds) ?? "custom";
   el("area").querySelector('[value="custom"]').textContent = el("area").value === "custom" ? "Custom area" : "Draw on the map";
   await previewRegion(false);
-  el("scenario").value=run.scenario.id;
+  const scenario = catalog.find(item => item.id === run.scenario.id
+    || (item.start === run.scenario.start && item.end === run.scenario.end));
+  if (scenario) el("scenario").value = scenario.id;
+  else notice("Choose a representative rainfall period for the new simulation.");
 }
 el("play").addEventListener("click", togglePlayback);
 for (const button of document.querySelectorAll("[data-layer]")) {
@@ -3011,7 +3023,7 @@ void init();
 
 let streamRunId = null;
 let streamPolling = false;
-const streamStatusNames = {waiting:"Waiting", running:"Receiving and computing", completed:"Received", stopped:"Stopped, can resume", error:"Failed"};
+const streamStatusNames = {waiting:"Waiting", running:"Receiving and computing", completed:"Received", stopped:"Stopped", paused:"Paused", input_gap:"Stopped at a rainfall gap", error:"Failed"};
 
 function streamSeconds(value, digits = 2) {
   return value == null || !Number.isFinite(value) ? "-" : `${value.toFixed(digits)} s`;
@@ -3032,8 +3044,8 @@ function renderStream(stream) {
   const paced = Boolean(hello.period_seconds);
   const e2e = latest.published_at ? latest.published_at - (paced ? latest.scheduled_at : latest.received_at) : null;
   const rows = [
-    ["Method and input rate", `${modeName(stream.mode === "optimized" ? "optimized" : "reference")}, ${speed}`],
-    ["Intervals received and computed", `${stream.processed_intervals ?? 0} of ${hello.interval_count ?? "-"}`],
+    ["Method and input rate", `${modeName(stream.mode)}, ${speed}`],
+    ["Intervals computed", `${summary.intervals_computed ?? stream.processed_intervals ?? 0} of ${hello.interval_count ?? "-"}`],
     ["Latest rainfall time", latest.interval_start ? formatTime(latest.interval_start) : "-"],
     ["Inputs waiting", latest.queue_length_after_put != null ? `${latest.queue_length_after_put} of ${stream.queue_capacity}` : "-"],
     ["Computation time, latest interval", streamSeconds(latest.calculation_seconds, 3)],
@@ -3042,9 +3054,9 @@ function renderStream(stream) {
     ["Inputs in, results out", stream.recent ? `${stream.recent.input_rate_per_s.toFixed(2)} and ${stream.recent.throughput_per_s.toFixed(2)} per second` : "-"],
     ["Flooded area, 5 cm or more", latest.flooded_km2 != null ? `${latest.flooded_km2.toFixed(2)} km²` : "-"],
     ["Of which no rain in the last 60 min", latest.flooded_after_rain_km2 != null ? `${latest.flooded_after_rain_km2.toFixed(2)} km²` : "-"],
-    ["Missing gauges replaced", latest.substituted?.length ? latest.substituted.map(displayText).join(", ") : "None"],
-    ["Splits for missing observations", `${Math.max(0, (stream.segment_count || 1) - 1)}`],
+    ["Stations with estimated rainfall", latest.substituted?.length ? latest.substituted.map(displayText).join(", ") : "None"],
   ];
+  if (stream.segment_count > 1) rows.push(["Splits for missing observations", `${stream.segment_count - 1}`]);
   if (summary.deadline_miss_rate != null) rows.push(["Inputs processed late", `${(summary.deadline_miss_rate * 100).toFixed(1)}%`]);
   el("stream-metrics").replaceChildren(...rows.map(([name, value]) => {
     const row = document.createElement("div");

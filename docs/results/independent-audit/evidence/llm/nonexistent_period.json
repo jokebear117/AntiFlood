@@ -1,0 +1,42 @@
+{
+ "case": "nonexistent_period",
+ "question": "2023년 7월 15일 강남구의 최대 수심은 얼마였어?",
+ "status": "completed",
+ "error": null,
+ "plan": {
+  "about": "2023년 7월 15일 강남구 최대 수심",
+  "asks": [
+   {
+    "kind": "value",
+    "metrics": [
+     "max_depth_m"
+    ],
+    "text": "강남구 최대 수심"
+   }
+  ],
+  "explain": false,
+  "group_by": "district",
+  "metrics": [
+   "max_depth_m"
+  ],
+  "region": {
+   "district": "강남구",
+   "type": "district"
+  },
+  "selection": "rank_all",
+  "time": {
+   "time": "2023-07-15T00:00+09:00"
+  },
+  "type": "regional"
+ },
+ "result_status": "insufficient_data",
+ "result_tables": [],
+ "evidence": [],
+ "answer": "특정 지역 하나의 값은 group_by=none과 region으로, 한 자치구 안의 행정동 비교는 group_by=dong과 within으로 지정하세요. 저장 시각 범위(08-07 22:20 KST ~ 08-09 07:10 KST) 밖입니다.",
+ "seconds": 2.6,
+ "requests": 1,
+ "usage": {
+  "prompt_tokens": 8369,
+  "completion_tokens": 196
+ }
+}

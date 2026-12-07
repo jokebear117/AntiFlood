@@ -1,0 +1,136 @@
+<!doctype html>
+<!-- Source of architecture.png. Render: msedge --headless --screenshot=architecture.png --window-size=2000,1150 architecture.html -->
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<style>
+@font-face { font-family: Dream; src: url("../../web/fonts/SCDream4.otf"); font-weight: 400; }
+@font-face { font-family: Dream; src: url("../../web/fonts/SCDream6.otf"); font-weight: 700; }
+:root { --ink: #16283a; --muted: #4f6273; --blue: #1b64b5; --line: #b9cde0; --panel: #f3f8fc; --opt: #e8f2fb; }
+* { box-sizing: border-box; margin: 0; }
+body { width: 2000px; height: 1150px; word-break: keep-all; background: #fff; font-family: Dream, sans-serif; color: var(--ink); padding: 44px 48px; }
+h1 { font-size: 38px; font-weight: 700; color: var(--blue); margin-bottom: 34px; }
+.flow { display: grid; grid-template-columns: 250px 44px 300px 44px 640px 44px 280px 44px 260px; align-items: center; }
+.box { background: var(--panel); border: 2px solid var(--line); border-radius: 16px; padding: 26px 24px; height: 485px; }
+.box h2 { font-size: 27px; font-weight: 700; margin-bottom: 8px; }
+.box .tech { font-size: 19px; color: var(--blue); margin-bottom: 22px; }
+.box ul { list-style: none; padding: 0; }
+.box li { font-size: 21px; line-height: 1.45; margin-bottom: 14px; color: var(--muted); }
+.box li b { color: var(--ink); font-weight: 700; display: block; }
+.box ul.dense li { font-size: 19px; line-height: 1.38; margin-bottom: 10px; }
+.arrow { text-align: center; font-size: 34px; color: var(--blue); }
+.engine { background: #fff; border-color: var(--blue); padding: 24px; }
+.modes { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-bottom: 18px; }
+.mode { border: 2px solid var(--line); border-radius: 12px; padding: 18px; height: 226px; background: var(--panel); }
+.mode.opt { background: var(--opt); border-color: var(--blue); }
+.mode h3 { font-size: 25px; font-weight: 700; margin-bottom: 12px; }
+.mode p { font-size: 20px; line-height: 1.45; color: var(--muted); }
+.mode p b { color: var(--blue); font-weight: 700; }
+.shared { border-top: 2px dashed var(--line); padding-top: 16px; font-size: 20px; line-height: 1.5; color: var(--muted); }
+.shared b { color: var(--ink); }
+.links { display: grid; grid-template-columns: 250px 44px 300px 44px 640px 44px 280px 44px 260px; height: 80px; align-items: center; }
+.links span { font-size: 20px; color: var(--blue); text-align: center; line-height: 1.3; }
+.layer { display: grid; grid-template-columns: 594px 44px 640px 44px 584px; align-items: center; }
+.layer .box { height: 350px; }
+.lead { font-size: 21px; line-height: 1.55; color: var(--muted); padding-right: 32px; }
+.lead b { color: var(--ink); font-size: 25px; }
+.agent { background: #fff7f0; border-color: #e0662b; }
+.agent .tech { color: #b4531f; }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; }
+.note { margin-top: 26px; font-size: 20px; color: var(--muted); }
+</style>
+</head>
+<body>
+<h1>AntiFlood 시스템 아키텍처</h1>
+<div class="flow">
+  <section class="box">
+    <h2>입력 데이터</h2>
+    <p class="tech">원본 보존</p>
+    <ul>
+      <li><b>FABDEM 지형</b>30m 물리 격자</li>
+      <li><b>서울시 강우</b>47곳 10분 실측과 오프라인 추정</li>
+      <li><b>배수능력</b>시설 제원 추정값</li>
+      <li><b>행정구역</b>2022 SGIS 구, 동</li>
+    </ul>
+  </section>
+  <div class="arrow">→</div>
+  <section class="box">
+    <h2>스트림 송수신</h2>
+    <p class="tech">Python, TCP NDJSON</p>
+    <ul class="dense">
+      <li><b>독립 송신기</b>10분 누적 구간이 끝날 때 전송</li>
+      <li><b>제한 Queue</b>4구간까지 대기, 가득 차면 송신이 기다림</li>
+      <li><b>미확정 입력</b>직전 수심을 저장하고 계산 중단</li>
+      <li><b>실행 요청</b>대시보드와 CLI가 같은 송수신기를 시작</li>
+    </ul>
+  </section>
+  <div class="arrow">→</div>
+  <section class="box engine">
+    <h2>WCA2D 계산 엔진</h2>
+    <p class="tech">C++, OpenMP</p>
+    <div class="modes">
+      <div class="mode">
+        <h3>Fair Reference</h3>
+        <p>Optimized와 같은 Block 순회와 계산 커널로 모든 격자의 유출량을 계산하고 반영</p>
+      </div>
+      <div class="mode opt">
+        <h3>Optimized</h3>
+        <p><b>Zero-flow Block Skipping</b><br>16×16 격자 Block의 수심이 모두 1mm 미만이면 유출 계산을 생략</p>
+      </div>
+    </div>
+    <p class="shared"><b>공통:</b> 같은 입력과 WCA2D, 전체 격자의 공통 CFL 시간 간격. Original Reference는 수치 검증에 사용</p>
+  </section>
+  <div class="arrow">→</div>
+  <section class="box">
+    <h2>결과 저장과 비교</h2>
+    <p class="tech">로컬 파일</p>
+    <ul>
+      <li><b>수심 스냅샷</b>10분마다 전체 격자</li>
+      <li><b>실행 기록</b>계산 시간, 처리 지연, Queue</li>
+      <li><b>비교</b>Fair Reference 대비 RMSE, IoU</li>
+      <li><b>침수 빈도</b>최근 6, 12, 24시간</li>
+    </ul>
+  </section>
+  <div class="arrow">→</div>
+  <section class="box">
+    <h2>지도 작업 공간</h2>
+    <p class="tech">FastAPI, MapLibre</p>
+    <ul>
+      <li><b>지도와 시간축</b>수심, Block, 오차, 구와 동, 스트림 상태</li>
+      <li><b>행정구역 통계</b>구별, 동별 순위와 시계열</li>
+      <li><b>내보내기</b>CSV, GeoTIFF, PNG, GeoJSON</li>
+    </ul>
+  </section>
+</div>
+<div class="links">
+  <span></span><span></span><span></span><span></span><span></span><span></span>
+  <span>↓ 필요한 범위만 조회</span><span></span><span>↑ 통계와 지도에 연결</span>
+</div>
+<div class="layer">
+  <p class="lead"><b>분석 계층</b><br>완료되었거나 저장 중인 결과만 읽습니다. Solar는 물리 계산 단계에서 호출하지 않으며 수심이나 성능 수치를 만들지 않습니다. 저장한 분석은 Solar를 다시 호출하지 않고 엽니다.</p>
+  <div></div>
+  <section class="box agent">
+    <h2>Solar 계획과 해석</h2>
+    <p class="tech">Upstage Solar, 유형별 계획 도구</p>
+    <ul>
+      <li><b>계획</b>질문을 지표, 범위, 시각, 조건식, 정렬로 표현</li>
+      <li><b>해석</b>근거 ID만 인용해 결론, 근거, 한계를 설명</li>
+      <li><b>예산</b>Solar 요청 최대 4회, 재계획 1회, 90초</li>
+    </ul>
+  </section>
+  <div class="arrow">⇄</div>
+  <section class="box">
+    <h2>검증과 분석 실행</h2>
+    <p class="tech">Python, NumPy, Metric Registry</p>
+    <div class="cols"><ul>
+      <li><b>계획 검증</b>지표, 시각, 조건, 범위를 실행 전에 확인</li>
+      <li><b>분석</b>구, 동별 표, 시계열, 실험 기록 비교</li>
+    </ul><ul>
+      <li><b>근거</b>수치마다 ID, 단위, 대상, 출처</li>
+      <li><b>결과</b>표, 차트, 지도 강조를 규칙으로 생성</li>
+    </ul></div>
+  </section>
+</div>
+<p class="note">모든 계산은 한 대의 컴퓨터에서 실행합니다. 답변의 수치와 단위는 서버가 근거와 대조합니다. 추가 시뮬레이션은 에이전트가 조건을 제안하고 사용자가 승인했을 때만 기존 실행 API로 시작합니다.</p>
+</body>
+</html>

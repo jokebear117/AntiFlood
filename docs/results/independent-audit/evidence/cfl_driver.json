@@ -1,0 +1,14 @@
+{
+ "run": "00068f3409834941b21e6d1b39ba826e",
+ "frames": 198,
+ "distinct_argmax_cells_when_wet": 12,
+ "step_estimate_from_frame_depths": {
+  "steps_per_10min_max": 38591,
+  "steps_excluding_1": 37513,
+  "steps_excluding_10": 32246
+ },
+ "share_of_steps_attributable_to_top10_cells": 0.16441657381254693,
+ "max_depth_m": 9.602863311767578,
+ "max_11th_deepest_m": 6.321905136108398,
+ "recorded_step_count": 38429
+}

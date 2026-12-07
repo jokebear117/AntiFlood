@@ -1,0 +1,75 @@
+{
+ "case": "as_of_time_no_future",
+ "question": "2022년 8월 8일 20:00 KST 시점까지 계산된 결과만 보고, 그 시각 서울 전역 최대 수심과 5cm 이상 침수 면적을 알려줘.",
+ "status": "completed",
+ "error": null,
+ "plan": {
+  "about": "2022-08-08 20:00 KST 서울 전역 최대 수심과 5cm 이상 침수 면적",
+  "asks": [
+   {
+    "kind": "value",
+    "metrics": [
+     "max_depth_m"
+    ],
+    "text": "20시 최대 수심"
+   },
+   {
+    "kind": "value",
+    "metrics": [
+     "flooded_area_m2"
+    ],
+    "text": "20시 5cm 이상 침수 면적"
+   }
+  ],
+  "explain": false,
+  "group_by": "none",
+  "metrics": [
+   "max_depth_m",
+   "flooded_area_m2"
+  ],
+  "region": {
+   "type": "seoul"
+  },
+  "selection": "rank_all",
+  "time": {
+   "time": "2022-08-08T20:00+09:00",
+   "type": "time"
+  },
+  "type": "regional"
+ },
+ "result_status": "completed",
+ "result_tables": [],
+ "evidence": [
+  {
+   "id": "E1",
+   "metric": "max_depth_m",
+   "label": "물이 가장 깊게 쌓인 곳의 수심",
+   "value": 3.743,
+   "unit": "m",
+   "display": "3.743 m",
+   "subject": "서울시(계산 범위 안)",
+   "code": "seoul",
+   "time": "08-08 20:00 KST (프레임 130)",
+   "aggregation": "범위 안 셀 수심의 최댓값(사건 전체면 셀별 사건 최대 수심의 최댓값)"
+  },
+  {
+   "id": "E2",
+   "metric": "flooded_area_m2",
+   "label": "침수 면적",
+   "value": 5759000.0,
+   "unit": "m2",
+   "display": "5.76 km²",
+   "subject": "서울시(계산 범위 안)",
+   "code": "seoul",
+   "time": "08-08 20:00 KST (프레임 130)",
+   "aggregation": "선택 시각에 수심이 침수 기준 이상인 면적"
+  }
+ ],
+ "answer": "서울시(계산 범위 안), 08-08 20:00 KST (프레임 130): 물이 가장 깊게 쌓인 곳의 수심 3.743 m, 침수 면적 5.76 km².",
+ "seconds": 1.8,
+ "requests": 1,
+ "usage": {
+  "prompt_tokens": 8389,
+  "completion_tokens": 248
+ }
+}

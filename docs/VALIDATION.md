@@ -1,0 +1,142 @@
+# AntiFlood 검증 기록
+
+이 문서는 AntiFlood의 계산과 스트림이 주장대로 동작하는지 확인한 범위, 독립 감사의 판정, 아직 남은 결함을 정리한다. 실험 수치와 해석은 [연구 기록](RESEARCH.md)에 있다.
+
+판정 표기는 감사 문서의 용어를 따른다. **확인**은 직접 재현하거나 독립 계산으로 대조한 경우, **미검증**은 확인하지 못한 경우다. 정확성은 Reference와 Optimized 사이의 일치, 또는 저장 수심을 입력으로 한 집계의 일치를 뜻하며 실제 침수 관측과의 일치가 아니다.
+
+## 1. 물리 계산의 수치 일치
+
+**세 모드의 비트 단위 일치를 확인했다.** Original Reference, Fair Reference, Optimized는 같은 입력에서 매 단계의 수심, 누적 최대 수심, 시간 간격이 float64 비트 단위로 같았다. 강우량, 배수량 같은 물수지 진단 합계는 OpenMP reduction의 덧셈 순서 때문에 실행마다 단계당 약 2.1×10⁻¹¹m³ 이하로 달라지며, 수심 계산에는 쓰이지 않는다.
+
+| 확인 범위 | 결과 | 근거 |
+| --- | --- | --- |
+| 프로젝트 검사, Block 8, 16, 32 × 스레드 1, 4 | 무강우, 부분 및 전체 활성, Block 경계 너머 유동, 잔류수, NoData, 열린 경계에서 세 모드 일치 | `scripts/check-blocks.py` |
+| 반증 검사, 불규칙한 1,591셀 격자 | 1mm 직전, 정확히 1mm, 직후의 초기 수심과 오래된 유량, 배수, 열린 경계를 넣은 46단계에서 일치 | `scripts/probes/fair_kernel.py` |
+| 서울 극한 호우 150구간, 837,154셀 | 세 모드의 입력 지문, 저장 float32 수심 150장, 사건 최대 수심 일치. 최대 수심 SHA-256 `46c516f0…` | [`REGRESSION_RESULTS.json`](results/system-audit/REGRESSION_RESULTS.json) |
+| 독립 구현과의 대조 | 감사자가 공개 커널로 따로 짠 WCA2Dv1과 Original Reference가 반례 격자 6종의 모든 단계에서 일치 | [`engine_equivalence.json`](results/independent-audit/evidence/engine_equivalence.json) |
+| Block과 스레드 조합 | Block 2, 3, 5, 8, 16, 32 × 스레드 1, 2, 3, 4, 7, 임계값을 Block 경계에 둔 경우, NoData 구멍에서 Optimized와 Reference 일치 | 같은 파일 |
+| 이전 입력 실험 | 대표 사건 5개, Block 크기 3종, 배수 보정계수 4종, 스레드 1, 2, 4의 모든 프레임과 사건 최대 수심 일치 | [연구 기록 4.3~4.7절](RESEARCH.md#43-이전-입력-대표-사건의-계산-비용) |
+
+Fair Reference가 Optimized와 같은 커널 경로를 공유하는지도 확인했다. 같은 바이너리에서 Fair는 `block_step<false>`, Optimized는 `block_step<true>`를 호출해 Block과 셀 순서, 전역 CFL 간격, 세 번의 순회와 OpenMP 스케줄, 최대 수심 기록 위치가 같다. 활성 판정과 이웃 유입 확인 비용은 Optimized 시간에만 들어간다.
+
+Optimized 엔진을 고친 뒤에는 WSL에서 `python scripts/check-blocks.py`를 실행한다. 이 검사는 작은 격자 하나를 짧게 돌리므로, 커널 경로를 바꿨다면 서울 극한 호우 세 모드 대조(`python scripts/stream-experiment.py fair-pilot extreme`)까지 확인한다.
+
+### Phase 5 OpenMP 구성 검증
+
+서울 극한 호우의 Original Reference 1스레드 재실행은 Phase 2의 저장 수심 150장 및 사건 최대 수심과 float32 비트 단위로 일치했다. 강우 입력 지문도 같았고 20,691단계를 실행했다. 사건 최대 수심 배열의 SHA-256은 `46c516f0ac5d76908826e34750ef5b96f1b1afd7c18be1ca1f118ed56c0837f5`다. [실행 원본](results/openmp/runs.jsonl).
+
+기존 `scripts/check-blocks.py`의 Block 크기 8, 16, 32와 1, 4스레드 조합 6개가 통과했다. Strong Scaling에 사용한 일반 빌드의 바이너리 해시도 Phase 2와 일치했다(`1e3392cb…`). 별도의 합성 검사에서는 Block 경계를 넘는 유동, 1mm 부근의 잔류수, 배수와 열린 경계를 넣었다. 일반 빌드와 실험용 빌드에서 실행한 70개 경로의 모든 단계에서 수심, 누적 최대 수심, CFL 간격이 Original Reference 1스레드와 float64 비트 단위로 같았다. 각 구간의 물수지와 부하 계측기의 셀·Block 합계도 통과했다. [합성 검사 원본](results/openmp/synthetic.json).
+
+각 서울 재생 실행은 같은 사건의 Original Reference 1스레드와 입력 지문, 단계 수, 격자 마스크, 모든 구간의 float32 저장 수심, 마지막 수심과 사건 최대 수심의 float64 지문을 대조한다. 수신기는 프레임을 저장하기 전 허용 오차 `max(1e-7 m³, 누적 유입 강우량 × 1e-10)`를 적용한다. OpenMP reduction이 물수지 합계의 마지막 자릿수를 바꿀 수 있어 합계 자체의 비트 일치는 판정에 쓰지 않는다.
+
+독립 검토에서 Strong Scaling 24개 조건의 3회 반복, 고정 시드로 정한 실행 순서, 실행이 겹치지 않았는지와 시작·종료 시 AC 상태를 확인했다. 수심 지문과 물수지를 각각 6,624건 다시 대조했고, 최대 물수지 오차는 약 4.03×10⁻⁶m³였다. 실행별 원본에서 엔진·물리 계산·TCP 전체 시간의 중앙값, 가속비, 병렬 효율, Block Skipping 단축률과 Karp-Flatt 값도 다시 계산했다. [실행 원본](results/openmp/runs.jsonl).
+
+스케줄 시간 측정 24개 조건의 3회 반복에서도 원본 순번, 실행이 겹치지 않았는지, 시작·종료 시 AC 상태와 스케줄·스레드 설정을 대조했다. 저장 수심 지문과 물수지를 각각 6,552건 다시 계산했다. 최대 물수지 오차는 약 9.34×10⁻⁷m³였다. 도중에 중단했다 재개했으며 두 시점의 바이너리, 실행 스크립트, 빌드 옵션, Python 패키지, 입력 해시와 CPU 배정 설정이 같았다. [실행 원본](results/openmp/runs.jsonl), [실행 환경](results/openmp/environment.jsonl).
+
+별도 부하 계측 24회에서도 수심 지문과 물수지 2,184건이 기준을 충족했다. 스레드별 배정 Block을 합한 값은 전체 Block 수와 스텝 수의 곱이었다. 실제 유출을 계산한 Block과 커널 호출 셀, 수심 갱신 셀의 합계는 엔진의 누적 카운터와 일치했다. 각 사건에서 1mm 이상 유출 셀 수는 모드, 스레드 수, 스케줄에 관계없이 같았다. 부하 계측 원본에서 최대/평균 작업량과 배리어 대기를 다시 계산했으며, 순수 시간 측정 집계에는 Strong Scaling과 스케줄 시간 측정 144회만 사용했다. [실행 원본](results/openmp/runs.jsonl), [집계](results/openmp/summary.json).
+
+## 2. TCP 스트림 동작
+
+**대시보드와 CLI가 같은 TCP 송수신 경로로 계산함을 확인했다.** 대시보드 Run은 범위와 입력을 검사한 뒤 Consumer가 연 로컬 포트에 Producer를 연결한다. 비교 실행은 Fair Reference와 Optimized를 차례로 시작하고 각각 저장한 같은 시각의 수심을 나중에 비교한다.
+
+| 항목 | 확인한 내용 |
+| --- | --- |
+| 대시보드 실행 | 깨끗한 출력 폴더에서 Run API를 호출하자 두 모드가 서로 다른 포트와 실행 ID로 32개 프레임씩 만들었다. 송신 순번, 수신 기록, 저장 프레임이 일치했고 중복 시작은 HTTP 409였다. |
+| 일시정지와 재개 | 송신을 멈추자 이미 받은 구간을 처리한 뒤 프레임이 멈췄고, 재개하면 같은 실행에서 다음 순번을 처리했다. 정지 시 자식 프로세스가 끝나고 체크포인트와 과거 프레임을 읽을 수 있었다. |
+| 파일 직접 계산과의 일치 | 24구간의 TCP 결과가 파일을 직접 읽어 계산한 결과와 비트 단위로 같았다. |
+| 현재 입력만 사용 | 강우 원본 배열과 연간 ZIP이 없는 정적 자료 폴더에서 감사자가 만든 송신기로 수신기를 구동했다. 첫 두 입력 뒤 송신을 멈추자 프레임이 2에 머물렀고, 이후 두 구간의 강우만 바꾼 실행은 처음 두 프레임의 바이트가 같았다. |
+| 순서와 입력 검사 | Queue 용량 1에서 12구간을 누락 없이 처리했다. 동일 재전송은 한 번만 계산하고, 내용이 다른 재전송, 끊긴 순번, 구간과 맞지 않는 관측 시각은 오류로 끝났다. 모르는 관측소만 있는 구간은 강우 공백으로 처리했다. |
+| 송신 시각 | 3,000배속 재생에서 TCP 수신 시각이 각 10분 누적 구간이 끝나는 예정 시각 이후였고, 세 메시지의 관측소별 값과 품질 표시가 입력 배열과 같았다. |
+| 미확정 입력 | 두 번째 구간의 관측을 모두 지워 보내자 첫 구간 종료 수심(최대 0.08704m)이 체크포인트에 남고 이후 프레임은 생기지 않았다. |
+
+재현 명령은 `python scripts/check-dashboard-stream.py`, `python scripts/check-stream.py`이고, 정적 자료만 있는 수신기 조건은 `python scripts/check-research-dataset.py --dataset <동결 Dataset> --check stream`이다. 송신기(`producer.py`), 수신기(`consumer.py`), 강우 읽기(`data.py`)를 고친 뒤에는 `check-stream.py`를 실행한다.
+
+## 3. 체크포인트와 복구
+
+**중단과 강제 종료 뒤의 재개가 중단 없는 실행과 같은 결과를 냄을 확인했다.**
+
+- 정상 중단 뒤 24구간을 마친 실행의 프레임, 입력 지문, 집계 횟수가 연속 실행과 같았다. 재개한 실행의 지문은 Segment별 SHA-256 연쇄로 이어지며, Segment별 계산 시간은 그 구간의 합과 같다.
+- 4구간 뒤 강제 종료하자 마지막 체크포인트 다음인 순번 1부터 다시 계산했고, 복구한 12프레임, 최대 수심, 침수 카운터가 연속 실행과 같았다.
+- 감사자가 세 번째 프레임 저장에 오류를 주입하자 계산이 멈추고 프레임 2장이 남았으며, 체크포인트에는 첫 구간의 0보다 큰 수심이 남았다. 장애를 없앤 뒤 중복 순번을 확인하고 순번 1부터 다시 계산해 4구간을 마쳤다.
+- 이전 코드에서도 소비자를 42구간 뒤 SIGKILL로 죽이고 재개한 72개 프레임, 최대 수심, 침수 기록이 연속 실행과 같았고 지표 72줄이 중복 없이 기록되었다.
+- 대시보드가 시작한 Consumer를 첫 프레임 뒤 강제 종료했을 때 `5cbaf30`에서는 `/api/stream/state`가 `running`에 머물렀다. `0c643c7`에서 고친 뒤 같은 조건에서 실행 상태, 스트림 상태, 저장 기록이 모두 `error`였다.
+
+운영체제 정전, 디스크 손상 뒤의 복구는 미검증이다.
+
+## 4. 스트림 마이닝 정확성
+
+**Exact Bit Buffer의 6, 12, 24시간 질의가 저장 수심을 직접 센 값과 같음을 확인했다.**
+
+| 확인 범위 | 결과 |
+| --- | --- |
+| 합성 이력 | 크기가 다른 5개 집단의 1,283셀, 315구간(침수 0셀 시각과 전체 침수 시각 포함)에서 완전한 Window 696개를 직접 합산과 비교했다. 정확한 비트 방식과 희소 방식 모두 Ring Buffer가 두 바퀴를 넘긴 뒤에도 일치했고 입력 배열을 바꾸지 않았다. |
+| 표본 후보 | 균등 1%, 20%와 층화 20%를 세 seed에서 독립 계산한 6,264개 질의가 구현과 일치했다. |
+| 보류 사건 | 광역 장시간 호우 166구간의 6, 12, 24시간 질의 131, 95, 23개 중 각 길이의 처음, 두 번째, 마지막 Window가 셀별 독립 합계와 일치했다. 보류 결과의 선택 파일 SHA-256이 원본 선택 결과(`d2ec1e4c…`)와 같았다. |
+| 실제 수신기와 API | 서울 소격자 180셀에 합성 강우 40구간을 TCP로 보내 37구간 뒤 재시작했다. 35구간에서는 6시간 자료 부족을 반환했고, 37구간의 재시작 전후 응답이 같았다. 마지막 36프레임을 직접 센 값과 세 질의가 일치했고, 허용하지 않는 8시간 요청은 HTTP 422였다. |
+| 물리 상태 보존 | 분석을 켠 서울 극한 호우 실행의 150개 프레임과 누적 최대 수심이 분석을 끈 기준 실행과 비트 단위로 같았다. 세 질의의 전체 비율과 426개 행정동 비율 및 순위를 저장 수심에서 다시 계산해 API와 대조했다. |
+| 이전 침수 카운터 | 이전 입력 대표 사건 10개 실행에서 셀별 카운터 4개가 저장 프레임 사후 집계와 83만 7,154셀 모두 일치했다(`scripts/check-persistence.py`). |
+
+재현 명령은 `python scripts/check-flood-windows.py`(Window 경계와 체크포인트, 밀집 이력 618개 Window)와 `python scripts/check-live-flood-windows.py <분석을 끈 실행> <분석을 켠 실행>`이다. 결과 파일은 [`comparison.json`](results/stream-mining/comparison.json)과 [`live.json`](results/stream-mining/live.json)이다.
+
+## 5. 독립 감사 결과
+
+구현에 참여하지 않은 감사가 네 차례 있었다. 앞의 두 감사는 같은 커밋 `d5f6ec0`(브랜치 `design/final-refinement`)을 평가했고, 그 결함을 고친 뒤 시스템과 스트림 마이닝을 다시 감사했다.
+
+| 감사 | 대상 | 판정 |
+| --- | --- | --- |
+| 독립 최종 평가 | `d5f6ec0` | 100점 중 72점. 정확성은 통과, 성능 주장은 과장 |
+| 최종 독립 검증 | `d5f6ec0` | 100점 중 68점. 조건부 제출 |
+| 데이터셋 감사 | 동결 강우 입력 | 원본 대조, 복원 규칙, 공간 배정, 재생성, TCP 입력 확인 |
+| Phase 2 시스템 감사 | `0c643c7` | 통과 |
+| 스트림 마이닝 감사 | `34de301` 이후 | Exact Bit Buffer 선택과 실제 수신기 연결 확인 |
+
+**데이터셋 감사.** 서울시 두 원본 ZIP을 별도 판독기로 읽어 47개 관측소 52,560구간의 실측값과 결측 표시가 동결 배열과 일치함을 확인했다. IDW 조건과 가중치를 다시 계산해 추정 위치와 값을 대조했고, 837,154셀의 최근접 관측소 배정이 모두 일치했다. 평가 기간이 아닌 11월의 양의 우량 393건으로 추가 검증한 IDW의 평균 절대 오차는 0.4253mm, 최대 5.2640mm였다. 처음 Windows와 WSL 대조에서는 추정값 320개의 부동소수점 끝자리가 달랐다(최대 1.78×10⁻¹⁵mm). 추정값을 소수 여섯 자리로 고정한 뒤 두 환경의 강우 배열, 관측소 매핑, 매니페스트, 평가 CSV가 바이트 단위로 같았고, 한 비트를 바꾼 사본은 입력 로더가 거부했다. 실험 전후 동결 강우 배열, 관측소 표, DEM 2개, 관측소 격자 배정, 배수, 행정경계 2개의 8개 파일 해시가 기준값과 같았다. 근거는 [`dataset-audit/`](../dataset-audit/)의 `independent_raw.json`, `independent_static.json`, `independent_stream.json`, `independent_rebuild.json`이며 `PYTHONPATH=src python scripts/check-research-dataset.py --check raw|static|stream|rebuild`와 `python scripts/check-frozen-inputs.py`로 재현한다.
+
+**`d5f6ec0` 감사의 결함과 현재 상태.** 두 감사의 결함을 최종 독립 검증의 번호(D-01~D-15)로 묶었다. 판정 원본은 [`FINDINGS.json`](results/independent-audit/FINDINGS.json)과 [`evidence/`](results/independent-audit/evidence/)에 있다.
+
+| 번호 | 결함 | 현재 상태 |
+| --- | --- | --- |
+| D-01 | 결측 한도를 넘으면 수심을 0으로 초기화 (높음). 호우 중 한 구간에 관측소 4곳을 빼자 자정의 5cm 이상 면적이 27.4km²에서 11.2km²로 줄었다. | 해소. 동결 입력에서 미확정 구간이면 상태를 저장하고 멈춘다(2, 3절). |
+| D-02 | 성능 기준선에 Loop Fusion과 Block 순서 배치가 빠짐 (높음) | 부분 해소. Fair Reference를 추가하고 서울 극한 호우에서 단회 비교했다. 이전 성능 표는 다시 측정하지 않았다. |
+| D-03 | 대표 성능 표가 커밋되지 않은 코드에서 나옴 | 부분 해소. 현재 스크립트는 측정 중 소스 변경을 거부한다. 이전 표는 연구 기록에 그 사실을 적었다. |
+| D-04 | 관측 시각을 검사하지 않음 | 해소. 구간과 맞지 않는 관측 시각은 오류로 끝난다. |
+| D-05 | 활성 비율이 높으면 Optimized가 느림, 최소 배율을 한 반복으로 보고 | 미해결. 합성 100% 활성에서 Fair보다 약 13% 느렸다. 전환 규칙이 없다. |
+| D-06 | README의 "수심 1mm 이상 구역 27~63%"가 활성 Block 비율을 가리킴 | 해소. README에 수심 1mm 이상 격자 비율(2.8~40.4%)과 활성 Block 비율(27~63%)을 나눠 적었다. |
+| D-07 | 보고서 생성이 저장소에 없는 원시 기록을 요구하고 `outputs/`에 씀 | 미검증 |
+| D-08 | 잘못된 메시지 하나로 체크포인트 없이 멈춤 | 확인한 범위에서 해소. 오류와 미확정 입력에서 직전 상태가 체크포인트에 남았다. |
+| D-09 | 대시보드 Run이 스트림이 아닌 별도 재생 경로를 씀 | 해소(2절) |
+| D-10 | 문서 수치 불일치와 오래된 절 | 이번 문서 정리에서 오래된 절을 지우고 4스레드 단축을 원시 기록의 27.7%로 맞췄다. |
+| D-11 | 물수지 진단 합계가 실행마다 다름 | 남음. 수심에는 영향이 없는 진단값이다. |
+| D-12 | 송신 시계가 관측이 존재하기 9분 전에 구간을 보냄 | 해소. 누적 구간이 끝나는 시각에 보낸다(2절). |
+| D-13 | Solar 계획 실패 이유를 사용자에게 설명하지 않음 | 미검증 |
+| D-14 | 연구 질문의 입력 규모 전제가 실제 입력과 맞지 않음 (위험) | 남음. 입력은 1년 230만 행으로 작고, 큰 것은 상태와 반복 계산이다. |
+| D-15 | 소수의 DEM 함몰부가 전역 CFL 간격을 줄임 (의심) | 남음. 극한 사건 단계 수의 약 16%가 가장 깊은 격자 10개 때문으로 추정했다. |
+
+독립 최종 평가는 이 밖에 답변 검증이 숫자 출처만 확인하고 다른 대상을 가리키는 같은 숫자는 통과시킨다는 점(F8)과, 화면과 Solar 응답 일부가 한국어라는 점(F6)을 지적했다. 두 항목의 현재 상태는 다시 확인하지 않았다.
+
+**Phase 2 시스템 감사.** 감사자는 제품 코드를 고치지 않고 커널(`493952a`)을 새로 빌드해 1~3절의 항목을 확인했다. 감사 중 찾은 대시보드 자식 프로세스 종료 상태 오류를 `0c643c7`에서 고친 뒤 같은 조건으로 다시 확인했다. 확인한 범위에서 남은 핵심 결함은 없었다.
+
+**스트림 마이닝 감사.** 사전 기준(`85ff03d`)을 선택용 네 사건에 적용해 Exact Bit Buffer를 확정한 뒤에 보류 사건을 열었다. 4절의 항목을 확인했고, 물리 계산 시간 정정본에서 채택 판단에 쓰인 오차와 후보별 시간이 바뀌지 않았음을 확인했다.
+
+## 6. 알려진 문제
+
+- **성능 기준선.** 동결 입력과 Fair Reference로 다시 측정한 결과는 서울 극한 호우 단회 예비 측정 하나다. 사건별, 입력 속도별, 스레드별 결론은 이전 입력과 Original Reference 기준이다(D-02, D-03).
+- **높은 활성 비율의 손해.** 활성 Block이 대부분이면 Optimized가 Fair Reference보다 느리다(D-05).
+- **시간 간격 식.** 시간 간격은 직전 단계 최고 수심으로 속도를 추정하는 경험식이며 엄밀한 CFL 조건이 아니다. 두 모드가 같은 식을 쓰므로 비교 공정성에는 영향이 없다.
+- **미검증 범위.** 실제 침수 관측과의 정확도, 정전과 디스크 손상 뒤 복구, 브라우저에서의 실제 마우스 조작, 반복 실행 간 성능 분산, 4코어 외 CPU에서의 성능, Solar 응답의 반복 성공률.
+
+## 7. 재현 방법과 근거 파일
+
+검사는 WSL에서 Release 엔진과 프로젝트 Python 환경으로 실행한다. 다른 체크아웃을 검사할 때는 `PYTHONPATH`를 그 체크아웃의 `src`, `ANTIFLOOD_ENGINE`을 빌드한 바이너리, `ANTIFLOOD_DATASET`을 동결 `Dataset/`으로 지정한다.
+
+| 확인 대상 | 명령 | 근거 파일 |
+| --- | --- | --- |
+| 세 모드 커널 일치 | `python scripts/check-blocks.py`, `python scripts/probes/fair_kernel.py` | [`REGRESSION_RESULTS.json`](results/system-audit/REGRESSION_RESULTS.json) |
+| 서울 세 모드 대조 | `python scripts/stream-experiment.py fair-pilot extreme` | 출력 경로의 `experiments/fair-pilot.json` |
+| Phase 5 OpenMP 합성 격자 | `python scripts/probes/openmp_verify.py --baseline build/openmp-default/antiflood_engine.so --study build/openmp-study/antiflood_engine.so --profile build/openmp-profile/antiflood_engine.so --output docs/results/openmp/synthetic.json` | [구성별 수치와 작업량 대조](results/openmp/synthetic.json) |
+| TCP와 재개 | `python scripts/check-stream.py`, `python scripts/check-dashboard-stream.py` | 같은 파일 |
+| 동결 입력 | `python scripts/check-frozen-inputs.py`, `python scripts/check-research-dataset.py --check raw` 등 | [`dataset-audit/`](../dataset-audit/) |
+| 침수 Window | `python scripts/check-flood-windows.py`, `python scripts/check-live-flood-windows.py` | [`results/stream-mining/`](results/stream-mining/) |
+| 분석 계산 | `python scripts/check-analysis.py <실행 ID>` | 저장 수심과 독립 계산 비교 |
+
+서울 전역 수심 프레임은 재현 명령으로 생성한다. 실행별 수치와 지문은 위 근거 파일에서 확인할 수 있다.

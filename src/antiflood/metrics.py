@@ -11,7 +11,9 @@ from dataclasses import dataclass
 import numpy as np
 
 from . import drainage, regions
-from .data import CELL_M
+from .data import CELL_M, INTERVAL, parse_utc, utc
+from .flood_windows import DONG_MAPPING, SNAPSHOT, WINDOWS
+from .stream import FLOOD_DEPTH_M
 
 CELL_AREA_M2 = CELL_M ** 2
 
@@ -401,3 +403,48 @@ def interval_series(run, metric_id, start, end):
     if all(v is None for v in values):
         raise MissingData(f"이 실행에는 {METRICS[metric_id].label} 기록이 없습니다.")
     return np.array([np.nan if v is None else float(v) for v in values])
+
+
+def flood_window_distribution(directory, hours, minimum_intervals):
+    """Read the latest committed exact window snapshot for an API or analysis caller."""
+    width = hours * 6
+    if width not in WINDOWS or not 1 <= minimum_intervals <= width:
+        raise ValueError("Choose 6, 12, or 24 hours and a minimum within that window.")
+    with np.load(directory / SNAPSHOT) as snapshot:
+        as_of = parse_utc(str(snapshot["as_of"]))
+        observed = int(snapshot["intervals"])
+        cells = int(snapshot["valid_cells"])
+        key = f"counts_{width}"
+        result = {
+            "status": "complete" if key in snapshot.files else "incomplete",
+            "method": "exact_bit_buffer",
+            "as_of": utc(as_of),
+            "window_hours": hours,
+            "required_intervals": width,
+            "observed_intervals": min(observed, width),
+            "valid_cells": cells,
+            "minimum_depth_m": FLOOD_DEPTH_M,
+            "minimum_flooded_intervals": minimum_intervals,
+        }
+        if key not in snapshot.files:
+            return result
+        qualifies = snapshot[key] >= minimum_intervals
+    ids = np.load(directory / DONG_MAPPING)
+    if ids.shape != (cells,) or qualifies.shape != ids.shape:
+        raise ValueError("Flood window and administrative map shapes do not match.")
+    dongs = regions.catalog().items["dong"]
+    mapped = ids >= 0
+    population = np.bincount(ids[mapped], minlength=len(dongs))
+    flooded = np.bincount(ids[mapped & qualifies], minlength=len(dongs))
+    totals = int(np.count_nonzero(qualifies))
+    ranking = []
+    for index in np.flatnonzero(population):
+        item = dongs[index]
+        ranking.append({"code": item["code"], "name": item["name"], "district": item["district_name"],
+                        "valid_cells": int(population[index]), "flooded_cells": int(flooded[index]),
+                        "flooded_share": float(flooded[index] / population[index])})
+    ranking.sort(key=lambda row: (-row["flooded_share"], row["code"]))
+    for position, row in enumerate(ranking, start=1):
+        row["rank"] = position if row["flooded_cells"] else None
+    return {**result, "window_start": utc(as_of - width * INTERVAL), "flooded_cells": totals,
+            "flooded_share": totals / cells, "dongs": ranking}

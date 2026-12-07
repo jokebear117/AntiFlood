@@ -1,1 +1,10 @@
 scripts/*.sh text eol=lf
+
+# Preserve byte-level checksums for the frozen rainfall workflow.
+Dataset/manifest.json text eol=lf
+Dataset/processed/seoul_boundary_2025.geojson text eol=crlf
+Dataset/processed/seoul_pump_capacity_by_district.csv text eol=crlf
+src/antiflood/data.py text eol=crlf
+src/antiflood/rainfall.py text eol=lf
+src/antiflood/rainfall_build.py text eol=lf
+src/antiflood/seoul_rainfall.py text eol=lf

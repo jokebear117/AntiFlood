@@ -1,19 +1,22 @@
 """Run the stream experiments as separate producer and consumer processes, then build tables and figures.
 
 Run from the repository root in the prepared WSL environment, one CPU-heavy command at a time:
-    python scripts/stream-experiment.py events   # RQ2: selected events x {reference, optimized} x 3 runs, unthrottled
+    python scripts/stream-experiment.py fair-pilot  # one extreme run per mode; compare every frame and event maximum
+    python scripts/stream-experiment.py capture localized weak widespread_long  # Optimized frames for analysis
+Historical experiment commands (the Original Reference baseline):
+    python scripts/stream-experiment.py events   # historical RQ2 protocol using Original Reference
     python scripts/stream-experiment.py rates    # RQ3: one heavy window at fixed arrival rates, both modes
-    python scripts/stream-experiment.py year     # whole 2022 archive streamed into Optimized, summary metrics only
     python scripts/stream-experiment.py report   # tables, per-interval CSVs and figures from the recorded runs
 Supplementary experiments, each followed by its own report (`report` also rebuilds every one that has records):
-    python scripts/stream-experiment.py threads  # RQ3: 8-hour peak at a 2 s period with 1, 2, 4 OpenMP threads
+    python scripts/stream-experiment.py threads  # RQ3: primary extreme window at a 2 s period, 1, 2, 4 threads
     python scripts/stream-experiment.py blocks   # RQ2: extreme and localized events with 8, 16, 32-cell blocks
     python scripts/stream-experiment.py drainage # RQ2: extreme event with drainage scale 0.25, 0.50, 0.75
-    python scripts/stream-experiment.py memory   # bounded working memory over the whole 2022 stream
-Raw per-interval metrics stay in outputs/streams/<id>/; docs/results/ keeps the small files the reports use.
+    python scripts/stream-experiment.py memory   # bounded working memory during the primary extreme window
+Raw per-interval metrics stay in outputs/streams/<id>/. Reports go in outputs/experiments/representative-2022/.
 Run order alternates modes (Reference first in runs 1 and 3, Optimized first in run 2). No randomness is used.
 """
 
+import argparse
 import csv
 import json
 import os
@@ -25,19 +28,24 @@ import time
 
 import numpy as np
 
+from antiflood.experiment_windows import CONFIG, load_config
+
 ROOT = Path(__file__).resolve().parents[1]
-RESULTS = ROOT / "docs/results/stream"
-EVENTS = ROOT / "docs/results/eda/selected_events.json"
 OUTPUT = Path(os.getenv("ANTIFLOOD_OUTPUT", ROOT / "outputs"))
+RESULT_ROOT = OUTPUT / "experiments/representative-2022"
+RESULTS = RESULT_ROOT / "stream"
+WINDOWS = {window["id"]: window for window in load_config()["windows"]}
 PYTHON = sys.executable
+ENGINE = Path(os.getenv("ANTIFLOOD_ENGINE", ROOT / "build/engine-linux/antiflood_engine.so")).resolve()
 THREADS = 4
-RATE_WINDOW = ("2022-08-08T16:00", "2022-08-09T00:00")
+RATE_WINDOW = (WINDOWS["extreme"]["start_kst"], WINDOWS["extreme"]["end_exclusive_kst"])
 SPEEDS = (150, 300, 600, 1200, 2400)
 
 
-RESULT_ROOT = ROOT / "docs/results"
 DATA_FILES = ("raw/rainfall/rainfall_2022.zip", "raw/dem/N37E126_FABDEM_V1-2.tif", "raw/dem/N37E127_FABDEM_V1-2.tif",
-              "processed/seoul_drainage_capacity_30m.tif")
+              "processed/seoul_drainage_capacity_30m.tif", "processed/seoul_boundary_2025.geojson",
+              "processed/seoul_admin_regions_20220701.geojson",
+              "processed/spatial_mapping/seoul_gauges_30m.npz")
 
 
 def file_sha256(path):
@@ -53,26 +61,22 @@ def source_digest():
     """SHA-256 of the Python sources and the native engine, so uncommitted code is still identifiable."""
     from hashlib import sha256
     digest = sha256()
-    for path in sorted((ROOT / "src/antiflood").glob("*.py")) + [ROOT / "engine/wca2d.cpp", ROOT / "build/engine-linux/antiflood_engine.so"]:
+    for path in sorted((ROOT / "src/antiflood").glob("*.py")) + [ROOT / "engine/wca2d.cpp", ROOT / "engine/CMakeLists.txt", ENGINE, Path(__file__)]:
         digest.update(path.name.encode())
         digest.update(path.read_bytes())
     return digest.hexdigest()
 
 
 def git(*args):
-    # WSL often has no git of its own; Windows Git is reachable as git.exe through interop.
+    # Windows-created linked worktrees may need Windows Git to resolve their metadata in WSL.
     for program in ("git", "git.exe"):
         try:
-            return subprocess.run([program, *args], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+            result = subprocess.run([program, *args], cwd=ROOT, capture_output=True, text=True)
         except OSError:
             continue
-    else:
-        # WSL may have no git; the HEAD file still names the checked-out commit.
-        head = (ROOT / ".git/HEAD").read_text().strip()
-        if args[0] == "rev-parse" and head.startswith("ref: "):
-            ref = ROOT / ".git" / head[5:]
-            return ref.read_text().strip() if ref.exists() else None
-        return None
+        if result.returncode == 0:
+            return result.stdout.strip()
+    return None
 
 
 def git_commit():
@@ -90,9 +94,12 @@ def environment():
     cpu = next((line.split(":", 1)[1].strip() for line in open("/proc/cpuinfo") if line.startswith("model name")), None) \
         if Path("/proc/cpuinfo").exists() else platform.processor()
     dataset = Path(os.getenv("ANTIFLOOD_DATASET", ROOT / "Dataset"))
+    rainfall = json.loads((dataset / "manifest.json").read_text(encoding="utf-8"))["rainfall"]
+    inputs = (*DATA_FILES, "manifest.json", rainfall["path"], rainfall["station_mapping"]["path"])
     return {"git_commit": git_commit(), "git_dirty": git_dirty(), "source_sha256": source_digest(),
-            "engine_sha256": file_sha256(ROOT / "build/engine-linux/antiflood_engine.so"),
-            "data_sha256": {name: file_sha256(dataset / name) for name in DATA_FILES if (dataset / name).exists()},
+            "engine_sha256": file_sha256(ENGINE),
+            "experiment_windows_sha256": file_sha256(CONFIG),
+            "data_sha256": {name: file_sha256(dataset / name) for name in inputs if (dataset / name).exists()},
             "host_os": platform.platform(), "cpu": cpu, "logical_cpus": os.cpu_count(),
             "python": platform.python_version(), "numpy": numpy.__version__, "rasterio": rasterio.__version__,
             "command": " ".join(sys.argv), "started_at": time.time()}
@@ -124,24 +131,37 @@ def wait_for_ac():
         time.sleep(60)
 
 
-def stream_run(start, end, mode, speed, save_every, port=8770, queue=4, threads=THREADS, block_cells=16,
-               drainage_scale=1.0):
+def stream_run(window_id, mode, speed, save_every, port=0, queue=4, threads=THREADS, block_cells=16,
+               drainage_scale=1.0, flood_windows=True, consumer_command=None):
     if not PROVENANCE:
         PROVENANCE.update(environment())
     wait_for_ac()
     ac_before = on_ac_power()
     env = {**os.environ, "ANTIFLOOD_OUTPUT": str(OUTPUT)}
     began = time.time()
-    consumer = subprocess.Popen([PYTHON, "-m", "antiflood.consumer", "--mode", mode, "--queue", str(queue),
-                                 "--threads", str(threads), "--save-every", str(save_every), "--port", str(port),
-                                 "--block-cells", str(block_cells), "--drainage-scale", str(drainage_scale)],
-                                cwd=ROOT, env=env, stdout=subprocess.PIPE, text=True)
-    ready = json.loads(consumer.stdout.readline())
-    producer = subprocess.run([PYTHON, "-m", "antiflood.producer", "--start", start, "--end", end,
-                               "--speed", str(speed), "--port", str(port),
-                               "--log", str(OUTPUT / "streams" / ready["stream_id"] / "producer.ndjson")],
-                              cwd=ROOT, env=env, capture_output=True, text=True)
-    out, _ = consumer.communicate()
+    process_started = time.perf_counter()
+    consumer_args = [*(consumer_command or [PYTHON, "-m", "antiflood.consumer"]), "--mode", mode, "--queue", str(queue),
+                     "--threads", str(threads), "--save-every", str(save_every), "--port", str(port),
+                     "--block-cells", str(block_cells), "--drainage-scale", str(drainage_scale)]
+    if not flood_windows:
+        consumer_args.append("--no-flood-windows")
+    consumer = subprocess.Popen(consumer_args, cwd=ROOT, env=env, stdout=subprocess.PIPE, text=True)
+    try:
+        ready = json.loads(consumer.stdout.readline())
+        producer = subprocess.run([PYTHON, "-m", "antiflood.producer", "--experiment-window", window_id,
+                                   "--speed", str(speed), "--port", str(ready["port"]),
+                                   "--log", str(OUTPUT / "streams" / ready["stream_id"] / "producer.ndjson")],
+                                  cwd=ROOT, env=env, capture_output=True, text=True)
+        if producer.returncode and consumer.poll() is None:
+            consumer.terminate()
+        out, _ = consumer.communicate()
+        process_wall = time.perf_counter() - process_started
+    finally:
+        if consumer.poll() is None:
+            consumer.terminate()
+            consumer.wait()
+    if producer.returncode or consumer.returncode:
+        raise RuntimeError(f"Stream failed for {window_id}: {producer.stderr.strip()}\n{out.strip()}")
     summary = json.loads(out.strip().splitlines()[-1])
     directory = OUTPUT / "streams" / ready["stream_id"]
     status = json.loads((directory / "stream.json").read_text(encoding="utf-8"))
@@ -149,10 +169,55 @@ def stream_run(start, end, mode, speed, save_every, port=8770, queue=4, threads=
     # Consumers keep only recent segments in stream.json; the closed ones are all in segments.ndjson.
     run_ids = ([json.loads(line)["run_id"] for line in segments.read_text(encoding="utf-8").splitlines()]
                if segments.exists() else [s["run_id"] for s in status["segments"]])
-    return {"start": start, "end": end, "mode": mode, "speed": speed, "save_every": save_every, "queue": queue,
+    window = WINDOWS[window_id]
+    if summary["status"] != "completed" or summary["intervals_computed"] != window["interval_count"]:
+        raise RuntimeError(f"Stream did not complete the configured {window_id} period.")
+    return {"start": window["start_kst"], "end": window["end_exclusive_kst"], "experiment_window": window_id,
+            "rainfall_sha256": status["hello"]["rainfall_sha256"], "mode": mode, "speed": speed,
+            "save_every": save_every, "queue": queue, "flood_windows": flood_windows,
             "threads": threads, "block_cells": block_cells, "drainage_scale": drainage_scale,
             "producer_exit": producer.returncode, "run_ids": run_ids, "run_started_at": began,
-            "ac_power_before": ac_before, "ac_power_after": on_ac_power(), **summary}
+            "ac_power_before": ac_before, "ac_power_after": on_ac_power(),
+            "process_wall_seconds": process_wall, **summary}
+
+
+def fair_pilot(window):
+    """Run the original engine and a controlled pair once, with the same storage policy."""
+    from antiflood.comparison import verify_runs
+
+    revision = git_commit()
+    if not revision or git_dirty() is not False:
+        raise RuntimeError("The pilot requires a clean, identifiable source checkout.")
+    expected_source = source_digest()
+    results = []
+    for mode in ("reference", "fair", "optimized"):
+        row = stream_run(window, mode, 0, 1, flood_windows=False)
+        if git_commit() != revision or source_digest() != expected_source or git_dirty() is not False:
+            raise RuntimeError("Source changed during the pilot. Do not compare its timings.")
+        results.append(row)
+        print(json.dumps({"window": window, "mode": mode, "stream_id": row["stream_id"],
+                          "calculation_seconds": row["calculation_seconds"]}), flush=True)
+    paths = [OUTPUT / "frames" / row["run_ids"][0] for row in results]
+    input_hashes = [json.loads((path / "run.json").read_text(encoding="utf-8"))["conditions"]["input_sha256"]
+                    for path in paths]
+    checks = {"original_vs_fair": verify_runs(paths[0], paths[1]),
+              "fair_vs_optimized": verify_runs(paths[1], paths[2])}
+    report = {"provenance": PROVENANCE, "window": window, "runs": results, "input_hashes": input_hashes,
+              "checks": checks,
+              "fair_to_optimized_calculation_ratio": results[1]["calculation_seconds"] / results[2]["calculation_seconds"]}
+    output = OUTPUT / "experiments" / "fair-pilot.json"
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    if len(set(input_hashes)) != 1 or not all(check["numerically_equal"] for check in checks.values()):
+        raise RuntimeError(f"Fair Reference validation failed. See {output}")
+
+
+def capture(windows, flood_windows):
+    """Save each chosen event for causal, frame-by-frame analysis experiments."""
+    for window in windows:
+        row = stream_run(window, "optimized", 0, 1, flood_windows=flood_windows)
+        record(window, row, OUTPUT / "experiments" / "captures")
+        print(json.dumps({"window": window, "stream_id": row["stream_id"], "run_ids": row["run_ids"]}), flush=True)
 
 
 def record(name, row, folder=RESULTS):
@@ -161,25 +226,14 @@ def record(name, row, folder=RESULTS):
         handle.write(json.dumps({**row, **PROVENANCE, "recorded_at": time.time()}, ensure_ascii=False) + "\n")
 
 
-def kst(label):
-    return label.replace(" ", "T")
-
-
-def window(event):
-    """Event start to start + simulation_intervals, which includes the three-hour tail after the last rain."""
-    from datetime import datetime, timedelta
-    start = datetime.fromisoformat(kst(event["start_kst"]))
-    return start.isoformat(timespec="minutes"), (start + timedelta(minutes=10 * event["simulation_intervals"])).isoformat(timespec="minutes")
-
-
 def events():
-    selected = json.loads(EVENTS.read_text(encoding="utf-8"))
+    selected = [window for window in WINDOWS.values() if window["tier"] == "primary"]
     for repeat in range(3):
         order = ("reference", "optimized") if repeat != 1 else ("optimized", "reference")
         for event in selected:
             for mode in order:
                 # Frames are stored in the first run for the accuracy comparison and the dashboard.
-                row = stream_run(*window(event), mode, 0, 1 if repeat == 0 else 0)
+                row = stream_run(event["id"], mode, 0, 1 if repeat == 0 else 0)
                 record("events", {**row, "event": event["kind"], "repeat": repeat + 1})
                 print(event["kind"], mode, repeat + 1, round(row["calculation_seconds"], 2), flush=True)
 
@@ -187,15 +241,9 @@ def events():
 def rates():
     for speed in SPEEDS:
         for mode in ("reference", "optimized") if speed != 600 else ("optimized", "reference"):
-            row = stream_run(*RATE_WINDOW, mode, speed, 1)
+            row = stream_run("extreme", mode, speed, 1)
             record("rates", {**row, "window": list(RATE_WINDOW)})
             print(speed, mode, row["deadline_miss_rate"], row["queue_length_max"], flush=True)
-
-
-def year():
-    row = stream_run("2022-01-01T00:00", "2023-01-01T00:00", "optimized", 0, 0)
-    record("year", row)
-    print(json.dumps(row, ensure_ascii=False))
 
 
 def load(name):
@@ -225,19 +273,6 @@ def active_ratios(computed):
             "step_weighted_active_block_ratio": float((ratios * steps).sum() / steps.sum()) if steps.sum() else None}
 
 
-def link(reference_run, optimized_run):
-    """Point the stored Optimized run at the Reference run of the same input, as the dashboard comparison does."""
-    from antiflood import comparison, history
-    frames = OUTPUT / "frames"
-    reference = json.loads((frames / reference_run / "run.json").read_text(encoding="utf-8"))
-    path = frames / optimized_run / "run.json"
-    optimized = json.loads(path.read_text(encoding="utf-8"))
-    if reference["conditions"]["input_sha256"] != optimized["conditions"]["input_sha256"]:
-        raise ValueError("두 실행의 입력 지문이 달라 연결하지 않습니다.")
-    optimized.update(reference_id=reference_run, performance=comparison.performance(reference, optimized))
-    history.write_json(path, optimized)
-
-
 def spread(values):
     values = np.asarray(values, dtype=np.float64)
     return {"median": float(np.median(values)), "min": float(values.min()), "max": float(values.max())}
@@ -248,6 +283,7 @@ def report():
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
+    RESULTS.mkdir(parents=True, exist_ok=True)
     summary = {}
     rows = load("events")
     kinds = list(dict.fromkeys(row["event"] for row in rows))
@@ -261,12 +297,13 @@ def report():
             first = next(r for r in runs if r["repeat"] == 1)
             series = intervals(first["stream_id"])
             computed = [s for s in series if not s["gap"]]
+            latencies = [exact_run(r)["interval_calculation_s"] for r in runs]
             entry[mode] = {
                 "runs": len(runs), "intervals": first["intervals_computed"],
                 "calculation_seconds": spread([r["calculation_seconds"] for r in runs]),
-                "interval_latency_median_s": spread([r["processing_latency_s"]["median"] for r in runs]),
-                "interval_latency_p95_s": spread([r["processing_latency_s"]["p95"] for r in runs]),
-                "interval_latency_max_s": spread([r["processing_latency_s"]["max"] for r in runs]),
+                "interval_latency_median_s": spread([s["median"] for s in latencies]),
+                "interval_latency_p95_s": spread([s["p95"] for s in latencies]),
+                "interval_latency_max_s": spread([s["max"] for s in latencies]),
                 "throughput_per_s": spread([r["throughput_per_s"] for r in runs]),
                 "peak_rss_mb": spread([r["peak_rss_mb"] for r in runs]),
                 **active_ratios(computed),
@@ -288,7 +325,6 @@ def report():
                      for m in ("reference", "optimized")}
             if first["reference"]["run_ids"][0] and first["optimized"]["run_ids"][0]:
                 entry["accuracy"] = accuracy(first["reference"]["run_ids"][0], first["optimized"]["run_ids"][0])
-                link(first["reference"]["run_ids"][0], first["optimized"]["run_ids"][0])
         table.append(entry)
     summary["events"] = table
 
@@ -296,35 +332,11 @@ def report():
     summary["rates"] = [{
         "speed": r["speed"], "period_s": 600 / r["speed"], "mode": r["mode"],
         "deadline_miss_rate": r["deadline_miss_rate"], "queue_length_max": r["queue_length_max"],
-        "end_to_end_from_scheduled_s": r["end_to_end_from_scheduled_s"], "throughput_per_s": r["throughput_per_s"],
+        "end_to_end_from_scheduled_s": exact_run(r)["end_to_end_from_scheduled_s"], "throughput_per_s": r["throughput_per_s"],
         "backpressure_blocked_seconds": r["backpressure_blocked_seconds"],
         "producer_max_lateness_seconds": r["producer_max_lateness_seconds"], "peak_rss_mb": r["peak_rss_mb"],
         "processing_latency_s": r["processing_latency_s"],
     } for r in rate_rows]
-    year_rows = load("year")
-    if year_rows:
-        y = year_rows[-1]
-        series = intervals(y["stream_id"])
-        computed = [s for s in series if not s["gap"]]
-        ratios = np.array([s["active_block_ratio"] for s in computed])
-        rain = np.array([s["rain_max_mm"] for s in computed])
-        summary["year"] = {key: y[key] for key in ("intervals_received", "intervals_computed", "gap_intervals", "segments",
-                                                   "calculation_seconds", "wall_seconds", "peak_rss_mb", "rss_mb_first_last",
-                                                   "processing_latency_s", "throughput_per_s", "substituted_gauge_intervals",
-                                                   "invalid_readings", "irregular_readings", "unknown_station_readings")}
-        summary["year"]["active_block_ratio"] = {
-            **active_ratios(computed), "interval_median": float(np.median(ratios)),
-            "interval_p95": float(np.quantile(ratios, 0.95)), "interval_max": float(ratios.max()),
-            "interval_share_below_1pct": float((ratios < 0.01).mean()),
-            "share_of_intervals_without_rain": float((rain == 0).mean()),
-            "share_without_rain_but_active_over_1pct": float(((rain == 0) & (ratios >= 0.01)).mean()),
-        }
-        with open(RESULTS / "year_intervals.csv", "w", newline="", encoding="utf-8") as handle:
-            writer = csv.writer(handle)
-            writer.writerow(["interval_start", "calculation_seconds", "steps", "active_block_ratio", "rain_max_mm", "max_depth_m"])
-            for s in computed:
-                writer.writerow([s["interval_start"], round(s["calculation_seconds"], 6), s["steps"],
-                                 round(s["active_block_ratio"], 6), s["rain_max_mm"], round(s["max_depth_m"], 6)])
     (RESULTS / "summary.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8")
 
     if table:
@@ -374,19 +386,6 @@ def report():
         fig.tight_layout()
         fig.savefig(RESULTS / "rates_latency.png", dpi=130)
         plt.close(fig)
-    if year_rows:
-        from datetime import datetime
-        days = np.array([(datetime.fromisoformat(s["interval_start"].replace("Z", "+00:00")) -
-                          datetime.fromisoformat("2021-12-31T15:00:00+00:00")).total_seconds() / 86400 for s in computed])
-        fig, axes = plt.subplots(2, 1, figsize=(10, 4.6), sharex=True)
-        axes[0].scatter(days, rain, s=1, color="#3b6ea8")
-        axes[0].set_ylabel("max gauge rain (mm/10 min)")
-        axes[1].scatter(days, ratios, s=1, color="#c0392b")
-        axes[1].set_ylabel("active block ratio")
-        axes[1].set_xlabel("day of 2022 (KST); gaps are intervals beyond the missing-gauge limit")
-        fig.tight_layout()
-        fig.savefig(RESULTS / "year_active_blocks.png", dpi=130)
-        plt.close(fig)
     for name, build in (("threads", report_threads), ("blocks", report_blocks), ("drainage", report_drainage),
                         ("memory", report_memory)):
         if build(plt) is not None:
@@ -394,7 +393,7 @@ def report():
     print(json.dumps(summary, indent=2, ensure_ascii=False)[:3000])
 
 
-# Supplementary experiments. Conditions are fixed here before any run; see docs/EXPERIMENTS.md.
+# Supplementary experiments. Conditions are fixed here before any run; see docs/RESEARCH.md.
 THREAD_COUNTS = (1, 2, 4)
 THREAD_SPEED = 300  # one ten-minute input every 2 s, the period where only Optimized met every deadline at 4 threads
 BLOCK_SIZES = (8, 16, 32)
@@ -406,16 +405,12 @@ FOLDERS = {"threads": RESULT_ROOT / "resource-scaling", "blocks": RESULT_ROOT / 
 COLORS = {"reference": "#888", "optimized": "#3b6ea8"}
 
 
-def selected(kind):
-    return next(e for e in json.loads(EVENTS.read_text(encoding="utf-8")) if e["kind"] == kind)
-
-
 def threads():
     for repeat in range(3):
         order = ("reference", "optimized") if repeat != 1 else ("optimized", "reference")
         for count in THREAD_COUNTS:
             for mode in order:
-                row = stream_run(*RATE_WINDOW, mode, THREAD_SPEED, 1, threads=count)
+                row = stream_run("extreme", mode, THREAD_SPEED, 1, threads=count)
                 record("runs", {**row, "repeat": repeat + 1, "window": list(RATE_WINDOW)}, FOLDERS["threads"])
                 print("threads", count, mode, repeat + 1, round(row["calculation_seconds"], 2), row["deadline_miss_rate"],
                       flush=True)
@@ -429,25 +424,24 @@ def blocks():
                 runs.reverse()
             for mode, size in runs:
                 # Frames are stored in the first run for the equality check and the depth analysis.
-                row = stream_run(*window(selected(kind)), mode, 0, 1 if repeat == 0 else 0, block_cells=size)
+                row = stream_run(kind, mode, 0, 1 if repeat == 0 else 0, block_cells=size)
                 record("runs", {**row, "event": kind, "repeat": repeat + 1}, FOLDERS["blocks"])
                 print("blocks", kind, mode, size, repeat + 1, round(row["calculation_seconds"], 2), flush=True)
 
 
 def drainage():
-    span = window(selected("extreme"))
     for repeat in range(3):
         order = ("reference", "optimized") if repeat != 1 else ("optimized", "reference")
         for scale in DRAINAGE_SCALES:
             for mode in order:
-                row = stream_run(*span, mode, 0, 1 if repeat == 0 else 0, drainage_scale=scale)
+                row = stream_run("extreme", mode, 0, 1 if repeat == 0 else 0, drainage_scale=scale)
                 record("runs", {**row, "event": "extreme", "repeat": repeat + 1}, FOLDERS["drainage"])
                 print("drainage", scale, mode, repeat + 1, round(row["calculation_seconds"], 2), flush=True)
 
 
 def memory():
-    row = stream_run("2022-01-01T00:00", "2023-01-01T00:00", "optimized", 0, 0)
-    record("year_memory", row, FOLDERS["memory"])
+    row = stream_run("extreme", "optimized", 0, 0)
+    record("window_memory", row, FOLDERS["memory"])
     print(json.dumps({k: row[k] for k in ("intervals_received", "segments", "peak_rss_mb", "summary_state_bytes")}))
 
 
@@ -466,7 +460,7 @@ def threads_rerun():
     """Repeat one thread-count condition whose recorded run failed (see excluded.jsonl):
     python scripts/stream-experiment.py threads-rerun <threads> <mode> <repeat>"""
     count, mode, repeat = int(sys.argv[2]), sys.argv[3], int(sys.argv[4])
-    row = stream_run(*RATE_WINDOW, mode, THREAD_SPEED, 1, threads=count)
+    row = stream_run("extreme", mode, THREAD_SPEED, 1, threads=count)
     record("runs", {**row, "repeat": repeat, "window": list(RATE_WINDOW), "rerun": True}, FOLDERS["threads"])
     print("threads rerun", count, mode, repeat, round(row["calculation_seconds"], 2), row["deadline_miss_rate"], flush=True)
 
@@ -600,7 +594,7 @@ def report_threads(plt):
         ax.set_xlabel("OpenMP threads")
     axes[0, 0].legend()
     axes[0, 1].legend()
-    fig.suptitle("8-hour peak of the extreme event, one input every 2 s (median of 3 runs, range)")
+    fig.suptitle("Primary extreme window, one input every 2 s (median of 3 runs, range)")
     fig.tight_layout()
     fig.savefig(folder / "threads.png", dpi=130)
     plt.close(fig)
@@ -844,7 +838,7 @@ def report_drainage(plt):
 
 def report_memory(plt):
     folder = FOLDERS["memory"]
-    rows = load_rows(folder, "year_memory")
+    rows = load_rows(folder, "window_memory")
     if not rows:
         return None
     from antiflood.stream import exact_summary
@@ -873,14 +867,29 @@ def report_memory(plt):
     (folder / "memory.json").write_text(json.dumps(plain(result), indent=2, ensure_ascii=False), encoding="utf-8")
     fig, ax = plt.subplots(figsize=(10, 3.4))
     ax.plot(np.arange(rss.size), rss, lw=0.5, color="#3b6ea8")
-    ax.set_xlabel("computed ten-minute interval of 2022 (Optimized, 4 threads, queue 4, no depth frames)")
+    ax.set_xlabel("ten-minute interval in the primary extreme window (Optimized, 4 threads, queue 4)")
     ax.set_ylabel("consumer RSS (MB)")
     fig.tight_layout()
-    fig.savefig(folder / "year_memory.png", dpi=130)
+    fig.savefig(folder / "window_memory.png", dpi=130)
     plt.close(fig)
     return result
 
 
 if __name__ == "__main__":
-    {"events": events, "rates": rates, "year": year, "report": report, "threads": threads, "blocks": blocks,
-     "drainage": drainage, "memory": memory, "threads-rerun": threads_rerun}[sys.argv[1]]()
+    historical = {"events": events, "rates": rates, "report": report, "threads": threads, "blocks": blocks,
+                  "drainage": drainage, "memory": memory, "threads-rerun": threads_rerun}
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    commands = parser.add_subparsers(dest="command", required=True)
+    for command in historical:
+        commands.add_parser(command, help="Historical Original Reference protocol")
+    commands.add_parser("fair-pilot").add_argument("window", nargs="?", choices=WINDOWS, default="extreme")
+    capture_args = commands.add_parser("capture")
+    capture_args.add_argument("windows", nargs="+", choices=WINDOWS)
+    capture_args.add_argument("--no-flood-windows", action="store_false", dest="flood_windows")
+    args = parser.parse_args()
+    if args.command == "fair-pilot":
+        fair_pilot(args.window)
+    elif args.command == "capture":
+        capture(args.windows, args.flood_windows)
+    else:
+        historical[args.command]()
