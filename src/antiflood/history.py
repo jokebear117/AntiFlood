@@ -1,6 +1,7 @@
 """Read immutable run metadata and frames independently of the live simulation."""
 
 import json
+import logging
 import os
 import re
 from uuid import uuid4
@@ -10,6 +11,7 @@ from rasterio import Affine
 from rasterio.warp import transform
 
 RUN_ID = re.compile(r"[0-9a-f]{32}")
+LOG = logging.getLogger(__name__)
 
 
 def write_json(path, data):
@@ -19,6 +21,19 @@ def write_json(path, data):
 
 
 def load_depth(directory, stem):
+    from .netcdf_storage import FILENAME, read_depth
+
+    if (directory / FILENAME).is_file():
+        try:
+            depth = read_depth(directory, stem)
+            if depth is not None:
+                return depth
+        except (ImportError, OSError, RuntimeError, ValueError, KeyError, IndexError, TypeError, AttributeError) as exc:
+            LOG.warning("Reading NPZ/NPY for run %s, frame %s because NetCDF4 failed: %s", directory.name, stem, exc)
+    return load_legacy_depth(directory, stem)
+
+
+def load_legacy_depth(directory, stem):
     compressed = directory / f"{stem}.npz"
     if compressed.is_file():
         with np.load(compressed) as arrays:
