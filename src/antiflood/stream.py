@@ -59,9 +59,10 @@ class FloodPersistence:
             getattr(self, name)[:] = arrays[name]
         self.intervals = int(arrays["intervals"])
 
-    def add(self, depth, gauge_map, interval_mm, hour_mm):
+    def add(self, depth, gauge_map, interval_mm, hour_mm, *, wet=None):
         """Count one computed interval; returns (flooded cells, flooded cells whose gauge had no rain for 60 min)."""
-        wet = depth >= FLOOD_DEPTH_M
+        if wet is None:
+            wet = depth >= FLOOD_DEPTH_M
         self.wet += wet
         dry = np.zeros_like(wet)
         if hour_mm is not None:

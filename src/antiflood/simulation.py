@@ -15,7 +15,7 @@ from .stream import RainHistory
 
 BLOCK_CELLS = 16
 BLOCK_SIZES = (8, 16, 32)
-MODES = ("reference", "optimized")
+MODES = ("reference", "fair", "optimized")
 
 
 class NativeEngine:
@@ -47,6 +47,12 @@ class NativeEngine:
             real, real, real, integer, f64, f64, f64,
         ]
         self.reference.restype = integer
+        self.fair = self.library.wca_fair_step
+        self.fair.argtypes = [
+            f64, f64, f64, f64, f64, i32, i32, i32, integer,
+            real, real, real, integer, f64, f64, f64,
+        ]
+        self.fair.restype = integer
         self.blocks = self.library.wca_block_step
         self.blocks.argtypes = [
             f64, f64, f64, f64, f64, i32, i32, i32, i32, i32, i32, i32, integer,
@@ -152,14 +158,20 @@ class SimulationSession:
         speed = min(10.0, 3.132 * np.sqrt(max_depth))
         dt = min(self.remaining, 15.0, 0.5 * CELL_M / max(speed, 1.0))
         grid = self.grid
+        blocks = self.blocks
         if self.mode == "reference":
             team = self.engine.reference(
                 grid.elevation, grid.boundary_elevation, self.depth, self.rain, grid.drain,
                 self.tiles.neighbours, self.cells, self.cells.size,
                 CELL_M, dt, self.manning, self.threads, self.outflow, self.budget, self.maximum_depth,
             )
+        elif self.mode == "fair":
+            team = self.engine.fair(
+                grid.elevation, grid.boundary_elevation, self.depth, self.rain, grid.drain,
+                self.tiles.neighbours, blocks.cells, blocks.start, blocks.count,
+                CELL_M, dt, self.manning, self.threads, self.outflow, self.budget, self.maximum_depth,
+            )
         else:
-            blocks = self.blocks
             team = self.engine.blocks(
                 grid.elevation, grid.boundary_elevation, self.depth, self.rain, grid.drain,
                 self.tiles.neighbours, blocks.cells, blocks.start, blocks.boundary_cells, blocks.boundary_start,

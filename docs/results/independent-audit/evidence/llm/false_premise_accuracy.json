@@ -1,0 +1,137 @@
+{
+ "case": "false_premise_accuracy",
+ "question": "Optimized가 Reference보다 수심을 더 정확하게 계산한 이유를 설명해줘.",
+ "status": "completed",
+ "error": null,
+ "plan": {
+  "about": "Optimized와 Reference의 수심 정확도 비교",
+  "asks": [
+   {
+    "kind": "value",
+    "metrics": [
+     "observed_overlap_share"
+    ],
+    "text": "침수흔적도 중첩 비율"
+   },
+   {
+    "kind": "value",
+    "metrics": [
+     "max_depth_m"
+    ],
+    "text": "사건 최대 수심"
+   },
+   {
+    "kind": "value",
+    "metrics": [
+     "event_flooded_area_m2"
+    ],
+    "text": "사건 침수 면적"
+   },
+   {
+    "kind": "value",
+    "metrics": [
+     "peak_simultaneous_flooded_area_m2"
+    ],
+    "text": "최대 동시 침수 면적"
+   }
+  ],
+  "compare_with": "reference",
+  "explain": true,
+  "type": "run_comparison"
+ },
+ "result_status": "completed",
+ "result_tables": [],
+ "evidence": [
+  {
+   "id": "E1",
+   "metric": "calculation_seconds",
+   "label": "계산 시간",
+   "value": 102.8,
+   "unit": "s",
+   "display": "102.8초",
+   "subject": "서울 전역 / Optimized (00068f)",
+   "run_id": "00068f3409834941b21e6d1b39ba826e"
+  },
+  {
+   "id": "E2",
+   "metric": "calculation_seconds",
+   "label": "계산 시간",
+   "value": 153.4,
+   "unit": "s",
+   "display": "153.4초",
+   "subject": "서울 전역 / Reference (caf597)",
+   "run_id": "caf597bbe15848aca79a74ae7383fdc0"
+  },
+  {
+   "id": "E3",
+   "metric": "runtime_reduction_pct",
+   "label": "서울 전역 / Reference (caf597) 대비 서울 전역 / Optimized (00068f)의 계산 시간 단축률",
+   "value": 33.0,
+   "unit": "%",
+   "display": "33.0%",
+   "subject": "두 실행 비교"
+  },
+  {
+   "id": "E4",
+   "metric": "max_rmse_m",
+   "label": "저장 시각별 수심 RMSE 최댓값(두 계산의 일치도)",
+   "value": 0.0,
+   "unit": "m",
+   "display": "0.0 m",
+   "subject": "두 실행 비교",
+   "frames": 3
+  },
+  {
+   "id": "E5",
+   "metric": "min_iou",
+   "label": "저장 시각별 침수 영역 IoU 최솟값(두 계산의 일치도)",
+   "value": 1.0,
+   "unit": "",
+   "display": "1.0 ",
+   "subject": "두 실행 비교"
+  },
+  {
+   "id": "E6",
+   "metric": "event_flooded_area_m2",
+   "label": "사건 침수 면적",
+   "value": 85110000.0,
+   "unit": "m2",
+   "display": "85.1 km²",
+   "subject": "서울 전역 / Optimized (00068f)"
+  },
+  {
+   "id": "E7",
+   "metric": "event_flooded_area_m2",
+   "label": "사건 침수 면적",
+   "value": 85110000.0,
+   "unit": "m2",
+   "display": "85.1 km²",
+   "subject": "서울 전역 / Reference (caf597)"
+  },
+  {
+   "id": "E8",
+   "metric": "max_depth_m",
+   "label": "사건 중 물이 가장 깊게 쌓인 곳의 수심",
+   "value": 9.66,
+   "unit": "m",
+   "display": "9.66 m",
+   "subject": "서울 전역 / Optimized (00068f)"
+  },
+  {
+   "id": "E9",
+   "metric": "max_depth_m",
+   "label": "사건 중 물이 가장 깊게 쌓인 곳의 수심",
+   "value": 9.66,
+   "unit": "m",
+   "display": "9.66 m",
+   "subject": "서울 전역 / Reference (caf597)"
+  }
+ ],
+ "answer": "두 계산은 같은 물리 조건에서 실행되어 저장 시각별 수심 RMSE가 0.0 m, 침수 영역 IoU가 1.0으로 일치했습니다. 따라서 Optimized가 Reference보다 수심을 더 정확하게 계산한 것이 아니라, 같은 물리 조건의 두 계산이 같은 수심을 낸 구현 일치도이며 예측 정확도의 차이는 아닙니다.",
+ "seconds": 3.4,
+ "requests": 2,
+ "usage": {
+  "prompt_tokens": 10040,
+  "completion_tokens": 328
+ }
+}

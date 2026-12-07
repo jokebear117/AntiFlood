@@ -1,0 +1,45 @@
+{
+ "frames_each": [
+  48,
+  48,
+  48,
+  48
+ ],
+ "checkpoint_after_36_bitwise_by_array": {
+  "depth": {
+   "same_suffix_repeat": true,
+   "dry_vs_real": true,
+   "heavy_vs_real": true
+  },
+  "maximum_depth": {
+   "same_suffix_repeat": true,
+   "dry_vs_real": true,
+   "heavy_vs_real": true
+  },
+  "budget": {
+   "same_suffix_repeat": true,
+   "dry_vs_real": false,
+   "heavy_vs_real": true
+  },
+  "counters": {
+   "same_suffix_repeat": false,
+   "dry_vs_real": false,
+   "heavy_vs_real": false
+  },
+  "time_unix": {
+   "same_suffix_repeat": true,
+   "dry_vs_real": true,
+   "heavy_vs_real": true
+  }
+ },
+ "budget_note": "budget/counters hold OpenMP-reduced water volumes; compare same_suffix_repeat to see run-to-run variation",
+ "first_36_frames_bitwise_identical": true,
+ "suffix_frames_that_differ_of_12": 12,
+ "exits": [
+  0,
+  0,
+  0,
+  0
+ ],
+ "pass_physical_state": true
+}

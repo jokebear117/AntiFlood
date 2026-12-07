@@ -10,11 +10,16 @@ from pathlib import Path
 
 import numpy as np
 
+from antiflood.experiment_windows import require_completed_window
+
 run = Path(sys.argv[1])
+experiment = require_completed_window(json.loads((run / "run.json").read_text(encoding="utf-8")))
 valid = np.load(run / "valid.npy")
 gauges = np.load(run / "gauge_map.npy")
 known = gauges >= 0
 frames = sorted(run.glob("[0-9][0-9][0-9][0-9][0-9].json"))
+if len(frames) != experiment["interval_count"]:
+    raise ValueError("Stream mining verification requires one saved frame per configured interval.")
 
 wet = np.zeros(valid.shape, np.int64)
 after = np.zeros(valid.shape, np.int64)
@@ -56,6 +61,7 @@ def diff(a, b):
 
 state_bytes = sum(stored[k][valid].nbytes for k in ("wet_intervals", "after_rain_intervals", "last_wet_interval", "recent_wet_bits"))
 print(json.dumps({
+    "experiment_window": experiment["id"],
     "frames": len(frames), "counter_intervals": int(stored["intervals"]), "valid_cells": int(valid.sum()),
     "mismatched_cells": {"wet": diff(wet, stored["wet_intervals"]), "after_rain": diff(after, stored["after_rain_intervals"]),
                          "last_wet": diff(last, stored["last_wet_interval"]), "recent_bits": diff(recent, stored["recent_wet_bits"])},

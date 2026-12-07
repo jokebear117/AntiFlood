@@ -35,18 +35,37 @@ def run_directory(root, run_id):
     return directory
 
 
+def read_metadata(directory):
+    return json.loads((directory / "run.json").read_text(encoding="utf8"))
+
+
+def frame_comparisons(directory, info):
+    comparison = directory / "comparison.json"
+    if info.get("reference_id") and comparison.is_file():
+        return json.loads(comparison.read_text(encoding="utf8"))
+    return {}
+
+
+def read_frame(directory, stem, comparisons=None):
+    frame = json.loads((directory / f"{stem}.json").read_text(encoding="utf8"))
+    frame.pop("active_tiles", None)
+    frame.update((comparisons or {}).get(stem, {}))
+    return frame
+
+
+def list_frames(directory, *, offset=0, info=None):
+    comparisons = frame_comparisons(directory, info if info is not None else read_metadata(directory))
+    paths = [path for path in sorted(directory.glob("[0-9][0-9][0-9][0-9][0-9].json"))
+             if path.with_suffix(".npz").is_file() or (
+                 path.with_suffix(".npy").is_file() and path.with_suffix(".png").is_file()
+             )]
+    return [read_frame(directory, path.stem, comparisons) for path in paths[offset:]]
+
+
 def read_run(root, run_id):
     directory = run_directory(root, run_id)
-    info = json.loads((directory / "run.json").read_text(encoding="utf8"))
-    frames = []
-    for path in sorted(directory.glob("[0-9][0-9][0-9][0-9][0-9].json")):
-        if path.with_suffix(".npz").is_file() or (
-            path.with_suffix(".npy").is_file() and path.with_suffix(".png").is_file()
-        ):
-            frame = json.loads(path.read_text(encoding="utf8"))
-            frame.pop("active_tiles", None)
-            frames.append(frame)
-    return info, frames
+    info = read_metadata(directory)
+    return info, list_frames(directory, info=info)
 
 
 def frame_count(directory):
@@ -56,7 +75,7 @@ def frame_count(directory):
 
 
 def saved_point(directory, stem, longitude, latitude):
-    info = json.loads((directory / "run.json").read_text(encoding="utf8"))
+    info = read_metadata(directory)
     meta = info["map"]
     affine = Affine(*meta["grid_transform"])
     x, y = transform("EPSG:4326", meta["grid_crs"], [longitude], [latitude])
@@ -69,7 +88,7 @@ def saved_point(directory, stem, longitude, latitude):
     if not (0 <= row < valid.shape[0] and 0 <= col < valid.shape[1] and valid[row, col]):
         return None
     depth = load_depth(directory, stem)
-    frame = json.loads((directory / f"{stem}.json").read_text(encoding="utf8"))
+    frame = read_frame(directory, stem, frame_comparisons(directory, info))
     center_x, center_y = affine * (col + .5, row + .5)
     tile_id = f"{int(np.floor(center_x/100))}_{int(np.floor(center_y/100))}"
     rain = []
