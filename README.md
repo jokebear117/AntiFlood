@@ -80,6 +80,6 @@ python -m antiflood.api
 
 [로컬 대시보드](http://127.0.0.1:8000)를 열고 **New simulation**에서 지역과 강우 기간을 고른 뒤 **Run simulation**을 누릅니다. 같은 입력으로 두 모드를 비교하려면 계산 방식에서 **Fair Reference and Optimized**를 고릅니다. Windows에서는 최초 준비를 마친 뒤 기본 WSL 배포판과 같은 가상환경을 쓰는 `Launch.cmd`로도 열 수 있습니다. 분석 질문에 Solar를 사용하려면 `.env.example`을 `.env`로 복사해 `UPSTAGE_API_KEY`를 설정합니다. [설정과 대시보드 기능](docs/RUNNING.md)
 
-완료 실행의 NetCDF4 파일은 `python -m antiflood.netcdf_storage <실행-ID>`로 만듭니다. [NetCDF4 변환과 조회](docs/RUNNING.md#완료-실행을-netcdf4로-저장)
+완료 실행을 변환하는 방법은 실행 문서에 있습니다. [NetCDF4 변환과 조회](docs/RUNNING.md#완료-실행을-netcdf4로-저장)
 
 `python scripts/check-frozen-inputs.py`로 동결 입력을 확인하고, `python scripts/stream-experiment.py fair-pilot extreme`으로 극한 호우 세 모드를 대조할 수 있습니다. OpenMP 반복 측정과 공개 원시 기록의 집계 절차는 연구 기록에 있습니다. [실험 재현 명령](docs/RESEARCH.md#8-재현) [OpenMP 집계](docs/results/openmp/summary.json)
