@@ -12,6 +12,7 @@ map layer and the engine input come from the same array.
 
 import csv
 from functools import lru_cache
+from hashlib import file_digest
 from io import BytesIO
 from zipfile import ZipFile
 
@@ -34,13 +35,20 @@ PUMP_SOURCE = "김응석, 이승현(2022) 한국방재학회논문집 22(5) Tabl
 PUMP_LOCATION_SOURCE = "서울시 OA-21179 빗물펌프장 위치 (EPSG:5186)"
 PUMP_CRS = "EPSG:5186"
 RASTER_NAME = "processed/seoul_drainage_capacity_30m.tif"
+CAPACITY_NAME = "processed/seoul_pump_capacity_by_district.csv"
+PUMP_ARCHIVE = "raw/drainage/RAINPUMP.zip"
+REVIEWED_DRAINAGE_SHA256 = {
+    RASTER_NAME: "1f87c4fc4f739e2eacae4dab50b15eb3756d334d8ec4607f049ec277a966d295",
+    CAPACITY_NAME: "b8a9db7a1e74ec6802ed9bb547951ae7a8cbce04c1e1a9ad680bf3b4cac2fc10",
+    PUMP_ARCHIVE: "c51a5cb7834534034277d43a70bf2b0673f06a4e36c28bb416f893bdb45ee592",
+}
 ASSUMED, SEWER, PUMP = range(3)
 CLASS_NAMES = ("assumed", "sewer", "pump")
 
 
 @lru_cache(maxsize=1)
 def district_capacity(dataset):
-    path = dataset / "processed/seoul_pump_capacity_by_district.csv"
+    path = dataset / CAPACITY_NAME
     with path.open(encoding="utf-8", newline="") as source:
         rows = list(csv.DictReader(source))
     result = {}
@@ -62,7 +70,7 @@ def pump_stations(dataset):
     """Return pump points in EPSG:5181 with the district coded in the ETC prefix."""
     from .data import SEOUL_CRS
 
-    path = dataset / "raw/drainage/RAINPUMP.zip"
+    path = dataset / PUMP_ARCHIVE
     if not path.is_file():
         raise ValueError("빗물펌프장 위치 자료가 없습니다. 데이터 준비 명령을 실행하거나 균일 가정 배수율을 선택해 주세요.")
     with ZipFile(path) as archive:
@@ -174,9 +182,21 @@ def build_raster(dataset):
 
 def ensure_raster(dataset):
     path = raster_path(dataset)
-    inputs = [dataset / "processed/seoul_pump_capacity_by_district.csv", dataset / "raw/drainage/RAINPUMP.zip"]
-    if not path.is_file() or any(item.is_file() and item.stat().st_mtime > path.stat().st_mtime for item in inputs):
-        build_raster(dataset)
+    if not path.is_file():
+        return build_raster(dataset)
+    inputs = [dataset / CAPACITY_NAME, dataset / PUMP_ARCHIVE]
+    modified = path.stat().st_mtime
+    if any(item.is_file() and item.stat().st_mtime > modified for item in inputs):
+        # Downloading the reviewed pump archive gives it a newer timestamp on a clean install.
+        # Keep the measured raster when the input and output bytes still match the study.
+        for name, expected in REVIEWED_DRAINAGE_SHA256.items():
+            try:
+                with (dataset / name).open("rb") as source:
+                    matches = file_digest(source, "sha256").hexdigest() == expected
+            except FileNotFoundError:
+                matches = False
+            if not matches:
+                return build_raster(dataset)
     return path
 
 
