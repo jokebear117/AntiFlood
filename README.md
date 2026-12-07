@@ -43,14 +43,17 @@ AntiFlood/
 ├── Dataset/                 # 동결 지형과 정적 입력, 데이터 출처
 ├── dataset-audit/           # 동결 입력의 해시와 검증 자료
 ├── engine/                  # C++ WCA2D 엔진과 OpenMP 빌드
-├── src/antiflood/           # 전처리, TCP 송수신, API, 분석
+├── src/antiflood/           # 전처리, TCP 송수신, NetCDF4, API, 분석
 ├── web/                     # 지도 대시보드
 ├── scripts/                 # 실행과 실험 재현
 ├── docs/
-│   ├── figures/             # 아키텍처와 OpenMP 그림
-│   ├── results/             # 실험 원시 기록과 집계
-│   ├── RESEARCH.md          # 실험 방법과 결과
-│   └── VALIDATION.md        # 수치 일치와 동작 검증
+│   ├── ARCHITECTURE.md      # 구성과 데이터 흐름
+│   ├── RESEARCH.md          # 연구 방법과 공개 실험 결과
+│   ├── VALIDATION.md        # 수치 일치와 동작 검증
+│   ├── RUNNING.md           # 설치, 실행, 결과 조회
+│   ├── figures/             # 아키텍처와 연구 그림
+│   └── results/             # 실험 원시 기록과 집계
+├── outputs/                 # 로컬 실행 결과와 로그
 ├── EXPERIMENT_WINDOWS.json  # 대표 강우 기간
 ├── Launch.cmd               # Windows 실행기
 └── pyproject.toml            # Python 의존성
@@ -82,4 +85,4 @@ python -m antiflood.api
 
 완료 실행을 변환하는 방법은 실행 문서에 있습니다. [NetCDF4 변환과 조회](docs/RUNNING.md#완료-실행을-netcdf4로-저장)
 
-`python scripts/check-frozen-inputs.py`로 동결 입력을 확인하고, `python scripts/stream-experiment.py fair-pilot extreme`으로 극한 호우 세 모드를 대조할 수 있습니다. OpenMP 반복 측정과 공개 원시 기록의 집계 절차는 연구 기록에 있습니다. [실험 재현 명령](docs/RESEARCH.md#8-재현) [OpenMP 집계](docs/results/openmp/summary.json)
+`python scripts/check-frozen-inputs.py`로 동결 입력을 확인하고, `python scripts/stream-experiment.py fair-pilot extreme`으로 극한 호우 세 모드를 대조할 수 있습니다. OpenMP 반복 측정과 공개 원시 기록의 집계 절차는 연구 기록에 있습니다. [실험 재현 명령](docs/RESEARCH.md#8-재현) [공개 결과 폴더](docs/RESEARCH.md#81-공개-결과-폴더) [OpenMP 집계](docs/results/openmp/summary.json)
