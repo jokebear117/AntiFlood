@@ -26,13 +26,15 @@
 
 국지성 호우의 활성 Block 비율은 계산 단계로 가중해 2.7%였고, 극한 호우에서는 37.7%였습니다. 건너뛸 Block이 많을수록 시간 차이가 컸습니다. 모든 Block이 활성인 별도 합성 검사에서는 판정 비용이 더해져 Optimized가 Fair Reference보다 약 13% 느렸습니다. 서울 극한 호우를 대조한 별도 실행에서는 Original Reference, Fair Reference, Optimized의 저장 수심 150개와 사건 최대 수심이 비트 단위로 일치했습니다. 이 검사는 세 모드의 수치 일치를 확인한 것으로, 관측 수심에 대한 예측 정확도는 검증 범위 밖입니다. [수치 일치와 검증 범위](docs/VALIDATION.md#1-물리-계산의-수치-일치) [합성 검사](docs/RESEARCH.md#41-현재-입력-fair-reference-비교)
 
+**과학 데이터 저장.** 완료된 실행의 수심은 NetCDF4에 시간, 격자 좌표와 함께 저장할 수 있습니다. HDF5의 Chunking과 zlib 무손실 압축을 사용합니다. 국지성 호우 완료 실행 한 건에서 32개 프레임과 사건 최대 수심이 원본과 바이트 단위로 일치했습니다. 같은 격자 변수의 저장 공간은 약 36% 줄었고, 대표 전체 프레임을 읽는 데는 더 오래 걸렸습니다. [저장 비교](docs/RESEARCH.md#412-완료-실행의-netcdf4-저장) [조회 검증](docs/VALIDATION.md#8-netcdf4-저장과-조회-검증)
+
 ## 시스템 아키텍처
 
 ![AntiFlood 시스템 아키텍처](docs/figures/architecture.png)
 
 준비 단계에서 2022년 서울시 관측소 47곳의 강우를 10분 배열로 변환합니다. Producer는 과거 강우를 TCP로 재생하고, Consumer는 순번과 입력을 검증한 뒤 C++ 엔진에서 직전 수심을 이어 계산합니다. 필요한 강우값이 미확정이면 직전 상태를 저장하고 멈춥니다. 수신기는 수심, 실행 지표와 체크포인트를 로컬에 기록합니다.
 
-FastAPI는 저장 결과를 읽어 MapLibre 대시보드에 보냅니다. 물리 계산은 30m 격자, 유출 생략 판단은 16×16 Block, 지도 표시와 지점 조회는 100m Tile을 사용합니다. 지도에서 시간에 따른 수심과 엔진 간 차이를 열고, 자치구와 행정동 통계를 내보낼 수 있습니다. 선택 기능인 Solar는 질문을 분석 계획으로 바꾸고, Python이 저장 결과와 실험 기록에서 계산한 수치를 해석합니다. [시스템 상세](docs/ARCHITECTURE.md)
+FastAPI는 저장 결과를 읽어 MapLibre 대시보드에 보냅니다. 완료 실행에서는 유효한 NetCDF4 파일을 읽고, 파일이 없거나 사용할 수 없으면 기존 NPZ/NPY로 읽습니다. 물리 계산은 30m 격자, 유출 생략 판단은 16×16 Block, 지도 표시와 지점 조회는 100m Tile을 사용합니다. 지도에서 시간에 따른 수심과 엔진 간 차이를 열고, 자치구와 행정동 통계를 내보낼 수 있습니다. 선택 기능인 Solar는 질문을 분석 계획으로 바꾸고, Python이 저장 결과와 실험 기록에서 계산한 수치를 해석합니다. [시스템 상세](docs/ARCHITECTURE.md)
 
 ## 리파지토리 구조
 
@@ -77,5 +79,7 @@ python -m antiflood.api
 지형 타일과 기본 정적 입력은 저장소에 들어 있습니다. 준비 명령은 서울시 강우와 관측소, 펌프장 위치, 비교용 침수흔적도, 행정동 원본과 MapLibre 파일을 내려받고 동결 강우 배열을 만듭니다. [데이터 출처, 이용 조건과 수동 다운로드](Dataset/README.md)
 
 [로컬 대시보드](http://127.0.0.1:8000)를 열고 **New simulation**에서 지역과 강우 기간을 고른 뒤 **Run simulation**을 누릅니다. 같은 입력으로 두 모드를 비교하려면 계산 방식에서 **Fair Reference and Optimized**를 고릅니다. Windows에서는 최초 준비를 마친 뒤 기본 WSL 배포판과 같은 가상환경을 쓰는 `Launch.cmd`로도 열 수 있습니다. 분석 질문에 Solar를 사용하려면 `.env.example`을 `.env`로 복사해 `UPSTAGE_API_KEY`를 설정합니다. [설정과 대시보드 기능](docs/RUNNING.md)
+
+완료 실행의 NetCDF4 파일은 `python -m antiflood.netcdf_storage <실행-ID>`로 만듭니다. [NetCDF4 변환과 조회](docs/RUNNING.md#완료-실행을-netcdf4로-저장)
 
 `python scripts/check-frozen-inputs.py`로 동결 입력을 확인하고, `python scripts/stream-experiment.py fair-pilot extreme`으로 극한 호우 세 모드를 대조할 수 있습니다. OpenMP 반복 측정과 공개 원시 기록의 집계 절차는 연구 기록에 있습니다. [실험 재현 명령](docs/RESEARCH.md#8-재현) [OpenMP 집계](docs/results/openmp/summary.json)

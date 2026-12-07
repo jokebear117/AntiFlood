@@ -135,6 +135,20 @@ python -m antiflood.producer --experiment-window extreme --speed 60
 
 결과는 `outputs/frames/<실행 ID>/`에 저장됩니다. `run.json`에는 입력 지문, 계산 모드, 설정, 연결된 Reference, 실행 시간과 사건 최대 수심의 관측 기록 비교가 있습니다. 시각별 압축 `.npz`에는 수심과 Optimized의 Block 상태가, 동명의 `.json`에는 계산 시각, 수량, 계산 시간과 비교 지표가 있습니다. `block_map.npy`는 격자별 Block 번호, `maximum.npz`는 셀별 사건 최대 수심, `drainage.npz`는 셀별 배수능력과 출처 구분입니다. 지도 PNG는 요청에 따라 생성합니다. 저장한 분석은 `outputs/analyses/<분석 ID>.json`에 있으며 실행 결과 파일과 따로 관리합니다. 예전 `.npy`와 `.png` 실행도 다시 열 수 있습니다.
 
+### 완료 실행을 NetCDF4로 저장
+
+기존 가상환경 사용자는 저장소 루트에서 `python -m pip install -e .`를 실행해 `netCDF4` 의존성을 설치합니다. 완료 실행 ID로 다음 명령을 실행하면 해당 실행 폴더에 `simulation.nc`가 생깁니다.
+
+```bash
+python -m antiflood.netcdf_storage <실행-ID>
+```
+
+결과가 기본 `outputs/` 밖에 있다면 명령 앞에 `ANTIFLOOD_OUTPUT=/경로`를 지정합니다. 이 경로 아래에 `frames/<실행-ID>/`가 있어야 합니다. 명령은 완료 상태와 저장된 프레임 목록을 확인하고, 수심과 좌표를 대조한 뒤 파일을 공개합니다. 같은 이름의 파일이 있으면 그대로 보존하고 종료합니다.
+
+기존 화면에서 완료 실행을 열면 지도와 저장 시각별 지역 통계가 유효한 NetCDF4 파일의 수심을 읽습니다. 파일이 없거나 사용할 수 없으면 기존 NPZ/NPY를 읽습니다. Block 상태와 사건 최대 수심 조회는 기존 파일을 사용합니다. 두 형식을 함께 보관하므로 실행 폴더의 전체 크기는 늘어납니다. [변환과 조회 검증](VALIDATION.md#8-netcdf4-저장과-조회-검증)
+
+### 서버 설정
+
 일반적인 시뮬레이션 설정은 대시보드에서 지정합니다. 서버 운영 설정은 선택적으로 `.env`에 둡니다.
 
 | 환경 변수 | 용도 |
