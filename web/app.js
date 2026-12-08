@@ -3194,7 +3194,8 @@ function keyResult(session) {
   if (!scenario) return "";
   const against = session.experiments.find(item => item.label === scenario.comparison.against);
   const change = scenario.comparison.final_flooded_area_km2;
-  const relative = change.relative == null ? "" : ` (${signedPercent(change.relative)})`;
+  const relative = change.resolved === false ? " (within model noise)"
+    : change.relative == null ? "" : ` (${signedPercent(change.relative)})`;
   return `${experimentName(scenario, session)}: ${signedKm2(change.difference)}${relative} flooded area vs ${against ? experimentName(against, session) : "Baseline"}`;
 }
 
@@ -3307,7 +3308,8 @@ function renderDockComparison(session) {
   const depth = comparison.max_depth_m;
   el("dock-compare-values").replaceChildren(
     value("Flooded area at the end", km2(area.scenario), `${experimentName(baseline, session)} ${km2(area.baseline)}`),
-    value("Difference", signedKm2(area.difference), signedPercent(area.relative)),
+    value("Difference", signedKm2(area.difference), area.resolved === false
+      ? `Within model noise of ${km2(area.noise)}` : signedPercent(area.relative)),
     value("Deepest water", `${num(depth.scenario, 2)} m`, `${experimentName(baseline, session)} ${num(depth.baseline, 2)} m`),
   );
   el("dock-attribution").textContent = comparison.attribution === "combined"

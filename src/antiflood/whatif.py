@@ -33,8 +33,16 @@ LOG = logging.getLogger("antiflood.whatif")
 POLICIES = ("no_rain", "continue_current")
 MAX_HORIZON_MINUTES = int(os.getenv("ANTIFLOOD_WHATIF_MAX_MINUTES", "180"))
 RAIN_SCALE_RANGE = (0.0, 3.0)
-FORMAT = 2
+FORMAT = 3
 CELL_KM2 = CELL_M * CELL_M / 1e6
+# Perturbed twins run with every baseline; the perturbation is the size of the snapshot's float32 rounding. Single
+# twins changed the Seoul flooded area by up to 0.0117 km2 at two wet snapshots (8 seeds each), so the noise is twice
+# the largest change of three twins, which covered all sixteen (docs/results/whatif-sensitivity/).
+TWIN_SEEDS = (1, 2, 3)
+TWIN_PERTURBATION = 2.0 ** -24
+NOISE_FACTOR = 2.0
+# Depth changes below the kernel's flow threshold (1 mm) are not reported as effects.
+DEPTH_NOISE_FLOOR_M = 0.001
 
 
 class WhatIfError(ValueError):
@@ -310,6 +318,12 @@ class WhatIfExecutor:
         except (FileNotFoundError, analysis.AnalysisError) as exc:
             LOG.warning("Region statistics unavailable for what-if %s (%s)", out.name, exc)
             regional = []
+        sensitivity = None
+        if request.is_baseline() and cells.size and regional:
+            district_ids = regions.run_index(run, "district").ravel()
+            codes = {row["code"]: regions.catalog().get("district", row["code"])[0] for row in regional}
+            sensitivity = self._sensitivity(request, session, [item["flooded_area_km2"] for item in series], rain_mm,
+                                            quality, intervals, cells, district_ids, codes, cancelled)
         peak = max(series, key=lambda item: item["flooded_area_km2"]) if cells.size else None
         result = {
             "format": FORMAT, "id": out.name, "snapshot_id": request.snapshot_id, "source_run_id": directory.name,
@@ -329,6 +343,7 @@ class WhatIfExecutor:
                      "max_depth_m": float(maximum[seoul].max()) if cells.size else None,
                      "ever_flooded_area_km2": flooded_km2(session.maximum_depth, cells)},
             "districts": regional,
+            "sensitivity": sensitivity,
             "map": {"run_id": out.name, "frame_ids": frame_ids, "final_frame_id": frame_ids[-1],
                     "maximum_image": f"/api/runs/{out.name}/maximum.png"},
             "water_balance": {"initial_m3": session.initial_m3, "rain_m3": session.rain_m3,
@@ -344,6 +359,54 @@ class WhatIfExecutor:
         }
         history.write_json(out / "whatif.json", result)
         return result
+
+    def _sensitivity(self, request, session, areas, rain_mm, quality, intervals, cells, district_ids, codes, cancelled):
+        """Spread of the outputs when the snapshot depth is perturbed by its own float32 rounding.
+
+        The WCA2D update amplifies perturbations of 1e-9 m to centimetres at a few hundred cells within 30 minutes,
+        so a scenario difference no larger than this spread is numerical noise, not an effect of the scenario."""
+        def outputs(state, area_series):
+            depth = state.depth
+            flooded = depth >= FLOOD_DEPTH_M
+            return {"final_flooded_area_km2": area_series[-1], "peak_flooded_area_km2": max(area_series),
+                    "ever_flooded_area_km2": flooded_km2(state.maximum_depth, cells),
+                    "max_depth_m": float(state.maximum_depth[cells].max()),
+                    "districts": {code: float(np.count_nonzero(flooded & (district_ids == i)) * CELL_KM2)
+                                  for code, i in codes.items()}}
+
+        began = perf_counter()
+        reference = outputs(session, areas)
+        spread = {key: 0.0 for key in reference if key != "districts"}
+        district_spread = 0.0
+        for seed in TWIN_SEEDS:
+            twin, _ = self.branch(request.snapshot_id, request.drainage_scale)
+            wet = twin.depth > 0
+            signs = np.random.default_rng(seed).choice((-1.0, 1.0), int(wet.sum()))
+            twin.depth[wet] *= 1 + signs * TWIN_PERTURBATION
+            twin.maximum_depth[:] = twin.depth
+            twin.budget[4] = twin.depth.max()
+            start = twin.time
+            twin_areas = []
+            for i in range(intervals):
+                interval_start = start + i * INTERVAL
+                twin.set_rain(RainInterval(interval_start, interval_start + INTERVAL,
+                                           interval_start + timedelta(minutes=9), rain_mm, (), quality))
+                while not twin.advance_step():
+                    if cancelled():
+                        raise Cancelled()
+                twin.interval = None
+                twin_areas.append(flooded_km2(twin.depth, cells))
+            member = outputs(twin, twin_areas)
+            for key in spread:
+                spread[key] = max(spread[key], abs(member[key] - reference[key]))
+            district_spread = max([district_spread] + [abs(member["districts"][c] - reference["districts"][c])
+                                                       for c in codes])
+        return {**spread, "district_flooded_area_km2": district_spread, "members": len(TWIN_SEEDS),
+                "relative_perturbation": TWIN_PERTURBATION, "calculation_seconds": round(perf_counter() - began, 3),
+                "noise_factor": NOISE_FACTOR,
+                "method": "largest change of each output over twins whose snapshot depth was scaled by 1 +/- 2^-24 "
+                          "per wet cell; a scenario difference counts as an effect when it exceeds noise_factor times "
+                          "this change"}
 
     @staticmethod
     def _lower_priority():
@@ -367,10 +430,21 @@ def compare(baseline, scenario):
     second = WhatIfRequest(**scenario["parameters"])
     changed = changed_variables(second, first)
 
-    def delta(a, b):
+    sensitivity = baseline.get("sensitivity")
+
+    def noise_of(key, floor):
+        return max(NOISE_FACTOR * sensitivity[key], floor) if sensitivity else None
+
+    def resolved(difference, noise):
+        return abs(difference) > noise if difference is not None and noise is not None else None
+
+    def delta(a, b, noise=None):
         difference = b - a if a is not None and b is not None else None
         return {"baseline": a, "scenario": b, "difference": difference,
-                "relative": difference / a if a and difference is not None else None}
+                "relative": difference / a if a and difference is not None else None,
+                "noise": noise, "resolved": resolved(difference, noise)}
+
+    district_noise = noise_of("district_flooded_area_km2", CELL_KM2)
 
     series = [{"time": b["time"], "minutes": b["minutes"], "baseline_km2": b["flooded_area_km2"],
                "scenario_km2": s["flooded_area_km2"], "difference_km2": delta(b["flooded_area_km2"], s["flooded_area_km2"])["difference"]}
@@ -381,21 +455,27 @@ def compare(baseline, scenario):
         base = by_code.get(row["code"])
         if base is None or row["flooded_area_km2"] is None or base["flooded_area_km2"] is None:
             continue
+        difference = row["flooded_area_km2"] - base["flooded_area_km2"]
         districts.append({"code": row["code"], "name": row["name"], "baseline_km2": base["flooded_area_km2"],
-                          "scenario_km2": row["flooded_area_km2"],
-                          "difference_km2": row["flooded_area_km2"] - base["flooded_area_km2"]})
+                          "scenario_km2": row["flooded_area_km2"], "difference_km2": difference,
+                          "resolved": resolved(difference, district_noise)})
     districts.sort(key=lambda row: -abs(row["difference_km2"]))
     return {
         "baseline_id": baseline["id"], "scenario_id": scenario["id"], "changed": changed, "flood_scope": scope,
         "attribution": "single_variable" if len(changed) == 1 else ("none" if not changed else "combined"),
         "attribution_note": None if len(changed) <= 1 else
         "Rain and drainage both changed, so the difference is their combined effect, not either one alone.",
-        "final_flooded_area_km2": delta(baseline["final"]["flooded_area_km2"], scenario["final"]["flooded_area_km2"]),
-        "peak_flooded_area_km2": delta(baseline["peak"]["flooded_area_km2"], scenario["peak"]["flooded_area_km2"]),
-        "ever_flooded_area_km2": delta(baseline["peak"]["ever_flooded_area_km2"], scenario["peak"]["ever_flooded_area_km2"]),
-        "max_depth_m": delta(baseline["peak"]["max_depth_m"], scenario["peak"]["max_depth_m"]),
+        "final_flooded_area_km2": delta(baseline["final"]["flooded_area_km2"], scenario["final"]["flooded_area_km2"],
+                                        noise_of("final_flooded_area_km2", CELL_KM2)),
+        "peak_flooded_area_km2": delta(baseline["peak"]["flooded_area_km2"], scenario["peak"]["flooded_area_km2"],
+                                       noise_of("peak_flooded_area_km2", CELL_KM2)),
+        "ever_flooded_area_km2": delta(baseline["peak"]["ever_flooded_area_km2"], scenario["peak"]["ever_flooded_area_km2"],
+                                       noise_of("ever_flooded_area_km2", CELL_KM2)),
+        "max_depth_m": delta(baseline["peak"]["max_depth_m"], scenario["peak"]["max_depth_m"],
+                             noise_of("max_depth_m", DEPTH_NOISE_FLOOR_M)),
         "final_water_m3": delta(baseline["final"]["water_m3"], scenario["final"]["water_m3"]),
-        "series": series, "districts": districts[:8],
+        "series": series, "districts": districts[:8], "district_noise_km2": district_noise,
+        "unresolved_districts": sum(1 for row in districts if row["resolved"] is False),
     }
 
 
