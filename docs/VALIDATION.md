@@ -123,13 +123,13 @@ Optimized 엔진을 고친 뒤에는 WSL에서 `python scripts/check-blocks.py`�
 
 ## 6. 알려진 문제
 
-- **성능 기준선.** 동결 입력과 Fair Reference로 다시 측정한 것은 대표 사건 다섯 개의 4스레드 비교다. 입력 속도별, 배수별, Block 크기별 결론은 이전 입력과 Original Reference 기준이고, OpenMP 스레드 실험은 정렬 수정 전 지형 기준이다(D-02, D-03).
-- **높은 활성 비율의 손해.** 활성 Block이 대부분이면 Optimized가 Fair Reference보다 느리다(D-05).
+- **성능 기준선.** 동결 입력과 Fair Reference로 다시 측정한 것은 대표 사건 다섯 개와 2022년 호우 후보 211개 전체의 4스레드 비교다([연구 기록](RESEARCH.md#2022년-호우-211개-전체)). 입력 속도별, 배수별, Block 크기별 결론은 이전 입력과 Original Reference 기준이고, OpenMP 스레드 실험은 정렬 수정 전 지형 기준이다(D-02, D-03).
+- **높은 활성 비율의 손해.** 활성 Block이 대부분이면 Optimized가 Fair Reference보다 느리다(D-05). 2022년 호우 211개는 단계 가중 활성 비율이 최대 40.8%였고 느린 사건이 없었다. 단축과 활성 비율의 직선 관계로 외삽하면 손익분기는 약 57%지만 측정하지 않았다.
 - **시간 간격 식.** 시간 간격은 직전 단계 최고 수심으로 속도를 추정하는 경험식이며 엄밀한 CFL 조건이 아니다. 두 모드가 같은 식을 쓰므로 비교 공정성에는 영향이 없다.
 - **지형 처리 버전.** FABDEM 정렬 수정(`7d51146`) 전에 계산한 실행은 `run.json` 조건에 `terrain`이 없다. 대시보드는 이 실행을 열 수 있지만 표고를 함께 쓰는 집계와 What-if 분기는 거부하고, 헤더에는 완충 영역을 포함한 전체 계산 영역 값임을 표시한다. History 목록은 두 버전을 구분해 보여 주지 않는다. OpenMP와 Block 크기 실험, 이전 입력 실험은 수정 전 지형의 기록이다.
 - **격자 단위 수치 민감성.** 이미 물이 있는 프레임에서 원래 강우로 분기하면 원본 연속 계산과 일부 격자의 수심이 수 cm 다르다. 원인은 Snapshot을 float32로 저장하는 정밀도 손실이고, 모델이 그 크기의 차이를 키우기 때문이다. 서울 극한 호우 실행(`71bc1f38…`)을 처음부터 다시 계산하자 100번 프레임이 저장본과 바이트까지 같았다. 90번 프레임도 같았다. 그 float64 상태로 이어 계산하면 다음 세 구간의 차이가 2.2×10⁻⁷m 이하였지만, float32로 반올림한 상태에서는 최대 0.104m, 10⁻⁹m 무작위 섭동에서는 최대 0.194m까지 커졌다. 차이가 1mm를 넘은 격자는 552~2,601개(전체의 0.31% 이하)였고, 서울 5cm 침수 면적 차이는 0.0027km² 이하였다. 시간 간격 초기값을 직전 단계 값 대신 Snapshot 최댓값으로 바꿔도 결과가 같아 시간 간격 상태는 원인이 아니다. 이 민감성은 WCA2Dv1 물리 계산의 성질이라 고치지 않았고, What-if 비교가 차이를 잡음과 구분하게 했다([설계](ARCHITECTURE.md#what-if-실행기와-solar-연구-에이전트)). 같은 이유로 Fair Reference와 Optimized의 비트 단위 일치는 두 계산이 덧셈 순서까지 같다는 강한 증거다. 근거는 [`whatif-sensitivity/`](results/whatif-sensitivity/)이고 `python scripts/probes/whatif_sensitivity.py <실행 ID> --out <파일>`로 재현한다.
 - **수면과 외부 배수.** 한강과 저수지 수면을 걸러 낼 신뢰할 만한 수체 마스크가 없어 수면도 침수 면적에 들어간다. 서울 밖 완충 영역의 배수율 5mm/h는 가정이며, 78.7mm/h로 바꾸면 극한 호우의 서울 누적 침수 면적이 54.80km²에서 48.97km²로 줄었다([경계 감사](audit/BOUNDARY.md)).
-- **미검증 범위.** 실제 침수 관측과의 정확도, 정전과 디스크 손상 뒤 복구, 브라우저에서의 실제 마우스 조작, 반복 실행 간 성능 분산, 4코어 외 CPU에서의 성능, Solar 응답의 반복 성공률.
+- **미검증 범위.** 실제 침수 관측과의 정확도, 정전과 디스크 손상 뒤 복구, 브라우저에서의 실제 마우스 조작, 반복 측정하지 않은 191개 호우의 실행 간 성능 분산, 4코어 외 CPU에서의 성능, Solar 응답의 반복 성공률.
 
 ## 7. 재현 방법과 근거 파일
 
@@ -152,6 +152,7 @@ Optimized 엔진을 고친 뒤에는 WSL에서 `python scripts/check-blocks.py`�
 | FABDEM 정렬 | `PYTHONPATH=src python scripts/audit/final_dem.py` | [`final-review/dem.json`](results/final-review/dem.json) |
 | 최종 회귀 묶음 | `RUN=<실행> PAIR=<Reference/Optimized 실행> SMALL=<작은 실행> bash scripts/audit/final_regression.sh` | [`final-review/regression/`](results/final-review/regression/) |
 | Fair Reference 반복 성능 | `python scripts/audit/final_timing.py run`, `python scripts/audit/final_timing.py report` | [`results/final-timing/`](results/final-timing/) |
+| 2022년 호우 211개 성능 | `ANTIFLOOD_OUTPUT=<출력> python scripts/all-storms-experiment.py run`, 같은 명령의 `repeat`, `report --out docs/results/all-storms` | [`results/all-storms/`](results/all-storms/) |
 | 정렬 전후 대표 결과 | `PYTHONPATH=src python scripts/audit/final_results.py <수정 전 실행> <수정 후 실행>` | [`final-review/representative.json`](results/final-review/representative.json) |
 
 Phase 2와 Phase 3의 서울 전역 실행 출력(수심 프레임)은 용량 때문에 Git에 넣지 않았다. 대조 기준이 필요하면 같은 실행 조건으로 다시 계산한다.
@@ -237,3 +238,10 @@ ANTIFLOOD_ENGINE="$scratch/default/antiflood_engine.so" "$py" scripts/check-bloc
 
 처음 시험에서 Solar가 관찰 도구만 다섯 번 반복했고, 결론 검사가 실험 조건 수치(60분, 0.5배)를 근거 없는 수치로 버렸다. 관찰은 서버가 먼저 실행하고 이후 요청에는 관찰 도구를 주지 않도록 바꿨고, 실험 조건을 허용 수치로 넘겼다. 확인하지 않은 범위는 Solar 응답의 반복 성공률, 서울 전역 실시간 실행 중 분기 계산이 원본 지연에 주는 영향, 장시간 연속 운영이다.
 
+## 11. 2022년 호우 211개 측정의 반복 집계 오류
+
+211개 호우의 1차 측정은 사건마다 한 줄씩 정상 기록됐다. 211개 모두 두 방식의 단계 수가 같았고, 마지막 프레임과 사건 최대 수심이 바이트까지 같았다. 측정 내내 AC 전원이었다. 문제는 반복 측정에서 나왔다. 호우 후보 211개가 기간 번호 93개를 나눠 쓰는데, 처음 스크립트(`aef3169`)는 반복 대상을 기간 번호로 골랐다. 그래서 기간마다 마지막 호우 하나만 두 번 더 쟀고, 보고서는 그 중앙값을 같은 기간의 다른 호우에도 덮어썼다. 128번 기간의 짧은 호우 네 개가 8월 8일 극한 호우와 같은 199.1초로 나와서 오류를 발견했다. 이 상태의 총 단축은 62.3%였다.
+
+`42a36ca`에서 사건을 시작 시각으로 구분하도록 고쳤다. 이미 잰 반복 24회에는 실제로 잰 호우의 시작 시각을 붙였고(고치기 전 기록은 `repeats-before-fix.jsonl`), 그 호우의 구간 수와 기록된 구간 수가 같은지 확인했다. 그다음 빠진 반복 16회를 더 쟀다. 스크립트 커밋은 바뀌었지만 시간을 잰 코드와 엔진의 해시(`source_sha256` `fdb97feb…`)는 1차 측정과 같다. 반복 측정은 이 해시가 같을 때만 실행되며, 두 커밋은 `summary.json`의 `harness_commits`에 남겼다. 원래 계획한 15개에 더해, 고치기 전에 잘못 고른 호우 5개도 세 번 측정한 기록으로 남아 20개가 세 번 측정됐다.
+
+세 번 잰 20개 사건에서 Fair Reference 시간의 반복 간 차이는 1.3% 이하였다. Optimized는 1초 이상 걸린 사건에서 5.5% 이하였고, 0.4초 안팎의 짧은 사건 하나만 0.37초와 0.51초로 37% 차이가 났다. 고친 뒤의 총 단축은 67.2%, 사건별 중앙값은 82.7%다.
