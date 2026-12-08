@@ -1,0 +1,26 @@
+{
+ "git_commit": "d7f646a04c847a79f3e4aaca81ea042639b2f73d",
+ "git_dirty": false,
+ "source_sha256": "fdb97feb2f1f44820c47a0e21dd362e0dbc04f4152a6b2ad15a5de279990abea",
+ "engine_sha256": "1e3392cb6960e1ff984a76e73afc0360667c1bd67b72b231db2ac0089465dbfd",
+ "experiment_windows_sha256": "92dbf5e12648a64ba4306a5cc6d4ee99fee51864132976a77591374a7fb97bc6",
+ "data_sha256": {
+  "raw/rainfall/rainfall_2022.zip": "f324bb48680e539269768d576efdc6b5fffa170058153c29ff04305747ac8035",
+  "raw/dem/N37E126_FABDEM_V1-2.tif": "c9eab34603f3bc8200ba78c7f4a5224c57b4f2662f7cd4a13e462c02786de04b",
+  "raw/dem/N37E127_FABDEM_V1-2.tif": "55a36559c83df1e6848f60a4acf9cc15a522e7ef8508679b948a11522b2c1b14",
+  "processed/seoul_drainage_capacity_30m.tif": "1f87c4fc4f739e2eacae4dab50b15eb3756d334d8ec4607f049ec277a966d295",
+  "processed/seoul_boundary_2025.geojson": "e90e4a29d26565310ec1e8910e44cb95ebc43935417c1c353f7f79aa8c6f0d2c",
+  "processed/seoul_admin_regions_20220701.geojson": "0bbfd9793628f82dd210a7a4d811e073dc09bb8ea4f1dec86e2cad32071441cd",
+  "manifest.json": "b0bec184ee5ead950aa68a0f79257a31e66f406729cc2f141ee415a0fcaf23ee",
+  "processed/rainfall/dd29a864a4248c24213333fd8f08494fbe5d1f1dfcbceec877f61f87cc3e5aa7.npy": "dd29a864a4248c24213333fd8f08494fbe5d1f1dfcbceec877f61f87cc3e5aa7",
+  "processed/rainfall/stations-1437c5a1a3a7fd800ce338963a0c144a52f5d09a21f923cd0fdfaf166bfafda2.csv": "1437c5a1a3a7fd800ce338963a0c144a52f5d09a21f923cd0fdfaf166bfafda2"
+ },
+ "host_os": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+ "cpu": "Intel(R) Core(TM) Ultra X7 358H",
+ "logical_cpus": 16,
+ "python": "3.12.3",
+ "numpy": "2.5.5",
+ "rasterio": "1.5.2",
+ "command": "scripts/rate-experiment.py run",
+ "started_at": 1796716124.2750788
+}

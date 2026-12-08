@@ -98,7 +98,7 @@ Optimized 엔진을 고친 뒤에는 WSL에서 `python scripts/check-blocks.py`�
 | 번호 | 결함 | 현재 상태 |
 | --- | --- | --- |
 | D-01 | 결측 한도를 넘으면 수심을 0으로 초기화 (높음). 호우 중 한 구간에 관측소 4곳을 빼자 자정의 5cm 이상 면적이 27.4km²에서 11.2km²로 줄었다. | 해소. 동결 입력에서 미확정 구간이면 상태를 저장하고 멈춘다(2, 3절). |
-| D-02 | 성능 기준선에 Loop Fusion과 Block 순서 배치가 빠짐 (높음) | 해소한 범위가 있음. 동결 입력의 대표 사건 다섯 개를 Fair Reference와 세 번씩 다시 측정해 대표 표를 바꿨다([최종 검토](audit/FINAL_REVIEW.md) 6장). 입력 속도, 스레드, 배수, Block 크기 실험은 다시 측정하지 않았다. |
+| D-02 | 성능 기준선에 Loop Fusion과 Block 순서 배치가 빠짐 (높음) | 해소한 범위가 있음. 동결 입력의 대표 사건 다섯 개를 Fair Reference와 세 번씩 다시 측정해 대표 표를 바꿨다([최종 검토](audit/FINAL_REVIEW.md) 6장). 입력 속도는 동결 입력과 Fair Reference로 다시 측정했다([연구 기록](RESEARCH.md#46-입력-속도)). 스레드, 배수, Block 크기 실험은 다시 측정하지 않았다. |
 | D-03 | 대표 성능 표가 커밋되지 않은 코드에서 나옴 | 부분 해소. 현재 스크립트는 측정 중 소스 변경을 거부한다. 이전 표는 연구 기록에 그 사실을 적었다. |
 | D-04 | 관측 시각을 검사하지 않음 | 해소. 구간과 맞지 않는 관측 시각은 오류로 끝난다. |
 | D-05 | 활성 비율이 높으면 Optimized가 느림, 최소 배율을 한 반복으로 보고 | 미해결. 합성 100% 활성에서 Fair보다 약 13% 느렸다. 전환 규칙이 없다. |
@@ -123,7 +123,7 @@ Optimized 엔진을 고친 뒤에는 WSL에서 `python scripts/check-blocks.py`�
 
 ## 6. 알려진 문제
 
-- **성능 기준선.** 동결 입력과 Fair Reference로 다시 측정한 것은 대표 사건 다섯 개와 2022년 호우 후보 211개 전체의 4스레드 비교다([연구 기록](RESEARCH.md#2022년-호우-211개-전체)). 입력 속도별, 배수별, Block 크기별 결론은 이전 입력과 Original Reference 기준이고, OpenMP 스레드 실험은 정렬 수정 전 지형 기준이다(D-02, D-03).
+- **성능 기준선.** 동결 입력과 Fair Reference로 다시 측정한 것은 대표 사건 다섯 개와 2022년 호우 후보 211개 전체의 4스레드 비교, 극한 호우 창의 입력 속도 실험이다([연구 기록](RESEARCH.md#2022년-호우-211개-전체), [입력 속도](RESEARCH.md#46-입력-속도)). 배수별, Block 크기별 결론은 이전 입력과 Original Reference 기준이고, OpenMP 스레드 실험은 정렬 수정 전 지형 기준이다(D-02, D-03).
 - **높은 활성 비율의 손해.** 활성 Block이 대부분이면 Optimized가 Fair Reference보다 느리다(D-05). 2022년 호우 211개는 단계 가중 활성 비율이 최대 40.8%였고 느린 사건이 없었다. 단축과 활성 비율의 직선 관계로 외삽하면 손익분기는 약 57%지만 측정하지 않았다.
 - **시간 간격 식.** 시간 간격은 직전 단계 최고 수심으로 속도를 추정하는 경험식이며 엄밀한 CFL 조건이 아니다. 두 모드가 같은 식을 쓰므로 비교 공정성에는 영향이 없다.
 - **지형 처리 버전.** FABDEM 정렬 수정(`7d51146`) 전에 계산한 실행은 `run.json` 조건에 `terrain`이 없다. 대시보드는 이 실행을 열 수 있지만 표고를 함께 쓰는 집계와 What-if 분기는 거부하고, 헤더에는 완충 영역을 포함한 전체 계산 영역 값임을 표시한다. History 목록은 두 버전을 구분해 보여 주지 않는다. OpenMP와 Block 크기 실험, 이전 입력 실험은 수정 전 지형의 기록이다.
@@ -152,6 +152,7 @@ Optimized 엔진을 고친 뒤에는 WSL에서 `python scripts/check-blocks.py`�
 | FABDEM 정렬 | `PYTHONPATH=src python scripts/audit/final_dem.py` | [`final-review/dem.json`](results/final-review/dem.json) |
 | 최종 회귀 묶음 | `RUN=<실행> PAIR=<Reference/Optimized 실행> SMALL=<작은 실행> bash scripts/audit/final_regression.sh` | [`final-review/regression/`](results/final-review/regression/) |
 | Fair Reference 반복 성능 | `python scripts/audit/final_timing.py run`, `python scripts/audit/final_timing.py report` | [`results/final-timing/`](results/final-timing/) |
+| 입력 속도와 대기열 모형 | `ANTIFLOOD_OUTPUT=<출력> python scripts/rate-experiment.py run`, 같은 명령의 `report --out docs/results/input-rate` | [`results/input-rate/`](results/input-rate/) |
 | 2022년 호우 211개 성능 | `ANTIFLOOD_OUTPUT=<출력> python scripts/all-storms-experiment.py run`, 같은 명령의 `repeat`, `report --out docs/results/all-storms` | [`results/all-storms/`](results/all-storms/) |
 | 정렬 전후 대표 결과 | `PYTHONPATH=src python scripts/audit/final_results.py <수정 전 실행> <수정 후 실행>` | [`final-review/representative.json`](results/final-review/representative.json) |
 
@@ -245,3 +246,7 @@ ANTIFLOOD_ENGINE="$scratch/default/antiflood_engine.so" "$py" scripts/check-bloc
 `42a36ca`에서 사건을 시작 시각으로 구분하도록 고쳤다. 이미 잰 반복 24회에는 실제로 잰 호우의 시작 시각을 붙였고(고치기 전 기록은 `repeats-before-fix.jsonl`), 그 호우의 구간 수와 기록된 구간 수가 같은지 확인했다. 그다음 빠진 반복 16회를 더 쟀다. 스크립트 커밋은 바뀌었지만 시간을 잰 코드와 엔진의 해시(`source_sha256` `fdb97feb…`)는 1차 측정과 같다. 반복 측정은 이 해시가 같을 때만 실행되며, 두 커밋은 `summary.json`의 `harness_commits`에 남겼다. 원래 계획한 15개에 더해, 고치기 전에 잘못 고른 호우 5개도 세 번 측정한 기록으로 남아 20개가 세 번 측정됐다.
 
 세 번 잰 20개 사건에서 Fair Reference 시간의 반복 간 차이는 1.3% 이하였다. Optimized는 1초 이상 걸린 사건에서 5.5% 이하였고, 0.4초 안팎의 짧은 사건 하나만 0.37초와 0.51초로 37% 차이가 났다. 고친 뒤의 총 단축은 67.2%, 사건별 중앙값은 82.7%다.
+
+## 12. 입력 속도 실험의 대기열 모형 기각
+
+입력 속도 실험(`d7f646a`)은 4초 주기 실행에서 잰 입력별 처리 시간으로 더 빠른 주기의 게시 시각을 예측하는 단일 서버 대기열 모형을 미리 정했다. 수용 기준은 모든 모드와 주기에서 반복 중앙값이 입력별 지연 오차 p95 max(0.1초, 주기의 25%) 이하, 기한 초과율 차이 3%p 이하, 지연 P95 상대 오차 15% 이하인 것이었다. 2초 주기만 기준을 통과했고, 1.5초 이하에서는 지연 오차 p95가 0.29~3.23초로 기준을 넘었다. 같은 입력의 계산 시간 합이 실행마다 4초 실행보다 1~22% 길었고, 이 차이가 밀린 대기열에서 누적됐다. 규칙대로 모형을 다시 맞추지 않았고 2022년 전체 입력에 대한 외삽도 보고하지 않는다. 이 실행 간 변동의 원인(발열, 전력 관리, WSL 스케줄링)은 확인하지 않았다. 기한 초과율 예측 자체는 실제와 2.7%p 안에서 맞았다.
