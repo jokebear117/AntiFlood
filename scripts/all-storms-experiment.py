@@ -137,10 +137,10 @@ def run():
     FOLDER.mkdir(parents=True, exist_ok=True)
     done = set()
     if RECORDS.exists():
-        done = {json.loads(line)["period"] for line in RECORDS.read_text(encoding="utf-8").splitlines()}
+        done = {json.loads(line)["start_kst"] for line in RECORDS.read_text(encoding="utf-8").splitlines()}
     (FOLDER / "environment.json").write_text(json.dumps(se.environment(), indent=1, default=str), encoding="utf-8")
     for index, storm in enumerate(storms()):
-        if storm["period"] in done:
+        if storm["start"].isoformat() in done:
             continue
         se.wait_for_ac()
         ac_before = se.on_ac_power()
@@ -174,27 +174,31 @@ def clean(results):
 def repeat():
     start_identity = identity()
     rows = [json.loads(line) for line in RECORDS.read_text(encoding="utf-8").splitlines()]
-    if {(r["git_commit"], r["source_sha256"]) for r in rows} != {(start_identity["git_commit"], start_identity["source_sha256"])}:
-        raise RuntimeError("Repeat with the revision of the first pass.")
-    reduction = {r["period"]: 1 - r["optimized"]["calculation_seconds"] / r["fair"]["calculation_seconds"] for r in rows}
+    if start_identity["git_dirty"] is not False:
+        raise RuntimeError("Commit the source first so the measurement is tied to one revision.")
+    # The timed code is identified by source_sha256; this script is not part of it.
+    if {r["source_sha256"] for r in rows} != {start_identity["source_sha256"]}:
+        raise RuntimeError("Repeat with the timed source of the first pass.")
+    reduction = {r["start_kst"]: 1 - r["optimized"]["calculation_seconds"] / r["fair"]["calculation_seconds"] for r in rows}
     heaviest = sorted(rows, key=lambda r: -r["fair"]["calculation_seconds"])[:REPEAT_HEAVIEST]
-    chosen = {r["period"] for r in heaviest} | {p for p, v in reduction.items() if v < REPEAT_BELOW}
+    chosen = {r["start_kst"] for r in heaviest} | {k for k, v in reduction.items() if v < REPEAT_BELOW}
     done = set()
     if REPEATS.exists():
-        done = {(json.loads(l)["period"], json.loads(l)["repeat"]) for l in REPEATS.read_text(encoding="utf-8").splitlines()}
-    by_period = {storm["period"]: storm for storm in storms()}
+        done = {(json.loads(l)["start_kst"], json.loads(l)["repeat"]) for l in REPEATS.read_text(encoding="utf-8").splitlines()}
+    by_start = {storm["start"].isoformat(): storm for storm in storms()}
     for number in (2, 3):
-        for period in sorted(chosen):
-            if (period, number) in done:
+        for start in sorted(chosen):
+            if (start, number) in done:
                 continue
-            storm = by_period[period]
+            storm = by_start[start]
+            period = storm["period"]
             se.wait_for_ac()
             ac_before = se.on_ac_power()
             order = MODES if number == 3 else MODES[::-1]
             results = {mode: stream(storm, mode) for mode in order}
             if identity() != start_identity:
                 raise RuntimeError("Source changed during timing.")
-            row = {"period": period, "repeat": number, "order": list(order),
+            row = {"period": period, "start_kst": start, "repeat": number, "order": list(order),
                    "fair": results["fair"], "optimized": results["optimized"],
                    "arrays_identical": same_arrays(results["fair"]["run_id"], results["optimized"]["run_id"]),
                    "ac_power": [ac_before, se.on_ac_power()], "measured_at": time.time(), **start_identity}
@@ -211,7 +215,7 @@ def report(out):
     rows = [json.loads(line) for line in RECORDS.read_text(encoding="utf-8").splitlines()]
     repeats = [json.loads(line) for line in REPEATS.read_text(encoding="utf-8").splitlines()] if REPEATS.exists() else []
     for row in rows:
-        runs = [row] + [r for r in repeats if r["period"] == row["period"]]
+        runs = [row] + [r for r in repeats if r["start_kst"] == row["start_kst"]]
         row["runs"] = len(runs)
         for mode in MODES:
             row[f"{mode}_s"] = median(r[mode]["calculation_seconds"] for r in runs)
@@ -256,7 +260,8 @@ def report(out):
         "all_arrays_identical": all(r["arrays_identical"] for r in rows + repeats),
         "all_steps_equal": all(r["steps_equal"] for r in rows),
         "all_on_ac": all(all(r["ac_power"]) for r in rows + repeats),
-        "single_revision": len({(r["git_commit"], r["source_sha256"]) for r in rows + repeats}) == 1,
+        "single_timed_source": len({r["source_sha256"] for r in rows + repeats}) == 1,
+        "harness_commits": sorted({r["git_commit"] for r in rows + repeats}),
         "repeated_storms": sum(r["runs"] == 3 for r in rows),
         "update_time_seconds": {mode: latency(mode) for mode in MODES},
         "fair_total_seconds": float(fair.sum()), "optimized_total_seconds": float(optimized.sum()),
