@@ -602,9 +602,15 @@ Optimized 8스레드의 스레드별 작업량을 보면, 국지성 호우의 `s
 | `python scripts/dataset-impact.py` | `dataset-audit/dataset_impact.json` |
 | `python scripts/stream-experiment.py fair-pilot extreme` | 세 모드 단회 비교 (출력 경로의 `experiments/fair-pilot.json`) |
 | `python scripts/audit/final_timing.py run` 뒤 `... report` | 4.1절 Fair Reference 반복 비교 (출력 경로의 `experiments/final-timing/`, 사본은 `docs/results/final-timing/`) |
+| `python scripts/all-storms-experiment.py run`, `repeat` 뒤 `report --out docs/results/all-storms` | 4.1절 2022년 호우 211개 전체 |
+| `python scripts/rate-experiment.py run` 뒤 `report --out docs/results/input-rate` | 4.6절 입력 속도 |
 | `python scripts/stream-experiment.py capture dry localized weak widespread_long --no-flood-windows` | 스트림 마이닝 입력 프레임 |
 | `python scripts/stream-mining-experiment.py "$ANTIFLOOD_OUTPUT" selection.json` 뒤 `... holdout.json --holdout selection.json` | 4.2절 선택과 보류 결과 |
 | `python scripts/stream-experiment.py events`, `rates`, `year`, `threads`, `blocks`, `drainage`, `memory` 뒤 `report` | 4.3~4.8절 (이전 입력, 이전 코드에서 재현) |
+
+4.1절 대표 사건 표는 커밋 `7b76bb4` 위의 작업 트리에서 측정했다. 그 차이는 [`working-tree.diff`](results/final-timing/working-tree.diff)에 기록된 `diff_sha256` `c4482303…`와 같은 바이트로 남아 있다. 기록 과정에서 끝 공백이 잘려 마지막 빈 문맥 줄이 빠졌으므로, `git show HEAD:docs/results/final-timing/working-tree.diff > wt.diff`, `printf '
+ 
+' >> wt.diff` 뒤 `7b76bb4`의 worktree에서 `git apply wt.diff`로 적용한다. 다만 이렇게 만든 코드의 `source_sha256`은 기록된 `3ab098ab…`와 같지 않았다. LF, CRLF, 두 가지 혼합으로 계산해도 달랐다. `git diff HEAD`에 들어가지 않는 새 파일이 있었거나 줄바꿈 상태가 달랐을 수 있지만 확인할 수 없다. 따라서 이 표는 같은 커밋과 diff로 다시 측정할 수 있지만, 측정한 코드와 바이트까지 같다고 보장하지 않는다. 이후 실험 스크립트는 작업 트리가 깨끗할 때만 실행된다.
 | `python scripts/check-persistence.py outputs/frames/<실행 ID>` | 4.9절 |
 | `python scripts/solar-cases.py <실행 ID> --out planner`, `python scripts/solar-compare.py` | 4.10절 (Solar API 키 필요) |
 
