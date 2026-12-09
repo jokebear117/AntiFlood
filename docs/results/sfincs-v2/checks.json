@@ -1,0 +1,50 @@
+{
+  "1": {
+    "title": "flat closed area mass balance",
+    "measured": "gross 1440.000 m3, dV 1152.000, loss 259.200, storage 28.800, residual -0.00000 m3 (0.0000%)",
+    "target": "<= 0.5%",
+    "pass": true
+  },
+  "2": {
+    "title": "weak rain on a slope",
+    "measured": "44 of 48 cells below 5 cm at 20 min (deepest 0.0242 m) with peak speed 0.1229 m/s; east-edge level change after rain 0.00575 m",
+    "target": "speed > 0 where depth < 0.05 m, change after rain > 0",
+    "pass": true
+  },
+  "3": {
+    "title": "depression storage and overflow",
+    "measured": "trench cell at H=8.5 m: subgrid 225.0 m3 vs uniform-z 0.0 m3; after 9,000 m3 inflow: 8674 m3 in the depression, 551 m3 spilled; added water 9000.0 m3",
+    "target": "subgrid 225 vs uniform 0, spill > 0, volume conserved",
+    "pass": true
+  },
+  "4": {
+    "title": "building obstacles",
+    "measured": "wall closed: 6 blocked faces, 6 thin dams, east volume change 0.00e+00 m3; one street open: east volume 642.9 m3; roof 1950.00 of 1950.00 m2 routed to open cells; connectivity warning cells [[2, 3]]",
+    "target": "0 through the wall, > 0 by the detour, roof area conserved, warning only at (2, 3)",
+    "pass": true
+  },
+  "5": {
+    "title": "river stage boundary exchange",
+    "measured": "low stage 6 m with rain: net city\u2192river 1508.8 m3; high stage 11 m without rain: net city\u2192river -7211.3 m3",
+    "target": "low > 0, high < 0",
+    "pass": true
+  },
+  "6": {
+    "title": "drainage zone and pump",
+    "measured": "dry start moved 0.00e+00 m3; zone\u2192intake 1255.6 m3 (limit 1260); pumped 1251.1 m3 (limit 2100); total 3000.0 of 3000 m3; pump one-way True; reverse into zone from a high intake: 664.46 m3 without check valve, 0.00 m3 with check valve",
+    "target": "0 when dry, within capacities, conserved, reverse only without check valve",
+    "pass": true
+  },
+  "7": {
+    "title": "10-minute stream",
+    "measured": "engine times [600.0, 1200.0, 1800.0], map times [np.float64(0.0), np.float64(600.0), np.float64(1200.0), np.float64(1800.0)], dV [162.0, -0.0, 97.2] vs input [162.0, 0.0, 97.2] m3, coordinate join ok",
+    "target": "exact interval ends, dV = qext*600, 0 in the dry interval",
+    "pass": true
+  },
+  "8": {
+    "title": "replay branch vs continuous",
+    "measured": "max |zs difference| 0.000e+00 m (bit-identical)",
+    "target": "<= 1e-5 m",
+    "pass": true
+  }
+}

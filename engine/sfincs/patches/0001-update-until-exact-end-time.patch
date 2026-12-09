@@ -1,0 +1,32 @@
+--- a/source/src/sfincs_lib.f90	2026-12-10 04:12:29.573145947 +0900
++++ b/source/src/sfincs_lib.f90	2026-12-10 04:12:29.573217899 +0900
+@@ -289,6 +289,7 @@
+    real*8                        :: tend !< end of update interval
+    real*4                        :: dtchk !< dt to check for instability
+    logical                       :: single_time_step
++   logical                       :: clip_to_tend !< AntiFlood patch: end update_until exactly at tend
+    !
+    ierr = 0
+    !
+@@ -350,9 +351,21 @@
+          !
+       endif
+       !
++      ! AntiFlood patch (update_until only): shorten the last step so the interval ends exactly at tend.
++      ! A shorter step only lowers the Courant number; the executable path (dtrange < -999) is unchanged.
++      !
++      clip_to_tend = .false.
++      if (dtrange > 0.0) then
++         if (t + dt >= tend) then
++            dt = tend - t
++            clip_to_tend = .true.
++         endif
++      endif
++      !
+       ! Update time
+       !
+       t = t + dt
++      if (clip_to_tend) t = tend
+       dtavg = dtavg + dt
+       !
+       ! Start the first max output window at t0out: discard maxima collected before it

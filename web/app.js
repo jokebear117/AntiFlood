@@ -248,7 +248,7 @@ async function previewRegion(fit=true) {
     el("region-info").textContent = data.warning ?? "";
     el("region-memory").textContent = `${data.map.valid_cell_count.toLocaleString("en-US")} grid cells, about ${data.estimated_memory_mb} MB of memory`;
     if (!archivedRun && !replayState.run_id) {
-      metadata = {...metadata, ...data.map};
+      metadata = {...metadata, assumptions: undefined, ...data.map};
       renderMapMetadata();
       updateDomain(selectedBounds,fit);
       if (layer === "drainage" && !currentRun) void selectFrame(frameIndex, true);
@@ -284,7 +284,9 @@ function presetKey(bounds) {
 function areaName(bounds) {
   const names = {seoul:"All of Seoul",gangnam:"Gangnam Station",yeouido:"Yeouido",mapo:"Mapo",songpa:"Songpa"};
   const key = presetKey(bounds);
-  return key ? names[key] : "Custom area";
+  const seoul = presets.seoul;
+  const coversSeoul = bounds[0] <= seoul[0] && bounds[1] <= seoul[1] && bounds[2] >= seoul[2] && bounds[3] >= seoul[3];
+  return key ? names[key] : coversSeoul ? names.seoul : "Custom area";
 }
 const runKind = (run) => run.reference_id ? "Both methods" : modeName(run.mode);
 const runTitle = (run) => `${areaName(run.map.bounds)}, ${runKind(run)}`;
@@ -338,12 +340,12 @@ function renderHistory() {
     const method = document.createElement("span");
     method.className = "meta";
     method.textContent = [run.reference_id ? "Both methods" : modeName(run.mode),
-      run.map.drainage_source === "facility" ? null : drainageName(run),
+      run.data_profile ?? (run.map.drainage_source === "facility" ? null : drainageName(run)),
       run.updated_at ? `saved ${formatTime(run.updated_at)}` : null].filter(Boolean).join(", ");
     open.append(head, period, method);
     open.addEventListener("click", () => { historyChoice = run.id; void openHistory(); });
     item.append(open);
-    if (current) {
+    if (current && run.mode !== "sfincs") {
       const reuse = document.createElement("button");
       reuse.type = "button";
       reuse.className = "link-button reuse";
@@ -373,7 +375,7 @@ async function openHistory(focus = true, frameId) {
     commandVersion += 1;
     archivedRun = run;
     resetTimeline(run.id);
-    metadata = {...metadata,...run.map};
+    metadata = {...metadata, assumptions: undefined, ...run.map};
     frames = run.frames;
     await setRun(run);
     if (version !== historyVersion) return;
@@ -513,7 +515,7 @@ function setMetric(target, value, unit, empty = "-") {
   target.replaceChildren(value, small);
 }
 function renderFrameDetails(frame) {
-  el("optimized-title").textContent = referenceOnMain() ? "Reference" : legacyMode(frame?.mode) ? "Earlier algorithm" : "Optimized";
+  el("optimized-title").textContent = referenceOnMain() ? "Reference" : methodTitle(frame?.mode);
   el("frame-time").textContent = clockText(frame?.time);
   el("frame-date").textContent = frame ? yearDayFormat.format(new Date(frame.time)) : (archivedRun ?? currentRun) ? "Waiting for the first result" : "No simulation open";
   const seoulDepth = frame?.seoul_max_depth_m;
@@ -591,8 +593,9 @@ const num = (value, digits = 1) => Number(value).toLocaleString("en-US", {maximu
 const percent = (value) => value == null ? "-" : num(value * 100) + "%";
 // Archived runs of the retired adaptive algorithm keep their own label and never read as the optimized method.
 const referenceMode = (mode) => mode === "fair" || mode === "reference";
-const legacyMode = (mode) => mode != null && !referenceMode(mode) && mode !== "optimized";
-const modeName = (mode) => ({fair:"Fair Reference", reference:"Original Reference", optimized:"Optimized"})[mode] ??
+const legacyMode = (mode) => mode != null && !referenceMode(mode) && mode !== "optimized" && mode !== "sfincs";
+const methodTitle = (mode) => mode === "sfincs" ? "SFINCS subgrid" : legacyMode(mode) ? "Earlier algorithm" : "Optimized";
+const modeName = (mode) => ({fair:"Fair Reference", reference:"Original Reference", optimized:"Optimized", sfincs:"SFINCS subgrid"})[mode] ??
   (mode ? "Earlier algorithm" : "Archived");
 const change = (value, less, more) => value == null ? "-" : `${num(Math.abs(value) * 100)}% ${value >= 0 ? less : more}`;
 const readyMaps = () => [mapReady && map, referenceReady && referenceMap].filter(Boolean);
@@ -642,6 +645,7 @@ async function renderBuffer() {
   const request = bufferRequest;
   const image = await request.image;
   if (!image || request !== bufferRequest) return;
+  el("buffer-key").textContent = metadata?.drainage_source === "none" ? "Outside Seoul" : "Outside Seoul, drainage capacity unverified";
   el("buffer-key").hidden = false;
   for (const view of readyMaps()) {
     setRaster(view, image, "buffer", "buffer-fill", view.getLayer("flood") ? "flood" : "domain-outline");
@@ -1059,7 +1063,7 @@ async function poll() {
         if (version !== commandVersion) return;
         await setRun(run);
         if (version !== commandVersion) return;
-        metadata = {...metadata,...run.map};
+        metadata = {...metadata, assumptions: undefined, ...run.map};
         renderMapMetadata();
         updateDomain(metadata.bounds,true);
       }
@@ -1112,7 +1116,7 @@ async function command(operation, startBody) {
     if (operation === "start" && state.run_id && state.status !== "error") {
       const run = await api(`/api/runs/${state.run_id}`);
       await setRun(run);
-      metadata = {...metadata,...run.map};
+      metadata = {...metadata, assumptions: undefined, ...run.map};
       renderMapMetadata();
       updateDomain(metadata.bounds,true);
     }
@@ -1143,7 +1147,7 @@ function renderMapMetadata() {
     observed: "Regional drainage inputs are used.",
   }[metadata.drainage_source] ?? "";
   const boundary = metadata.boundary === "open" ? "Water can flow out at the edge of the computed area." : "Water cannot flow out at the edge of the computed area.";
-  el("assumptions").textContent =
+  el("assumptions").textContent = metadata.assumptions ??
     `Water depth is simulated, not observed. Terrain is the FABDEM 30 m grid. Each cell receives the 10 minute rainfall of the nearest Seoul gauge from August 2022, spread evenly over the interval. ${drain} ${boundary}`;
   const stats = el("drainage-summary");
   stats.replaceChildren();
@@ -1411,7 +1415,7 @@ function renderLatency() {
   }
   cursor(svg, x, top, bottom);
   target.append(svg, chartKey([
-    ["Optimized", tone.optimized], ["Reference", tone.reference], ...(share.length ? [["Share of blocks calculated", tone.active]] : []),
+    [methodTitle(stream[0]?.mode ?? "optimized"), tone.optimized], ["Reference", tone.reference], ...(share.length ? [["Share of blocks calculated", tone.active]] : []),
   ]));
 }
 
@@ -2415,7 +2419,7 @@ function applyCompareView() {
   const comparing = activeMode === "comparison";
   const both = hasReference();
   setCompare(comparing && compareChoice === "split" && both);
-  el("optimized-title").textContent = referenceOnMain() ? "Reference" : legacyMode(shownFrame?.mode) ? "Earlier algorithm" : "Optimized";
+  el("optimized-title").textContent = referenceOnMain() ? "Reference" : methodTitle(shownFrame?.mode);
   document.querySelectorAll("[data-view]").forEach(button => {
     button.setAttribute("aria-pressed", String(button.dataset.view === (both ? compareChoice : "optimized")));
     button.disabled = button.dataset.view !== "optimized" && !both;

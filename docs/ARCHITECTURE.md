@@ -179,6 +179,10 @@ Solar 요청은 매번 시스템 지침과 연구 기록 한 덩어리로 새로
 
 API는 `POST /api/what-if`, `GET /api/what-if/{id}`, `GET /api/what-if/compare?baseline=&scenario=`, `POST /api/what-if/{id}/cancel`, `POST /api/research`, `GET /api/research/current`, `GET /api/research/{id}`, `POST /api/research/{id}/cancel`, `POST /api/research/auto`다. `snapshot_id`에 `current`를 주면 실행 중인 계산의 최신 프레임을 쓴다.
 
+## SFINCS subgrid 계산 경로
+
+`src/antiflood/sfincs_v2/`는 WCA2D 경로와 코드와 결과 폴더를 공유하지 않는 별도 계산 경로다. `prepare.py`가 HydroMT-SFINCS로 정적 모델(`Dataset/processed/sfincs_v2/<이름>/`)을 만들고, `run.py`가 그 사본을 사건 시각에 맞춘 뒤 `worker.py`의 별도 프로세스에서 `libsfincs.so`를 XMI로 10분씩 진행한다. 강우의 관측소 가중과 지표 손실은 `rainfall.py`, 엔진 셀 순서와 격자의 대응과 입력 기록은 `engine.py`가 맡는다. 결과는 `outputs/runs/<사건 ID>/`에 남고, `publish.py`가 엔진 저류량을 셀 면적으로 나눈 등가 수심을 기존 저장 형식(`outputs/frames/<실행 ID>/`, `mode`가 `sfincs`)으로 옮겨 History와 지도, 행정구역 통계가 그대로 읽게 한다. 이 실행에는 Reference 비교와 Block 상태가 없다. 데이터 구성은 `run.json`의 `data_profile`과 `map.assumptions`로 화면에 표시한다. 설계 근거와 대체 규칙은 [연구 기록](RESEARCH.md#38-sfincs-subgrid-엔진)에 있다.
+
 ## 데이터 처리 계층과 강의 개념
 
 AntiFlood는 공공 강우의 전처리부터 침수 분석과 지도 조회까지 이어지는 시스템의 각 계층에 그 계층에 맞는 데이터 처리 기술을 적용한다. 완료 실행은 NetCDF4로 변환해 기존 수심 조회에서 읽을 수 있다.

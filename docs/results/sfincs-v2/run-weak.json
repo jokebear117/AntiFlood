@@ -1,0 +1,72 @@
+{
+  "run_id": "seoul_weak",
+  "model_version": "sfincs-v2",
+  "engine": {
+    "name": "SFINCS",
+    "tag": "v2.5.0_Hautacam_release",
+    "commit": "9491715c5b384c77350bd5f262f1a9afb7f33040",
+    "license": "GPL-3.0 (upstream source: https://github.com/Deltares/SFINCS)",
+    "preprocessor": "hydromt_sfincs 2.0.0"
+  },
+  "static_model": "Dataset/processed/sfincs_v2/seoul_coarse",
+  "spatial_hash": "seoul_coarse",
+  "quality": {
+    "terrain": "coarse_fallback",
+    "buildings": "unavailable",
+    "landcover": "fallback_uniform",
+    "river": "river_disabled_scenario",
+    "drainage": "unavailable",
+    "precise_terrain_mode": false
+  },
+  "modes": {
+    "river": "river_disabled_scenario",
+    "surface": "fallback_uniform",
+    "terrain": "coarse_fallback",
+    "drainage": "unavailable"
+  },
+  "time_zone": "KST",
+  "tref": "2022-08-14 17:30:00+09:00",
+  "start": "2022-08-14 17:30:00+09:00",
+  "event_start": "2022-08-15 17:20:00+09:00",
+  "end": "2022-08-16 02:30:00+09:00",
+  "window": "weak",
+  "spinup_s": 85800.0,
+  "spinup_note": "1 unresolved interval(s) before the event; spin-up shortened to start at 2022-08-14 17:30:00+09:00",
+  "intervals_completed": 198,
+  "stopped": null,
+  "threads": 8,
+  "flood_threshold_m": 0.05,
+  "timing_s": {
+    "setup": 12.938368413000035,
+    "physics_total": 599.4836958499945,
+    "interval_p95": 6.235991199850149,
+    "interval_max": 6.803647472999728,
+    "frame_ready_p95": 6.658138048250292,
+    "frame_ready_max": 7.229207352999765,
+    "native_postprocess": 47.99466933399981,
+    "definition": "interval = XMI update_until of one 10-minute input; frame_ready adds the live frame (flooded fraction, NetCDF write)"
+  },
+  "engine_steps": 53524,
+  "peak_rss_mb": {
+    "worker": 2227.55859375,
+    "parent": 2466.33984375
+  },
+  "budget_definition": "control volume = active land cells (msk=1). qext = net runoff after losses. unresolved_residual = qext - Δ native land volume; it holds the outflow through msk=3 edges, which the engine does not report per boundary (no diagnostic extension yet).",
+  "peak_flooded_area_m2": 10550950.0,
+  "native_map_variables": [
+    "average_dt",
+    "msk",
+    "qmax",
+    "subgrid_volume",
+    "time_s",
+    "total_runtime",
+    "u",
+    "v",
+    "vmax",
+    "zs",
+    "zsmax",
+    "zvolmax"
+  ],
+  "created_utc": "2026-12-09T20:14:42+00:00",
+  "engine_average_dt_s": 2.219555377960205
+}
