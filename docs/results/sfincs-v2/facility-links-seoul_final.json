@@ -33,7 +33,8 @@
     "zone_area_m2": 800100.0,
     "zone_q_max_m3s": 13.5,
     "h_threshold": 0.01,
-    "dh_design_min": 0.1
+    "dh_design_min": 0.1,
+    "sump_bed_m": 4.63646354675293
   },
   {
     "id": "pump_002",
@@ -83,7 +84,8 @@
     "zone_area_m2": 1537200.0,
     "zone_q_max_m3s": 21.145833333333336,
     "h_threshold": 0.01,
-    "dh_design_min": 0.1
+    "dh_design_min": 0.1,
+    "sump_bed_m": 3.4460035800933837
   },
   {
     "id": "pump_004",
@@ -117,7 +119,8 @@
     "zone_area_m2": 495900.0,
     "zone_q_max_m3s": 10.840925,
     "h_threshold": 0.01,
-    "dh_design_min": 0.1
+    "dh_design_min": 0.1,
+    "sump_bed_m": 4.9
   },
   {
     "id": "pump_005",
@@ -153,7 +156,8 @@
     "zone_area_m2": 5100300.0,
     "zone_q_max_m3s": 47.833333333333336,
     "h_threshold": 0.01,
-    "dh_design_min": 0.1
+    "dh_design_min": 0.1,
+    "sump_bed_m": 3.4
   },
   {
     "id": "pump_006",
@@ -212,7 +216,8 @@
     "zone_area_m2": 1000800.0,
     "zone_q_max_m3s": 19.333333333333332,
     "h_threshold": 0.01,
-    "dh_design_min": 0.1
+    "dh_design_min": 0.1,
+    "sump_bed_m": 4.4
   },
   {
     "id": "pump_008",
@@ -239,7 +244,8 @@
     "zone_area_m2": 1537200.0,
     "zone_q_max_m3s": 21.145833333333336,
     "h_threshold": 0.01,
-    "dh_design_min": 0.1
+    "dh_design_min": 0.1,
+    "sump_bed_m": 4.219592475891114
   },
   {
     "id": "pump_009",
@@ -266,7 +272,8 @@
     "zone_area_m2": 2674800.0,
     "zone_q_max_m3s": 30.654761904761905,
     "h_threshold": 0.01,
-    "dh_design_min": 0.1
+    "dh_design_min": 0.1,
+    "sump_bed_m": -8.075774765014648
   },
   {
     "id": "pump_010",
@@ -339,7 +346,8 @@
     "zone_area_m2": 2674800.0,
     "zone_q_max_m3s": 30.654761904761905,
     "h_threshold": 0.01,
-    "dh_design_min": 0.1
+    "dh_design_min": 0.1,
+    "sump_bed_m": 2.8815664291381835
   },
   {
     "id": "pump_013",
@@ -398,7 +406,8 @@
     "zone_area_m2": 400500.0,
     "zone_q_max_m3s": 8.755374999999999,
     "h_threshold": 0.01,
-    "dh_design_min": 0.1
+    "dh_design_min": 0.1,
+    "sump_bed_m": 7.585544490814209
   },
   {
     "id": "pump_015",
@@ -434,7 +443,8 @@
     "zone_area_m2": 200700.0,
     "zone_q_max_m3s": 4.387525,
     "h_threshold": 0.01,
-    "dh_design_min": 0.1
+    "dh_design_min": 0.1,
+    "sump_bed_m": 12.400251770019532
   },
   {
     "id": "pump_016",
@@ -461,7 +471,8 @@
     "zone_area_m2": 1730700.0,
     "zone_q_max_m3s": 30.666666666666668,
     "h_threshold": 0.01,
-    "dh_design_min": 0.1
+    "dh_design_min": 0.1,
+    "sump_bed_m": 4.9
   },
   {
     "id": "pump_017",
@@ -488,7 +499,8 @@
     "zone_area_m2": 1223100.0,
     "zone_q_max_m3s": 18.016666666666666,
     "h_threshold": 0.01,
-    "dh_design_min": 0.1
+    "dh_design_min": 0.1,
+    "sump_bed_m": 3.025
   },
   {
     "id": "pump_018",
@@ -538,7 +550,8 @@
     "zone_area_m2": 3524400.0,
     "zone_q_max_m3s": 29.376190476190477,
     "h_threshold": 0.01,
-    "dh_design_min": 0.1
+    "dh_design_min": 0.1,
+    "sump_bed_m": 3.2463530540466308
   },
   {
     "id": "pump_020",
@@ -574,7 +587,8 @@
     "zone_area_m2": 500400.0,
     "zone_q_max_m3s": 6.666666666666667,
     "h_threshold": 0.01,
-    "dh_design_min": 0.1
+    "dh_design_min": 0.1,
+    "sump_bed_m": 9.9
   },
   {
     "id": "pump_021",
@@ -610,7 +624,8 @@
     "zone_area_m2": 900000.0,
     "zone_q_max_m3s": 16.733333333333334,
     "h_threshold": 0.01,
-    "dh_design_min": 0.1
+    "dh_design_min": 0.1,
+    "sump_bed_m": 5.4
   },
   {
     "id": "pump_022",
@@ -692,7 +707,8 @@
     "zone_area_m2": 2500200.0,
     "zone_q_max_m3s": 54.657149999999994,
     "h_threshold": 0.01,
-    "dh_design_min": 0.1
+    "dh_design_min": 0.1,
+    "sump_bed_m": 6.717056655883789
   },
   {
     "id": "pump_025",
@@ -742,7 +758,8 @@
     "zone_area_m2": 1730700.0,
     "zone_q_max_m3s": 30.666666666666668,
     "h_threshold": 0.01,
-    "dh_design_min": 0.1
+    "dh_design_min": 0.1,
+    "sump_bed_m": 2.4
   },
   {
     "id": "pump_027",
@@ -769,7 +786,8 @@
     "zone_area_m2": 1730700.0,
     "zone_q_max_m3s": 30.666666666666668,
     "h_threshold": 0.01,
-    "dh_design_min": 0.1
+    "dh_design_min": 0.1,
+    "sump_bed_m": -0.003106041252613073
   },
   {
     "id": "pump_028",
@@ -840,7 +858,8 @@
     "zone_area_m2": 800100.0,
     "zone_q_max_m3s": 17.491075000000002,
     "h_threshold": 0.01,
-    "dh_design_min": 0.1
+    "dh_design_min": 0.1,
+    "sump_bed_m": 4.9
   },
   {
     "id": "pump_030",
@@ -880,7 +899,8 @@
     "zone_area_m2": 1400400.0,
     "zone_q_max_m3s": 26.8,
     "h_threshold": 0.01,
-    "dh_design_min": 0.1
+    "dh_design_min": 0.1,
+    "sump_bed_m": 4.9
   },
   {
     "id": "pump_031",
@@ -907,7 +927,8 @@
     "zone_area_m2": 3524400.0,
     "zone_q_max_m3s": 29.376190476190477,
     "h_threshold": 0.01,
-    "dh_design_min": 0.1
+    "dh_design_min": 0.1,
+    "sump_bed_m": 2.4
   },
   {
     "id": "pump_032",
@@ -934,7 +955,8 @@
     "zone_area_m2": 3524400.0,
     "zone_q_max_m3s": 29.376190476190477,
     "h_threshold": 0.01,
-    "dh_design_min": 0.1
+    "dh_design_min": 0.1,
+    "sump_bed_m": 2.9
   },
   {
     "id": "pump_033",
@@ -961,7 +983,8 @@
     "zone_area_m2": 3524400.0,
     "zone_q_max_m3s": 29.376190476190477,
     "h_threshold": 0.01,
-    "dh_design_min": 0.1
+    "dh_design_min": 0.1,
+    "sump_bed_m": 3.4233995914459228
   },
   {
     "id": "pump_034",
@@ -988,7 +1011,8 @@
     "zone_area_m2": 1730700.0,
     "zone_q_max_m3s": 30.666666666666668,
     "h_threshold": 0.01,
-    "dh_design_min": 0.1
+    "dh_design_min": 0.1,
+    "sump_bed_m": 4.9
   },
   {
     "id": "pump_035",
@@ -1015,7 +1039,8 @@
     "zone_area_m2": 890100.0,
     "zone_q_max_m3s": 14.833333333333334,
     "h_threshold": 0.01,
-    "dh_design_min": 0.1
+    "dh_design_min": 0.1,
+    "sump_bed_m": 4.9
   },
   {
     "id": "pump_036",
@@ -1042,7 +1067,8 @@
     "zone_area_m2": 890100.0,
     "zone_q_max_m3s": 14.833333333333334,
     "h_threshold": 0.01,
-    "dh_design_min": 0.1
+    "dh_design_min": 0.1,
+    "sump_bed_m": 4.857708358764649
   },
   {
     "id": "pump_037",
@@ -1069,7 +1095,8 @@
     "zone_area_m2": 890100.0,
     "zone_q_max_m3s": 14.833333333333334,
     "h_threshold": 0.01,
-    "dh_design_min": 0.1
+    "dh_design_min": 0.1,
+    "sump_bed_m": 2.9
   },
   {
     "id": "pump_038",
@@ -1117,7 +1144,8 @@
     "zone_area_m2": 10568700.0,
     "zone_q_max_m3s": 172.2,
     "h_threshold": 0.01,
-    "dh_design_min": 0.1
+    "dh_design_min": 0.1,
+    "sump_bed_m": 2.9
   },
   {
     "id": "pump_039",
@@ -1161,7 +1189,8 @@
     "zone_area_m2": 500400.0,
     "zone_q_max_m3s": 10.939300000000001,
     "h_threshold": 0.01,
-    "dh_design_min": 0.1
+    "dh_design_min": 0.1,
+    "sump_bed_m": 8.461758041381836
   },
   {
     "id": "pump_040",
@@ -1220,7 +1249,8 @@
     "zone_area_m2": 400500.0,
     "zone_q_max_m3s": 8.755374999999999,
     "h_threshold": 0.01,
-    "dh_design_min": 0.1
+    "dh_design_min": 0.1,
+    "sump_bed_m": 9.9
   },
   {
     "id": "pump_042",
@@ -1247,7 +1277,8 @@
     "zone_area_m2": 562500.0,
     "zone_q_max_m3s": 12.258333333333333,
     "h_threshold": 0.01,
-    "dh_design_min": 0.1
+    "dh_design_min": 0.1,
+    "sump_bed_m": 5.913412475585938
   },
   {
     "id": "pump_043",
@@ -1274,7 +1305,8 @@
     "zone_area_m2": 562500.0,
     "zone_q_max_m3s": 12.258333333333333,
     "h_threshold": 0.01,
-    "dh_design_min": 0.1
+    "dh_design_min": 0.1,
+    "sump_bed_m": 8.377681159973145
   },
   {
     "id": "pump_044",
@@ -1301,7 +1333,8 @@
     "zone_area_m2": 562500.0,
     "zone_q_max_m3s": 12.258333333333333,
     "h_threshold": 0.01,
-    "dh_design_min": 0.1
+    "dh_design_min": 0.1,
+    "sump_bed_m": 4.926765823364258
   },
   {
     "id": "pump_045",
@@ -1345,7 +1378,8 @@
     "zone_area_m2": 200700.0,
     "zone_q_max_m3s": 4.387525,
     "h_threshold": 0.01,
-    "dh_design_min": 0.1
+    "dh_design_min": 0.1,
+    "sump_bed_m": 9.9
   },
   {
     "id": "pump_046",
@@ -1413,7 +1447,8 @@
     "zone_area_m2": 1700100.0,
     "zone_q_max_m3s": 34.416666666666664,
     "h_threshold": 0.01,
-    "dh_design_min": 0.1
+    "dh_design_min": 0.1,
+    "sump_bed_m": 4.9
   },
   {
     "id": "pump_048",
@@ -1449,7 +1484,8 @@
     "zone_area_m2": 2500200.0,
     "zone_q_max_m3s": 22.0,
     "h_threshold": 0.01,
-    "dh_design_min": 0.1
+    "dh_design_min": 0.1,
+    "sump_bed_m": 9.9
   },
   {
     "id": "pump_049",
@@ -1485,7 +1521,8 @@
     "zone_area_m2": 2000700.0,
     "zone_q_max_m3s": 27.7,
     "h_threshold": 0.01,
-    "dh_design_min": 0.1
+    "dh_design_min": 0.1,
+    "sump_bed_m": 8.025
   },
   {
     "id": "pump_050",
@@ -1521,7 +1558,8 @@
     "zone_area_m2": 2000700.0,
     "zone_q_max_m3s": 38.833333333333336,
     "h_threshold": 0.01,
-    "dh_design_min": 0.1
+    "dh_design_min": 0.1,
+    "sump_bed_m": 9.15
   },
   {
     "id": "pump_051",
@@ -1557,7 +1595,8 @@
     "zone_area_m2": 1300500.0,
     "zone_q_max_m3s": 24.6,
     "h_threshold": 0.01,
-    "dh_design_min": 0.1
+    "dh_design_min": 0.1,
+    "sump_bed_m": 3.706044101715088
   },
   {
     "id": "pump_052",
@@ -1584,7 +1623,8 @@
     "zone_area_m2": 495900.0,
     "zone_q_max_m3s": 10.840925,
     "h_threshold": 0.01,
-    "dh_design_min": 0.1
+    "dh_design_min": 0.1,
+    "sump_bed_m": 5.237484359741211
   },
   {
     "id": "pump_053",
@@ -1664,7 +1704,8 @@
     "zone_area_m2": 2700000.0,
     "zone_q_max_m3s": 59.025,
     "h_threshold": 0.01,
-    "dh_design_min": 0.1
+    "dh_design_min": 0.1,
+    "sump_bed_m": 8.956735038757325
   },
   {
     "id": "pump_055",
@@ -1691,7 +1732,8 @@
     "zone_area_m2": 3524400.0,
     "zone_q_max_m3s": 29.376190476190477,
     "h_threshold": 0.01,
-    "dh_design_min": 0.1
+    "dh_design_min": 0.1,
+    "sump_bed_m": 2.4
   },
   {
     "id": "pump_056",
@@ -1718,7 +1760,8 @@
     "zone_area_m2": 3490200.0,
     "zone_q_max_m3s": 70.6125,
     "h_threshold": 0.01,
-    "dh_design_min": 0.1
+    "dh_design_min": 0.1,
+    "sump_bed_m": 4.9
   },
   {
     "id": "pump_057",
@@ -1754,7 +1797,8 @@
     "zone_area_m2": 200700.0,
     "zone_q_max_m3s": 4.387525,
     "h_threshold": 0.01,
-    "dh_design_min": 0.1
+    "dh_design_min": 0.1,
+    "sump_bed_m": 4.9
   },
   {
     "id": "pump_058",
@@ -1781,7 +1825,8 @@
     "zone_area_m2": 4677300.0,
     "zone_q_max_m3s": 70.6125,
     "h_threshold": 0.01,
-    "dh_design_min": 0.1
+    "dh_design_min": 0.1,
+    "sump_bed_m": 3.0212732791900634
   },
   {
     "id": "pump_059",
@@ -1808,7 +1853,8 @@
     "zone_area_m2": 4677300.0,
     "zone_q_max_m3s": 70.6125,
     "h_threshold": 0.01,
-    "dh_design_min": 0.1
+    "dh_design_min": 0.1,
+    "sump_bed_m": 3.7221120834350585
   },
   {
     "id": "pump_060",
@@ -1835,7 +1881,8 @@
     "zone_area_m2": 4677300.0,
     "zone_q_max_m3s": 70.6125,
     "h_threshold": 0.01,
-    "dh_design_min": 0.1
+    "dh_design_min": 0.1,
+    "sump_bed_m": 3.6839410305023192
   },
   {
     "id": "pump_061",
@@ -1862,7 +1909,8 @@
     "zone_area_m2": 1674000.0,
     "zone_q_max_m3s": 31.075000000000003,
     "h_threshold": 0.01,
-    "dh_design_min": 0.1
+    "dh_design_min": 0.1,
+    "sump_bed_m": 3.4
   },
   {
     "id": "pump_062",
@@ -1958,7 +2006,8 @@
     "zone_area_m2": 709200.0,
     "zone_q_max_m3s": 8.466666666666667,
     "h_threshold": 0.01,
-    "dh_design_min": 0.1
+    "dh_design_min": 0.1,
+    "sump_bed_m": 3.4
   },
   {
     "id": "pump_066",
@@ -2025,7 +2074,8 @@
     "zone_area_m2": 300600.0,
     "zone_q_max_m3s": 6.5714500000000005,
     "h_threshold": 0.01,
-    "dh_design_min": 0.1
+    "dh_design_min": 0.1,
+    "sump_bed_m": 9.9
   },
   {
     "id": "pump_068",
@@ -2052,7 +2102,8 @@
     "zone_area_m2": 562500.0,
     "zone_q_max_m3s": 12.258333333333333,
     "h_threshold": 0.01,
-    "dh_design_min": 0.1
+    "dh_design_min": 0.1,
+    "sump_bed_m": 8.9
   },
   {
     "id": "pump_069",
@@ -2079,7 +2130,8 @@
     "zone_area_m2": 1730700.0,
     "zone_q_max_m3s": 30.666666666666668,
     "h_threshold": 0.01,
-    "dh_design_min": 0.1
+    "dh_design_min": 0.1,
+    "sump_bed_m": 4.9
   },
   {
     "id": "pump_070",
@@ -2123,7 +2175,8 @@
     "zone_area_m2": 1000800.0,
     "zone_q_max_m3s": 16.7,
     "h_threshold": 0.01,
-    "dh_design_min": 0.1
+    "dh_design_min": 0.1,
+    "sump_bed_m": 14.230398559570313
   },
   {
     "id": "pump_071",
@@ -2150,7 +2203,8 @@
     "zone_area_m2": 1537200.0,
     "zone_q_max_m3s": 21.145833333333336,
     "h_threshold": 0.01,
-    "dh_design_min": 0.1
+    "dh_design_min": 0.1,
+    "sump_bed_m": 3.9
   },
   {
     "id": "pump_072",
@@ -2186,7 +2240,8 @@
     "zone_area_m2": 4271400.0,
     "zone_q_max_m3s": 93.37755,
     "h_threshold": 0.01,
-    "dh_design_min": 0.1
+    "dh_design_min": 0.1,
+    "sump_bed_m": 2.9
   },
   {
     "id": "pump_073",
@@ -2230,7 +2285,8 @@
     "zone_area_m2": 600300.0,
     "zone_q_max_m3s": 11.7,
     "h_threshold": 0.01,
-    "dh_design_min": 0.1
+    "dh_design_min": 0.1,
+    "sump_bed_m": 11.94370403289795
   },
   {
     "id": "pump_074",
@@ -2266,7 +2322,8 @@
     "zone_area_m2": 487800.0,
     "zone_q_max_m3s": 10.66385,
     "h_threshold": 0.01,
-    "dh_design_min": 0.1
+    "dh_design_min": 0.1,
+    "sump_bed_m": 3.4
   },
   {
     "id": "pump_075",
@@ -2334,7 +2391,8 @@
     "zone_area_m2": 300600.0,
     "zone_q_max_m3s": 6.5714500000000005,
     "h_threshold": 0.01,
-    "dh_design_min": 0.1
+    "dh_design_min": 0.1,
+    "sump_bed_m": 12.86422004699707
   },
   {
     "id": "pump_077",
@@ -2361,7 +2419,8 @@
     "zone_area_m2": 4904100.0,
     "zone_q_max_m3s": 57.65833333333333,
     "h_threshold": 0.01,
-    "dh_design_min": 0.1
+    "dh_design_min": 0.1,
+    "sump_bed_m": 3.9
   },
   {
     "id": "pump_078",
@@ -2437,7 +2496,8 @@
     "zone_area_m2": 709200.0,
     "zone_q_max_m3s": 8.466666666666667,
     "h_threshold": 0.01,
-    "dh_design_min": 0.1
+    "dh_design_min": 0.1,
+    "sump_bed_m": 3.4
   },
   {
     "id": "pump_080",
@@ -2513,14 +2573,15 @@
     "active": true,
     "reason": null,
     "intake": 1089535,
-    "outfall": 1090910,
+    "outfall": 1089539,
     "outfall_type": "river_water_cell",
     "river": "탄천",
     "river_source": "DS10 register",
     "zone_area_m2": 5800500.0,
     "zone_q_max_m3s": 52.0,
     "h_threshold": 0.01,
-    "dh_design_min": 0.1
+    "dh_design_min": 0.1,
+    "sump_bed_m": -0.6306882262229919
   },
   {
     "id": "pump_082",
@@ -2556,7 +2617,8 @@
     "zone_area_m2": 5411700.0,
     "zone_q_max_m3s": 53.5,
     "h_threshold": 0.01,
-    "dh_design_min": 0.1
+    "dh_design_min": 0.1,
+    "sump_bed_m": 4.715083980560303
   },
   {
     "id": "pump_083",
@@ -2592,7 +2654,8 @@
     "zone_area_m2": 2565900.0,
     "zone_q_max_m3s": 47.6,
     "h_threshold": 0.01,
-    "dh_design_min": 0.1
+    "dh_design_min": 0.1,
+    "sump_bed_m": 1.527462863922119
   },
   {
     "id": "pump_084",
@@ -2636,7 +2699,8 @@
     "zone_area_m2": 6300000.0,
     "zone_q_max_m3s": 75.0,
     "h_threshold": 0.01,
-    "dh_design_min": 0.1
+    "dh_design_min": 0.1,
+    "sump_bed_m": 12.303220176696778
   },
   {
     "id": "pump_085",
@@ -2676,7 +2740,8 @@
     "zone_area_m2": 8200800.0,
     "zone_q_max_m3s": 52.5,
     "h_threshold": 0.01,
-    "dh_design_min": 0.1
+    "dh_design_min": 0.1,
+    "sump_bed_m": 1.3821524620056151
   },
   {
     "id": "pump_086",
@@ -2716,7 +2781,8 @@
     "zone_area_m2": 8200800.0,
     "zone_q_max_m3s": 21.1,
     "h_threshold": 0.01,
-    "dh_design_min": 0.1
+    "dh_design_min": 0.1,
+    "sump_bed_m": 3.9
   },
   {
     "id": "pump_087",
@@ -2775,7 +2841,8 @@
     "zone_area_m2": 5300100.0,
     "zone_q_max_m3s": 33.2,
     "h_threshold": 0.01,
-    "dh_design_min": 0.1
+    "dh_design_min": 0.1,
+    "sump_bed_m": 5.9
   },
   {
     "id": "pump_089",
@@ -2825,7 +2892,8 @@
     "zone_area_m2": 1611000.0,
     "zone_q_max_m3s": 18.578333333333333,
     "h_threshold": 0.01,
-    "dh_design_min": 0.1
+    "dh_design_min": 0.1,
+    "sump_bed_m": 7.002937698364258
   },
   {
     "id": "pump_091",
@@ -2907,7 +2975,8 @@
     "zone_area_m2": 1611000.0,
     "zone_q_max_m3s": 18.578333333333333,
     "h_threshold": 0.01,
-    "dh_design_min": 0.1
+    "dh_design_min": 0.1,
+    "sump_bed_m": 9.428696060180664
   },
   {
     "id": "pump_094",
@@ -2957,7 +3026,8 @@
     "zone_area_m2": 1611000.0,
     "zone_q_max_m3s": 18.578333333333333,
     "h_threshold": 0.01,
-    "dh_design_min": 0.1
+    "dh_design_min": 0.1,
+    "sump_bed_m": 9.775
   },
   {
     "id": "pump_096",
@@ -3007,7 +3077,8 @@
     "zone_area_m2": 709200.0,
     "zone_q_max_m3s": 8.466666666666667,
     "h_threshold": 0.01,
-    "dh_design_min": 0.1
+    "dh_design_min": 0.1,
+    "sump_bed_m": 3.4
   },
   {
     "id": "pump_098",
@@ -3034,7 +3105,8 @@
     "zone_area_m2": 1674000.0,
     "zone_q_max_m3s": 31.075000000000003,
     "h_threshold": 0.01,
-    "dh_design_min": 0.1
+    "dh_design_min": 0.1,
+    "sump_bed_m": 9.9
   },
   {
     "id": "pump_099",
@@ -3061,7 +3133,8 @@
     "zone_area_m2": 1674000.0,
     "zone_q_max_m3s": 31.075000000000003,
     "h_threshold": 0.01,
-    "dh_design_min": 0.1
+    "dh_design_min": 0.1,
+    "sump_bed_m": 0.7955974578857422
   },
   {
     "id": "pump_100",
@@ -3120,7 +3193,8 @@
     "zone_area_m2": 300600.0,
     "zone_q_max_m3s": 6.5714500000000005,
     "h_threshold": 0.01,
-    "dh_design_min": 0.1
+    "dh_design_min": 0.1,
+    "sump_bed_m": 14.9
   },
   {
     "id": "pump_102",
@@ -3156,7 +3230,8 @@
     "zone_area_m2": 400500.0,
     "zone_q_max_m3s": 8.4,
     "h_threshold": 0.01,
-    "dh_design_min": 0.1
+    "dh_design_min": 0.1,
+    "sump_bed_m": 9.9
   },
   {
     "id": "pump_103",
@@ -3183,7 +3258,8 @@
     "zone_area_m2": 1611000.0,
     "zone_q_max_m3s": 18.578333333333333,
     "h_threshold": 0.01,
-    "dh_design_min": 0.1
+    "dh_design_min": 0.1,
+    "sump_bed_m": 8.9
   },
   {
     "id": "pump_104",
@@ -3219,7 +3295,8 @@
     "zone_area_m2": 3100500.0,
     "zone_q_max_m3s": 39.333333333333336,
     "h_threshold": 0.01,
-    "dh_design_min": 0.1
+    "dh_design_min": 0.1,
+    "sump_bed_m": 9.775
   },
   {
     "id": "pump_105",
@@ -3255,7 +3332,8 @@
     "zone_area_m2": 200700.0,
     "zone_q_max_m3s": 2.0,
     "h_threshold": 0.01,
-    "dh_design_min": 0.1
+    "dh_design_min": 0.1,
+    "sump_bed_m": 7.137863540649414
   },
   {
     "id": "pump_106",
@@ -3328,7 +3406,8 @@
     "zone_area_m2": 1537200.0,
     "zone_q_max_m3s": 21.145833333333336,
     "h_threshold": 0.01,
-    "dh_design_min": 0.1
+    "dh_design_min": 0.1,
+    "sump_bed_m": 3.4
   },
   {
     "id": "pump_109",
@@ -3355,7 +3434,8 @@
     "zone_area_m2": 2674800.0,
     "zone_q_max_m3s": 30.654761904761905,
     "h_threshold": 0.01,
-    "dh_design_min": 0.1
+    "dh_design_min": 0.1,
+    "sump_bed_m": -0.1
   },
   {
     "id": "pump_110",
@@ -3428,7 +3508,8 @@
     "zone_area_m2": 1096200.0,
     "zone_q_max_m3s": 18.016666666666666,
     "h_threshold": 0.01,
-    "dh_design_min": 0.1
+    "dh_design_min": 0.1,
+    "sump_bed_m": 8.973436737060547
   },
   {
     "id": "pump_113",
@@ -3455,7 +3536,8 @@
     "zone_area_m2": 1611000.0,
     "zone_q_max_m3s": 18.578333333333333,
     "h_threshold": 0.01,
-    "dh_design_min": 0.1
+    "dh_design_min": 0.1,
+    "sump_bed_m": 13.58331527709961
   },
   {
     "id": "pump_114",
@@ -3505,7 +3587,8 @@
     "zone_area_m2": 709200.0,
     "zone_q_max_m3s": 8.466666666666667,
     "h_threshold": 0.01,
-    "dh_design_min": 0.1
+    "dh_design_min": 0.1,
+    "sump_bed_m": 2.9
   },
   {
     "id": "pump_116",
@@ -3578,6 +3661,7 @@
     "zone_area_m2": 709200.0,
     "zone_q_max_m3s": 8.466666666666667,
     "h_threshold": 0.01,
-    "dh_design_min": 0.1
+    "dh_design_min": 0.1,
+    "sump_bed_m": 4.882117652893067
   }
 ]

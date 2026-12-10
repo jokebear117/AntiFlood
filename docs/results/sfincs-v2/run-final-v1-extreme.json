@@ -1,0 +1,101 @@
+{
+  "run_id": "final_extreme",
+  "model_version": "sfincs-v2",
+  "engine": {
+    "name": "SFINCS",
+    "tag": "v2.5.0_Hautacam_release",
+    "commit": "9491715c5b384c77350bd5f262f1a9afb7f33040",
+    "license": "GPL-3.0 (upstream source: https://github.com/Deltares/SFINCS)",
+    "preprocessor": "hydromt_sfincs 2.0.0"
+  },
+  "static_model": "Dataset/processed/sfincs_v2/seoul_final",
+  "spatial_hash": "seoul_final",
+  "quality": {
+    "terrain": "reconstructed_5m_provisional",
+    "buildings": "footprints",
+    "landcover": "worldcover_10m",
+    "river": "observed_boundary_replay",
+    "drainage": "experimental_zone_drainage",
+    "roads": "road_polygons",
+    "river_geometry": "real_width_polygons",
+    "model_status": "provisional",
+    "precise_terrain_mode": false
+  },
+  "modes": {
+    "river": "observed_boundary_replay",
+    "surface": "worldcover_10m",
+    "terrain": "reconstructed_5m_provisional",
+    "drainage": "experimental_zone_drainage"
+  },
+  "time_zone": "KST",
+  "tref": "2022-08-06 22:10:00+09:00",
+  "start": "2022-08-06 22:10:00+09:00",
+  "event_start": "2022-08-07 22:10:00+09:00",
+  "end": "2022-08-08 23:10:00+09:00",
+  "window": "extreme",
+  "spinup_s": 86400.0,
+  "spinup_note": null,
+  "spinup_budget": {
+    "initial_active_volume_m3": 10500428.758885058,
+    "active_volume_at_event_start_m3": 11369543.820874749,
+    "net_runoff_m3": 74579.44897805336,
+    "river_exchange_m3": -8971409558.734497,
+    "edge_outflow_m3": 8970322049.319311,
+    "definition": "active cells (msk=1) include the river receiver cells, so the initial volume holds the river water set from the observed level; river_exchange > 0 is water leaving the city into the stage band"
+  },
+  "intervals_completed": 294,
+  "stopped": null,
+  "threads": 8,
+  "flood_threshold_m": 0.05,
+  "timing_s": {
+    "setup": 62.863556261999975,
+    "physics_total": 1725.3490878440039,
+    "interval_p95": 11.010231330100211,
+    "interval_max": 11.585607731999971,
+    "frame_ready_p95": 11.440588853899792,
+    "frame_ready_max": 12.025021555999956,
+    "native_postprocess": 79.03941748599982,
+    "definition": "interval = XMI update_until of one 10-minute input; frame_ready adds the live frame (flooded fraction, NetCDF write)"
+  },
+  "engine_steps": 122850,
+  "peak_rss_mb": {
+    "worker": 2183.7421875,
+    "parent": 3038.66796875
+  },
+  "budget_definition": "control volume = active cells (msk=1), river receivers included. qext = net runoff after losses and roof transfer. river_exchange = SFINCS cross-section discharge into the stage band (city→river > 0), edge_inflow = into open edge cells, edge_outflow = edge_inflow - Δ volume of edge cells; both are instantaneous discharges sampled every 10 s and integrated by trapezoid (1 to 11 % off in check 9). unresolved_residual = qext - Δ land volume - river_exchange - edge_inflow.",
+  "stage": {
+    "boundary_points": 4742,
+    "stations": [
+      "광진교",
+      "대곡교",
+      "대치교",
+      "시흥대교",
+      "오금교",
+      "월계2교",
+      "잠수교",
+      "중랑교",
+      "창동교",
+      "청담대교",
+      "한강대교",
+      "행주대교"
+    ],
+    "initial_river_cells": 45782
+  },
+  "peak_flooded_area_m2": 96505062.5,
+  "native_map_variables": [
+    "average_dt",
+    "msk",
+    "qmax",
+    "subgrid_volume",
+    "time_s",
+    "total_runtime",
+    "u",
+    "v",
+    "vmax",
+    "zs",
+    "zsmax",
+    "zvolmax"
+  ],
+  "created_utc": "2026-12-10T16:00:49+00:00",
+  "engine_average_dt_s": 1.4358919858932495
+}
