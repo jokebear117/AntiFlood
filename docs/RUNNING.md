@@ -165,6 +165,19 @@ export PYTHONPATH=src
 
 사건 폴더의 `run_manifest.json`에는 엔진 커밋, 데이터 구성, 구간별 지연의 p95와 최댓값, 엔진 시간 단계 수, 최대 메모리가 있습니다. `forcing.ndjson`은 엔진에 보낸 모든 강우 입력, `budgets.csv`는 구간별 강우와 손실, 순유출, 지표 저류 변화, 엔진이 경계별로 보고하지 않아 설명하지 못한 차이(`unresolved_residual_m3`)입니다. `frames.nc`에는 수위, 셀 최저 지점 기준 수심, 5cm 이상 잠긴 세부 화소 비율과 엔진이 직접 쓴 저류량과 유속이 있습니다. 현재 확보한 자료로는 FABDEM 지형, 균일 지표, 하천 수위와 배수 없음 구성만 계산할 수 있습니다. 빠진 자료와 그 영향은 [연구 기록](RESEARCH.md#38-sfincs-subgrid-엔진)에 있습니다.
 
+### 5m 재구성 지형
+
+국토지리정보원 1:5,000 등고선과 표고점으로 SFINCS 계산 영역의 5m 지형을 만듭니다. 원본 ZIP은 `Dataset/raw/sfincs_v2/contours/`, `spot_heights/`, `river/`에 있어야 합니다. 보간은 QGIS의 `qgis:tininterpolation`을 `qgis_process`로 호출하므로 같은 WSL에 QGIS를 설치합니다. Ubuntu 24.04 저장소의 QGIS 3.34로 확인했습니다.
+
+```bash
+sudo apt install qgis python3-qgis qgis-providers
+source ~/.venvs/antiflood-sfincs/bin/activate
+export PYTHONPATH=src
+python -m antiflood.sfincs_v2.terrain --workers 6
+```
+
+결과는 `Dataset/processed/sfincs_v2/terrain/`에 쓰고, 정규화한 입력과 타일별 중간 파일은 `~/.cache/antiflood/terrain/`(환경 변수 `ANTIFLOOD_TERRAIN_WORK`로 변경)에 둡니다. GeoPackage는 Windows 드라이브에서 잠금 문제가 생길 수 있어 중간 파일을 Linux 파일 시스템에 둡니다. 원본이 바뀌지 않으면 정규화 입력과 완료된 타일을 다시 쓰고, `--clean`은 타일만 지웁니다. 출력 사양과 한계는 [데이터셋 문서](../Dataset/README.md#재구성-지형-5m)에 있습니다. 이 지형은 아직 `antiflood.sfincs_v2.prepare`에 연결하지 않았습니다.
+
 ## 결과와 서버 설정
 
 결과는 `outputs/frames/<실행 ID>/`에 저장됩니다. `run.json`에는 입력 지문, 계산 모드, 설정, 연결된 Reference, 실행 시간과 사건 최대 수심의 관측 기록 비교가 있습니다. 시각별 압축 `.npz`에는 수심과 Optimized의 Block 상태가, 동명의 `.json`에는 계산 시각, 수량, 계산 시간과 비교 지표가 있습니다. `block_map.npy`는 격자별 Block 번호, `maximum.npz`는 셀별 사건 최대 수심, `drainage.npz`는 셀별 배수능력과 출처 구분입니다. 지도 PNG는 요청에 따라 생성합니다. 저장한 분석은 `outputs/analyses/<분석 ID>.json`에 있으며 실행 결과 파일과 따로 관리합니다. 예전 `.npy`와 `.png` 실행도 다시 열 수 있습니다.
