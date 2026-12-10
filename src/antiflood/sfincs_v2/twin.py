@@ -143,7 +143,9 @@ class RunLayers:
         self.north = self.y0 + self.ny * CELL_M
         self.detail = Affine(DETAIL_M, 0, self.x0, 0, -DETAIL_M, self.north)
         mapping = np.load(self.static_dir / "cell_mapping.npz")
-        self.mask = np.flipud(mapping["mask_south"])  # north-up
+        self.mask = np.flipud(mapping["mask_south"]).copy()  # north-up
+        if "sump_south" in mapping:  # virtual pump sumps are a numerical device: never drawn or probed as water
+            self.mask[np.flipud(mapping["sump_south"])] = 0
         cells = np.load(self.spatial_dir / "cells_30m.npz")
         self.ground_min_open = cells["ground_min_open"]
         self.nc = netCDF4.Dataset(self.run_dir / "model" / "sfincs_map.nc")
@@ -326,8 +328,9 @@ class RunLayers:
         surface = next((name for name, code in self.surface_codes.items() if code == surface_code), None)
         mask = int(self.mask[r, c])
         out = {"cell": [r, c], "mask": mask, "ground_m": ground if ground > -1000 else None, "building": building,
-               "surface": surface, "permanent_water": river > 0, "water_surface_m": zs if np.isfinite(zs) else None}
-        if "subgrid_volume" in self.nc.variables:
+               "surface": surface, "permanent_water": river > 0,
+               "water_surface_m": zs if np.isfinite(zs) and mask in (1, 3) else None}
+        if "subgrid_volume" in self.nc.variables and mask in (1, 3):
             volume = float(self.field("subgrid_volume", k)[r, c])
             out["equivalent_depth_m"] = volume / (CELL_M * CELL_M) if np.isfinite(volume) else None
         if mask in (1, 3) and np.isfinite(zs) and not building and river == 0 and out["ground_m"] is not None:

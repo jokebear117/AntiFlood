@@ -33,6 +33,12 @@ def load_static(static_dir):
     return manifest, grid, mapping["mask_south"]
 
 
+def load_sumps(static_dir, shape):
+    """South-up cells of the virtual sumps: kept in the water budget, left out of flood statistics and maps."""
+    mapping = np.load(Path(static_dir) / "cell_mapping.npz")
+    return mapping["sump_south"] if "sump_south" in mapping else np.zeros(shape, dtype=bool)
+
+
 def stage_valid_from(static_dir, manifest, tref, end):
     """First 10-minute time from which every boundary cell has an observed level up to end (None without a stage)."""
     if not manifest.get("stage_file"):
@@ -334,7 +340,8 @@ def run_event(static_dir, *, run_id=None, window=None, threads=None, out_root=No
     event.partitioner = RainfallPartitioner(
         surfaces or SurfaceTable.uniform(len(info["x"]), grid.dx * grid.dx, "unknown"), index, weight)
     rows, cols = event.cells.rows, event.cells.cols
-    land = event.cells.land
+    sump_south = load_sumps(static_dir, mask_south.shape)
+    land = event.cells.land & ~sump_south[rows, cols]
     sorted_dep = sorted_subpixels(work, grid, rows, cols, open_pixel_blocks(static_dir, manifest, grid, rows, cols))
     zmin = info["zmin"]
     frames = FrameWriter(out / "frames.nc", grid, rows, cols, tref, manifest["quality"])
@@ -384,6 +391,8 @@ def run_event(static_dir, *, run_id=None, window=None, threads=None, out_root=No
     native_s = time.perf_counter() - t_native
 
     land_south = mask_south == MSK_ACTIVE
+    sump_vol = [float(np.nansum(native["subgrid_volume"][k][sump_south])) for k in range(len(native["time_s"]))] \
+        if "subgrid_volume" in native and sump_south.any() else None
     vol = [float(np.nansum(native["subgrid_volume"][k][land_south])) for k in range(len(native["time_s"]))] \
         if "subgrid_volume" in native else None
     boundary = boundary_budget(work, manifest, budget_rows)
@@ -397,7 +406,7 @@ def run_event(static_dir, *, run_id=None, window=None, threads=None, out_root=No
                 row["edge_outflow_m3"] = extra["edge_inflow_m3"] - (edge_vol[k + 1] - edge_vol[k])
     with open(out / "budgets.csv", "w", newline="") as handle:
         fields = list(dict.fromkeys(k for row in budget_rows for k in row)) + [
-            "land_volume_m3", "land_volume_change_m3", "unresolved_residual_m3"]
+            "land_volume_m3", "land_volume_change_m3", "unresolved_residual_m3", "sump_volume_m3"]
         writer = csv.DictWriter(handle, fieldnames=fields)
         writer.writeheader()
         for k, row in enumerate(budget_rows):
@@ -407,6 +416,8 @@ def run_event(static_dir, *, run_id=None, window=None, threads=None, out_root=No
                 if row.get("river_exchange_m3") is not None and row.get("edge_inflow_m3") is not None:
                     residual -= row["river_exchange_m3"] + row["edge_inflow_m3"]  # measured boundary fluxes
                 row.update(land_volume_m3=vol[k + 1], land_volume_change_m3=dv, unresolved_residual_m3=residual)
+            if sump_vol is not None and k + 1 < len(sump_vol):
+                row["sump_volume_m3"] = sump_vol[k + 1]
             writer.writerow(row)
 
     lat = np.array(latencies) if latencies else np.zeros(1)
@@ -449,7 +460,9 @@ def run_event(static_dir, *, run_id=None, window=None, threads=None, out_root=No
                               "after losses and roof transfer. river_exchange = SFINCS cross-section discharge into "
                               "the stage band (city→river > 0), edge_inflow = into open edge cells, edge_outflow = "
                               "edge_inflow - Δ volume of edge cells; both are instantaneous discharges sampled every 10 s and integrated by trapezoid (1 to 11 % off in check 9). "
-                              "unresolved_residual = qext - Δ land volume - river_exchange - edge_inflow."
+                              "unresolved_residual = qext - Δ land volume - river_exchange - edge_inflow. "
+                              "Virtual sumps are msk=1 cells, so their storage is inside land volume; sump_volume "
+                              "reports it alone. flooded_area leaves the sumps out."
                               if boundary is not None else
                               "control volume = active land cells (msk=1). qext = net runoff after losses. "
                               "unresolved_residual = qext - Δ native land volume; it holds the outflow through msk=3 "

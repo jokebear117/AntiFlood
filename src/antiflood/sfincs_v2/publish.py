@@ -24,7 +24,7 @@ from ..frames import DEPTH_BINS, DEPTH_COLORS, FABDEM, MERCATOR
 from ..history import write_json
 from .config import ENGINE, repo_root
 from .engine import read_native_map
-from .run import load_static
+from .run import load_sumps, load_static
 
 PROFILE_TEXT = {
     "terrain": {"coarse_fallback": "coarse terrain (FABDEM 30 m)", "precise": "detailed terrain",
@@ -112,7 +112,8 @@ def publish(run_dir, frame_root=None):
         for row in csv.DictReader(handle):
             latency[round(float(row["t_s"]))] = row
 
-    valid = np.flipud(mask_south > 0)
+    sumps = np.flipud(load_sumps(summary["static_model"], mask_south.shape))  # numerical device, not a street
+    valid = np.flipud(mask_south > 0) & ~sumps
     permanent = np.zeros(valid.shape, dtype=bool)  # north-up; cells whose area is mostly river or other water
     if manifest.get("spatial_model"):
         cells = np.load(dataset / manifest["spatial_model"] / "cells_30m.npz")
@@ -177,7 +178,8 @@ def publish(run_dir, frame_root=None):
         "rainfall_distribution": "inverse_distance_4_nearest_p2; constant_within_observed_interval",
         "depth_definition": "native SFINCS subgrid volume / 900 m2 (equivalent depth)" + (
             "; cells mostly covered by river or other permanent water are left out and their water is reported as "
-            "permanent_water_m3" if permanent.any() else ""),
+            "permanent_water_m3" if permanent.any() else "") + (
+            "; virtual pump sumps (a numerical device) are not valid map cells" if sumps.any() else ""),
         "maximum_definition": "largest equivalent depth among the 10-minute frames",
         "calculation_seconds": summary["timing_s"]["physics_total"], "step_count": summary.get("engine_steps"),
         "threads_requested": summary["threads"], "valid_cell_count": int(valid.sum()),

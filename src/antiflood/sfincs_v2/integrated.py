@@ -8,12 +8,16 @@ polygon that touch the active city become msk=2 (one band), deeper water cells a
 the river acts as a reservoir with the observed level), and the remaining water cells are active receivers. Inside
 those boundary and receiver cells the water pixels get a virtual bed 1 m below the lowest stage of the cell
 (virtual_boundary_bed): a numerical floor, not a surveyed bed. Banks keep the terrain. A river with no cell fully
-inside water keeps its channel as ordinary terrain (stage_unavailable). Cross-section lines around the boundary
+inside water keeps its channel as ordinary terrain (stage_unavailable). So does every reach outside a pair of
+stations: holding one station's level along the channel put the tributaries metres above their banks without rain
+(Tancheon 5.5 to 6.7 m beyond 3 km downstream of Daegok Bridge), so the level is used only where it is interpolated
+between two stations of the same river. Cross-section lines around the boundary
 band and the open edge cells let SFINCS report the river exchange and the edge outflow separately.
 
 Drainage (an approximation without a sewer network). facilities.py rules: intake within 90 m, outfall into an
 active water cell (msk=1) of the facility's own river within 500 m, never a boundary cell, where SFINCS solves no
-continuity. Zones follow the district and the DEM drainage basin of the intake and drain to it by urban drainage.
+continuity. Zones follow the district and the DEM drainage basin of the intake and drain by urban drainage into the
+intake, which is a virtual sump (bed below the zone, faces closed, no rain); the pump moves sump water to the river.
 """
 
 import json
@@ -103,6 +107,23 @@ def river_boundaries(grid, cells, river_table, inside, stations, log):
             info["status"] = "stage_unavailable: no 30 m cell lies fully inside the real-width water polygon"
             rivers[river] = info
             continue
+        # Interpolation over every water cell of the river, along the channel; only the reach between stations keeps it.
+        cells_rc = np.argwhere(water)
+        order, i, j, w, flag, st = stg.interpolation(cells_rc, water, river_stations, grid)
+        reach = np.zeros_like(water)
+        between = flag == "linear_between_gauges"
+        reach[cells_rc[between, 0], cells_rc[between, 1]] = True
+        info.update(reach_cells=int(between.sum()), held_cells=int((~between).sum()))
+        water &= reach
+        full &= reach
+        if not full.any():
+            info["status"] = ("stage_unavailable: no reach between two stations of this river; the channel stays "
+                              "ordinary terrain")
+            rivers[river] = info
+            continue
+        lookup = {(int(r), int(c)): k for k, (r, c) in enumerate(cells_rc)}
+        info.update(interp=(lookup, i, j, w, flag), station_order=order,
+                    snap_m={s["name"]: s["snap_distance_m"] for s in st})
         interior = ndimage.binary_erosion(full, structure=EIGHT, border_value=1)
         info["layers"] = "two_layer" if interior.any() else "single_layer"
         if not interior.any():
@@ -119,14 +140,13 @@ def river_boundaries(grid, cells, river_table, inside, stations, log):
         receivers = info["water"] & ~info["interior"] & ndimage.binary_dilation(band, structure=EIGHT)
         info.update(band=band, deep=deep, receivers=receivers, band_cells=int(band.sum()), deep_cells=int(deep.sum()),
                     receiver_cells=int(receivers.sum()))
-        # Interpolation over every water cell of the river, along the channel.
         cells_rc = np.argwhere(info["water"] | info["interior"])
-        mask = info["water"] | info["interior"]
-        order, i, j, w, flag, st = stg.interpolation(cells_rc, mask, by_river[river], grid)
-        info.update(cells_rc=cells_rc, i=i, j=j, w=w, flag=flag, station_order=order,
-                    snap_m={s["name"]: s["snap_distance_m"] for s in st})
+        lookup, i, j, w, flag = info.pop("interp")
+        k = np.array([lookup[(int(r), int(c))] for r, c in cells_rc])
+        info.update(cells_rc=cells_rc, i=i[k], j=j[k], w=w[k], flag=flag[k])
         log(f"river {river}: {info['band_cells']} boundary, {info['deep_cells']} deep, {info['receiver_cells']} "
-            f"receivers, stations {order}, {info['layers']}")
+            f"receivers, stations {info['station_order']}, {info['layers']}, {info['held_cells']} water cells "
+            f"outside the station pairs left as terrain")
     return rivers
 
 
@@ -144,8 +164,9 @@ def stage_series(stations, names):
     return axis, np.stack(values)  # (stations, times)
 
 
-def write_model_elevation(spatial_dir, out_path, grid, bed_cells):
-    """Physics DEM with the virtual bed in the water pixels of boundary and receiver cells; other pixels unchanged."""
+def write_model_elevation(spatial_dir, out_path, grid, bed_cells, sump_bed=None):
+    """Physics DEM with the virtual bed in the water pixels of boundary and receiver cells and the whole cell of each
+    virtual sump at its bed; other pixels unchanged. The physics DEM itself is not modified."""
     profile = spatial.profile(grid, "float32", spatial.NODATA_F)
     with rasterio.open(spatial_dir / "physics_dem_2p5m.tif") as phys, rasterio.open(spatial_dir / "river_mask_2p5m.tif") as riv, \
             rasterio.open(out_path.with_suffix(".tif.part"), "w", **profile) as dst:
@@ -155,8 +176,22 @@ def write_model_elevation(spatial_dir, out_path, grid, bed_cells):
             water = riv.read(1, window=window) > 0
             bed = np.kron(bed_cells[r0:r1, c0:c1], np.ones((S, S), dtype=np.float32))
             z = np.where(water & np.isfinite(bed), np.minimum(z, bed), z).astype(np.float32)
+            if sump_bed is not None:
+                sump = np.kron(sump_bed[r0:r1, c0:c1], np.ones((S, S), dtype=np.float32))
+                z = np.where(np.isfinite(sump), sump, z).astype(np.float32)
             dst.write(z, 1, window=window)
     out_path.with_suffix(".tif.part").replace(out_path)
+
+
+def cell_minimum(spatial_dir, grid):
+    """Lowest physics-DEM pixel of each 30 m cell (north-up), the bed SFINCS subgrid sees before any virtual change."""
+    out = np.full((grid.ny, grid.nx), np.inf, np.float32)
+    with rasterio.open(spatial_dir / "physics_dem_2p5m.tif") as phys:
+        for r0, r1, c0, c1 in spatial.tiles(grid):
+            z = phys.read(1, window=spatial.tile_window(r0, r1, c0, c1)).astype(np.float32)
+            z = np.where((z == spatial.NODATA_F) | ~np.isfinite(z), np.inf, z)
+            out[r0:r1, c0:c1] = z.reshape(r1 - r0, S, c1 - c0, S).min(axis=(1, 3))
+    return out
 
 
 def open_raster(path, name):
@@ -237,26 +272,10 @@ def prepare_integrated(dataset=None, *, bbox=None, name=None, event_start=EVENT_
                  "river": np.concatenate(cell_river), "kind": np.concatenate(cell_kind)}
     timing["mask_and_river_s"] = time.perf_counter() - t
 
-    # Model elevation (virtual bed only inside gauged water) and roughness.
-    t = time.perf_counter()
-    elevation_path = out / "model_elevation_2p5m.tif"
-    write_model_elevation(spatial_dir, elevation_path, grid, bed_cells)
-    timing["model_elevation_s"] = time.perf_counter() - t
-
     # Buildings: thin dams between active cells.
     active = mask == MSK_ACTIVE
     north = grid.y0 + grid.ny * CELL_M
     dams = bld.thin_dam_lines(cells["east_blocked"], cells["south_blocked"], grid.x0, north, CELL_M, active)
-
-    # Roof rain: every roof pixel in a cell where rain falls goes to the nearest open pixel of an active land cell.
-    t = time.perf_counter()
-    rain_cells = inside & ((mask == MSK_ACTIVE) | (mask == MSK_OUTFLOW) | building_cells)
-    src_cell, dst_cell, roof_area = spatial.roof_table(spatial_dir, grid, rain_cells, active)
-    timing["roof_transfers_s"] = time.perf_counter() - t
-    class_area = cells["class_area"]
-    np.savez_compressed(out / "roof_transfers.npz", source=src_cell, target=dst_cell, area_m2=roof_area,
-                        class_area=class_area, surface_order=np.array(SURFACE_ORDER), nx=grid.nx, ny=grid.ny,
-                        order="north-up flat cell index r*nx+c")
 
     # Facilities.
     t = time.perf_counter()
@@ -272,15 +291,22 @@ def prepare_integrated(dataset=None, *, bbox=None, name=None, event_start=EVENT_
     outfall_ok = (named_water & (mask == MSK_ACTIVE)).reshape(-1)
     links = fac.link(facility_list, grid, flat_xy, land, water_name, outfall_ok, elevation30,
                      district_of=districts, basins=basins)
+    # Virtual sumps: intake bed below the lowest pixel of its zone, faces closed, no rain (facilities.py).
+    lowest = cell_minimum(spatial_dir, grid).reshape(-1)
+    sump_bed = np.full((grid.ny, grid.nx), np.nan, np.float32)
     pumps, zones = [], []
     for entry in links:
         if not entry["active"]:
             continue
         ix, iy = flat_xy[entry["intake"]]
         ox, oy = flat_xy[entry["outfall"]]
+        cells_z = entry.get("zone_cells")
+        zone_low = float(lowest[cells_z].min()) if cells_z is not None and len(cells_z) else np.inf
+        entry["sump_bed_m"] = fac.sump_bed(zone_low, lowest[entry["intake"]])
+        sump_bed.reshape(-1)[entry["intake"]] = entry["sump_bed_m"]
+        dams.append(fac.sump_ring(float(ix), float(iy), CELL_M))
         pumps.append({"name": entry["id"], "type": "pump", "src_1": [float(ix), float(iy)], "src_2": [float(ox), float(oy)],
                       "q": float(entry["q_max_m3s"])})
-        cells_z = entry.get("zone_cells")
         if cells_z is not None and len(cells_z):
             r_n, c_n = np.divmod(cells_z, grid.nx)
             south = (grid.ny - 1 - r_n) * grid.nx + c_n
@@ -290,7 +316,26 @@ def prepare_integrated(dataset=None, *, bbox=None, name=None, event_start=EVENT_
                 zones.append({"name": f"{entry['id']}_z{k}", "polygon": ring, "outfall": (float(ix), float(iy)),
                               "max_outfall_rate": entry["zone_q_max_m3s"] * abs(_ring_area(ring)) / total,
                               "h_threshold": entry["h_threshold"], "dh_design_min": entry["dh_design_min"]})
+    sumps = np.isfinite(sump_bed)
     timing["facilities_s"] = time.perf_counter() - t
+
+    # Model elevation (virtual bed inside gauged water, virtual sumps) and roughness.
+    t = time.perf_counter()
+    elevation_path = out / "model_elevation_2p5m.tif"
+    write_model_elevation(spatial_dir, elevation_path, grid, bed_cells, sump_bed)
+    timing["model_elevation_s"] = time.perf_counter() - t
+
+    # Roof rain: every roof pixel in a cell where rain falls goes to the nearest open pixel of an active land cell.
+    # A sump gets neither rain nor roof runoff.
+    t = time.perf_counter()
+    rain_cells = inside & ((mask == MSK_ACTIVE) | (mask == MSK_OUTFLOW) | building_cells) & ~sumps
+    src_cell, dst_cell, roof_area = spatial.roof_table(spatial_dir, grid, rain_cells, active & ~sumps)
+    timing["roof_transfers_s"] = time.perf_counter() - t
+    class_area = cells["class_area"].copy()
+    class_area[sumps] = 0.0
+    np.savez_compressed(out / "roof_transfers.npz", source=src_cell, target=dst_cell, area_m2=roof_area,
+                        class_area=class_area, surface_order=np.array(SURFACE_ORDER), nx=grid.nx, ny=grid.ny,
+                        order="north-up flat cell index r*nx+c")
 
     # Measurement lines.
     cross = []
@@ -340,8 +385,8 @@ def prepare_integrated(dataset=None, *, bbox=None, name=None, event_start=EVENT_
     write_model(model_dir, inputs, quiet=quiet)
     timing["hydromt_s"] = time.perf_counter() - t
 
-    np.savez_compressed(out / "cell_mapping.npz", mask_south=np.flipud(mask), x0=grid.x0, y0=grid.y0, nx=grid.nx,
-                        ny=grid.ny, dx=grid.dx)
+    np.savez_compressed(out / "cell_mapping.npz", mask_south=np.flipud(mask), sump_south=np.flipud(sumps),
+                        x0=grid.x0, y0=grid.y0, nx=grid.nx, ny=grid.ny, dx=grid.dx)
     if stage is not None:
         np.savez_compressed(out / "river_cells.npz", axis=stage["axis"].astype("datetime64[m]").astype(np.int64),
                             axis_unit="minutes since 1970-01-01 KST", values=stage["values"], flat=stage["flat"],
@@ -391,7 +436,15 @@ def prepare_integrated(dataset=None, *, bbox=None, name=None, event_start=EVENT_
                      "recorded": sum(e["active"] and e["q_source"] == fac.RECORDED for e in links),
                      "estimated": sum(e["active"] and e["q_source"] == fac.ESTIMATED for e in links),
                      "capacity": f"{fac.RECORDED}; otherwise {fac.ESTIMATED}",
-                     "approximation": "no sewer network: zones drain by SFINCS urban drainage to the pump intake"},
+                     "virtual_sumps": int(sumps.sum()),
+                     "sump_rule": (f"intake cell bed = lowest physics-DEM pixel of its zone and of itself - "
+                                   f"{fac.SUMP_MARGIN_M} m, faces closed by a thin-dam ring, no rain or roof runoff; "
+                                   "a numerical device, not the depth or storage of a real wet well; left out of "
+                                   "flood statistics and maps (cell_mapping.npz sump_south) but kept in the budget"),
+                     "approximation": "no sewer network: rain moves over the surface, each zone drains by SFINCS urban "
+                                      "drainage (design rate capped at 78.7 mm/h) into the virtual sump of its "
+                                      "station, and the pump moves sump water to its river within the rated "
+                                      "capacity. 78.7 mm/h is not the capacity of a real sewer network."},
         "cross_sections": {"count": len(cross), "file": "cross_sections.json",
                            "rule": "river_* rings enclose the stage band (positive sign to be read from the check); "
                                    "edge_* rings enclose open edge cells"},

@@ -20,6 +20,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from antiflood.sfincs_v2 import buildings as bld  # noqa: E402
+from antiflood.sfincs_v2 import facilities as fac  # noqa: E402
 from antiflood.sfincs_v2.config import SURFACE_ORDER, SUBGRID_PIXELS as S  # noqa: E402
 from antiflood.sfincs_v2.engine import Interval, SfincsEvent, read_native_map  # noqa: E402
 from antiflood.sfincs_v2.model import (MSK_ACTIVE, MSK_STAGE, GridSpec, ModelInputs,  # noqa: E402
@@ -462,6 +463,67 @@ def check_6():
            "0 when dry, within capacities, conserved, reverse only without check valve", ok)
 
 
+def _sump_case(name, sump):
+    """Zone at 10 m, intake on a 12 m embankment; a pond beside the intake. With sump: intake is a virtual sump."""
+    ny, nx = 4, 10
+    dem = np.full((ny * S, nx * S), 10.0)
+    dem[:, 3 * S:6 * S] = 20.0  # embankment block between the zone (columns 0-2) and the river side
+    intake, pond = (1, 4), (2, 4)
+    grid = GridSpec(200000.0, 550000.0, nx, ny, DX)
+    ix, iy = center(grid, *intake)
+    zone_low = 10.0
+    bed = fac.sump_bed(zone_low, 12.0) if sump else 12.0
+    dem[intake[0] * S:(intake[0] + 1) * S, intake[1] * S:(intake[1] + 1) * S] = bed
+    dem[pond[0] * S:(pond[0] + 1) * S, pond[1] * S:(pond[1] + 1) * S] = 10.0
+    west = [(grid.x0, grid.y0), (grid.x0 + 3 * DX, grid.y0), (grid.x0 + 3 * DX, grid.y0 + ny * DX),
+            (grid.x0, grid.y0 + ny * DX), (grid.x0, grid.y0)]
+    zones = [{"name": "zone_001", "polygon": west, "outfall": (ix, iy), "max_outfall_rate": 0.3,
+              "h_threshold": 0.01, "dh_design_min": 0.1}]
+    pumps = [{"name": "pump_001", "type": "pump", "src_1": [ix, iy], "src_2": list(center(grid, 2, 8)), "q": 0.5}]
+    initial = np.full((ny, nx), np.nan)
+    initial[pond] = 10.8
+    dams = [fac.sump_ring(ix, iy, DX)] if sump else []
+    root, grid, mask_s = build(name, dem, np.ones((ny, nx), dtype=np.uint8), hours=2, zones=zones, pumps=pumps,
+                               initial_north=initial, thin_dams=dams)
+    event = SfincsEvent(root, grid, mask_s, None, threads=2)
+    zone_cells = np.zeros((ny, nx), dtype=bool)
+    zone_cells[:, :3] = True
+    zone_engine = engine_select(event, zone_cells)
+    dry_run(event, 1)
+    source = np.zeros(len(event.cells.msk))
+    source[zone_engine] = 3000.0 / 600 / zone_engine.sum()
+    event.step(Interval(600.0, 1200.0, None), extra_source=source)
+    dry_run(event, 6, start=2)
+    event.close()
+    native = read_native_map(root)
+    regions = {"zone": zone_cells, "east": np.zeros((ny, nx), dtype=bool), "intake": np.zeros((ny, nx), dtype=bool),
+               "pond": np.zeros((ny, nx), dtype=bool)}
+    regions["east"][:, 6:] = True
+    regions["intake"][ny - 1 - intake[0], intake[1]] = True
+    regions["pond"][ny - 1 - pond[0], pond[1]] = True
+    return {k: [region_volume(native, r, i) for i in range(len(native["time_s"]))] for k, r in regions.items()}
+
+
+def check_10():
+    """Virtual sump: a zone below its intake drains only through the sump, which has no surface link."""
+    blocked = _sump_case("c10_no_sump", sump=False)
+    s = _sump_case("c10_sump", sump=True)
+    moved_blocked = 3000.0 - blocked["zone"][-1]
+    moved = 3000.0 - s["zone"][-1]
+    pumped = s["east"][-1] - s["east"][0]
+    pond0 = s["pond"][0]
+    total = s["zone"][-1] + s["intake"][-1] + s["east"][-1] + s["pond"][-1]
+    sump_low = min(s["intake"])
+    ok = (moved_blocked < 1.0 and moved > 1000.0 and pumped > 0 and abs(s["pond"][-1] - pond0) <= 0.01 * pond0
+          and abs(total - 3000.0 - pond0) / 3000 < 0.005 and sump_low >= -DRY_TOL_M3)
+    report(10, "virtual sump", f"zone→intake {moved_blocked:.1f} m3 with the intake on the embankment (the dry intake "
+           f"backflows into the zone and its storage ends at {blocked['intake'][-1]:.1f} m3), {moved:.1f} m3 with the "
+           f"sump, lowest sump storage {sump_low:.2f} m3; pumped {pumped:.1f} m3; pond beside the sump {pond0:.1f} → "
+           f"{s['pond'][-1]:.1f} m3; total {total:.1f} of {3000.0 + pond0:.1f} m3",
+           "no drainage without sump, drains with it, sump storage never negative, no surface exchange with the "
+           "sump, conserved", ok)
+
+
 def check_8():
     """Replay branch vs continuous run: maximum water-level difference at the same time and cell."""
     ny, nx = 5, 8
@@ -494,7 +556,8 @@ def check_8():
            "<= 1e-5 m", diff <= 1e-5)
 
 
-CHECKS = {1: check_1, 2: check_2, 3: check_3, 4: check_4, 5: check_5, 6: check_6, 7: check_7, 8: check_8, 9: check_9}
+CHECKS = {1: check_1, 2: check_2, 3: check_3, 4: check_4, 5: check_5, 6: check_6, 7: check_7, 8: check_8, 9: check_9,
+          10: check_10}
 
 if __name__ == "__main__":
     ROOT.mkdir(parents=True, exist_ok=True)

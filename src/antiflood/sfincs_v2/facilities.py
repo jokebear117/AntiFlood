@@ -10,6 +10,14 @@ which discharge over its basin area is a design intensity between 5 and 200 mm/h
 district total after the DS10 capacities of that district, so the district capacity is never applied twice.
 The river is the DS10 river, else the only named river with water within 500 m. A facility without a river, an
 intake cell, an active water cell of its river within 500 m or a capacity stays inactive with its reason.
+
+Virtual sump. A pump station collects its zone through sewers into a wet well below the street, but the intake is a
+surface cell, often on the embankment and higher than the lowland it serves; SFINCS urban drainage drains a cell only
+while its level is above the outfall level, so those lowlands kept their water. The intake cell is therefore a virtual
+sump: its whole bed sits SUMP_MARGIN_M below the lowest pixel of its zone and of itself, a thin-dam ring closes its four
+faces, and it receives no rain or roof runoff. Water enters it only from the zone and leaves only through the pump. Its
+depth and storage are a numerical device, not the size of a real wet well, and its cells are left out of every flood
+statistic and map.
 """
 
 import csv
@@ -27,6 +35,20 @@ SUFFIXES = ("빗물펌프장", "배수펌프장", "펌프장", "빗물펌프", "
 RECORDED = "DS10 register maximum discharge (unit judged from the design intensity)"
 DESIGN_RATE_MM_H = (5.0, 200.0)
 ESTIMATED = "DS11 district total minus DS10 capacities, split over the remaining stations (2014, estimate)"
+
+
+SUMP_MARGIN_M = ZONE_DH_DESIGN_MIN_M  # bed below the lowest zone pixel: the smallest head SFINCS designs a zone for
+
+
+def sump_bed(zone_minimum, intake_minimum):
+    """Bed of the virtual sump: just below the lowest pixel of the zone and of the intake cell itself."""
+    return float(min(zone_minimum, intake_minimum)) - SUMP_MARGIN_M
+
+
+def sump_ring(x, y, dx):
+    """Closed thin-dam square around a cell centre; it cuts the four links to the neighbouring cells."""
+    h = 0.25 * dx
+    return np.array([[x - h, y - h], [x + h, y - h], [x + h, y + h], [x - h, y + h], [x - h, y - h]])
 
 
 def normalise(name):
