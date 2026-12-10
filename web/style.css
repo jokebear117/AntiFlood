@@ -30,6 +30,7 @@
   --map-background: #F2F2F2; --map-hillshade-shadow: #5C5C5C; --map-hillshade-highlight: #FFFFFF;
   --map-domain-line: #5A5A5A; --map-city-line: #505050; --map-region-line: #9A9A9A; --map-outside: #FAFAFA; --map-coverage-line: #8A8A8A; --map-draft-line: #171717;
   --map-select: #171717; --map-analysis: #171717; --map-marker: #171717;
+  --map-river-low: #CDE2EE; --map-river-high: #08306B; --map-building-recorded: #A3A3A3; --map-building-unknown: #D6D6D6; --map-wall: #5C5C5C; --map-flow: #171717;
   --chart-axis: #686868; --chart-grid: #E6E6E6; --chart-cursor: #171717;
   --chart-depth: #246286; --chart-reference: #B4B4B4; --chart-optimized: #202020; --chart-rain: #438EAA; --chart-rain-mean: #246286;
   --chart-share: #428FAF; --chart-active: #82C3D4; --chart-extra: #243B66;
@@ -132,6 +133,8 @@ progress::-moz-progress-bar { background: var(--ink); }
 .map-button { width: var(--control); height: var(--control); min-height: 0; padding: 0; display: grid; place-items: center; border: 0; border-radius: var(--radius); background: var(--canvas); box-shadow: var(--float-shadow); color: var(--ink); }
 .map-button:hover:not(:disabled) { background: var(--surface); }
 .map-button:disabled { background: var(--canvas); color: var(--text-muted); }
+.map-text-button { font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.map-text-button[aria-pressed="true"], .map-text-button[aria-pressed="true"]:hover:not(:disabled) { background: var(--selection); color: var(--selection-text); }
 .map-stack { display: grid; border-radius: var(--radius); box-shadow: var(--float-shadow); overflow: hidden; }
 .map-stack .map-button { box-shadow: none; border-radius: 0; }
 .map-stack .map-button + .map-button { border-top: 1px solid var(--divider); }
@@ -146,8 +149,8 @@ progress::-moz-progress-bar { background: var(--ink); }
 .menu-title { padding: var(--space-3) 16px var(--space-1); color: var(--text-secondary); font-size: 14px; line-height: 20px; }
 .menu-title:first-child { padding-top: var(--space-1); }
 .layers-menu > button::before { content: ""; flex: none; width: 16px; height: 16px; border: 1.5px solid var(--control-border); background: var(--canvas); }
-.layers-menu > [data-layer]::before { border-radius: 50%; }
-.layers-menu > [data-layer][aria-pressed="true"]::before { border: 5px solid var(--ink); }
+.layers-menu > [data-layer]::before, .layers-menu > [data-terrain]::before { border-radius: 50%; }
+.layers-menu > [data-layer][aria-pressed="true"]::before, .layers-menu > [data-terrain][aria-pressed="true"]::before { border: 5px solid var(--ink); }
 .layers-menu > .toggle-option::before { border-radius: 3px; }
 .layers-menu > .toggle-option[aria-pressed="true"]::before { border-color: var(--ink); background: var(--ink) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='8' viewBox='0 0 10 8'%3E%3Cpath d='M1 4l3 3 5-6' fill='none' stroke='white' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat center; }
 
@@ -159,7 +162,8 @@ progress::-moz-progress-bar { background: var(--ink); }
 .legend-note { display: block; margin-top: var(--space-2); color: var(--text-secondary); font-size: 13px; line-height: 18px; }
 .layer-key { display: grid; gap: 6px; color: var(--ink); }
 .layer-key i { display: inline-block; width: 12px; height: 12px; margin-right: 8px; vertical-align: -1px; }
-.depth-key + .layer-key:not([hidden]), #choropleth-key:not([hidden]) { margin-top: var(--space-3); }
+.depth-key + .layer-key:not([hidden]), #choropleth-key:not([hidden]), #twin-key:not([hidden]) { margin-top: var(--space-3); }
+.layer-key .ramp { display: inline-block; width: 72px; height: 12px; margin: 0 8px; vertical-align: -1px; background: linear-gradient(90deg, var(--map-river-low), var(--map-river-high)); }
 #buffer-key::before { content: ""; display: inline-block; width: 12px; height: 12px; margin-right: 6px; vertical-align: -1px; background: rgba(92, 92, 92, .35); }
 .boundary-key { display: flex; flex-wrap: wrap; gap: 4px var(--space-4); margin-top: var(--space-3); color: var(--text-secondary); font-size: 13px; line-height: 18px; }
 .boundary-key span { display: inline-flex; gap: 6px; align-items: center; }

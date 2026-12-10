@@ -17,9 +17,9 @@ import numpy as np
 
 from .. import data as legacy
 from . import MODEL_VERSION
-from .config import ENGINE, FLOOD_THRESHOLD_M, INTERVAL_S, SUBGRID_PIXELS, repo_root
+from .config import ENGINE, FLOOD_THRESHOLD_M, INTERVAL_S, SUBGRID_PIXELS, SURFACE_ORDER, repo_root
 from .engine import Interval, SfincsEvent, read_native_map
-from .model import MSK_ACTIVE, GridSpec
+from .model import MSK_ACTIVE, MSK_OUTFLOW, GridSpec
 from .rainfall import RainfallPartitioner, SurfaceTable, idw_weights
 
 KST = legacy.KST
@@ -31,6 +31,128 @@ def load_static(static_dir):
     mapping = np.load(static_dir / "cell_mapping.npz")
     grid = GridSpec(float(mapping["x0"]), float(mapping["y0"]), int(mapping["nx"]), int(mapping["ny"]), float(mapping["dx"]))
     return manifest, grid, mapping["mask_south"]
+
+
+def load_sumps(static_dir, shape):
+    """South-up cells of the virtual sumps: kept in the water budget, left out of flood statistics and maps."""
+    mapping = np.load(Path(static_dir) / "cell_mapping.npz")
+    return mapping["sump_south"] if "sump_south" in mapping else np.zeros(shape, dtype=bool)
+
+
+def stage_valid_from(static_dir, manifest, tref, end):
+    """First 10-minute time from which every boundary cell has an observed level up to end (None without a stage)."""
+    if not manifest.get("stage_file"):
+        return None
+    z = np.load(Path(static_dir) / manifest["stage_file"], allow_pickle=True)
+    axis = z["axis"].astype("datetime64[m]")
+    boundary = z["kind"] == "boundary"
+    t0, t1 = np.datetime64(tref.replace(tzinfo=None), "m"), np.datetime64(end.replace(tzinfo=None), "m")
+    sel = (axis >= t0) & (axis <= t1)
+    v = z["values"][:, sel]
+    cells = (1 - z["w"][boundary])[:, None] * v[z["i"][boundary]] + z["w"][boundary][:, None] * v[z["j"][boundary]]
+    missing = np.flatnonzero(~np.isfinite(cells).all(axis=0))
+    if axis[sel][0] != t0 or axis[sel][-1] != t1:
+        raise ValueError(f"the observed stage record does not reach from {tref} to {end}")
+    if not len(missing):
+        return tref
+    first = axis[sel][missing[-1]] + np.timedelta64(10, "m")
+    return datetime.fromisoformat(str(first)).replace(tzinfo=tref.tzinfo)
+
+
+def write_stage_inputs(static_dir, manifest, work, grid, tref, end):
+    """Boundary series and initial river levels for this window, from the observed record kept with the model."""
+    if not manifest.get("stage_file"):
+        return None
+    import netCDF4
+
+    from .integrated import boundary_series, initial_levels
+    from .model import _write_initial_levels
+
+    z = np.load(Path(static_dir) / manifest["stage_file"], allow_pickle=True)
+    stage = {k: z[k] for k in ("values", "flat", "i", "j", "w", "kind")}
+    stage["axis"] = z["axis"].astype("datetime64[m]")
+    boundary = stage["kind"] == "boundary"
+    times, values = boundary_series(stage, tref, end, boundary)
+    np.savetxt(Path(work) / "sfincs.bzs", np.column_stack([times, values]), fmt="%.4f")
+    initial = np.flipud(initial_levels(stage, grid, tref))  # row 0 = south
+    with netCDF4.Dataset(Path(work) / "sfincs.nc") as nc:
+        names = ("mesh2d_face_x", "mesh2d_face_y")
+        x, y = (np.asarray(nc[n][:], dtype=np.float64) for n in names)
+    rows, cols = grid.cell_of(x, y)
+    _write_initial_levels(Path(work), None, initial[rows, cols])
+    return {"boundary_points": int(boundary.sum()), "stations": [str(v) for v in z["stations"]],
+            "initial_river_cells": int(np.isfinite(initial).sum())}
+
+
+def load_surfaces(static_dir, manifest, grid, cells, gauges):
+    """Per engine cell: open area by surface class, and roof transfers with the roof cell's own gauge weights."""
+    if not manifest.get("surface_table"):
+        return None
+    z = np.load(Path(static_dir) / manifest["surface_table"], allow_pickle=True)
+    if list(z["surface_order"]) != list(SURFACE_ORDER):
+        raise ValueError("surface classes of the static model differ from config.SURFACE_ORDER")
+    north_rows = grid.ny - 1 - cells.rows
+    area = z["class_area"][north_rows, cells.cols].astype(np.float64)
+    lookup = -np.ones(grid.ny * grid.nx, dtype=np.int64)
+    lookup[north_rows * grid.nx + cells.cols] = np.arange(len(cells.rows))
+    target = lookup[z["target"]]
+    if (target < 0).any():
+        raise ValueError("a roof transfer targets a cell that is not an engine cell")
+    sr, sc = np.divmod(z["source"], grid.nx)
+    sx = grid.x0 + (sc + 0.5) * grid.dx
+    sy = grid.y0 + (grid.ny - sr - 0.5) * grid.dx
+    gi, gw = idw_weights(sx, sy, [g[1] for g in gauges], [g[2] for g in gauges])
+    return SurfaceTable(area, target.copy(), target, z["area_m2"].astype(np.float64), gi, gw)
+
+
+def open_pixel_blocks(static_dir, manifest, grid, rows, cols):
+    """(n, 144) True for detail pixels that are neither building nor permanent water, oriented like sorted_subpixels."""
+    if not manifest.get("spatial_model"):
+        return None
+    import rasterio
+
+    spatial_dir = legacy.dataset_dir() / manifest["spatial_model"]
+    with rasterio.open(spatial_dir / "building_mask_2p5m.tif") as b, rasterio.open(spatial_dir / "river_mask_2p5m.tif") as r:
+        closed = b.read(1) > 0
+        closed |= r.read(1) > 0
+    s = SUBGRID_PIXELS
+    blocks = closed[::-1].reshape(grid.ny, s, grid.nx, s).swapaxes(1, 2)
+    return ~blocks[rows, cols].reshape(len(rows), s * s)
+
+
+def boundary_budget(work, manifest, budget_rows, tref_s=0.0):
+    """Per interval: river exchange (city→river > 0), inflow to open edge cells, pumped and zone-drained volume (m³)."""
+    import netCDF4
+
+    path = Path(work) / "sfincs_his.nc"
+    if not path.is_file():
+        return None
+    with netCDF4.Dataset(path) as nc:
+        t = np.asarray(nc["time"][:], dtype=np.float64)
+        series = {}
+        if "crosssection_discharge" in nc.variables:
+            names = [b"".join(n).decode().strip() if n.dtype.kind == "S" else str(n) for n in nc["crosssection_name"][:]]
+            q = np.asarray(nc["crosssection_discharge"][:], dtype=np.float64)
+            q = q if q.shape[0] == len(t) else q.T  # (time, crs)
+            names = np.array(names)
+            series["river_exchange"] = q[:, np.char.startswith(names, "river_")].sum(axis=1)
+            series["edge_inflow"] = q[:, np.char.startswith(names, "edge_")].sum(axis=1)
+        if "drainage_discharge" in nc.variables:
+            d = np.asarray(nc["drainage_discharge"][:], dtype=np.float64)
+            series["pumped"] = (d if d.shape[0] == len(t) else d.T).sum(axis=1)
+        if "urban_drainage_discharge" in nc.variables:
+            d = np.asarray(nc["urban_drainage_discharge"][:], dtype=np.float64)
+            series["zone_drained"] = (d if d.shape[0] == len(t) else d.T).sum(axis=1)
+    out = []
+    for row in budget_rows:
+        t1 = row["t_s"]
+        t0 = t1 - INTERVAL_S
+        sel = (t >= t0 - 1e-6) & (t <= t1 + 1e-6)
+        entry = {}
+        for key, values in series.items():
+            entry[f"{key}_m3"] = float(np.trapezoid(values[sel], t[sel])) if sel.sum() > 1 else None
+        out.append(entry)
+    return out
 
 
 def sorted_subpixels(model_dir, grid, rows, cols, open_pixels=None):
@@ -185,6 +307,14 @@ def run_event(static_dir, *, run_id=None, window=None, threads=None, out_root=No
     if gaps:
         tref += timedelta(seconds=(gaps[-1] + 1) * INTERVAL_S)
         spinup_note = f"{len(gaps)} unresolved interval(s) before the event; spin-up shortened to start at {tref}"
+    stage_from = stage_valid_from(static_dir, manifest, tref, end)
+    if stage_from is not None and stage_from > tref:
+        if stage_from > event_start:
+            raise ValueError(f"observed river stage is missing inside the event (until {stage_from}); the run is not "
+                             "started rather than filled in")
+        note = f"observed river stage missing before {stage_from}; spin-up shortened to start there"
+        spinup_note = note if spinup_note is None else spinup_note + "; " + note
+        tref = stage_from
     start = tref
     run_id = run_id or f"sfincs-{datetime.now(KST):%Y%m%d-%H%M%S}"
     out = Path(out_root or repo_root() / "outputs/runs") / run_id
@@ -194,6 +324,7 @@ def run_event(static_dir, *, run_id=None, window=None, threads=None, out_root=No
         shutil.rmtree(work)
     shutil.copytree(static_dir / "model", work, ignore=shutil.ignore_patterns("sfincs_map.nc", "sfincs_his.nc", "*.log"))
     set_model_times(work, tref, end, (end - event_start).total_seconds())
+    stage_note = write_stage_inputs(static_dir, manifest, work, grid, tref, end)
     (out / "forcing.ndjson").unlink(missing_ok=True)
 
     status = {"run_id": run_id, "state": "starting", "model_version": MODEL_VERSION}
@@ -205,10 +336,13 @@ def run_event(static_dir, *, run_id=None, window=None, threads=None, out_root=No
     event = SfincsEvent(work, grid, mask_south, None, threads=threads, log_path=out / "forcing.ndjson")
     info = event.worker.info
     index, weight = idw_weights(info["x"], info["y"], [g[1] for g in gauges], [g[2] for g in gauges])
-    event.partitioner = RainfallPartitioner(SurfaceTable.uniform(len(info["x"]), grid.dx * grid.dx, "unknown"), index, weight)
+    surfaces = load_surfaces(static_dir, manifest, grid, event.cells, gauges)
+    event.partitioner = RainfallPartitioner(
+        surfaces or SurfaceTable.uniform(len(info["x"]), grid.dx * grid.dx, "unknown"), index, weight)
     rows, cols = event.cells.rows, event.cells.cols
-    land = event.cells.land
-    sorted_dep = sorted_subpixels(work, grid, rows, cols)
+    sump_south = load_sumps(static_dir, mask_south.shape)
+    land = event.cells.land & ~sump_south[rows, cols]
+    sorted_dep = sorted_subpixels(work, grid, rows, cols, open_pixel_blocks(static_dir, manifest, grid, rows, cols))
     zmin = info["zmin"]
     frames = FrameWriter(out / "frames.nc", grid, rows, cols, tref, manifest["quality"])
     setup_s = time.perf_counter() - t_setup
@@ -257,20 +391,51 @@ def run_event(static_dir, *, run_id=None, window=None, threads=None, out_root=No
     native_s = time.perf_counter() - t_native
 
     land_south = mask_south == MSK_ACTIVE
+    sump_vol = [float(np.nansum(native["subgrid_volume"][k][sump_south])) for k in range(len(native["time_s"]))] \
+        if "subgrid_volume" in native and sump_south.any() else None
     vol = [float(np.nansum(native["subgrid_volume"][k][land_south])) for k in range(len(native["time_s"]))] \
         if "subgrid_volume" in native else None
+    boundary = boundary_budget(work, manifest, budget_rows)
+    msk3_south = mask_south == MSK_OUTFLOW
+    edge_vol = [float(np.nansum(native["subgrid_volume"][k][msk3_south])) for k in range(len(native["time_s"]))] \
+        if "subgrid_volume" in native else None
+    if boundary is not None:
+        for k, (row, extra) in enumerate(zip(budget_rows, boundary)):
+            row.update(extra)
+            if edge_vol is not None and k + 1 < len(edge_vol) and extra.get("edge_inflow_m3") is not None:
+                row["edge_outflow_m3"] = extra["edge_inflow_m3"] - (edge_vol[k + 1] - edge_vol[k])
     with open(out / "budgets.csv", "w", newline="") as handle:
-        fields = list(budget_rows[0]) + ["land_volume_m3", "land_volume_change_m3", "unresolved_residual_m3"]
+        fields = list(dict.fromkeys(k for row in budget_rows for k in row)) + [
+            "land_volume_m3", "land_volume_change_m3", "unresolved_residual_m3", "sump_volume_m3"]
         writer = csv.DictWriter(handle, fieldnames=fields)
         writer.writeheader()
         for k, row in enumerate(budget_rows):
             if vol is not None and k + 1 < len(vol):
                 dv = vol[k + 1] - vol[k]
-                row.update(land_volume_m3=vol[k + 1], land_volume_change_m3=dv,
-                           unresolved_residual_m3=row["qext_m3"] - dv)
+                residual = row["qext_m3"] - dv
+                if row.get("river_exchange_m3") is not None and row.get("edge_inflow_m3") is not None:
+                    residual -= row["river_exchange_m3"] + row["edge_inflow_m3"]  # measured boundary fluxes
+                row.update(land_volume_m3=vol[k + 1], land_volume_change_m3=dv, unresolved_residual_m3=residual)
+            if sump_vol is not None and k + 1 < len(sump_vol):
+                row["sump_volume_m3"] = sump_vol[k + 1]
             writer.writerow(row)
 
     lat = np.array(latencies) if latencies else np.zeros(1)
+    spin_s = (event_start - tref).total_seconds()
+    spin_rows = [row for row in budget_rows if row["t_s"] <= spin_s + 1e-6]
+
+    def spin_total(key):
+        values = [row.get(key) for row in spin_rows]
+        return float(sum(v for v in values if v is not None)) if spin_rows and any(v is not None for v in values) else None
+
+    spinup_budget = {
+        "initial_active_volume_m3": vol[0] if vol else None,
+        "active_volume_at_event_start_m3": spin_rows[-1].get("land_volume_m3") if spin_rows else None,
+        "net_runoff_m3": spin_total("qext_m3"), "river_exchange_m3": spin_total("river_exchange_m3"),
+        "edge_outflow_m3": spin_total("edge_outflow_m3"),
+        "definition": "active cells (msk=1) include the river receiver cells, so the initial volume holds the river "
+                      "water set from the observed level; river_exchange > 0 is water leaving the city into the stage band",
+    }
     run_manifest = {
         "run_id": run_id, "model_version": MODEL_VERSION, "engine": ENGINE,
         "static_model": str(static_dir), "spatial_hash": manifest.get("spatial_hash"),
@@ -279,7 +444,7 @@ def run_event(static_dir, *, run_id=None, window=None, threads=None, out_root=No
             "terrain": manifest["quality"]["terrain"], "drainage": manifest["quality"]["drainage"]},
         "time_zone": "KST", "tref": str(tref), "start": str(start), "event_start": str(event_start), "end": str(end),
         "window": window or "manifest_event",
-        "spinup_s": (event_start - tref).total_seconds(), "spinup_note": spinup_note,
+        "spinup_s": spin_s, "spinup_note": spinup_note, "spinup_budget": spinup_budget,
         "intervals_completed": frames_n, "stopped": stopped, "threads": int(threads or os.getenv("ANTIFLOOD_SFINCS_THREADS", 8)),
         "flood_threshold_m": FLOOD_THRESHOLD_M,
         "timing_s": {"setup": setup_s, "physics_total": float(lat.sum()), "interval_p95": float(np.percentile(lat, 95)),
@@ -291,9 +456,18 @@ def run_event(static_dir, *, run_id=None, window=None, threads=None, out_root=No
         "engine_steps": None, "peak_rss_mb": {
             "worker": worker_peak_kb / 1024 if worker_peak_kb else None,
             "parent": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024},
-        "budget_definition": "control volume = active land cells (msk=1). qext = net runoff after losses. "
-                             "unresolved_residual = qext - Δ native land volume; it holds the outflow through msk=3 "
-                             "edges, which the engine does not report per boundary (no diagnostic extension yet).",
+        "budget_definition": ("control volume = active cells (msk=1), river receivers included. qext = net runoff "
+                              "after losses and roof transfer. river_exchange = SFINCS cross-section discharge into "
+                              "the stage band (city→river > 0), edge_inflow = into open edge cells, edge_outflow = "
+                              "edge_inflow - Δ volume of edge cells; both are instantaneous discharges sampled every 10 s and integrated by trapezoid (1 to 11 % off in check 9). "
+                              "unresolved_residual = qext - Δ land volume - river_exchange - edge_inflow. "
+                              "Virtual sumps are msk=1 cells, so their storage is inside land volume; sump_volume "
+                              "reports it alone. flooded_area leaves the sumps out."
+                              if boundary is not None else
+                              "control volume = active land cells (msk=1). qext = net runoff after losses. "
+                              "unresolved_residual = qext - Δ native land volume; it holds the outflow through msk=3 "
+                              "edges, which the engine does not report per boundary."),
+        "stage": stage_note,
         "peak_flooded_area_m2": max(flood_area) if flood_area else 0.0,
         "native_map_variables": sorted(k for k in native if not k.endswith("_units")),
         "created_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),

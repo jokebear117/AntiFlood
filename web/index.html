@@ -59,6 +59,7 @@
             <div class="menu layers-menu">
               <span class="menu-title">Show</span>
               <button type="button" data-layer="depth" aria-pressed="true">Water depth</button>
+              <button type="button" data-layer="local-depth" aria-pressed="false" hidden>Water depth, 2.5 m detail</button>
               <button type="button" data-layer="difference" aria-pressed="false">Difference from Reference</button>
               <button type="button" data-layer="blocks" aria-pressed="false">Blocks requiring flow calculation</button>
               <button type="button" data-layer="observed" aria-pressed="false">Observed flood traces, 2022</button>
@@ -69,11 +70,21 @@
               <button id="region-choropleth" type="button" class="toggle-option" aria-pressed="false" disabled>Flooded share by region</button>
               <button id="gauges" type="button" class="toggle-option" aria-pressed="false" disabled>Rain gauges</button>
               <button id="streets" type="button" class="toggle-option" aria-pressed="false" disabled>Street map</button>
+              <button id="twin-river" type="button" class="toggle-option" aria-pressed="false" hidden>River level</button>
+              <button id="twin-flow" type="button" class="toggle-option" aria-pressed="false" hidden>Flow direction</button>
+              <button id="twin-buildings" type="button" class="toggle-option" aria-pressed="false" hidden>Buildings</button>
+              <button id="twin-walls" type="button" class="toggle-option" aria-pressed="false" hidden>Model walls, 6 m</button>
+              <span id="twin-terrain-title" class="menu-title" hidden>Terrain</span>
+              <button type="button" data-terrain="fabdem" aria-pressed="true" hidden>FABDEM 30 m</button>
+              <button type="button" data-terrain="reconstructed" aria-pressed="false" hidden>Reconstructed 5 m</button>
             </div>
           </details>
           <div class="map-stack">
             <button id="zoom-in" type="button" class="map-button" aria-label="Zoom in" title="Zoom in" disabled><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg></button>
             <button id="zoom-out" type="button" class="map-button" aria-label="Zoom out" title="Zoom out" disabled><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12"/></svg></button>
+          </div>
+          <div class="map-stack">
+            <button id="view-3d" type="button" class="map-button map-text-button" aria-pressed="false" aria-label="Show in 3D" title="Show in 3D" disabled>3D</button>
           </div>
           <div class="map-stack">
             <button id="fit" type="button" class="map-button" aria-label="Zoom to computed area" title="Zoom to computed area" disabled><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 7.5v-4h4M16.5 7.5v-4h-4M3.5 12.5v4h4M16.5 12.5v4h-4"/></svg></button>
@@ -89,6 +100,7 @@
           </div>
           <div id="layer-key" class="layer-key" hidden></div>
           <div id="choropleth-key" class="layer-key" hidden></div>
+          <div id="twin-key" class="layer-key" hidden></div>
           <p id="observed-summary" class="legend-note" hidden></p>
           <span id="buffer-key" class="legend-note" hidden>Outside Seoul, drainage capacity unverified</span>
           <div class="boundary-key" aria-label="Boundaries on the map">

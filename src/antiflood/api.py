@@ -583,6 +583,137 @@ class AnalysisRequest(BaseModel):
     context: AnalysisContext = AnalysisContext()
 
 
+# 3D view layers: static tiles from the integrated spatial model, run tiles computed per request (sfincs_v2/twin.py).
+TILE_HEADERS = {"Cache-Control": "public, max-age=86400"}
+FRAME_TILE_HEADERS = {"Cache-Control": "private, max-age=86400, immutable"}
+
+
+@lru_cache(maxsize=1)
+def twin_static():
+    from .sfincs_v2 import twin
+
+    return twin.StaticLayers(app.state.dataset)
+
+
+def twin_run_dir(run_id):
+    try:
+        return history.run_directory(app.state.frame_root, run_id)
+    except FileNotFoundError as exc:
+        raise HTTPException(404, "계산 결과를 찾을 수 없습니다.") from exc
+
+
+def twin_run(run_id):
+    from .sfincs_v2 import twin
+
+    directory = twin_run_dir(run_id)
+    info = history.read_metadata(directory)
+    if info.get("mode") != "sfincs" or not info.get("sfincs_run"):
+        raise HTTPException(404, "이 결과에는 2.5m 지도 자료가 없습니다.")
+    try:
+        return twin.run_layers(directory)
+    except (LookupError, OSError, KeyError) as exc:
+        raise HTTPException(404, "이 결과에는 2.5m 지도 자료가 없습니다.") from exc
+
+
+def twin_frame_time(run_id, stem):
+    path = twin_run_dir(run_id) / f"{stem}.json"
+    if not re.fullmatch(r"\d{5}", stem) or not path.is_file():
+        raise HTTPException(404, "계산 결과를 찾을 수 없습니다.")
+    return json.loads(path.read_text(encoding="utf-8"))["time"]
+
+
+def tile_index(z, x, y):
+    if not 0 <= z <= 18 or not 0 <= x < 2 ** z or not 0 <= y < 2 ** z:
+        raise HTTPException(404, "타일을 찾을 수 없습니다.")
+
+
+@app.get("/api/twin")
+def twin_layers(run: str | None = None):
+    layers = dict(twin_static().available)
+    layers.update(local_depth=False, river_level=False, flow=False)
+    if run:
+        try:
+            layers_run = twin_run(run)
+        except HTTPException:
+            layers_run = None
+        if layers_run is not None:
+            layers.update(local_depth=True, river_level=layers_run.stage is not None,
+                          flow="u" in layers_run.nc.variables, depth_min_zoom=twin_min_zoom())
+    return layers
+
+
+def twin_min_zoom():
+    from .sfincs_v2.twin import DEPTH_MIN_ZOOM
+
+    return DEPTH_MIN_ZOOM
+
+
+@app.get("/api/twin/terrain/{z}/{x}/{y}.png")
+def twin_terrain(z: int, x: int, y: int):
+    tile_index(z, x, y)
+    static = twin_static()
+    if not static.available["terrain"]:
+        raise HTTPException(404, "재구성 지형 타일이 없습니다.")
+    image = static.terrain_png(z, x, y)
+    if image is None:
+        if not app.state.rasters:
+            raise HTTPException(404, "지형 타일을 찾을 수 없습니다.")
+        image = app.state.rasters.terrain_png(z, x, y) if z <= 13 else None
+    if image is None:
+        raise HTTPException(404, "지형 타일을 찾을 수 없습니다.")
+    return Response(image, media_type="image/png", headers=TILE_HEADERS)
+
+
+@app.get("/api/twin/buildings/{z}/{x}/{y}.pbf")
+def twin_buildings(z: int, x: int, y: int):
+    import gzip
+
+    tile_index(z, x, y)
+    static = twin_static()
+    if not static.available["buildings"]:
+        raise HTTPException(404, "건물 타일이 없습니다.")
+    data = static.building_tile(z, x, y)
+    if data is None:
+        return Response(status_code=204)
+    if data[:2] == b"\x1f\x8b":
+        data = gzip.decompress(data)
+    return Response(data, media_type="application/x-protobuf", headers=TILE_HEADERS)
+
+
+@app.get("/api/twin/runs/{run_id}/{stem}/{kind}/{z}/{x}/{y}.png")
+def twin_frame_tile(run_id: str, stem: str, kind: Literal["depth", "river"], z: int, x: int, y: int):
+    tile_index(z, x, y)
+    layers = twin_run(run_id)
+    time_utc = twin_frame_time(run_id, stem)
+    try:
+        image = layers.depth_png(time_utc, z, x, y) if kind == "depth" else layers.river_png(time_utc, z, x, y)
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    return Response(image, media_type="image/png", headers=FRAME_TILE_HEADERS)
+
+
+@app.get("/api/twin/runs/{run_id}/{stem}/flow")
+def twin_flow(run_id: str, stem: str, bbox: Annotated[str, Query(pattern=r"^-?[\d.]+(,-?[\d.]+){3}$")]):
+    layers = twin_run(run_id)
+    west, south, east, north = (float(v) for v in bbox.split(","))
+    if not (west < east and south < north) or (east - west) * (north - south) > 0.25:
+        raise HTTPException(422, "범위가 너무 넓습니다.")
+    result = layers.flow(twin_frame_time(run_id, stem), (west, south, east, north), None)
+    if result is None:
+        raise HTTPException(404, "이 결과에는 유속 자료가 없습니다.")
+    return result
+
+
+@app.get("/api/twin/runs/{run_id}/{stem}/point")
+def twin_point(run_id: str, stem: str, lon: Annotated[float, Query(ge=-180, le=180)],
+               lat: Annotated[float, Query(ge=-85, le=85)]):
+    layers = twin_run(run_id)
+    point = layers.point(twin_frame_time(run_id, stem), lon, lat)
+    if point is None:
+        raise HTTPException(404, "선택한 위치는 계산 범위 밖입니다.")
+    return point
+
+
 @app.post("/api/agent/analyses")
 def start_analysis(body: AnalysisRequest):
     if not agent.solar_key():

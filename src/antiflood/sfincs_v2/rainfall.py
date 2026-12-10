@@ -43,6 +43,8 @@ class SurfaceTable:
     roof_source: np.ndarray  # (r,) cell index where the roof pixels lie (rain intensity taken there)
     roof_target: np.ndarray  # (r,) cell index that receives the roof runoff
     roof_area: np.ndarray  # (r,) m²
+    roof_gauge_index: np.ndarray | None = None  # (r, 4) IDW gauges of the roof's own cell, when it is not an engine
+    roof_gauge_weight: np.ndarray | None = None  # cell (a cell fully covered by buildings); else rain of roof_source
 
     @classmethod
     def uniform(cls, n, cell_area, surface="unknown"):
@@ -78,7 +80,12 @@ class RainfallPartitioner:
         runoff = a - loss - stored
         self.storage = stored
         q = (area * runoff).sum(axis=1) / self.dt
-        roof_volume = self.surfaces.roof_area * p[self.surfaces.roof_source, 0]
+        if self.surfaces.roof_gauge_index is not None:
+            gauge_m = np.asarray(gauge_mm, dtype=np.float64) / 1000
+            roof_depth = (gauge_m[self.surfaces.roof_gauge_index] * self.surfaces.roof_gauge_weight).sum(axis=1)
+        else:
+            roof_depth = p[self.surfaces.roof_source, 0]
+        roof_volume = self.surfaces.roof_area * roof_depth
         np.add.at(q, self.surfaces.roof_target, roof_volume / self.dt)
         budget = {
             "gross_land_m3": float((area * p).sum()),

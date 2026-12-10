@@ -24,32 +24,47 @@ from ..frames import DEPTH_BINS, DEPTH_COLORS, FABDEM, MERCATOR
 from ..history import write_json
 from .config import ENGINE, repo_root
 from .engine import read_native_map
-from .run import load_static
+from .run import load_sumps, load_static
 
 PROFILE_TEXT = {
-    "terrain": {"coarse_fallback": "coarse terrain (FABDEM 30 m)", "precise": "detailed terrain"},
-    "buildings": {"unavailable": "no buildings", "applied": "buildings as walls"},
-    "landcover": {"fallback_uniform": "uniform surface", "applied": "land cover losses"},
+    "terrain": {"coarse_fallback": "coarse terrain (FABDEM 30 m)", "precise": "detailed terrain",
+                "reconstructed_5m_provisional": "terrain reconstructed at 5 m (provisional)"},
+    "buildings": {"unavailable": "no buildings", "applied": "buildings as walls", "footprints": "buildings as walls"},
+    "landcover": {"fallback_uniform": "uniform surface", "applied": "land cover losses",
+                  "worldcover_10m": "land cover losses (WorldCover classes)", "unknown_only": "uniform surface"},
     "river": {"river_disabled_scenario": "no river levels", "observed_boundary_replay": "observed river levels"},
-    "drainage": {"unavailable": "no drainage", "experimental_zone_drainage": "zone drainage (experimental)"},
+    "drainage": {"unavailable": "no drainage", "experimental_zone_drainage": "zone drainage (experimental)",
+                 "point_pumps_only": "pumping stations only"},
 }
 
 
 MISSING_TEXT = {"buildings": "buildings", "landcover": "land cover losses", "river": "river levels", "drainage": "drainage"}
+TERRAIN_TEXT = {
+    "coarse_fallback": "FABDEM 30 m, interpolated to the 2.5 m detail grid",
+    "reconstructed_5m_provisional": "reconstructed at 5 m from 1:5,000 contours and spot heights, with FABDEM where they "
+                                    "leave gaps; its vertical datum is not yet confirmed",
+}
 
 
 def assumptions(quality):
     """Model note shown under Model information; it states only what this run used."""
-    terrain = ("FABDEM 30 m, interpolated to the 2.5 m detail grid" if quality.get("terrain") == "coarse_fallback"
-               else "the 5 m digital terrain model")
+    terrain = TERRAIN_TEXT.get(quality.get("terrain"), "the 5 m digital terrain model")
     missing = [text for key, text in MISSING_TEXT.items() if quality.get(key) in
-               ("unavailable", "fallback_uniform", "river_disabled_scenario")]
+               ("unavailable", "fallback_uniform", "river_disabled_scenario", "unknown_only")]
     parts = [
         "Water depth is simulated, not observed.",
         f"SFINCS subgrid model on a 30 m grid with 2.5 m terrain detail; terrain is {terrain}.",
         "Each cell receives the 10 minute rainfall of the 4 nearest Seoul gauges, weighted by inverse squared distance "
         "and spread evenly over the interval.",
     ]
+    if quality.get("buildings") in ("footprints", "applied"):
+        parts.append("Buildings are 6 m walls that water cannot enter; rain on roofs goes to the nearest open ground.")
+    if quality.get("landcover") == "worldcover_10m":
+        parts.append("Infiltration and surface storage follow WorldCover 2021 classes and road areas; their values are "
+                     "initial assumptions, not measured for Seoul.")
+    if quality.get("river") == "observed_boundary_replay":
+        parts.append("Rivers with a water level gauge hold the observed 10 minute level; below it the channel bed is "
+                     "set 1 m under the lowest level of the record, not surveyed.")
     if missing:
         parts.append("Not included: " + ", ".join(missing[:-1]) + (" and " if len(missing) > 1 else "") + missing[-1] + ".")
     parts.append("Water leaves the computed area only where the terrain drains past its edge.")
@@ -97,7 +112,12 @@ def publish(run_dir, frame_root=None):
         for row in csv.DictReader(handle):
             latency[round(float(row["t_s"]))] = row
 
-    valid = np.flipud(mask_south > 0)
+    sumps = np.flipud(load_sumps(summary["static_model"], mask_south.shape))  # numerical device, not a street
+    valid = np.flipud(mask_south > 0) & ~sumps
+    permanent = np.zeros(valid.shape, dtype=bool)  # north-up; cells whose area is mostly river or other water
+    if manifest.get("spatial_model"):
+        cells = np.load(dataset / manifest["spatial_model"] / "cells_30m.npz")
+        permanent = cells["water_fraction"] >= 0.5
     affine, meta = map_metadata(grid, valid)
     meta["assumptions"] = assumptions(summary["quality"])
     run_id = uuid.uuid5(uuid.NAMESPACE_URL, f"antiflood-sfincs:{summary['run_id']}").hex
@@ -113,6 +133,8 @@ def publish(run_dir, frame_root=None):
             continue
         depth = np.flipud(np.nan_to_num(native["subgrid_volume"][k], nan=0.0) / area).astype(np.float32)
         depth = np.where(valid, np.maximum(depth, 0.0), 0.0).astype(np.float32)
+        river_m3 = float(depth[permanent & valid].sum() * area)
+        depth = np.where(permanent, 0.0, depth).astype(np.float32)
         maximum = np.maximum(maximum, depth)
         stem = f"{len(frames):05d}"
         end = tref + _seconds(t)
@@ -124,7 +146,7 @@ def publish(run_dir, frame_root=None):
             "time": legacy.utc(end), "rain_observed_at": legacy.utc(end - _seconds(60)),
             "rain_interval_mm": rain, "rain_max_mm": max(rain) if rain else 0.0,
             "max_depth_m": float(depth.max()), "valid_cell_count": int(valid.sum()),
-            "water_m3": float(depth[valid].sum() * area),
+            "water_m3": float(depth[valid].sum() * area), "permanent_water_m3": river_m3,
             "flooded_area_m2": float(row["flooded_area_m2"]) if row else None,
             "calculation_seconds": float(row["latency_s"]) if row else None,
             "update_latency_seconds": float(row["latency_s"]) if row else None,
@@ -154,7 +176,10 @@ def publish(run_dir, frame_root=None):
         "engine_profile": "SFINCS subgrid", "data_profile": data_profile(summary["quality"]),
         "quality": summary["quality"], "map": meta, "gauges": gauge_list(gauges),
         "rainfall_distribution": "inverse_distance_4_nearest_p2; constant_within_observed_interval",
-        "depth_definition": "native SFINCS subgrid volume / 900 m2 (equivalent depth)",
+        "depth_definition": "native SFINCS subgrid volume / 900 m2 (equivalent depth)" + (
+            "; cells mostly covered by river or other permanent water are left out and their water is reported as "
+            "permanent_water_m3" if permanent.any() else "") + (
+            "; virtual pump sumps (a numerical device) are not valid map cells" if sumps.any() else ""),
         "maximum_definition": "largest equivalent depth among the 10-minute frames",
         "calculation_seconds": summary["timing_s"]["physics_total"], "step_count": summary.get("engine_steps"),
         "threads_requested": summary["threads"], "valid_cell_count": int(valid.sum()),

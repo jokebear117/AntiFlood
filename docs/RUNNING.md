@@ -144,26 +144,34 @@ python -m antiflood.producer --experiment-window extreme --speed 60
 WCA2D 엔진과 별도로 Deltares SFINCS `v2.5.0_Hautacam_release`를 subgrid 모드로 계산할 수 있습니다. 기존 계산 경로와 결과는 바꾸지 않으며, 대시보드에는 저장 결과로만 들어갑니다. 아래 명령은 WSL Ubuntu에서 저장소 루트를 기준으로 실행합니다.
 
 ```bash
-sudo apt install gfortran autoconf automake libtool m4 pkg-config libnetcdf-dev libnetcdff-dev git make
+sudo apt install gfortran autoconf automake libtool m4 pkg-config libnetcdf-dev libnetcdff-dev git make gdal-bin
 bash scripts/build-sfincs.sh
 python3 -m venv ~/.venvs/antiflood-sfincs
 source ~/.venvs/antiflood-sfincs/bin/activate
-python -m pip install hydromt_sfincs==2.0.0 netCDF4 pyflwdir pyshp python-dotenv ipython matplotlib
+python -m pip install hydromt_sfincs==2.0.0 netCDF4 pyflwdir pyshp python-dotenv ipython matplotlib openpyxl
 export PYTHONPATH=src
 ```
 
 빌드 스크립트는 태그의 커밋을 확인하고 `engine/sfincs/patches/`의 패치를 적용해 `~/sfincs/install`에 실행 파일과 `libsfincs.so`를 설치합니다. 패치는 XMI의 `update_until`이 10분 경계를 넘지 않게 하는 한 가지뿐이며 이유는 [엔진 안내](../engine/sfincs/README.md)에 있습니다. 다른 위치의 라이브러리는 `SFINCS_LIBRARY`, 스레드 수(1~12, 기본 8)는 `ANTIFLOOD_SFINCS_THREADS`로 지정합니다.
 
+정적 모델은 두 구성 중 하나를 `--config`로 고릅니다. 기본값 `integrated`는 5m 재구성 지형, 건물, 도로, WorldCover 지표, 실폭하천, 관측 수위, 배수시설을 한 모델에 넣는 통합 구성입니다. `coarse_fallback`은 FABDEM 30m 지형과 균일 지표만 쓰는 대체 구성이며, 통합 구성의 자료가 없을 때 비교 기준으로 남겨 둡니다. 두 구성은 서로 다른 폴더에 쓰므로 한쪽을 만들어도 다른 쪽 결과를 덮어쓰지 않습니다.
+
 | 단계 | 명령 | 결과 |
 |---|---|---|
-| 합성 검사 | `python scripts/check-sfincs.py` | 8개 합성 사례의 판정, `~/sfincs/checks/results.json` |
-| 정적 모델 | `python -m antiflood.sfincs_v2.prepare --name seoul_coarse` | `Dataset/processed/sfincs_v2/seoul_coarse/` (서울 전체 약 8분) |
-| 사건 계산 | `python -m antiflood.sfincs_v2.run Dataset/processed/sfincs_v2/seoul_coarse --run-id seoul_extreme --window extreme` | `outputs/runs/seoul_extreme/` |
-| 대시보드 등록 | `python -m antiflood.sfincs_v2.publish outputs/runs/seoul_extreme` | `outputs/frames/<실행 ID>/`, History에 SFINCS subgrid로 표시 |
+| 합성 검사 | `python scripts/check-sfincs.py` | 10개 합성 사례의 판정, `~/sfincs/checks/results.json` |
+| 정적 모델(최종) | `python -m antiflood.sfincs_v2.prepare --name seoul_final` | `Dataset/processed/sfincs_v2/spatial_model/`(공통 2.5m 공간 모델)과 `seoul_final/` (동결된 최종 모델, 약 10분, 최대 7.7GB) |
+| 정적 모델(대체) | `python -m antiflood.sfincs_v2.prepare --config coarse_fallback --name seoul_coarse` | `Dataset/processed/sfincs_v2/seoul_coarse/` (서울 전체 약 8분) |
+| 지도 표시 자료 | `python -m antiflood.sfincs_v2.twin` | `spatial_model/display/`의 지형 COG와 건물 벡터 타일 |
+| 사건 계산 | `python -m antiflood.sfincs_v2.run Dataset/processed/sfincs_v2/seoul_final --run-id final_extreme --window extreme` | `outputs/runs/final_extreme/` |
+| 대시보드 등록 | `python -m antiflood.sfincs_v2.publish outputs/runs/integrated_extreme` | `outputs/frames/<실행 ID>/`, History에 SFINCS subgrid로 표시 |
 
-`--window`는 [대표 실험 기간](../EXPERIMENT_WINDOWS.json)의 ID입니다. 계산은 사건 시작 24시간 전부터 스핀업하며, 그 사이 품질 코드가 없는 강우 구간이 있으면 값을 채우지 않고 마지막 결측 구간 뒤로 스핀업 시작을 늦춥니다. 사건 구간 안의 결측은 계산을 멈춥니다. `--bbox minx miny maxx maxy`(EPSG:5181)로 정적 모델을 작은 영역에 만들어 먼저 시험할 수 있습니다.
+서울 전체 통합 모델은 16코어, 메모리 15GB인 WSL에서 736.6초가 걸렸고 최대 메모리는 9.7GB였습니다. 그중 공간 모델이 168.8초, HydroMT subgrid 생성이 482.6초입니다. 공간 모델은 입력 파일과 처리 버전이 같으면 다시 쓰고, `--force-spatial`은 공간 모델을 새로 만듭니다. 메모리가 부족하면 `--bbox minx miny maxx maxy`(EPSG:5181)로 작은 영역을 먼저 만들어 시험합니다.
 
-사건 폴더의 `run_manifest.json`에는 엔진 커밋, 데이터 구성, 구간별 지연의 p95와 최댓값, 엔진 시간 단계 수, 최대 메모리가 있습니다. `forcing.ndjson`은 엔진에 보낸 모든 강우 입력, `budgets.csv`는 구간별 강우와 손실, 순유출, 지표 저류 변화, 엔진이 경계별로 보고하지 않아 설명하지 못한 차이(`unresolved_residual_m3`)입니다. `frames.nc`에는 수위, 셀 최저 지점 기준 수심, 5cm 이상 잠긴 세부 화소 비율과 엔진이 직접 쓴 저류량과 유속이 있습니다. 현재 확보한 자료로는 FABDEM 지형, 균일 지표, 하천 수위와 배수 없음 구성만 계산할 수 있습니다. 빠진 자료와 그 영향은 [연구 기록](RESEARCH.md#38-sfincs-subgrid-엔진)에 있습니다.
+`--window`는 [대표 실험 기간](../EXPERIMENT_WINDOWS.json)의 ID입니다. 계산은 사건 시작 24시간 전부터 스핀업합니다. 스핀업 동안 품질 코드가 없는 강우 구간이나 관측 수위가 빠진 구간이 있으면 값을 채우지 않고 마지막 결측 구간 뒤로 스핀업 시작을 늦춥니다. 사건 구간 안에서 강우나 경계 하천 수위가 빠지면 계산을 시작하지 않습니다. 관측 수위는 정적 모델을 만들 때 `river_cells.npz`에 저장하므로, 수위 원본을 고친 뒤에는 정적 모델을 다시 만들어야 계산에 반영됩니다.
+
+사건 폴더의 `run_manifest.json`에는 엔진 커밋, 데이터 구성, 스핀업 물 수지, 구간별 지연의 p95와 최댓값, 엔진 시간 단계 수, 최대 메모리가 있습니다. `forcing.ndjson`은 엔진에 보낸 모든 강우 입력입니다. `budgets.csv`에는 구간별 강우와 손실, 순유출, 하천 경계와 계산 영역 가장자리의 유출입, 펌프와 배수 구역 배출량, 지표 저류 변화, 그리고 측정한 경계 유출입으로도 설명하지 못한 차이(`unresolved_residual_m3`)가 있습니다. `frames.nc`에는 수위, 셀 최저 지점 기준 수심, 5cm 이상 잠긴 세부 화소 비율과 엔진이 직접 쓴 저류량과 유속이 있습니다. 대시보드 지도는 상시 하천 수면을 침수에서 빼고 표시합니다. 통합 구성에서 빠진 자료와 그 영향은 [연구 기록](RESEARCH.md#38-sfincs-subgrid-엔진)에 있습니다.
+
+대시보드의 2.5m 수심, 하천 수위, 유속, 건물, 재구성 지형 레이어는 `spatial_model/display/`와 통합 구성 실행 결과를 서버가 타일로 잘라 보냅니다. 대시보드 서버 환경에도 scipy가 필요하므로, 의존성이 바뀐 뒤에는 서버 가상환경에서 `python -m pip install -e .`를 다시 실행합니다. 2.5m 수심은 확대 13 이상에서만 보이고, 그보다 넓은 화면에서는 30m 셀의 저류량을 수심으로 환산해 보여 줍니다.
 
 ### 5m 재구성 지형
 
@@ -176,7 +184,7 @@ export PYTHONPATH=src
 python -m antiflood.sfincs_v2.terrain --workers 6
 ```
 
-결과는 `Dataset/processed/sfincs_v2/terrain/`에 쓰고, 정규화한 입력과 타일별 중간 파일은 `~/.cache/antiflood/terrain/`(환경 변수 `ANTIFLOOD_TERRAIN_WORK`로 변경)에 둡니다. GeoPackage는 Windows 드라이브에서 잠금 문제가 생길 수 있어 중간 파일을 Linux 파일 시스템에 둡니다. 원본이 바뀌지 않으면 정규화 입력과 완료된 타일을 다시 쓰고, `--clean`은 타일만 지웁니다. 출력 사양과 한계는 [데이터셋 문서](../Dataset/README.md#재구성-지형-5m)에 있습니다. 이 지형은 아직 `antiflood.sfincs_v2.prepare`에 연결하지 않았습니다.
+결과는 `Dataset/processed/sfincs_v2/terrain/`에 쓰고, 정규화한 입력과 타일별 중간 파일은 `~/.cache/antiflood/terrain/`(환경 변수 `ANTIFLOOD_TERRAIN_WORK`로 변경)에 둡니다. GeoPackage는 Windows 드라이브에서 잠금 문제가 생길 수 있어 중간 파일을 Linux 파일 시스템에 둡니다. 원본이 바뀌지 않으면 정규화 입력과 완료된 타일을 다시 쓰고, `--clean`은 타일만 지웁니다. 출력 사양과 한계는 [데이터셋 문서](../Dataset/README.md#재구성-지형-5m)에 있습니다. 통합 구성의 정적 모델은 이 지형을 Ground DEM으로 씁니다.
 
 ## 결과와 서버 설정
 

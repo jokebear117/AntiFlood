@@ -25,8 +25,8 @@
   },
   "5": {
     "title": "river stage boundary exchange",
-    "measured": "low stage 6 m with rain: net city\u2192river 1508.8 m3; high stage 11 m without rain: net city\u2192river -7211.3 m3",
-    "target": "low > 0, high < 0",
+    "measured": "stage 9 to 6 m over 1 h: band 7.500 m at 30 min, 6.000 m at 60 min; low stage 6 m with rain: net city\u2192river 1508.8 m3; high stage 11 m without rain: net city\u2192river -16501.0 m3",
+    "target": "band 7.5 and 6.0 m (within 5 cm), low > 0, high < 0",
     "pass": true
   },
   "6": {
@@ -45,6 +45,18 @@
     "title": "replay branch vs continuous",
     "measured": "max |zs difference| 0.000e+00 m (bit-identical)",
     "target": "<= 1e-5 m",
+    "pass": true
+  },
+  "9": {
+    "title": "cross-section river exchange",
+    "measured": "low stage with rain: volume 1724.8 m3, ring 1690.0 m3; high stage: volume -16501.0 m3, ring -16704.2 m3",
+    "target": "same sign, within 15 % (instantaneous discharge sampled every 10 s)",
+    "pass": true
+  },
+  "10": {
+    "title": "virtual sump",
+    "measured": "zone\u2192intake -1440.0 m3 with the intake on the embankment (the dry intake backflows into the zone and its storage ends at -1440.0 m3), 1255.6 m3 with the sump, lowest sump storage 0.00 m3; pumped 1251.1 m3; pond beside the sump 720.0 \u2192 720.0 m3; total 3720.0 of 3720.0 m3",
+    "target": "no drainage without sump, drains with it, sump storage never negative, no surface exchange with the sump, conserved",
     "pass": true
   }
 }
