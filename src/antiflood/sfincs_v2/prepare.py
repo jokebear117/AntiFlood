@@ -1,9 +1,12 @@
-"""Build the Seoul SFINCS static model (§5, §7, §8) from the inputs that are available.
+"""Build the Seoul SFINCS static model (§5, §7, §8) in one of two configurations.
 
-The precise mode needs DS01 (5 m DTM), DS02 (footprints) and DS03 (land cover). Without them this builds the
-§4.1 coarse_fallback model: FABDEM 30 m (EGM2008), no buildings, uniform n = 0.04 and no infiltration. Without
-observed stage (DS05) and permanent-water polygons (DS03) the river runs as river_disabled_scenario: no stage
-boundary, the channel stays ordinary terrain, and pumps (which need a river receiver) are only shown.
+integrated (default): the reconstructed 5 m terrain, building walls, roads, WorldCover surfaces, real-width rivers,
+observed river stage where it can be joined, and pump facilities, each layer applied on its own when its files
+exist (see integrated.py). coarse_fallback: the §4.1 model kept for comparison: FABDEM 30 m (EGM2008), no buildings,
+uniform n = 0.04, no infiltration, river_disabled_scenario. Both write to their own folder; neither overwrites the other.
+
+    python -m antiflood.sfincs_v2.prepare --name seoul_integrated
+    python -m antiflood.sfincs_v2.prepare --config coarse_fallback --name seoul_coarse
 """
 
 import hashlib
@@ -88,19 +91,22 @@ def spatial_hash(parts):
     return hashlib.sha256(json.dumps(parts, sort_keys=True, default=str).encode()).hexdigest()[:16]
 
 
-def prepare(dataset=None, *, bbox=None, name=None, event_start=EVENT_START, event_end=EVENT_END, quiet=True):
+def prepare(dataset=None, *, config="integrated", bbox=None, name=None, event_start=EVENT_START, event_end=EVENT_END,
+            quiet=True, force_spatial=False):
+    if config == "integrated":
+        from .integrated import prepare_integrated
+
+        return prepare_integrated(dataset, bbox=bbox, name=name, event_start=event_start, event_end=event_end,
+                                  quiet=quiet, force_spatial=force_spatial)
+    if config != "coarse_fallback":
+        raise ValueError(f"unknown configuration {config!r}")
+    return prepare_coarse(dataset, bbox=bbox, name=name, event_start=event_start, event_end=event_end, quiet=quiet)
+
+
+def prepare_coarse(dataset=None, *, bbox=None, name=None, event_start=EVENT_START, event_end=EVENT_END, quiet=True):
+    """The §4.1 coarse_fallback model, chosen explicitly; it ignores the detailed layers even when they exist."""
     dataset = Path(dataset or legacy.dataset_dir())
-    items = {item["id"]: item for item in inventory(dataset, hash_files=False)}
-    terrain = "dtm_5m" if items["DS01"]["status"] == "acquired" else "coarse_fallback"
-    buildings = "footprints" if items["DS02"]["status"] == "acquired" else "unavailable"
-    landcover = "landcover" if items["DS03"]["status"] == "acquired" else "fallback_uniform"
-    stage_ok = items["DS05"]["status"] == "acquired" and landcover == "landcover"
-    if terrain != "coarse_fallback" or buildings != "unavailable" or landcover != "fallback_uniform":
-        raise NotImplementedError(
-            "Precise inputs found. Their readers are added once the actual files (format, CRS, datum, codes) are in "
-            "Dataset/raw/sfincs_v2; see docs/RESEARCH.md section 3.8.")
-    river = "observed_boundary_replay" if stage_ok else "river_disabled_scenario"
-    quality = Quality(terrain, buildings, landcover, river, "unavailable")
+    quality = Quality("coarse_fallback", "unavailable", "fallback_uniform", "river_disabled_scenario", "unavailable")
 
     grid, region = domain_grid(bbox=bbox)
     margin = FLOW_MARGIN_CELLS
@@ -115,13 +121,13 @@ def prepare(dataset=None, *, bbox=None, name=None, event_start=EVENT_START, even
     mask_north = np.where(inside, MSK_ACTIVE, MSK_INACTIVE).astype(np.uint8)
     mask_north[inside & edge_out[core]] = MSK_OUTFLOW
 
-    # Facilities: kept for display and the link table; without river receivers none is connected.
+    # Facilities: kept for display and the link table; without river water cells none is connected.
     facility_list = fac.facilities(dataset)
     flat_xy = np.stack(np.meshgrid(grid.x0 + (np.arange(grid.nx) + 0.5) * CELL_M,
                                    grid.y0 + grid.ny * CELL_M - (np.arange(grid.ny) + 0.5) * CELL_M), -1).reshape(-1, 2)
-    receivers = np.zeros(grid.nx * grid.ny, dtype=bool)
-    links = fac.link(facility_list, grid, flat_xy, (mask_north == MSK_ACTIVE).reshape(-1), receivers,
-                     np.full(len(receivers), None, dtype=object), np.nan_to_num(dem, nan=1e9).reshape(-1))
+    count = grid.nx * grid.ny
+    links = fac.link(facility_list, grid, flat_xy, (mask_north == MSK_ACTIVE).reshape(-1),
+                     np.full(count, None, dtype=object), np.zeros(count, dtype=bool), np.nan_to_num(dem, nan=1e9).reshape(-1))
 
     tag = spatial_hash({"grid": grid.__dict__, "buffer": DOMAIN_BUFFER_M, "bbox": bbox, "quality": quality.as_dict(),
                         "dem": [f["sha256"] for f in inventory(dataset)[0]["files"]] or "fabdem-v1-2",
@@ -176,7 +182,7 @@ def prepare(dataset=None, *, bbox=None, name=None, event_start=EVENT_START, even
         "vertical_datum": "EGM2008 (FABDEM); not converted to the Korean datum, so observed EL.m stages are not combined",
         "river": "river_disabled_scenario: no stage boundary; channel cells are ordinary FABDEM terrain",
         "drainage": "unavailable: pumps need an active river receiver (§8.2); locations and links in facility_links.json",
-        "buildings": "unavailable: no footprints (DS02 missing)",
+        "buildings": "unavailable: not used in the coarse_fallback configuration",
         "surface": "fallback_uniform: n = 0.04, infiltration 0, micro-storage 1 mm (class 'unknown')",
     })
     return out, manifest
@@ -185,10 +191,13 @@ def prepare(dataset=None, *, bbox=None, name=None, event_start=EVENT_START, even
 if __name__ == "__main__":
     import argparse
 
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--bbox", type=float, nargs=4, help="clip the domain (EPSG:5181 minx miny maxx maxy)")
     parser.add_argument("--name")
+    parser.add_argument("--config", choices=("integrated", "coarse_fallback"), default="integrated")
+    parser.add_argument("--force-spatial", action="store_true", help="rebuild the 2.5 m spatial layers")
     args = parser.parse_args()
-    out, manifest = prepare(bbox=args.bbox, name=args.name, quiet=False)
+    out, manifest = prepare(config=args.config, bbox=args.bbox, name=args.name, quiet=False,
+                            force_spatial=args.force_spatial)
     print(out)
     print(json.dumps(manifest["grid"], indent=1))

@@ -54,6 +54,7 @@ class ModelInputs:
     pumps: list = field(default_factory=list)  # dicts: name, src_1, src_2, q
     zones: list = field(default_factory=list)  # dicts: name, polygon (k,2), outfall (x,y), max_outfall_rate
     initial_zs: np.ndarray | None = None  # (ny, nx) water level, NaN → engine default (bed)
+    cross_sections: list = field(default_factory=list)  # (name, (k, 2) polyline); discharge goes to sfincs_his.nc
     extra_config: dict = field(default_factory=dict)
     output_interval_s: float = 600.0
     max_output_s: float | None = None
@@ -89,6 +90,15 @@ def face_rows_cols(model, grid):
     return grid.cell_of(x, y)
 
 
+def _check_written_mask(path, expected):
+    import netCDF4
+
+    with netCDF4.Dataset(path) as nc:
+        written = np.asarray(nc["mask"][:])
+    if written.shape != expected.shape or (written != expected).any():
+        raise RuntimeError(f"{path.name} mask differs from the AntiFlood mask (boundary codes lost)")
+
+
 def write_model(root, inputs: ModelInputs, *, quiet=True):
     from hydromt_sfincs import SfincsModel
 
@@ -106,7 +116,8 @@ def write_model(root, inputs: ModelInputs, *, quiet=True):
         raise RuntimeError("quadtree face outside the AntiFlood grid")
     mask = inputs.mask[rows, cols].astype(np.uint8)
     data = model.quadtree_grid.data
-    data["mask"].values[:] = mask
+    # create_active leaves a boolean mask; values[:] = mask would collapse 2 and 3 to 1 and drop every open boundary
+    data["mask"] = data["mask"].copy(data=mask)
     if not (mask > 0).any():
         raise ValueError("model has no active cells")
 
@@ -135,6 +146,7 @@ def write_model(root, inputs: ModelInputs, *, quiet=True):
     config.set("dthisout", inputs.output_interval_s)
     config.set("dtmaxout", inputs.max_output_s or duration)
     model.write()
+    _check_written_mask(root / "sfincs.nc", mask)
 
     extra = {
         "advection_scheme": SOLVER["advection_scheme"][0],
@@ -184,6 +196,13 @@ def write_model(root, inputs: ModelInputs, *, quiet=True):
                     handle.write(f"{key} = {_write_toml_value(value)}\n")
                 handle.write("\n")
         extra.update(urbfile="sfincs.urb", store_urban_drainage_discharge=1, store_cumulative_urban_drainage=1)
+    if inputs.cross_sections:
+        with open(root / "sfincs.crs", "w") as handle:
+            for name, line in inputs.cross_sections:
+                handle.write(f"{name}\n{len(line)} 2\n")
+                for x, y in np.asarray(line, dtype=float):
+                    handle.write(f"{x:.3f} {y:.3f}\n")
+        extra["crsfile"] = "sfincs.crs"
     if inputs.initial_zs is not None:
         values = inputs.initial_zs[rows, cols]
         if np.isfinite(values).any():

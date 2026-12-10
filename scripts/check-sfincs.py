@@ -31,6 +31,7 @@ T0 = datetime(2022, 8, 7, 0, 0)
 DX = 30.0
 PIX = DX / S
 RESULTS = {}
+HIS_DT = float(os.getenv("CHECK_HIS_DT", 10.0))
 DRY_TOL_M3 = 1e-3  # native volumes are float32: a dry cell carries ~1e-6 m3 of representation error
 
 
@@ -307,12 +308,91 @@ def _river_case(name, stage, rain_mm):
     return rain_land - dv_land  # Q_river_exchange integral: positive = city → river
 
 
+def _falling_stage_case(name):
+    """Stage band forced from 9 m down to 6 m over the first hour: level of the band column next to land at 30 and 60 min."""
+    ny, nx = 4, 10
+    cols = np.arange(nx * S)
+    dem = np.tile(np.where(cols < 7 * S, 12.0 - 3.0 * cols / (7 * S), 5.0), (ny * S, 1))
+    mask = np.ones((ny, nx), dtype=np.uint8)
+    mask[:, 8:] = MSK_STAGE
+    initial = np.full((ny, nx), np.nan)
+    initial[:, 7:] = 9.0
+    grid = GridSpec(200000.0, 550000.0, nx, ny, DX)
+    points = np.array([center(grid, r, c) for r in range(ny) for c in range(8, nx)])
+    values = np.repeat(np.array([[9.0], [6.0], [6.0]]), len(points), axis=1)
+    root, grid, mask_s = build(name, dem, mask, hours=2, initial_north=initial, stage_points=points,
+                               stage_times=np.array([0.0, 3600.0, 7200.0]), stage_values=values)
+    event = SfincsEvent(root, grid, mask_s, None, threads=2)
+    count = len(event.cells.msk)
+    event.partitioner = RainfallPartitioner(uniform_surfaces(count, "water"), *one_gauge(count))
+    for i in range(6):
+        event.step(Interval(i * 600.0, (i + 1) * 600.0, np.array([0.0])))
+    event.close()
+    native = read_native_map(root)
+    times = list(native["time_s"])
+    half = float(np.nanmean(native["zs"][times.index(1800.0)][:, 8]))
+    hour = float(np.nanmean(native["zs"][times.index(3600.0)][:, 8]))
+    native.close()
+    return half, hour
+
+
 def check_5():
-    """Stage reservoir: outflow at a low river stage, reverse exchange at a high stage."""
+    """Stage boundary: follows a time-varying stage; outflow at a low stage, reverse exchange at a high stage."""
+    half, hour = _falling_stage_case("c5_falling_stage")
     low = _river_case("c5_low_stage", stage=6.0, rain_mm=20.0)
     high = _river_case("c5_high_stage", stage=11.0, rain_mm=0.0)
-    report(5, "river stage boundary exchange", f"low stage 6 m with rain: net city→river {low:.1f} m3; high stage 11 m "
-           f"without rain: net city→river {high:.1f} m3", "low > 0, high < 0", low > 0 and high < 0)
+    follows = abs(half - 7.5) < 0.05 and abs(hour - 6.0) < 0.05
+    report(5, "river stage boundary exchange", f"stage 9 to 6 m over 1 h: band {half:.3f} m at 30 min, {hour:.3f} m at "
+           f"60 min; low stage 6 m with rain: net city→river {low:.1f} m3; high stage 11 m without rain: net "
+           f"city→river {high:.1f} m3", "band 7.5 and 6.0 m (within 5 cm), low > 0, high < 0",
+           follows and low > 0 and high < 0)
+
+
+def _ring_case(name, stage, rain_mm):
+    """River case with a cross-section ring around the stage band: (volume-based, his-based) exchange in m3."""
+    import netCDF4
+
+    from antiflood.sfincs_v2.integrated import ring_lines
+
+    ny, nx = 4, 10
+    cols = np.arange(nx * S)
+    dem = np.tile(np.where(cols < 7 * S, 12.0 - 3.0 * cols / (7 * S), 5.0), (ny * S, 1))
+    mask = np.ones((ny, nx), dtype=np.uint8)
+    mask[:, 8:] = MSK_STAGE
+    initial = np.full((ny, nx), np.nan)
+    initial[:, 7:] = stage
+    grid = GridSpec(200000.0, 550000.0, nx, ny, DX)
+    points = np.array([center(grid, r, c) for r in range(ny) for c in range(8, nx)])
+    rings = [(f"river_{n}", line) for n, line in ring_lines(mask == MSK_STAGE, grid, "ring")]
+    root, grid, mask_s = build(name, dem, mask, hours=2, initial_north=initial, stage_points=points,
+                               stage_times=np.array([0.0, 7200.0]), stage_values=np.full((2, len(points)), stage),
+                               cross_sections=rings, extra_config={"dthisout": HIS_DT})
+    event = SfincsEvent(root, grid, mask_s, None, threads=2)
+    count = len(event.cells.msk)
+    event.partitioner = RainfallPartitioner(uniform_surfaces(count, "water"), *one_gauge(count))
+    rain = 0.0
+    for i in range(6):
+        rain += event.step(Interval(i * 600.0, (i + 1) * 600.0, np.array([rain_mm if i < 3 else 0.0]))).budget["qext_m3"]
+    event.close()
+    native = read_native_map(root)
+    active = np.zeros((ny, nx), dtype=bool)
+    active[:, :8] = True
+    by_volume = rain - (region_volume(native, active, -1) - region_volume(native, active, 0))
+    with netCDF4.Dataset(root / "sfincs_his.nc") as nc:
+        t = np.asarray(nc["time"][:], dtype=float)
+        q = np.asarray(nc["crosssection_discharge"][:], dtype=float)
+    q = (q if q.shape[0] == len(t) else q.T).sum(axis=1)
+    return by_volume, float(np.trapezoid(q, t))
+
+
+def check_9():
+    """Cross-section rings around the stage band report the river exchange, city→river positive."""
+    low = _ring_case("c9_low_stage", 6.0, 20.0)
+    high = _ring_case("c9_high_stage", 11.0, 0.0)
+    close = all(abs(v - c) <= 0.15 * max(abs(v), 1.0) for v, c in (low, high))  # sampled, not cumulative
+    report(9, "cross-section river exchange", f"low stage with rain: volume {low[0]:.1f} m3, ring {low[1]:.1f} m3; high "
+           f"stage: volume {high[0]:.1f} m3, ring {high[1]:.1f} m3", "same sign, within 15 % (instantaneous discharge sampled every 10 s)",
+           close and low[1] > 0 and high[1] < 0)
 
 
 def _drainage_case(name, pump_q, zone_rate, inject, check_valve=False, intake_initial=None):
@@ -414,7 +494,7 @@ def check_8():
            "<= 1e-5 m", diff <= 1e-5)
 
 
-CHECKS = {1: check_1, 2: check_2, 3: check_3, 4: check_4, 5: check_5, 6: check_6, 7: check_7, 8: check_8}
+CHECKS = {1: check_1, 2: check_2, 3: check_3, 4: check_4, 5: check_5, 6: check_6, 7: check_7, 8: check_8, 9: check_9}
 
 if __name__ == "__main__":
     ROOT.mkdir(parents=True, exist_ok=True)

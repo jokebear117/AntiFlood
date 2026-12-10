@@ -21,6 +21,12 @@ const tone = {
   reference: token("--chart-reference", "#b4b4b4"),
   optimized: token("--chart-optimized", "#202020"),
   marker: token("--map-marker", "#171717"),
+  riverLow: token("--map-river-low", "#cde2ee"),
+  riverHigh: token("--map-river-high", "#08306b"),
+  buildingRecorded: token("--map-building-recorded", "#a3a3a3"),
+  buildingUnknown: token("--map-building-unknown", "#d6d6d6"),
+  wall: token("--map-wall", "#5c5c5c"),
+  flow: token("--map-flow", "#171717"),
   share: token("--chart-share", "#428faf"),
   rain: token("--chart-rain", "#9fd3e0"),
   rainMean: token("--chart-rain-mean", "#2a8fa8"),
@@ -607,6 +613,7 @@ async function setRun(run) {
   if (run.id !== runId) return;
   currentRun = run;
   updateSensitivityOption();
+  void loadTwin(run);
   referenceFrames = reference || [];
   applyCompareView();
   renderMetrics(shownFrame);
@@ -785,7 +792,7 @@ function addKey(target, label, color) {
 
 function renderLayerLegend(frame = shownFrame) {
   const key = el("layer-key");
-  key.hidden = layer === "depth" || layer === "drainage";
+  key.hidden = layer === "depth" || layer === "local-depth" || layer === "drainage";
   key.replaceChildren();
   renderScale();
   const entries = {
@@ -866,6 +873,7 @@ async function selectFrame(index, force = false) {
         setVisibility(view, "observed-fill", false);
         setVisibility(view, "pumps", drainageLayer);
       }
+      updateTwinFrame(undefined);
       el("reference-empty").hidden = el("optimized-empty").hidden = true;
       shownFrame = shown;
       displayedKey = key;
@@ -907,6 +915,7 @@ async function selectFrame(index, force = false) {
     displayedKey = key;
     renderFrameDetails(shown);
     updateGauges();
+    updateTwinFrame(shown);
     mapMessage("");
     if (selectedPoint) await showPoint(selectedPoint, shown);
   } catch (error) {
@@ -1000,6 +1009,9 @@ async function showPoint(point, frame = shownFrame) {
         (ref == null ? "" : ", difference " + num(result.difference_m*1000,2) + " mm")) +
       (result.max_tile_depth_m == null ? "" : "\nDeepest water in this tile " + num(result.max_tile_depth_m*1000,2) + " mm") + drain;
     renderWindows(frame,result.gauge_indices);
+    const detail = await twinPoint(point, frame);
+    if (version !== pointVersion) return;
+    if (detail) el("point").textContent += "\n" + detail;
   } catch (error) {
     if (version === pointVersion) {
       el("point-reading").textContent = "This point could not be read.";
@@ -1176,9 +1188,12 @@ function renderScale() {
   const drainage = layer === "drainage";
   const bins = drainage ? (metadata.drainage_legend ?? []).map(bin => ({min: bin.min_mm_h, rgb: bin.rgb}))
     : metadata.legend.map(bin => ({min: bin.min_m, rgb: bin.rgb}));
-  el("legend-title").textContent = drainage ? "Drainage capacity (mm/h)" : "Simulated water depth (cm)";
-  el("legend-note").textContent = drainage ? "Estimated from facility data; grey is an assumed rate" : "";
-  el("legend-note").hidden = !drainage;
+  const local = layer === "local-depth";
+  el("legend-title").textContent = drainage ? "Drainage capacity (mm/h)" : local ? "Simulated water depth at 2.5 m (cm)" :
+    currentRun?.mode === "sfincs" ? "Water stored per 30 m cell, as depth (cm)" : "Simulated water depth (cm)";
+  el("legend-note").textContent = drainage ? "Estimated from facility data; grey is an assumed rate" :
+    local ? `Zoom in past level ${twinState.minZoom} to see it. Farther out, water stored per 30 m cell.` : "";
+  el("legend-note").hidden = !drainage && !local;
   el("legend-title").title = drainage ? "" : "Depths under 1 mm are not shown";
   el("legend").closest(".depth-key").hidden = ["blocks", "difference", "boundary-sensitivity"].includes(layer);
   el("legend").replaceChildren();
@@ -1442,6 +1457,9 @@ async function initMap() {
               attribution: '<a href="https://doi.org/10.5523/bris.s5hqmjcdj8yo2ibzi9b4ew3sn">FABDEM V1-2, Bristol/Fathom, CC BY-NC-SA 4.0</a>'},
         osm: {type: "raster", tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"], tileSize: 256,
               maxzoom: 19, attribution: '<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>'},
+        "twin-dem": {type: "raster-dem", tiles: [`${window.location.origin}/api/twin/terrain/{z}/{x}/{y}.png`], tileSize: 256,
+              maxzoom: 15, bounds: rasterBounds, encoding: "terrarium",
+              attribution: "Terrain reconstructed from NGII 1:5,000 contours and spot heights"},
         coverage: {type:"geojson",data:{type:"FeatureCollection",features:coverage}},
         draft: {type:"geojson",data:{type:"FeatureCollection",features:[]}},
         gauges: {type:"geojson",data:{type:"FeatureCollection",features:[]},attribution:"Seoul Open Data OA-1168 rainfall"},
@@ -1462,6 +1480,7 @@ async function initMap() {
         {id: "background", type: "background", paint: {"background-color": tone.background}},
         {id: "streets", type: "raster", source: "osm", layout: {visibility: "none"}, paint: {"raster-opacity": .82, "raster-saturation": -.55}},
         {id: "relief", type: "hillshade", source: "dem", paint: {"hillshade-shadow-color": tone.hillShadow, "hillshade-highlight-color": tone.hillHighlight, "hillshade-exaggeration": .1}},
+        {id: "relief-twin", type: "hillshade", source: "twin-dem", layout: {visibility: "none"}, paint: {"hillshade-shadow-color": tone.hillShadow, "hillshade-highlight-color": tone.hillHighlight, "hillshade-exaggeration": .1}},
         {id:"coverage-outline",type:"line",source:"coverage",layout:{visibility:"none"},paint:{"line-color":tone.coverage,"line-width":1.5,"line-dasharray":[5,3]}},
         {id: "outside-fill", type: "fill", source: "outside", paint: {"fill-color": tone.outside, "fill-opacity": .62}},
         {id: "domain-outline", type: "line", source: "domain", paint: {"line-color": tone.domain, "line-width": 1.25, "line-dasharray": [3, 2]}},
@@ -1543,7 +1562,8 @@ async function initMap() {
     el("map-loading").hidden = true;
     updateDomain(mapBounds, true);
     map.jumpTo({pitch: 0});
-    for (const id of ["fit", "fit-seoul", "zoom-in", "zoom-out", "streets", "gauges", "select-analysis-area"]) el(id).disabled = false;
+    for (const id of ["fit", "fit-seoul", "zoom-in", "zoom-out", "streets", "gauges", "select-analysis-area", "view-3d"]) el(id).disabled = false;
+    initTwin();
     for (const id of ["region-lines", "region-choropleth"]) el(id).disabled = !regionBoundaries;
     updateGauges();
     renderState(replayState);
@@ -2494,6 +2514,195 @@ function renderRunChip() {
   const run = archivedRun ?? currentRun;
   el("run-chip").textContent = run ? [areaName(run.map.bounds), (isStream(run.scenario) ? "stream, " : "") + periodLabel(run.scenario)].join(", ") : "No result open";
   el("run-chip").title = run ? `${runKind(run)}, run ${run.id}` : "";
+}
+
+// 3D view and 2.5 m layers of SFINCS runs on the integrated model; drawn on the main map only.
+const twinState = {static: {}, run: {}, runId: undefined, minZoom: 13, terrain: "fabdem", is3d: false, stem: undefined};
+const twinToggle = (id) => el(id).getAttribute("aria-pressed") === "true";
+const frameStem = (frame) => frame?.id?.split("_")[1];
+
+async function loadTwin(run) {
+  const id = run?.mode === "sfincs" ? run.id : undefined;
+  twinState.runId = id;
+  const layers = await api("/api/twin" + (id ? "?run=" + id : "")).catch(() => ({}));
+  if (twinState.runId !== id) return;
+  twinState.static = layers;
+  twinState.run = id ? layers : {};
+  twinState.minZoom = layers.depth_min_zoom ?? 13;
+  const local = document.querySelector('[data-layer="local-depth"]');
+  local.hidden = !twinState.run.local_depth;
+  if (local.hidden && layer === "local-depth") document.querySelector('[data-layer="depth"]').click();
+  el("twin-river").hidden = !twinState.run.river_level;
+  el("twin-flow").hidden = !twinState.run.flow;
+  el("twin-buildings").hidden = el("twin-walls").hidden = !layers.buildings;
+  el("twin-terrain-title").hidden = !layers.terrain;
+  for (const option of document.querySelectorAll("[data-terrain]")) option.hidden = !layers.terrain;
+  if (!layers.terrain && twinState.terrain !== "fabdem") setTwinTerrain("fabdem");
+  updateTwinFrame(shownFrame);
+}
+
+function initTwin() {
+  map.addSource("buildings", {type: "vector", tiles: [`${window.location.origin}/api/twin/buildings/{z}/{x}/{y}.pbf`],
+    minzoom: 13, maxzoom: 16, attribution: "Building footprints: AL_D010 GIS building data (MOLIT)"});
+  const before = map.getLayer("flood") ? "flood" : "domain-outline";
+  map.addLayer({id: "buildings-flat", type: "fill", source: "buildings", "source-layer": "buildings", minzoom: 13,
+    layout: {visibility: "none"}, paint: {"fill-color": ["case", ["has", "height"], tone.buildingRecorded, tone.buildingUnknown],
+      "fill-outline-color": tone.wall, "fill-opacity": .85}}, before);
+  map.addLayer({id: "buildings-3d", type: "fill-extrusion", source: "buildings", "source-layer": "buildings", minzoom: 13,
+    filter: ["has", "height"], layout: {visibility: "none"},
+    paint: {"fill-extrusion-color": tone.buildingRecorded, "fill-extrusion-height": ["get", "height"], "fill-extrusion-opacity": .9}});
+  map.addLayer({id: "walls-3d", type: "fill-extrusion", source: "buildings", "source-layer": "buildings", minzoom: 13,
+    filter: ["==", ["get", "in_2022"], 1], layout: {visibility: "none"},
+    paint: {"fill-extrusion-color": tone.wall, "fill-extrusion-height": ["get", "wall"], "fill-extrusion-opacity": .55}});
+  map.addSource("flow", {type: "geojson", data: {type: "FeatureCollection", features: []}});
+  map.addImage("flow-arrow", arrowImage(), {pixelRatio: 2});
+  map.addLayer({id: "flow-arrows", type: "symbol", source: "flow", layout: {visibility: "none", "icon-image": "flow-arrow",
+    "icon-rotate": ["get", "bearing"], "icon-rotation-alignment": "map", "icon-allow-overlap": true,
+    "icon-size": ["interpolate", ["linear"], ["get", "speed"], .01, .5, .5, 1, 1, 1.2]}});
+  for (const id of ["twin-river", "twin-flow", "twin-buildings", "twin-walls"]) {
+    el(id).addEventListener("click", () => {
+      el(id).setAttribute("aria-pressed", String(!twinToggle(id)));
+      updateTwinFrame(shownFrame);
+    });
+  }
+  for (const option of document.querySelectorAll("[data-terrain]")) {
+    option.addEventListener("click", () => setTwinTerrain(option.dataset.terrain));
+  }
+  el("view-3d").addEventListener("click", () => setThreeD(!twinState.is3d));
+  map.on("moveend", () => { if (twinToggle("twin-flow")) void loadFlow(); });
+  void loadTwin(currentRun);
+}
+
+function arrowImage() {
+  const size = 40;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = size;
+  const context = canvas.getContext("2d");
+  context.strokeStyle = tone.flow;
+  context.fillStyle = tone.flow;
+  context.lineWidth = 3;
+  context.beginPath(); context.moveTo(20, 34); context.lineTo(20, 10); context.stroke();
+  context.beginPath(); context.moveTo(20, 4); context.lineTo(12, 15); context.lineTo(28, 15); context.closePath(); context.fill();
+  return context.getImageData(0, 0, size, size);
+}
+
+function setTwinTerrain(source) {
+  twinState.terrain = source;
+  for (const option of document.querySelectorAll("[data-terrain]")) {
+    option.setAttribute("aria-pressed", String(option.dataset.terrain === source));
+  }
+  if (!mapReady) return;
+  setVisibility(map, "relief", source === "fabdem");
+  setVisibility(map, "relief-twin", source === "reconstructed");
+  if (twinState.is3d) map.setTerrain({source: source === "reconstructed" ? "twin-dem" : "dem", exaggeration: 1});
+  renderTwinKey();
+}
+
+function setThreeD(enabled) {
+  twinState.is3d = enabled;
+  el("view-3d").setAttribute("aria-pressed", String(enabled));
+  el("view-3d").title = enabled ? "Show in 2D" : "Show in 3D";
+  el("view-3d").setAttribute("aria-label", el("view-3d").title);
+  map.setTerrain(enabled ? {source: twinState.terrain === "reconstructed" ? "twin-dem" : "dem", exaggeration: 1} : null);
+  map.easeTo({pitch: enabled ? 60 : 0, duration: 400});
+  updateTwinFrame(shownFrame);
+}
+
+function setRunTiles(id, template, visible, before) {
+  if (!map.getSource(id)) {
+    if (!visible) return;
+    map.addSource(id, {type: "raster", tiles: [template], tileSize: 256, minzoom: id === "twin-depth" ? twinState.minZoom : 10,
+      maxzoom: 17, bounds: metadata.bounds});
+    map.addLayer({id, type: "raster", source: id, paint: {"raster-fade-duration": 0, "raster-resampling": "nearest"}}, before);
+  } else if (visible) {
+    map.getSource(id).setTiles([template]);
+  }
+  setVisibility(map, id, visible);
+}
+
+function updateTwinFrame(frame) {
+  if (!mapReady || !map.getLayer("buildings-flat")) return;
+  const stem = frame && twinState.runId && frame.id.startsWith(twinState.runId) ? frameStem(frame) : undefined;
+  const base = stem && `${window.location.origin}/api/twin/runs/${twinState.runId}/${stem}`;
+  const local = Boolean(base && layer === "local-depth" && twinState.run.local_depth);
+  const anchor = map.getLayer("flood") ? "flood" : "domain-outline";
+  setRunTiles("twin-river", base + "/river/{z}/{x}/{y}.png", Boolean(base && twinToggle("twin-river")), anchor);
+  setRunTiles("twin-depth", base + "/depth/{z}/{x}/{y}.png", local, "domain-outline");
+  if (map.getLayer("flood")) map.setLayerZoomRange("flood", 0, local ? twinState.minZoom : 24);
+  const buildings = twinToggle("twin-buildings");
+  setVisibility(map, "buildings-flat", buildings && !twinState.is3d);
+  setVisibility(map, "buildings-3d", buildings && twinState.is3d);
+  setVisibility(map, "walls-3d", twinToggle("twin-walls") && twinState.is3d);
+  if (twinToggle("twin-walls") && !twinState.is3d) {
+    setVisibility(map, "buildings-flat", true);
+  }
+  const flow = Boolean(base && twinToggle("twin-flow"));
+  setVisibility(map, "flow-arrows", flow);
+  twinState.stem = stem;
+  if (flow) void loadFlow();
+  renderTwinKey();
+}
+
+let flowRequest = 0;
+async function loadFlow() {
+  if (!twinState.stem || map.getZoom() < twinState.minZoom) {
+    map.getSource("flow")?.setData({type: "FeatureCollection", features: []});
+    if (twinToggle("twin-flow")) mapMessage(map.getZoom() < twinState.minZoom ? "Zoom in to see the flow direction." : "");
+    return;
+  }
+  const request = ++flowRequest;
+  const b = map.getBounds();
+  const bbox = [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()].map(v => v.toFixed(5)).join(",");
+  const data = await api(`/api/twin/runs/${twinState.runId}/${twinState.stem}/flow?bbox=${bbox}`).catch(() => null);
+  if (request !== flowRequest || !data) return;
+  map.getSource("flow").setData(data);
+  mapMessage(data.features.length ? "" : "No flow faster than 1 cm/s on this view at this time.");
+}
+
+function renderTwinKey() {
+  const key = el("twin-key");
+  key.replaceChildren();
+  if (twinToggle("twin-river") && twinState.run.river_level) {
+    const item = document.createElement("span");
+    const ramp = document.createElement("i");
+    ramp.className = "ramp";
+    item.append("River level: low", ramp, "high, Aug 2022 record");
+    key.append(item);
+  }
+  if (twinToggle("twin-buildings")) {
+    addKey(key, twinState.is3d ? "Building height on record" : "Building with height on record", tone.buildingRecorded);
+    addKey(key, twinState.is3d ? "Height not recorded, drawn flat" : "Height not recorded", tone.buildingUnknown);
+  }
+  if (twinToggle("twin-walls")) addKey(key, twinState.is3d ? "Model wall, 6 m, not a height" : "Model wall, shown in 3D", tone.wall);
+  if (twinToggle("twin-flow") && twinState.stem) addKey(key, "Flow direction, arrow size by speed", tone.flow);
+  if (twinState.terrain === "reconstructed") {
+    const note = document.createElement("span");
+    note.className = "legend-note";
+    note.textContent = "Terrain reconstructed at 5 m from contours. Provisional vertical datum.";
+    key.append(note);
+  }
+  key.hidden = !key.childElementCount;
+}
+
+async function twinPoint(point, frame) {
+  const stem = frameStem(frame);
+  if (!twinState.run.local_depth || !stem || !frame.id.startsWith(twinState.runId)) return "";
+  const p = await api(`/api/twin/runs/${twinState.runId}/${stem}/point?lon=${point.lng}&lat=${point.lat}`).catch(() => null);
+  if (!p) return "";
+  const m = (value, digits = 2) => value == null ? "Not available" : num(value, digits) + " m";
+  const lines = [
+    "Ground " + m(p.ground_m) + (p.building ? ", inside a building" : p.permanent_water ? ", river or water body" : ""),
+    "Water surface of the cell " + m(p.water_surface_m),
+  ];
+  if (p.local_depth_m != null) lines.push("Water depth here, 2.5 m detail " + num(p.local_depth_m * 1000, 1) + " mm");
+  if (p.equivalent_depth_m != null) lines.push("Water stored in the 30 m cell, as depth " + num(p.equivalent_depth_m * 1000, 1) + " mm");
+  if (p.speed_ms != null) lines.push("Flow speed " + num(p.speed_ms, 2) + " m/s");
+  if (p.river_stage) {
+    const r = p.river_stage;
+    lines.push(`Observed river level ${m(r.level_m)}, record ${m(r.record_low_m)} to ${m(r.record_high_m)}` +
+      (r.interpolation === "single_gauge_assumption" ? ", from the nearest gauge only" : ""));
+  }
+  return lines.join("\n");
 }
 
 // Map style state shared by both maps: region outlines, choropleth, overlay opacity, selection.
