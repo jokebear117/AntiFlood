@@ -449,8 +449,13 @@ class Session:
         e4 = self.add_evidence(name, "한 번이라도 침수된 면적 차이", ever["difference"] * 1e6, "m2", signed_km2(ever["difference"]),
                                "ever_flooded_difference")
         parts.append(f"한 번이라도 침수된 면적 차이 {signed_km2(ever['difference'])}({e4})")
+        within = [label for label, item in (("최종 침수 면적", diff), ("최대 수심", depth), ("한 번이라도 침수된 면적", ever))
+                  if item["resolved"] is False]
+        if within:
+            parts.append(f"{', '.join(within)} 차이는 같은 기준을 수심 반올림 크기만큼 흔든 쌍둥이 실험의 차이보다 작아 "
+                         "수치 잡음과 구분할 수 없다")
         districts = []
-        for row in result["districts"][:3]:
+        for row in [row for row in result["districts"] if row["resolved"] is not False][:3]:
             evidence = self.add_evidence(row["name"], f"{name} 최종 침수 면적 차이", row["difference_km2"] * 1e6, "m2",
                                          signed_km2(row["difference_km2"]), "district_difference")
             districts.append(f"{row['name']} {signed_km2(row['difference_km2'])}({evidence})")
@@ -462,6 +467,9 @@ class Session:
                     "읽을 수 있다.")
         else:
             note = "기준과 같은 조건"
+        if result["unresolved_districts"]:
+            note += (f" {result['unresolved_districts']}개 구의 차이는 수치 잡음 폭 "
+                     f"{result['district_noise_km2']:.4f} km² 이하라 효과로 해석하지 않는다.")
         self.log.append(f"compare_scenarios({name}): " + ", ".join(parts) + f" / 차이가 큰 구: {', '.join(districts) or '없음'} / {note}")
         self.step("compare", f"Compared {display_name(second['label'])} with {display_name(first['label'])}",
                   {"against": first["label"], "label": second["label"], "changed": result["changed"],

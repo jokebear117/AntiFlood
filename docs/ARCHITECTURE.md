@@ -145,6 +145,8 @@ FastAPI는 `POST /api/agent/analyses`로 분석을 백그라운드 스레드에�
 
 **기준 실험과 비교.** 기준 실험은 같은 Snapshot, 기간, 강우 방식에서 `rain_scale=1`, `drainage_scale=1`로 계산한다. `compare()`는 두 결과의 최종 침수 면적, 기간 중 최대 침수 면적, 한 번이라도 침수된 면적, 최대 수심, 시간별 침수 면적, 자치구별 최종 침수 면적의 차이를 구한다. 강우 배율과 배수 배율을 함께 바꾼 실험은 `attribution: combined`로 표시하고 개별 효과로 해석하지 않는다. 침수 기준은 수심 5cm다.
 
+**수치 잡음 판정.** WCA2D 계산은 물이 있는 격자에서 아주 작은 초기 차이를 키운다. 서울 극한 호우의 습윤 Snapshot에서 수심을 10⁻⁹m만 흔들어도 30분 안에 수백 개 격자의 수심이 몇 cm 달라졌다. 그래서 작은 시나리오 차이는 바꾼 조건의 효과인지 수치 잡음인지 구분해야 한다. 기준 실험을 계산할 때 물이 있는 격자의 Snapshot 수심에 1±2⁻²⁴(float32 반올림 크기)를 곱한 쌍둥이 3개를 저장 없이 함께 계산하고, 서울 최종, 최대, 한 번이라도 침수된 면적과 최대 수심, 자치구 최종 침수 면적이 기준에서 움직인 최댓값을 `sensitivity`로 남긴다. `compare()`는 그 값의 2배를 잡음 폭으로 쓰고, 차이가 잡음 폭보다 클 때만 `resolved: true`로 표시한다. 면적의 잡음 폭은 격자 한 칸(0.0009km²), 최대 수심은 커널의 유출 기준 1mm보다 작아지지 않게 한다. 자치구는 모든 구에서 가장 크게 움직인 값을 공통 잡음 폭으로 쓴다. 연구 에이전트는 잡음 폭을 넘은 자치구 차이만 근거로 넘긴다. 2배 계수는 서울 극한 호우의 습윤 Snapshot 두 개에서 시드별 쌍둥이 8개씩의 흔들림(서울 최종 면적 최대 0.0117km², 자치구 최대 0.0072km²)을 모두 덮도록 정한 경험값이며, 잡음의 상한을 보장하지 않는다([`whatif-sensitivity/`](results/whatif-sensitivity/)). 쌍둥이 때문에 기준 실험의 계산 시간은 약 3배가 된다.
+
 **저장과 재사용.** 결과는 일반 실행과 같은 형식으로 `outputs/frames/<실험 ID>/`에 저장하고 `run.json`에 `kind: what_if`를 둔다. 그래서 지도 PNG, 지점 조회, 행정구역 통계, 분석 도구를 그대로 쓴다. History 목록에서는 What-if 실행을 숨긴다. 전체 수심은 기본 30분마다와 마지막 구간에 저장하고, 시간별 침수 면적과 최대 수심은 10분마다 숫자로만 남긴다. 실험 ID는 요청 파라미터의 SHA-256 앞 32자리라 같은 요청은 저장된 `whatif.json`을 다시 쓴다. 저장된 결과의 지형 처리 버전이 현재와 다르면 재사용하지 않는다. 이전 지형의 실행은 분기 시작점으로 받지 않으므로 이전 결과 파일은 덮어쓰이지 않고 그대로 남는다.
 
 **자원.** 동시 실험은 기본 1개이고 기다리는 요청은 줄을 선다. 분기 계산은 기본 2개 스레드로 돌고, Linux에서는 계산 스레드의 nice 값을 10으로 올려 원본 스트림 수신기 프로세스가 CPU를 먼저 쓰게 한다. 원본 스트림의 입력 대기 시간은 적용하지 않고 가능한 한 빨리 계산한다.
@@ -176,6 +178,10 @@ Solar 요청은 매번 시스템 지침과 연구 기록 한 덩어리로 새로
 | `ANTIFLOOD_AUTONOMOUS_SESSIONS` | 1 | 실행 하나에서 자율 시작할 최대 세션 수 |
 
 API는 `POST /api/what-if`, `GET /api/what-if/{id}`, `GET /api/what-if/compare?baseline=&scenario=`, `POST /api/what-if/{id}/cancel`, `POST /api/research`, `GET /api/research/current`, `GET /api/research/{id}`, `POST /api/research/{id}/cancel`, `POST /api/research/auto`다. `snapshot_id`에 `current`를 주면 실행 중인 계산의 최신 프레임을 쓴다.
+
+## SFINCS subgrid 계산 경로
+
+`src/antiflood/sfincs_v2/`는 WCA2D 경로와 코드와 결과 폴더를 공유하지 않는 별도 계산 경로다. `prepare.py`가 HydroMT-SFINCS로 정적 모델(`Dataset/processed/sfincs_v2/<이름>/`)을 만들고, `run.py`가 그 사본을 사건 시각에 맞춘 뒤 `worker.py`의 별도 프로세스에서 `libsfincs.so`를 XMI로 10분씩 진행한다. 강우의 관측소 가중과 지표 손실은 `rainfall.py`, 엔진 셀 순서와 격자의 대응과 입력 기록은 `engine.py`가 맡는다. 결과는 `outputs/runs/<사건 ID>/`에 남고, `publish.py`가 엔진 저류량을 셀 면적으로 나눈 등가 수심을 기존 저장 형식(`outputs/frames/<실행 ID>/`, `mode`가 `sfincs`)으로 옮겨 History와 지도, 행정구역 통계가 그대로 읽게 한다. 이 실행에는 Reference 비교와 Block 상태가 없다. 데이터 구성은 `run.json`의 `data_profile`과 `map.assumptions`로 화면에 표시한다. 설계 근거와 대체 규칙은 [연구 기록](RESEARCH.md#38-sfincs-subgrid-엔진)에 있다.
 
 ## 데이터 처리 계층과 강의 개념
 

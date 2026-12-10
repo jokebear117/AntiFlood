@@ -453,6 +453,7 @@ def runs():
                            "map":info["map"], "status":info.get("status", "archived"),
                            "frame_count":history.frame_count(path.parent),
                            "mode":info.get("mode"), "speed":info.get("speed"), "reference_id":info.get("reference_id"),
+                           "data_profile":info.get("data_profile"),
                            "updated_at":datetime.fromtimestamp(path.stat().st_mtime, timezone.utc).isoformat()})
         except (ValueError, OSError, KeyError):
             continue
@@ -811,13 +812,19 @@ def stats_table(run, level, frame, threshold, district, bbox):
     return when, table
 
 
+def covers_seoul(bounds, tolerance=1e-5):
+    seoul = analysis.PRESETS["seoul"][1]
+    return (bounds[0] <= seoul[0] + tolerance and bounds[1] <= seoul[1] + tolerance
+            and bounds[2] >= seoul[2] - tolerance and bounds[3] >= seoul[3] - tolerance)
+
+
 @app.get("/api/runs/{run_id}/region-stats")
 def region_stats(run_id: str, level: Level = "district", frame: str | None = None, threshold: Threshold = 0.05,
                  district: RegionCode = None, bbox: str | None = None):
     run = open_run(run_id)
     _, table = stats_table(run, level, frame, threshold, district, bbox)
     return {"run_id": run.id, "run_label": run.label(), "source": regions.SOURCE, **table,
-            "partial_run": not np.allclose(run.info["map"]["bounds"], analysis.PRESETS["seoul"][1], atol=1e-5),
+            "partial_run": not covers_seoul(run.info["map"]["bounds"]),
             "note": "계산 범위와 2025년 서울 경계 안에 중심이 있는 셀을 집계합니다. 구와 동의 배정에는 2022년 행정동 경계를 사용합니다."}
 
 
