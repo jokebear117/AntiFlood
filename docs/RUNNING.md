@@ -158,11 +158,11 @@ export PYTHONPATH=src
 
 | 단계 | 명령 | 결과 |
 |---|---|---|
-| 합성 검사 | `python scripts/check-sfincs.py` | 9개 합성 사례의 판정, `~/sfincs/checks/results.json` |
-| 정적 모델(통합) | `python -m antiflood.sfincs_v2.prepare --name seoul_integrated` | `Dataset/processed/sfincs_v2/spatial_model/`(공통 2.5m 공간 모델)과 `seoul_integrated/` |
+| 합성 검사 | `python scripts/check-sfincs.py` | 10개 합성 사례의 판정, `~/sfincs/checks/results.json` |
+| 정적 모델(최종) | `python -m antiflood.sfincs_v2.prepare --name seoul_final` | `Dataset/processed/sfincs_v2/spatial_model/`(공통 2.5m 공간 모델)과 `seoul_final/` (동결된 최종 모델, 약 10분, 최대 7.7GB) |
 | 정적 모델(대체) | `python -m antiflood.sfincs_v2.prepare --config coarse_fallback --name seoul_coarse` | `Dataset/processed/sfincs_v2/seoul_coarse/` (서울 전체 약 8분) |
 | 지도 표시 자료 | `python -m antiflood.sfincs_v2.twin` | `spatial_model/display/`의 지형 COG와 건물 벡터 타일 |
-| 사건 계산 | `python -m antiflood.sfincs_v2.run Dataset/processed/sfincs_v2/seoul_integrated --run-id integrated_extreme --window extreme` | `outputs/runs/integrated_extreme/` |
+| 사건 계산 | `python -m antiflood.sfincs_v2.run Dataset/processed/sfincs_v2/seoul_final --run-id final_extreme --window extreme` | `outputs/runs/final_extreme/` |
 | 대시보드 등록 | `python -m antiflood.sfincs_v2.publish outputs/runs/integrated_extreme` | `outputs/frames/<실행 ID>/`, History에 SFINCS subgrid로 표시 |
 
 서울 전체 통합 모델은 16코어, 메모리 15GB인 WSL에서 736.6초가 걸렸고 최대 메모리는 9.7GB였습니다. 그중 공간 모델이 168.8초, HydroMT subgrid 생성이 482.6초입니다. 공간 모델은 입력 파일과 처리 버전이 같으면 다시 쓰고, `--force-spatial`은 공간 모델을 새로 만듭니다. 메모리가 부족하면 `--bbox minx miny maxx maxy`(EPSG:5181)로 작은 영역을 먼저 만들어 시험합니다.

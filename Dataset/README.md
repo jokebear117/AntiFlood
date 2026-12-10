@@ -270,6 +270,7 @@ SFINCS 통합 구성은 실폭하천을 수역 마스크로, 수위관측소의 
 | `processed/sfincs_v2/seoul_coarse/`, `test_gangnam/` | SFINCS 대체 구성 정적 모델(FABDEM 30m) | `python -m antiflood.sfincs_v2.prepare --config coarse_fallback --name seoul_coarse` |
 | `processed/sfincs_v2/spatial_model/` | SFINCS 통합 구성의 2.5m 공간 계층과 표시용 타일 | `python -m antiflood.sfincs_v2.spatial`, `python -m antiflood.sfincs_v2.twin` |
 | `processed/sfincs_v2/seoul_integrated/` | SFINCS 통합 구성 정적 모델 | `python -m antiflood.sfincs_v2.prepare --name seoul_integrated` |
+| `processed/sfincs_v2/seoul_final/` | SFINCS 최종 물리 모델(가상 집수정 포함, 12월 11일 동결) | `python -m antiflood.sfincs_v2.prepare --name seoul_final` |
 | `processed/sfincs_v2/terrain/` | 5m 재구성 지형과 출처 마스크, 지원 거리, 메타데이터, 미리보기 | `python -m antiflood.sfincs_v2.terrain` |
 
 `sewer_water_level_2022-08-08_09_seocho_gangnam.csv` (4,698,076 B)는 8월 원본에서 두 구의 8월 8~9일 관측만 선택한 UTF-8 BOM CSV다. 관측값과 여섯 컬럼을 유지하고 `측정일자`·`고유번호` 순서로 정렬했다. 관측값 공란 0개, 센서와 관측 시각이 같은 중복 0개, 통신양호 82,421행이며 빠진 분의 값을 보간하지 않았다.
