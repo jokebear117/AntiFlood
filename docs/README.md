@@ -2,7 +2,7 @@
 
 | 문서 | 내용 |
 | --- | --- |
-| [RUNNING.md](RUNNING.md) | 설치, 실행, 출력 위치 |
+| [RUNNING.md](RUNNING.md) | 설치, 데이터 준비, 실행, 연구 결과 재현, 주요 오류 |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | 현재 시스템의 구성 요소, 계산 경로, 저장 형식, API |
 | [RESEARCH.md](RESEARCH.md) | 연구 질문, 데이터 특성, 알고리즘 선정 근거, 실험 결과, 한계 |
 | [VALIDATION.md](VALIDATION.md) | 수치 일치, 스트림, 복구, 마이닝 검증과 독립 감사, 알려진 문제 |

@@ -816,7 +816,7 @@ Optimized 8스레드의 스레드별 작업량을 보면, 국지성 호우의 `s
 ' >> wt.diff` 뒤 `7b76bb4`의 worktree에서 `git apply wt.diff`로 적용한다. 다만 이렇게 만든 코드의 `source_sha256`은 기록된 `3ab098ab…`와 같지 않았다. LF, CRLF, 두 가지 혼합으로 계산해도 달랐다. `git diff HEAD`에 들어가지 않는 새 파일이 있었거나 줄바꿈 상태가 달랐을 수 있지만 확인할 수 없다. 따라서 이 표는 같은 커밋과 diff로 다시 측정할 수 있지만, 측정한 코드와 바이트까지 같다고 보장하지 않는다. 이후 실험 스크립트는 작업 트리가 깨끗할 때만 실행된다.
 | `python scripts/check-persistence.py outputs/frames/<실행 ID>` | 4.9절 |
 | `python scripts/solar-cases.py <실행 ID> --out planner`, `python scripts/solar-compare.py` | 4.10절 (Solar API 키 필요) |
-| `python -m antiflood.sfincs_v2.prepare --name seoul_coarse` 뒤 기간마다 `python -m antiflood.sfincs_v2.run Dataset/processed/sfincs_v2/seoul_coarse --run-id seoul_<기간> --window <기간>`, `python -m antiflood.sfincs_v2.publish outputs/runs/seoul_<기간>` | 4.13절 (SFINCS 가상환경, [설치와 실행](RUNNING.md#sfincs-subgrid-모델-antiflood-20-실험-단계)) |
+| `python -m antiflood.sfincs_v2.prepare --name seoul_coarse` 뒤 기간마다 `python -m antiflood.sfincs_v2.run Dataset/processed/sfincs_v2/seoul_coarse --run-id seoul_<기간> --window <기간>`, `python -m antiflood.sfincs_v2.publish outputs/runs/seoul_<기간>` | 4.13절 (SFINCS 가상환경, [설치와 실행](RUNNING.md#정적-모델과-지형을-다시-만들기)) |
 
 6.1절을 재현하려면 Release 빌드 세 개를 준비하고 가상환경에서 아래 명령을 한 줄씩 실행한다. `reference`부터 세 사건의 Original Reference 1스레드 수심 지문을 만들고 후속 실행을 대조한다. 시작과 종료 시점에 AC가 확인된 시간 측정만 집계한다. 중단 후엔 같은 바이너리와 출력 경로로 명령을 다시 실행하면 수치 검증과 전원 확인을 통과한 반복을 건너뛴다. 다른 환경에서 측정할 때는 `--results <새 경로>`를 공통으로 지정한다.
 
