@@ -6,8 +6,8 @@
   <title>AntiFlood</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/assets/vendor/maplibre-gl.css">
-  <link rel="stylesheet" href="/assets/style.css?v=sfincs">
-  <script type="module" src="/assets/app.js?v=sfincs"></script>
+  <link rel="stylesheet" href="/assets/style.css?v=stream">
+  <script type="module" src="/assets/app.js?v=stream"></script>
 </head>
 <body>
   <header class="appbar">
@@ -54,6 +54,8 @@
           <progress id="progress" max="1" value="0"></progress>
           <div class="run-controls">
             <button id="run" type="button" class="primary" disabled>Run</button>
+            <button id="pause" type="button" hidden>Pause</button>
+            <button id="resume" type="button" class="primary" hidden>Resume</button>
             <button id="stop" type="button" hidden>Stop</button>
           </div>
         </div>
@@ -101,14 +103,14 @@
       </section>
     </aside>
 
-    <section class="dock" aria-label="Solar analysis">
+    <section class="dock" aria-label="Analysis">
       <details id="solar">
         <summary>
-          <strong>Solar</strong><span id="solar-status">No analysis yet</span>
+          <strong>Analysis</strong><span id="solar-status">No analysis yet</span>
           <svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="m5 12 5-5 5 5"/></svg>
         </summary>
         <div class="dock-log">
-          <p id="solar-empty" class="secondary">No analysis has been recorded.</p>
+          <p id="solar-empty" class="secondary">Nothing detected yet.</p>
           <ol id="solar-history" aria-label="Analysis history"></ol>
         </div>
       </details>

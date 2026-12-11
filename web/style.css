@@ -168,6 +168,7 @@ progress:indeterminate { opacity: .45; }
 .dock-log ol { padding: 0; list-style: none; }
 .dock-log li { padding: 10px 0; border-top: 1px solid var(--divider); white-space: pre-wrap; font-size: 14px; line-height: 22px; }
 .dock-log time { display: block; color: var(--text-secondary); font-size: 13px; }
+.dock-log li p { margin: 2px 0 0; }
 
 @media (max-width: 1439px) {
   .workspace { --panel: 380px; --inset: 16px; }

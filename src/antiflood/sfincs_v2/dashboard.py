@@ -165,13 +165,47 @@ def _archive_frame(directory, dataset, index):
 
 
 def run_live(static_dir, directory, window):
+    from .rain_stream import RainStream
     from .run import run_event
 
     display = directory / "dashboard"
     display.mkdir()
     publisher = LiveFrames(display)
+    # Speed 0: the replayed archive is sent as fast as the bounded queue accepts it, so SFINCS sets the pace.
     run_event(static_dir, run_id=directory.name, window=window, out_root=directory.parent,
-              on_frame=publisher.append, should_stop=(directory / "stop-requested").exists)
+              on_frame=publisher.append, should_stop=(directory / "stop-requested").exists,
+              should_pause=(directory / "pause-requested").exists, source=RainStream(directory, speed=0, queue_size=4))
+
+
+def read_events(directory, until=None):
+    """Standing query events of a run, optionally up to an interval end time (ISO, any offset)."""
+    path = directory / "events.ndjson"
+    if not path.is_file():
+        return []
+    with path.open(encoding="utf-8") as source:
+        events = [json.loads(line) for line in source if line.strip()]
+    if until is not None:
+        limit = datetime.fromisoformat(until)
+        events = [event for event in events if datetime.fromisoformat(event["time"]) <= limit]
+    return events
+
+
+def read_analysis(directory, index=None):
+    """Regional summary of one interval (default: the latest), joined with the region list."""
+    path = directory / "analysis.ndjson"
+    if not path.is_file():
+        return None
+    summary = None
+    with path.open(encoding="utf-8") as source:
+        for line in source:
+            if line.strip():
+                summary = json.loads(line)
+                if index is not None and summary["interval"] == index:
+                    break
+    if summary is None or (index is not None and summary["interval"] != index):
+        return None
+    meta = read_json(directory / "analysis-regions.json")
+    return {**summary, "definitions": {k: v for k, v in meta.items() if k != "regions"}, "region_list": meta["regions"]}
 
 
 if __name__ == "__main__":

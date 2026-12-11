@@ -1,4 +1,5 @@
 import {SeoulMap, makeMiniMap} from "./map.js";
+import {placeName} from "./place-name.js";
 
 const el = id => document.getElementById(id);
 const root = "/api/sfincs";
@@ -50,6 +51,7 @@ function renderFrame(frame, depth, rain) {
   setMetric("flooded-area", area >= 1e6 ? area / 1e6 : area, area >= 1e6 ? "km²" : "m²");
   const maxDepth = frame?.max_depth_m;
   setMetric("max-depth", maxDepth == null || maxDepth >= 1 ? maxDepth : maxDepth * 100, maxDepth >= 1 ? "m" : "cm");
+  readEvents();
 }
 
 async function image(url, signal) {
@@ -93,6 +95,7 @@ async function showFrame(source, id, index, info) {
     await map.ready;
     if (controller.signal.aborted) return;
     activeFrame = key;
+    if (source === "replay") replayIndex = index;
     renderFrame(metadata, depth, rain);
     if (source === "replay") {
       replayError = "";
@@ -121,7 +124,7 @@ function renderScale(id, bins, label) {
 }
 
 function activeLive(status) {
-  return ["running", "stopping"].includes(status);
+  return ["running", "paused", "stopping"].includes(status);
 }
 
 function renderStatus() {
@@ -139,7 +142,8 @@ function renderStatus() {
     const labels = {stopped: selected?.frame?.spinup ? "Stopped during model warm-up." : "Simulation stopped.", completed: "Saved to Replay.",
       interrupted: "Simulation interrupted.",
       failed: "The simulation failed. Check the SFINCS run log.",
-      stopping: "Stopping at the end of the current interval."};
+      stopping: "Stopping at the end of the current interval.",
+      paused: "Paused. The next interval starts on Resume."};
     const runningMessage = !total ? "Preparing the model." : saving ? "Saving to Replay."
       : selected?.frame?.spinup ? "Model warm-up" : "";
     const message = liveError || labels[selected?.status] || (running ? runningMessage : "");
@@ -148,6 +152,11 @@ function renderStatus() {
     el("scenario").disabled = !setup?.available || running || commandPending;
     el("run").hidden = running;
     el("run").disabled = !setup?.available || commandPending;
+    const paused = liveState?.status === "paused";
+    el("pause").hidden = !running || paused || liveState?.status === "stopping" || Boolean(saving);
+    el("pause").disabled = commandPending;
+    el("resume").hidden = !paused;
+    el("resume").disabled = commandPending;
     el("stop").hidden = !running;
     el("stop").disabled = Boolean(saving) || liveState?.status === "stopping" || commandPending;
   } else {
@@ -339,6 +348,7 @@ function changeMode(next, tab) {
   el("replay-controls").hidden = simulation;
   el("depth-key").hidden = modelMode || !setup?.map;
   if (map) map.ready.then(() => map.setMode(mode));
+  readEvents();
   if (!setup) return;
   if (simulation) {
     if (liveState) applyLive(liveState);
@@ -361,6 +371,8 @@ document.querySelector(".nav").onkeydown = event => {
 
 el("run").onclick = () => command("/live", {window: el("scenario").value});
 el("stop").onclick = () => command("/live/stop");
+el("pause").onclick = () => command("/live/pause");
+el("resume").onclick = () => command("/live/resume");
 el("scenario").onchange = () => {
   liveError = "";
   clearFrame();
@@ -384,44 +396,151 @@ el("next").onclick = () => {
 
 const solarSessions = new Map();
 const solarStatus = {completed: "Analysis completed", failed: "Analysis unavailable", cancelled: "Analysis stopped"};
+const SHOWN_EVENTS = 50;
+let dockEvents = [], eventsKey = "", eventsRequest;
 
 function solarText(text) {
   return String(text ?? "").replace(/[·ㆍ・]/g, ",").replace(/[–—]/g, "-");
+}
+
+function area(m2) {
+  return m2 >= 1e6 ? number.format(m2 / 1e6) + " km²" : number.format(Math.round(m2)) + " m²";
+}
+
+const EVENT_TITLES = {
+  rapid_growth: ["Flooding grew fast in ", "neighborhoods", "change_30min_m2"],
+  growth_after_rain_decline: ["Flooding kept growing after rain eased in ", "neighborhoods", "change_30min_m2"],
+  new_flooding: ["New flooding in ", "neighborhoods", "new_m2"],
+};
+
+function regionName(region) {
+  return placeName(region.name) + ", " + placeName(region.district);
+}
+
+function eventDetail(event) {
+  const v = event.evidence;
+  return {
+    rapid_growth: "+" + area(v.change_30min_m2) + " in 30 min, " + area(v.flooded_m2) + " flooded now",
+    growth_after_rain_decline: "+" + area(v.change_30min_m2) + " in 30 min. Rainfall " + number.format(v.rain_30min_mm)
+      + " mm in the last 30 min, " + number.format(v.rain_previous_30min_mm) + " mm in the 30 min before",
+    new_flooding: area(v.new_m2) + " flooded that was dry 10 min earlier",
+    spatial_shift: Math.round(v.jaccard * 100) + "% of the flooded area is shared with 10 min earlier. "
+      + area(v.new_m2) + " newly flooded, " + area(v.receded_m2) + " dried",
+  }[event.query] ?? "";
+}
+
+// One entry per interval and query: a burst over many neighborhoods is one change, listed by its largest cases.
+function eventGroups(events) {
+  const groups = new Map();
+  for (const event of events) {
+    const key = event.time + "|" + event.query;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(event);
+  }
+  return [...groups.values()].map(items => {
+    const first = items[0];
+    if (first.query === "spatial_shift") return {time: first.time, title: "Flood pattern changed across Seoul", detail: eventDetail(first)};
+    const [prefix, plural, measure] = EVENT_TITLES[first.query] ?? ["Change detected in ", "neighborhoods", "flooded_m2"];
+    if (items.length === 1) return {time: first.time, title: prefix + regionName(first.region), detail: eventDetail(first)};
+    const largest = [...items].sort((a, b) => b.evidence[measure] - a.evidence[measure]).slice(0, 3);
+    return {time: first.time, title: prefix + items.length + " " + plural,
+      detail: "Largest: " + largest.map(item => regionName(item.region) + " (" + area(item.evidence[measure]) + ")").join(", ")};
+  });
+}
+
+function whenText(time) {
+  const when = new Date(time);
+  return date.format(when) + " " + clock.format(when) + " KST";
+}
+
+function eventSource() {
+  if (mode === "simulation") {
+    const selected = visibleSimulation();
+    return selected?.id && selected.done ? {source: "live", id: selected.id, key: selected.done} : null;
+  }
+  const frame = mode === "replay" ? replayFrames[replayIndex] : null;
+  return frame && replayId && activeFrame ? {source: "replay", id: replayId, until: frame.time} : null;
+}
+
+async function readEvents() {
+  const target = eventSource();
+  const key = target ? [target.source, target.id, target.until ?? target.key].join("|") : mode;
+  if (key === eventsKey) return;
+  eventsKey = key;
+  eventsRequest?.abort();
+  if (!target) {
+    dockEvents = [];
+    renderDock();
+    return;
+  }
+  const request = eventsRequest = new AbortController();
+  const query = target.until ? "?until=" + encodeURIComponent(target.until) : "";
+  try {
+    const events = await api(root + "/" + target.source + "/" + target.id + "/events" + query, {signal: request.signal});
+    if (eventsKey === key) dockEvents = events;
+  } catch {
+    if (request.signal.aborted) return;
+    if (eventsKey === key) dockEvents = [];
+  }
+  renderDock();
+}
+
+function renderDock() {
+  const log = el("solar-history");
+  log.replaceChildren();
+  const groups = eventGroups(dockEvents);
+  for (const group of groups.slice(-SHOWN_EVENTS).reverse()) {
+    const entry = document.createElement("li");
+    const time = document.createElement("time");
+    time.dateTime = new Date(group.time).toISOString();
+    time.textContent = whenText(group.time);
+    const line = document.createElement("p");
+    line.className = "secondary";
+    line.textContent = group.detail;
+    entry.append(time, group.title, line);
+    log.append(entry);
+  }
+  if (groups.length > SHOWN_EVENTS) {
+    const more = document.createElement("li");
+    more.className = "secondary";
+    more.textContent = "Showing the latest " + SHOWN_EVENTS + " of " + groups.length + " detected changes.";
+    log.append(more);
+  }
+  for (const item of [...solarSessions.values()].reverse()) {
+    const detail = solarText(item.answer) || solarStatus[item.status] || "Analysis in progress";
+    const entry = document.createElement("li");
+    const time = document.createElement("time");
+    const when = new Date((item.finished_at ?? item.started_at) * 1000);
+    time.dateTime = when.toISOString();
+    time.textContent = whenText(when);
+    entry.append(time, detail);
+    for (const experiment of item.experiments ?? []) {
+      const description = {completed: "Scenario completed", failed: "Scenario failed", cancelled: "Scenario stopped",
+        queued: "Scenario queued", running: "Scenario calculating"}[experiment.status];
+      if (!description) continue;
+      const line = document.createElement("p");
+      line.textContent = experiment.status === "running" && experiment.progress > 0
+        ? description + " (" + Math.floor(experiment.progress * 100) + "%)" : description;
+      entry.append(line);
+    }
+    log.append(entry);
+  }
+  const latest = groups.at(-1);
+  const session = [...solarSessions.values()].at(-1);
+  el("solar-status").textContent = latest ? clock.format(new Date(latest.time)) + "  " + latest.title
+    : session ? solarStatus[session.status] ? solarText(session.answer) || solarStatus[session.status] : "Analysis in progress"
+    : "Nothing detected yet";
+  el("solar-empty").hidden = Boolean(dockEvents.length || solarSessions.size);
 }
 
 async function readSolar() {
   try {
     const history = await api("/api/research/history");
     for (const item of history) solarSessions.set(item.id, item);
-    const session = history.at(-1);
-    const log = el("solar-history");
-    log.replaceChildren();
-    for (const item of solarSessions.values()) {
-      const detail = solarText(item.answer) || solarStatus[item.status] || "Analysis in progress";
-      const entry = document.createElement("li");
-      const time = document.createElement("time");
-      const when = new Date((item.finished_at ?? item.started_at) * 1000);
-      time.dateTime = when.toISOString();
-      time.textContent = date.format(when) + " " + clock.format(when) + " KST";
-      entry.append(time, detail);
-      for (const experiment of item.experiments ?? []) {
-        const description = {completed: "Scenario completed", failed: "Scenario failed", cancelled: "Scenario stopped",
-          queued: "Scenario queued", running: "Scenario calculating"}[experiment.status];
-        if (!description) continue;
-        const line = document.createElement("p");
-        line.textContent = experiment.status === "running" && experiment.progress > 0
-          ? description + " (" + Math.floor(experiment.progress * 100) + "%)" : description;
-        entry.append(line);
-      }
-      log.append(entry);
-    }
-    el("solar-status").textContent = session ? solarStatus[session.status] ? solarText(session.answer) || solarStatus[session.status]
-      : "Analysis in progress" : "No analysis yet";
-    el("solar-empty").hidden = Boolean(solarSessions.size);
   } catch {
-    el("solar-status").textContent = "Analysis unavailable";
-    el("solar-empty").textContent = "Could not read analysis history.";
+    // Solar is optional; detected changes still show without it.
   }
+  renderDock();
 }
 
 async function init() {

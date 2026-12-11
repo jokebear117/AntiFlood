@@ -273,6 +273,8 @@ SFINCS 통합 구성은 실폭하천을 수역 마스크로, 수위관측소의 
 | `processed/sfincs_v2/seoul_final/` | SFINCS 최종 물리 모델(가상 집수정 포함, 12월 11일 동결) | `python -m antiflood.sfincs_v2.prepare --name seoul_final` |
 | `processed/sfincs_v2/terrain/` | 5m 재구성 지형과 출처 마스크, 지원 거리, 메타데이터, 미리보기 | `python -m antiflood.sfincs_v2.terrain` |
 
+최종 SFINCS 실행에 쓰는 데이터는 세 종류로 나뉜다. 필수 실행 데이터는 `processed/sfincs_v2/seoul_final/`(동결 정적 모델, 하천 수위 기록), `processed/sfincs_v2/spatial_model/`(열린 픽셀 마스크와 지도 표시 자료), `processed/rainfall/`(동결 강우와 관측소 목록), `processed/seoul_admin_regions_20220701.geojson`과 `processed/seoul_boundary_2025.geojson`(행정동 Key와 서울 경계)이다. 이것과 빌드한 SFINCS 라이브러리가 있으면 HydroMT로 정적 모델을 다시 만들지 않고 계산을 시작한다. 선택적 Replay 데이터는 `outputs/runs/final_extreme/`과 `outputs/runs/final_dry/`이며 데이터셋에 포함하지 않는다. 연구 기록(성능 측정, 검증 근거, 모델링 가정)은 저장소의 `docs/results/`에 있다. `seoul_coarse`, `seoul_integrated`, `test_*`는 이전 단계 비교용이라 실행에 필요하지 않다. 용량은 [설치와 실행](../docs/RUNNING.md#필수-데이터)에 있다.
+
 `sewer_water_level_2022-08-08_09_seocho_gangnam.csv` (4,698,076 B)는 8월 원본에서 두 구의 8월 8~9일 관측만 선택한 UTF-8 BOM CSV다. 관측값과 여섯 컬럼을 유지하고 `측정일자`·`고유번호` 순서로 정렬했다. 관측값 공란 0개, 센서와 관측 시각이 같은 중복 0개, 통신양호 82,421행이며 빠진 분의 값을 보간하지 않았다.
 
 [`seoul_pump_capacity_by_district.csv`](processed/seoul_pump_capacity_by_district.csv)는 김응석·이승현(2022) Table 2를 옮긴 UTF-8 CSV 20행이다. 값은 원문 숫자를 그대로 적었다. `district_code`는 RAINPUMP.zip `ETC` 코드를 100으로 나눈 몫이며, 서초구 2401~2408, 강남구 101~105처럼 펌프장 위치와 자치구를 연결한다. 시뮬레이션은 토출량을 배수면적으로 나눠 mm/h로 바꾼 값(토출량 × 6 ÷ 면적)을 펌프 주변 배수능력의 상한으로 쓴다. 지선 하수관 설계 강우강도 78.7mm/h는 2040 하수도정비기본계획 PDF의 표 4.6-131(10년 빈도)에서 가져왔다. 같은 문서는 2022년 당시 설계빈도를 지선 10년, 간선 30년으로 적고 있다. 산정 방법은 [시스템 아키텍처](../docs/ARCHITECTURE.md#유효-배수능력)에 있다.

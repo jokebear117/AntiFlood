@@ -1,0 +1,175 @@
+{
+ "run": "final_dry",
+ "intervals": 176,
+ "event_intervals": 36,
+ "regions": 426,
+ "regions_with_cells": 426,
+ "cells": 637101,
+ "window_intervals": 6,
+ "static_setup_s": 7.71945782200055,
+ "frame_mb_uncompressed": 11.997505187988281,
+ "optimized": {
+  "seconds": {
+   "count": 176,
+   "mean": 0.0957608612671224,
+   "p95": 0.11878478949984128,
+   "max": 0.14023219999944558
+  },
+  "read_seconds": {
+   "count": 176,
+   "mean": 0.04774847700003771,
+   "p95": 0.05349739725033942,
+   "max": 0.06369149700003618
+  },
+  "compute_seconds": {
+   "count": 176,
+   "mean": 0.04801238426708468,
+   "p95": 0.06704264374866398,
+   "max": 0.08279974999823025
+  },
+  "frames_read": 176,
+  "frames_per_interval": 1.0,
+  "state_bytes": 715914,
+  "traced_peak_mb": {
+   "count": 176,
+   "mean": 81.86432523619045,
+   "p95": 91.63590240478516,
+   "max": 91.91323280334473
+  }
+ },
+ "baseline_b": {
+  "seconds": {
+   "count": 176,
+   "mean": 0.10676916355117266,
+   "p95": 0.13005410775031123,
+   "max": 0.14562923999983468
+  },
+  "read_seconds": {
+   "count": 176,
+   "mean": 0.05814456900577625,
+   "p95": 0.0646942835005575,
+   "max": 0.06801490100042429
+  },
+  "compute_seconds": {
+   "count": 176,
+   "mean": 0.04862459454539641,
+   "p95": 0.0668878407500415,
+   "max": 0.07840622599906055
+  },
+  "frames_read": 351,
+  "frames_per_interval": 1.9943181818181819,
+  "table_bytes_at_end": 2399232,
+  "traced_peak_mb": {
+   "count": 176,
+   "mean": 81.8613905635747,
+   "p95": 91.63591766357422,
+   "max": 91.91324806213379
+  },
+  "seconds_first_last_10": [
+   0.07403390140043484,
+   0.10294946340000025
+  ]
+ },
+ "baseline_a": {
+  "sampled": [
+   {
+    "interval": 1,
+    "seconds": 0.11338927599899762,
+    "read_seconds": 0.06973440599904279,
+    "frames_read": 3
+   },
+   {
+    "interval": 30,
+    "seconds": 1.7754343329997937,
+    "read_seconds": 1.4177009640043252,
+    "frames_read": 33
+   },
+   {
+    "interval": 59,
+    "seconds": 3.5104482369988546,
+    "read_seconds": 2.8222706940086937,
+    "frames_read": 62
+   },
+   {
+    "interval": 88,
+    "seconds": 5.172838750000665,
+    "read_seconds": 4.257795661003911,
+    "frames_read": 91
+   },
+   {
+    "interval": 117,
+    "seconds": 7.026504503999604,
+    "read_seconds": 5.806292040990229,
+    "frames_read": 120
+   },
+   {
+    "interval": 146,
+    "seconds": 8.512608302000444,
+    "read_seconds": 7.088429623972843,
+    "frames_read": 149
+   },
+   {
+    "interval": 175,
+    "seconds": 10.124290994001058,
+    "read_seconds": 8.46467376700275,
+    "frames_read": 178
+   }
+  ],
+  "traced_peak_mb_first3": [
+   30.837909698486328,
+   73.02276611328125,
+   92.7589521408081
+  ]
+ },
+ "max_abs_difference": {
+  "baseline_b": {
+   "flooded_m2": 0.0,
+   "change_m2": 0.0,
+   "new_m2": 0.0,
+   "receded_m2": 0.0,
+   "jaccard": 0.0,
+   "mean_depth_m": 0.0,
+   "max_depth_m": 0.0,
+   "rain_mm": 0.0,
+   "event_rain_mm": 0.0,
+   "event_max_depth_m": 0.0,
+   "rain_30min_mm": 7.216449660063518e-15,
+   "rain_60min_mm": 1.5987211554602254e-14
+  },
+  "baseline_a": {
+   "flooded_m2": 0.0,
+   "change_m2": 0.0,
+   "new_m2": 0.0,
+   "receded_m2": 0.0,
+   "jaccard": 0.0,
+   "mean_depth_m": 0.0,
+   "max_depth_m": 0.0,
+   "rain_mm": 0.0,
+   "event_rain_mm": 0.0,
+   "event_max_depth_m": 0.0,
+   "rain_30min_mm": 7.216449660063518e-15,
+   "rain_60min_mm": 1.5987211554602254e-14
+  }
+ },
+ "tolerance": "1e-6 in each unit (m2, m, mm, Jaccard); both paths sum the same float64 values in a different order",
+ "events_identical_b": true,
+ "events": {
+  "total": 0,
+  "by_query": {},
+  "intervals_with_events": 0
+ },
+ "city_jaccard_event_period": {
+  "min": 0.988254427324498,
+  "median": 0.9930651370786312,
+  "below_0.8": 0
+ },
+ "config": {
+  "rapid_growth_m2": 50000.0,
+  "after_rain_growth_m2": 10000.0,
+  "rain_decline_ratio": 0.5,
+  "new_flood_m2": 20000.0,
+  "shift_jaccard": 0.8,
+  "shift_union_m2": 1000000.0,
+  "rearm_intervals": 3
+ }
+}

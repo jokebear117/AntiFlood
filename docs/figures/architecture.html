@@ -8,10 +8,10 @@
 @font-face { font-family: Dream; src: url("../../web/fonts/SCDream6.otf"); font-weight: 700; }
 :root { --ink: #16283a; --muted: #4f6273; --blue: #1b64b5; --line: #b9cde0; --panel: #f3f8fc; --opt: #e8f2fb; }
 * { box-sizing: border-box; margin: 0; }
-body { width: 2000px; height: 1150px; word-break: keep-all; background: #fff; font-family: Dream, sans-serif; color: var(--ink); padding: 44px 48px; }
+body { width: 2000px; height: 1200px; word-break: keep-all; background: #fff; font-family: Dream, sans-serif; color: var(--ink); padding: 44px 48px; }
 h1 { font-size: 38px; font-weight: 700; color: var(--blue); margin-bottom: 34px; }
 .flow { display: grid; grid-template-columns: 250px 44px 300px 44px 640px 44px 280px 44px 260px; align-items: center; }
-.box { background: var(--panel); border: 2px solid var(--line); border-radius: 16px; padding: 26px 24px; height: 485px; }
+.box { background: var(--panel); border: 2px solid var(--line); border-radius: 16px; padding: 26px 24px; height: 535px; }
 .box h2 { font-size: 27px; font-weight: 700; margin-bottom: 8px; }
 .box .tech { font-size: 19px; color: var(--blue); margin-bottom: 22px; }
 .box ul { list-style: none; padding: 0; }
@@ -45,93 +45,93 @@ h1 { font-size: 38px; font-weight: 700; color: var(--blue); margin-bottom: 34px;
 <div class="flow">
   <section class="box">
     <h2>입력 데이터</h2>
-    <p class="tech">원본 보존</p>
+    <p class="tech">동결 데이터셋</p>
     <ul>
-      <li><b>FABDEM 지형</b>30m 물리 격자</li>
       <li><b>서울시 강우</b>47곳 10분 실측과 오프라인 추정</li>
-      <li><b>배수능력</b>시설 제원 추정값</li>
-      <li><b>행정구역</b>2022 SGIS 구, 동</li>
+      <li><b>정적 물리 모델</b>seoul_final, 2.5m 지형과 건물</li>
+      <li><b>배수와 하천</b>펌프장 84곳, 한강 관측 수위</li>
+      <li><b>행정구역</b>2022 SGIS 426개 동</li>
     </ul>
   </section>
   <div class="arrow">→</div>
   <section class="box">
-    <h2>스트림 송수신</h2>
+    <h2>강우 스트림</h2>
     <p class="tech">Python, TCP NDJSON</p>
     <ul class="dense">
-      <li><b>독립 송신기</b>10분 누적 구간이 끝날 때 전송</li>
+      <li><b>독립 송신기</b>과거 기록을 10분 구간 순서대로 재생</li>
       <li><b>제한 Queue</b>4구간까지 대기, 가득 차면 송신이 기다림</li>
-      <li><b>미확정 입력</b>직전 수심을 저장하고 계산 중단</li>
-      <li><b>실행 요청</b>대시보드와 CLI가 같은 송수신기를 시작</li>
+      <li><b>입력 규칙</b>순번, 시각, 중복 검사. 미확정 구간에서 중단</li>
+      <li><b>시각 기록</b>예정, 도착, 계산, 게시</li>
     </ul>
   </section>
   <div class="arrow">→</div>
   <section class="box engine">
-    <h2>WCA2D 계산 엔진</h2>
-    <p class="tech">C++, OpenMP</p>
+    <h2>SFINCS 물리 계산</h2>
+    <p class="tech">SFINCS subgrid, OpenMP 8스레드</p>
     <div class="modes">
-      <div class="mode">
-        <h3>Fair Reference</h3>
-        <p>Optimized와 같은 Block 순회와 계산 커널로 모든 격자의 유출량을 계산하고 반영</p>
-      </div>
       <div class="mode opt">
-        <h3>Optimized</h3>
-        <p><b>Zero-flow Block Skipping</b><br>16×16 격자 Block의 수심이 모두 1mm 미만이면 유출 계산을 생략</p>
+        <h3>증분 계산</h3>
+        <p>엔진 상태를 유지한 채 10분 구간마다 강우를 넣고 <b>그 구간만</b> 진행</p>
+      </div>
+      <div class="mode">
+        <h3>증분 프레임</h3>
+        <p>30m 셀 수위와 2.5m 픽셀 기준 침수 비율. 완료된 구간만 게시</p>
       </div>
     </div>
-    <p class="shared"><b>공통:</b> 같은 입력과 WCA2D, 전체 격자의 공통 CFL 시간 간격. Original Reference는 수치 검증에 사용</p>
+    <p class="shared"><b>고정:</b> 동결 정적 모델과 물리 파라미터. AntiFlood는 엔진 내부 계산을 바꾸지 않습니다. WCA2D 경로는 알고리즘 연구의 재현용으로 보존</p>
   </section>
   <div class="arrow">→</div>
   <section class="box">
-    <h2>결과 저장과 비교</h2>
-    <p class="tech">로컬 파일</p>
+    <h2>증분 분석</h2>
+    <p class="tech">NumPy, 고정 크기 상태</p>
     <ul class="dense">
-      <li><b>실시간 스냅샷</b>10분마다 NPZ와 JSON</li>
-      <li><b>완료 실행</b>NetCDF4 변환과 수심 조회</li>
-      <li><b>실행 기록</b>계산 시간, 지연, Queue</li>
-      <li><b>비교</b>Fair Reference 대비 RMSE와 IoU</li>
-      <li><b>침수 빈도</b>최근 6, 12, 24시간</li>
+      <li><b>공간 집계</b>동 ID를 Key로 셀 값을 Reduce</li>
+      <li><b>Sliding Window</b>30, 60분 강우와 면적 Ring Buffer</li>
+      <li><b>누적 통계</b>사건 강우 합, 최대 수심</li>
+      <li><b>Jaccard</b>직전 구간과 침수 픽셀 비교</li>
+      <li><b>Standing Query</b>급증, 강우 감소 후 확대, 신규 침수</li>
     </ul>
   </section>
   <div class="arrow">→</div>
   <section class="box">
-    <h2>지도 작업 공간</h2>
+    <h2>대시보드</h2>
     <p class="tech">FastAPI, MapLibre</p>
     <ul>
-      <li><b>지도와 시간축</b>수심, Block, 오차, 구와 동, 스트림 상태</li>
-      <li><b>행정구역 통계</b>구별, 동별 순위와 시계열</li>
-      <li><b>내보내기</b>CSV, GeoTIFF, PNG, GeoJSON</li>
+      <li><b>Simulation</b>실제 계산 중인 침수와 강우</li>
+      <li><b>Replay</b>저장된 실행의 시간 탐색</li>
+      <li><b>Model</b>지형, 시설, 경계 조건 조회</li>
     </ul>
   </section>
 </div>
 <div class="links">
   <span></span><span></span><span></span><span></span><span></span><span></span>
-  <span>↓ 필요한 범위만 조회</span><span></span><span>↑ 통계와 지도에 연결</span>
+  <span>↓ 이벤트와 지역 요약</span><span></span><span>↑ 분석 독에 표시</span>
 </div>
 <div class="layer">
-  <p class="lead"><b>분석과 What-if 계층</b><br>계산을 마친 결과만 읽습니다. Solar는 수심이나 성능 수치를 만들지 않습니다. What-if는 완료된 10분 구간의 수심에서 분기해 원본과 따로 계산하고, 원본 파일은 읽기만 합니다.</p>
+  <p class="lead"><b>LLM 연결 계층</b><br>LLM에는 격자 전체가 아니라 동별 요약과 감지된 이벤트를 구조화해 넘깁니다. 이번 단계는 데이터 연결과 화면까지이며, 자율 분석 정책과 What-if 실행 정책은 후속 작업입니다.</p>
   <div></div>
   <section class="box agent">
-    <h2>Solar 계획, 연구, 해석</h2>
-    <p class="tech">Upstage Solar, 계획 도구와 연구 도구</p>
+    <h2>자율 분석 에이전트 (후속)</h2>
+    <p class="tech">Upstage Solar, 기존 분석 도구 보존</p>
     <ul class="dense">
-      <li><b>질문 분석</b>질문을 지표, 범위, 시각, 조건식으로 표현 (요청 4회, 90초)</li>
-      <li><b>What-if 연구</b>상태를 보고 가설과 실험 조건을 고르고 후속 실험을 결정 (실험 4회, 요청 6회)</li>
-      <li><b>해석</b>근거 ID만 인용해 결론과 한계를 설명</li>
+      <li><b>입력</b>Standing Query 이벤트, 동별 요약, 정의</li>
+      <li><b>역할</b>상태 설명, 특이 사항 해석, 시나리오 계산 요청</li>
+      <li><b>출력</b>한국어 분석 결과를 하단 독에 시간순 표시</li>
     </ul>
   </section>
   <div class="arrow">⇄</div>
   <section class="box">
-    <h2>검증과 분석 실행</h2>
-    <p class="tech">Python, NumPy, Metric Registry</p>
+    <h2>저장</h2>
+    <p class="tech">로컬 파일, NetCDF4</p>
     <div class="cols"><ul class="dense">
-      <li><b>계획 검증</b>지표, 시각, 조건, 범위를 실행 전에 확인</li>
-      <li><b>분석</b>구, 동별 표, 시계열, 실험 기록 비교</li>
+      <li><b>프레임</b>frames.nc, 게시용 PNG</li>
+      <li><b>분석 기록</b>analysis.ndjson, events.ndjson</li>
     </ul><ul class="dense">
-      <li><b>What-if 실행기</b>같은 엔진으로 최대 180분 분기 계산, 기준 실험과 차이 계산</li>
-      <li><b>근거와 결과</b>수치마다 ID와 단위, 표, 차트, 시나리오 지도</li>
+      <li><b>스트림 기록</b>stream.ndjson, 송신기 기록</li>
+      <li><b>물수지</b>budgets.csv, 실행 기록</li>
     </ul></div>
   </section>
 </div>
-<p class="note">모든 계산은 한 대의 컴퓨터에서 실행합니다. 답변의 수치와 단위는 서버가 근거와 대조합니다. 자율 연구는 실행 중 비가 오는 동안 침수 면적이 늘 때 정해진 실험, 요청, 시간 예산 안에서만 시작합니다.</p>
+<p class="note">모든 계산은 한 대의 컴퓨터에서 실행합니다. 과거 강우를 재생하는 스트림이며 실시간 관측 연동이 아닙니다. 분석 상태는 격자 수와 동 수, 창 길이로 크기가 정해지고 스트림 길이에 따라 늘지 않습니다.</p>
 </body>
 </html>

@@ -15,7 +15,7 @@ from pydantic import BaseModel
 
 from ..data import ROOT
 from ..experiment_windows import load_config
-from .dashboard import BUILTIN, archive_frame, archive_index, frame_grid, read_json
+from .dashboard import BUILTIN, archive_frame, archive_index, frame_grid, read_analysis, read_events, read_json
 from .model_view import ModelView
 from .xmi import library_path
 
@@ -76,7 +76,8 @@ class LiveSimulation:
         results = read_json(index) if index.is_file() else {"frames": [], "total": None}
         frames = results["frames"]
         if self.process is not None and self.process.poll() is None:
-            status = "stopping" if (directory / "stop-requested").is_file() else "running"
+            status = ("stopping" if (directory / "stop-requested").is_file()
+                      else "paused" if (directory / "pause-requested").is_file() else "running")
         elif self.process is None and not (directory / "run_manifest.json").is_file():
             status = "interrupted"
         elif (directory / "run_manifest.json").is_file():
@@ -90,6 +91,14 @@ class LiveSimulation:
         with self.lock:
             if self.process is not None and self.process.poll() is None:
                 (self.directory / "stop-requested").touch()
+            return self.state()
+
+    def pause(self, paused):
+        """Hold the SFINCS loop before its next interval; the bounded queue then stops the producer."""
+        with self.lock:
+            if self.process is not None and self.process.poll() is None:
+                flag = self.directory / "pause-requested"
+                flag.touch() if paused else flag.unlink(missing_ok=True)
             return self.state()
 
     def close(self):
@@ -146,6 +155,16 @@ def state(request: Request):
 @router.post("/live/stop")
 def stop(request: Request):
     return live(request).stop()
+
+
+@router.post("/live/pause")
+def pause(request: Request):
+    return live(request).pause(True)
+
+
+@router.post("/live/resume")
+def resume(request: Request):
+    return live(request).pause(False)
 
 
 @router.get("/replay")
@@ -208,6 +227,24 @@ def saved_index(directory):
 @router.get("/replay/{run_id}")
 def replay(request: Request, run_id: str):
     return saved_index(run_directory(request, run_id, "replay"))
+
+
+@router.get("/{source}/{run_id}/events")
+def events(request: Request, source: Literal["live", "replay"], run_id: str, until: str | None = None):
+    """Standing query events (newest last); Replay passes the shown interval's end so later events stay hidden."""
+    try:
+        return read_events(run_directory(request, run_id, source), until)
+    except ValueError as exc:
+        raise HTTPException(422, "Give the time as an ISO 8601 timestamp.") from exc
+
+
+@router.get("/{source}/{run_id}/analysis")
+def analysis(request: Request, source: Literal["live", "replay"], run_id: str, interval: int | None = None):
+    """Regional summary of one interval for analysis tools, with its definitions; not shown on the map."""
+    result = read_analysis(run_directory(request, run_id, source), interval)
+    if result is None:
+        raise HTTPException(404, "No regional analysis for this interval.")
+    return result
 
 
 @router.get("/{source}/{run_id}/{index}/{asset}")
