@@ -1,8 +1,32 @@
 # 시스템 아키텍처
 
-![강우 입력에서 TCP 계산과 비교 지도로 이어지는 흐름](figures/architecture.png)
+![강우 스트림에서 SFINCS 계산, 증분 분석, 대시보드로 이어지는 흐름](figures/architecture.png)
 
-[데이터 처리 계층과 완료 실행 저장](#데이터-처리-계층과-강의-개념)
+최종 대시보드의 계산 경로는 SFINCS다. 이 문서의 첫 절이 그 경로를 설명하고, 그 뒤의 WCA2D 절들은 Block Skipping 연구와 평가를 재현하기 위해 남긴 경로를 설명한다. [데이터 처리 계층과 완료 실행 저장](#데이터-처리-계층과-강의-개념)
+
+## 최종 시스템: SFINCS 스트림과 증분 분석
+
+```text
+강우 데이터셋 → producer.py → TCP → Receiver와 제한 Queue(4구간) → SFINCS 소비자(run.run_event)
+→ 동결 seoul_final 모델을 10분씩 진행 → 증분 프레임
+   ├ 프레임 게시: frames.nc, 대시보드 PNG(dashboard/), Replay
+   ├ 공간 집계: 엔진 셀 → 행정동 Key → 동별 면적, 수심, 강우
+   │    └ Sliding Window와 누적 통계(30분과 60분 강우, 면적 Ring Buffer, 사건 강우 합과 최대 수심)
+   └ 공간 변화: 직전 구간과 침수 픽셀 Jaccard, 신규와 해소 면적
+→ Standing Query → events.ndjson → 대시보드 분석 독, LLM 입력
+```
+
+SFINCS는 물리 상태를 계산하고, AntiFlood는 그 앞뒤의 스트림 처리, 공간 집계, 증분 분석, 이벤트 감지, 저장과 시각화를 맡는다. AntiFlood는 엔진 내부의 수리 계산을 바꾸지 않는다.
+
+**스트림.** `sfincs_v2/rain_stream.py`의 `RainStream`은 WCA2D와 같은 송신기(`producer.py`)를 별도 프로세스로 띄우고, 공통 수신부(`stream_transport.py`의 `Receiver`, `Inbox`)로 받는다. 수신부는 순번, 구간 시각, 10분 길이, 관측소 코드와 품질 값을 검사하고, Queue가 차면 소켓 읽기를 멈춘다. 그러면 소켓 버퍼가 차서 송신기의 전송이 멈추므로 입력은 버려지지 않는다. 소비자는 Queue에서 한 구간씩 꺼내 `run_event`에 넘기고, `run_event`는 SFINCS 작업 프로세스의 상태를 유지한 채 그 구간만 진행한다. 이미 받은 순번이 다시 오면 최근 64개 구간의 입력 지문과 비교해 같으면 무시하고 다르면 멈춘다. 필요한 관측소가 미확정인 구간에서는 계산하지 않고 멈춘다. 구간마다 예정, 송신, 수신, Queue 투입과 인출, 계산 시작과 종료, 게시 시각, Queue 길이, 수신 스레드가 Queue에서 기다린 시간을 `stream.ndjson`에 쓴다. 대시보드는 배속 0(Queue가 허용하는 만큼 바로 전송)으로 이 경로를 쓰므로 계산 속도가 재생 속도를 정한다. 이 스트림은 과거 기록의 재생이고, 송신기를 멈출 수 있다는 사실이 실제 관측 시스템을 제어할 수 있다는 뜻은 아니다.
+
+**증분 프레임.** 구간 계산이 끝나면 `run_event`가 XMI로 수위를 읽고, 셀마다 2.5m 열린 픽셀(건물과 상시 수면 제외) 가운데 수위보다 5cm 이상 낮은 픽셀 수를 센다. 이 값으로 `frames.nc`의 한 시각을 쓰고, 분석기와 대시보드 게시를 같은 수위로 갱신한다. 대시보드 게시(`dashboard.LiveFrames`)는 완료된 구간의 PNG와 `index.json`만 쓰므로, 화면은 실행 중인 NetCDF 파일을 열지 않는다.
+
+**공간 집계와 증분 분석.** `sfincs_v2/stream_analysis.py`가 맡는다. 실행을 시작할 때 엔진 셀마다 행정동 Key를 한 번 정하고(2022 SGIS 경계, 2025 서울시 경계 안, 가상 집수정과 열린 픽셀이 없는 셀 제외), 동별 IDW 강우 가중을 `(동 수 × 관측소 수)` 행렬로 접어 둔다. 구간마다 셀 값을 Key별로 `bincount`와 `reduceat`으로 줄여 동별 침수 면적, 침수 비율, 평균과 최대 수심, 강우를 만든다. 이 값을 6구간 Ring Buffer와 누적 합, 누적 최댓값에 넣고, 만료된 값은 빼서 30분과 60분 강우 합을 유지한다. 직전 구간의 셀별 침수 픽셀 수 하나만 보관해 Jaccard와 신규, 해소 면적을 계산한다. 결과는 `analysis.ndjson`(구간마다 한 줄)과 `analysis-regions.json`(동 목록과 정의)에 순서대로 쓴다. 분석 상태는 셀 수 N, 동 수 G, 창 길이 k에 대해 O(N + Gk)이고 스트림 길이에 따라 늘지 않는다. `run_event`도 구간별 기록을 `intervals.ndjson`에 바로 쓰고 실행이 끝난 뒤 다시 읽어 `budgets.csv`를 만들므로, 계산 루프에는 구간 수에 비례하는 목록이 없다.
+
+**Standing Query.** 같은 모듈의 `FloodAnalysis`가 워밍업이 끝난 구간마다 네 질의를 평가한다. 30분 안에 동의 침수 면적이 5ha 이상 늘었는지, 최근 30분 강우가 그 전 30분의 절반 아래로 줄었는데도 30분 동안 1ha 이상 늘었는지, 한 구간에 2ha 이상이 새로 잠겼는지, 서울 전체의 침수 픽셀이 직전 구간과 Jaccard 0.8 미만으로 겹치는지(합집합 1km² 이상)를 본다. 질의는 조건이 거짓에서 참으로 바뀔 때 한 번 이벤트를 내고, 세 구간 연속 거짓이어야 다시 낸다. 이벤트는 시각, 구간 번호, 질의, 조건 문장, 동, 근거 수치를 담아 `events.ndjson`에 쓴다. 임계값은 `QueryConfig`에서 바꿀 수 있고, 결과를 보기 전에 정한 선별 기준이며 위험도 기준이 아니다.
+
+**대시보드와 LLM 연결.** `sfincs_v2/dashboard_api.py`가 `/api/sfincs` 아래에 실행 시작, 정지, 일시정지와 재개, 실행 상태, Replay 목록과 프레임, Model 레이어, 이벤트(`/{source}/{run_id}/events`), 동별 요약(`/{source}/{run_id}/analysis`)을 둔다. 일시정지는 다음 구간을 꺼내기 전에 계산 루프를 멈추고, 그동안 Queue가 차면 송신기도 멈춘다. 이벤트와 동별 요약은 LLM이 격자 전체를 읽지 않고 쓸 수 있는 구조화 입력이다. LLM의 호출 정책, 프롬프트, 자율 연구 루프는 아직 연결하지 않았다.
 
 ## 데이터와 계산 영역
 
@@ -81,11 +105,11 @@ RMSE는 전체 유효 셀과 두 결과의 침수 셀 합집합에서 각각 산
 
 ## 화면과 제어
 
-FastAPI는 저장된 배열과 지표를 읽고 MapLibre는 같은 카메라와 공통 시간 막대를 공유하는 두 지도를 표시한다. 화면 왼쪽의 작업 모드(탐색, 계산, 비교, 분석, 기록)는 오른쪽 Inspector의 내용만 바꾸고 지도와 시간축은 그대로 둔다. Inspector는 접거나 폭을 조절할 수 있다. 레이어 패널에서 결과(수심, 계산 Block, Reference 대비 차이, 침수흔적도), 입력(배수능력과 빗물펌프장, 관측소별 10분 강우), 행정구역(자치구와 행정동 경계, 침수 면적 비율 색)과 수심 투명도를 바꾼다. 계산 Block 레이어는 Active, Receiver, Skipped Block을 색으로 구분하며, 해당 시각 직전 물리 단계의 엔진 상태다. Receiver는 경계 격자의 인접 유입량만 반영한 Block이며, 강우와 배수는 세 상태 모두에서 계산한다.
+화면은 상단 헤더(ANTIFLOOD와 Simulation, Replay, Model 탭), 헤더 아래 전체를 쓰는 지도 하나, 지도 위 오른쪽의 패널, 아래 가운데의 분석 독으로 이루어진다. 지도 조작은 확대, 축소, 2D와 3D 전환, 서울 전체 보기와 지점 조회만 둔다.
 
-시간 막대는 저장 프레임 목록을 기준으로 처음, 이전, 다음, 마지막 이동, 재생 속도, 시각 직접 선택을 제공하고 좌우 방향키로도 움직인다. 저장 시각 사이의 수심은 보간하지 않는다. 비교 모드의 핵심 영역은 두 모드의 누적 계산 시간, 계산 시간 단축률과 처리 속도 배율, Reference 대비 RMSE와 IoU, 유출 커널 호출과 수평 유량 반영의 감소율을 표시한다. 보조 영역은 유효 격자 수, 활성 Block 비율과 Receiver 수, 호출과 생략 횟수, 입력 구간 계산 지연, 계산과 저장과 비교 시간, 모드 실행 경과 시간을 표시한다. 단축률은 Optimized가 느리면 음수로 표시하고, 지표가 없는 이전 결과는 미측정으로 표시한다. 지도에서 지점을 고르면 수심, 배수능력, 관측소 강우와 두 Window, Block 상태와 그 지점이 속한 자치구와 행정동을 확인할 수 있다. 폭이 900px보다 좁으면 Optimized 지도 하나만 보이고, Inspector는 지도 위에 겹쳐 열린다.
+Simulation은 강우 시나리오를 고르고 동결 SFINCS 모델을 실제로 실행한다. 패널은 현재 계산 시각, 읽기 전용 진행률, 상태에 맞는 Run, Pause, Resume, Stop, 강우 미니맵, 침수 면적과 가장 깊은 수심만 보여 준다. 구간 계산이 끝날 때마다 새 프레임이 게시되며 시간 이동은 없다. Replay는 `final_extreme`, `final_dry`와 완료한 대시보드 실행을 엔진 없이 열고, 강우 막대 위의 시간축, 재생과 일시정지, 이전과 다음 구간을 패널에 둔다. 두 탭은 지도, 미니맵, 범례, 수치 표시를 함께 쓰지만 데이터 경로는 다르다(`/live`와 `/replay`). Model은 지형, 건물, 도로, 토지 피복, 관측소, 배수능력, 펌프장, 배수 구역, 하천 경계를 읽기 전용으로 보여 주고, 지도에서 고른 지점의 속성을 패널에 띄운다.
 
-마지막으로 연 저장 실행, 시각, 레이어, 지도 위치, 작업 모드, Inspector 폭은 브라우저 저장소에 남는다. 다시 열 때 실행과 프레임이 남아 있는지 확인하고, 없으면 기본 화면으로 연다. API 키와 분석 대화는 브라우저에 저장하지 않는다.
+강우 미니맵은 엔진에 들어간 관측소 IDW 강우를 서울 전역에 고정된 시야로 그린다. 색 기준은 모든 프레임에서 같고 단위는 mm/h다. 미니맵, 침수 지도, 수치는 같은 구간의 끝 시각에 대응한다. 분석 독은 입력창 없이 현재 보이는 실행의 Standing Query 이벤트(Replay에서는 표시 시각까지)와 기존 Solar 분석 기록을 시간 역순으로 보여 주고, 접힌 상태에서는 가장 최근 항목 하나만 보인다.
 
 ## 행정구역 분석과 내보내기
 
@@ -181,7 +205,7 @@ API는 `POST /api/what-if`, `GET /api/what-if/{id}`, `GET /api/what-if/compare?b
 
 ## SFINCS subgrid 계산 경로
 
-`src/antiflood/sfincs_v2/`는 WCA2D 경로와 코드와 결과 폴더를 공유하지 않는 별도 계산 경로다. `prepare.py`가 HydroMT-SFINCS로 정적 모델(`Dataset/processed/sfincs_v2/<이름>/`)을 만들고, `run.py`가 그 사본을 사건 시각에 맞춘 뒤 `worker.py`의 별도 프로세스에서 `libsfincs.so`를 XMI로 10분씩 진행한다. 강우의 관측소 가중과 지표 손실은 `rainfall.py`, 엔진 셀 순서와 격자의 대응과 입력 기록은 `engine.py`가 맡는다. 결과는 `outputs/runs/<사건 ID>/`에 남고, `publish.py`가 엔진 저류량을 셀 면적으로 나눈 등가 수심을 기존 저장 형식(`outputs/frames/<실행 ID>/`, `mode`가 `sfincs`)으로 옮겨 History와 지도, 행정구역 통계가 그대로 읽게 한다. 이 실행에는 Reference 비교와 Block 상태가 없다. 데이터 구성은 `run.json`의 `data_profile`과 `map.assumptions`로 화면에 표시한다. 설계 근거와 대체 규칙은 [연구 기록](RESEARCH.md#38-sfincs-subgrid-엔진)에 있다.
+`src/antiflood/sfincs_v2/`는 WCA2D 경로와 코드와 결과 폴더를 공유하지 않는 별도 계산 경로다. `prepare.py`가 HydroMT-SFINCS로 정적 모델(`Dataset/processed/sfincs_v2/<이름>/`)을 만들고, `run.py`가 그 사본을 사건 시각에 맞춘 뒤 `worker.py`의 별도 프로세스에서 `libsfincs.so`를 XMI로 10분씩 진행한다. 강우의 관측소 가중과 지표 손실은 `rainfall.py`, 엔진 셀 순서와 격자의 대응과 입력 기록은 `engine.py`가 맡는다. 결과는 `outputs/runs/<사건 ID>/`에 남는다. 최종 대시보드의 Replay는 이 폴더의 `frames.nc`, `forcing.ndjson`, `budgets.csv`를 직접 읽는다. `publish.py`는 엔진 저류량을 셀 면적으로 나눈 등가 수심을 이전 저장 형식(`outputs/frames/<실행 ID>/`, `mode`가 `sfincs`)으로 옮기는 도구로 남아 있으며, 기존 분석 API와 Solar 도구가 그 형식을 읽는다. 이 실행에는 Reference 비교와 Block 상태가 없다. 데이터 구성은 `run.json`의 `data_profile`과 `map.assumptions`로 화면에 표시한다. 설계 근거와 대체 규칙은 [연구 기록](RESEARCH.md#38-sfincs-subgrid-엔진)에 있다.
 
 정적 모델에는 두 구성이 있다. `prepare.py --config coarse_fallback`은 FABDEM과 균일 지표만 쓰는 대체 구성이고, 기본값인 통합 구성은 `integrated.py`가 맡는다. 통합 구성은 먼저 `spatial.py`로 서울 30m 격자를 12×12로 나눈 공통 2.5m 공간 모델(`Dataset/processed/sfincs_v2/spatial_model/`)을 만든다. 이 모델에는 Ground DEM, 건물 화소를 6m 올린 Physics DEM, 건물, 도로, 하천 마스크, 지표 분류와 손실 래스터가 들어 있다. 그다음 하천 수위 경계 셀, 가상 하상, 건물 thin dam, 지붕 강우 전달표, 배수시설 연결, 하천과 가장자리 단면을 정한다. 수위 원본의 읽기와 검사는 `stage.py`, 배수시설 연결과 가상 집수정 규칙은 `facilities.py`에 있다. 배수 구역은 SFINCS urban drainage로 각 펌프장의 가상 집수정에 물을 보내고, 펌프가 집수정의 물을 하천 셀로 옮긴다. 집수정 셀은 `cell_mapping.npz`의 `sump_south`로 표시하며, `run.py`의 침수 면적, `publish.py`의 프레임과 `valid.npy`, `twin.py`의 3D 수심과 지점 조회가 모두 이 배열로 집수정을 뺀다. 행정구역 집계와 Solar는 게시된 프레임을 읽으므로 같은 기준을 따른다. `run.py`는 창마다 저장된 관측 수위로 경계 시계열과 초기 수위를 다시 쓰고, `budgets.csv`에 단면으로 잰 하천과 가장자리 유출입을 기록한다.
 

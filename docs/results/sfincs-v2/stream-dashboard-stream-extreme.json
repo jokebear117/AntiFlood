@@ -1,0 +1,85 @@
+{
+ "run": "dashboard-stream-extreme",
+ "window": "extreme",
+ "intervals": 294,
+ "threads": 8,
+ "settings": {
+  "speed": 0,
+  "queue_size": 4,
+  "publish": "dashboard frames written each interval",
+  "note": "speed 0 sends as fast as backpressure allows; 600 s is the period a real-time 10-minute feed would allow"
+ },
+ "wall_s": {
+  "setup": 58.9,
+  "stream_total": 1363.0
+ },
+ "per_interval_s": {
+  "received_to_published": {
+   "mean": 27.245,
+   "p95": 70.269,
+   "max": 74.642
+  },
+  "dequeued_to_published": {
+   "mean": 4.634,
+   "p95": 11.796,
+   "max": 13.23
+  },
+  "queue_wait": {
+   "mean": 18.167,
+   "p95": 46.987,
+   "max": 50.425
+  },
+  "compute_to_published": {
+   "mean": 4.634,
+   "p95": 11.796,
+   "max": 13.23
+  },
+  "physics": {
+   "mean": 4.068,
+   "p95": 11.006,
+   "max": 12.411
+  },
+  "frame": {
+   "mean": 0.313,
+   "p95": 0.387,
+   "max": 0.503
+  },
+  "analysis": {
+   "mean": 0.04,
+   "p95": 0.124,
+   "max": 0.159
+  },
+  "display": {
+   "mean": 0.213,
+   "p95": 0.298,
+   "max": 1.012
+  }
+ },
+ "over_600s_period": 0,
+ "queue_length_max": 4,
+ "receiver_blocked_s_total": 1306.4,
+ "producer": {
+  "blocked_s": 1199.2,
+  "max_lateness_s": 1164.4
+ },
+ "input_checks": {
+  "duplicates": 0,
+  "gaps": 0,
+  "duplicate_messages": 0,
+  "unmapped_station_readings": 0,
+  "invalid_readings": 0,
+  "conflicting_readings": 0,
+  "malformed_lines": 0,
+  "conflicting_messages": 0
+ },
+ "peak_rss_mb": {
+  "worker": 2193.64453125,
+  "parent": 2972.7734375
+ },
+ "equal_to_direct_run": {
+  "reference": "final_extreme",
+  "max_abs_flooded_area_m2": 0.0,
+  "max_abs_qext_m3": 0.0,
+  "intervals_compared": 294
+ }
+}

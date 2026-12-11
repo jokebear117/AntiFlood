@@ -23,7 +23,7 @@ cmake --build build/engine-linux
 
 서버가 이미 준비되어 있으면 같은 서버에 연결합니다. 실행 실패 시 표시되는 안내와 `outputs/logs/launcher.log`를 확인합니다. 포트 8000을 다른 프로그램이 사용 중이면 그 프로그램을 종료한 뒤 다시 엽니다.
 
-대시보드는 마지막으로 연 저장 결과를 다시 표시합니다. 처음 열거나 그 결과가 없으면 시설 기반 배수로 모든 구간을 완료한 서울 전역 Optimized 비교 중 가장 최근 결과를 열고, 그것도 없으면 계산 대기 화면을 엽니다. 계산 결과는 Git에 포함하지 않으므로 새 설치 환경에서는 먼저 계산해야 합니다.
+대시보드는 Simulation 탭으로 열립니다. 계산 결과는 Git에 포함하지 않지만, 아래 [SFINCS 모델](#sfincs-subgrid-모델)의 필수 데이터와 엔진이 준비되어 있으면 저장된 결과 없이 바로 Run을 눌러 계산할 수 있습니다. Replay는 저장된 실행이 있을 때만 목록을 보여 줍니다.
 
 Linux에서 직접 실행하려면 같은 가상환경에서 다음 명령을 사용합니다.
 
@@ -33,19 +33,15 @@ python -m antiflood.api
 
 ## 대시보드 사용
 
-화면 문구는 영어입니다. 상단 머리글에서 다섯 개의 메뉴(Simulation, Compare, Regions, Analysis, History)로 오른쪽 패널의 작업을 고르고, 머리글 오른쪽에는 계산 상태와 지도에 열린 결과가 표시됩니다. 화면 아래쪽 전체 폭의 타임라인은 각 시각에 가장 많은 비가 온 관측소의 10분 강우를 막대로 보여 줍니다. 막대 영역을 누르거나 끌어 시각을 옮기고, 처음, 이전, 재생, 다음, 마지막 버튼과 재생 속도로 조작합니다. 키보드로는 좌우 방향키, 타임라인에 초점이 있으면 Home, End, Page Up, Page Down도 씁니다. 강우가 없던 시각은 기준선만, 기록이 빠진 시각은 빗금, 아직 계산하지 않은 구간은 회색 띠로 표시합니다.
+화면 문구는 영어입니다. 상단 머리글의 세 탭(Simulation, Replay, Model)이 오른쪽 패널의 내용을 바꾸고, 지도는 머리글 아래 전체를 씁니다. 지도 오른쪽 아래의 버튼은 확대, 축소, 2D와 3D 전환, 서울 전체 보기입니다.
 
-지도 오른쪽 위의 레이어 버튼(Map layers)에서 결과 레이어 하나(Water depth, Difference from Reference, Blocks requiring flow calculation, Observed flood traces, Drainage capacity)를 고르고, 행정구역 경계, 지역별 침수 비율, 관측소 강우량, 도로 지도를 겹쳐 봅니다. 그 아래 버튼은 확대, 축소, 계산 영역 보기이고, 일부 지역만 계산한 결과에는 서울 전체 보기 버튼이 더해집니다. 계산 영역 밖은 지도를 옅게 덮어 표시합니다. 계산 영역 상태는 최적화 방식이 그 시각 직전 계산 단계에서 물 흐름을 계산한 Block(Active), 경계에서 들어오는 물만 반영한 Block(Receiver), 물 흐름 계산을 생략한 Block(Skipped)을 구분합니다.
+- **Simulation**: **Rainfall scenario**에서 강우 기간을 고르고 **Run**을 누르면 동결된 SFINCS 모델이 실제로 계산을 시작합니다. 강우는 송신기 프로세스가 TCP로 보내고, 10분 구간 계산이 끝날 때마다 지도, 강우 미니맵, 침수 면적(Flooded area), 가장 깊은 수심(Deepest water)이 그 구간으로 바뀝니다. 계산 중에는 **Pause**, **Resume**, **Stop**만 보이고 시간을 옮길 수 없습니다. 끝난 실행은 Replay에 저장됩니다. 이 탭은 WSL의 대시보드 서버에서만 동작하며, 엔진이나 정적 모델이 없으면 Run이 꺼지고 이유가 표시됩니다.
+- **Replay**: **Saved simulation**에서 `final_extreme`(Extreme rain), `final_dry`(No rain) 또는 완료한 대시보드 실행을 고릅니다. 강우 막대 위의 시간축을 누르거나 끌고, **Play**, 이전과 다음 버튼으로 구간을 옮깁니다. 엔진은 실행하지 않습니다.
+- **Model**: 지형, 건물, 도로, 토지 피복, 관측소, 배수능력, 펌프장, 배수 구역, 하천 경계 레이어를 켜고, 지도를 누르면 그 지점의 값이 패널에 나옵니다. 모델을 바꾸는 기능은 없습니다.
 
-- **Simulation**: 결과가 열려 있으면 현재 시각의 가장 깊은 수심과 가장 많이 내린 관측소의 10분 강우가 있습니다. 새 모의는 **New simulation**을 눌러 지역(Area), 강우 기간(Rainfall event), 계산 방식(Method)을 고르고 **Run simulation**을 누릅니다. 기본 지역은 서울 전역이며 강남역, 여의도, 마포, 송파 주변이나 **Draw on the map**으로 그린 범위도 고를 수 있습니다. 강우 기간이 하나뿐이면 목록 대신 기간만 표시합니다. 배수능력, 서울 밖 배수율, CPU 스레드, 계산 범위 바깥쪽 경계는 **More settings**에 있습니다. 비교 실행에서는 Fair Reference와 Optimized가 같은 기간의 강우를 TCP로 받아 차례로 계산합니다. 두 실행의 수심을 저장한 뒤 비교합니다. 기본 배수능력은 시설 자료 기반(From facility data)입니다. **Cancel**을 누르면 결과 보기로 돌아갑니다. 계산 중에는 설정 칸이 숨고 진행률, 계산을 마친 시각, **Pause**, **Stop**만 남습니다. 지형, 강우, 배수 가정과 행정구역 출처는 **Model information**에 있습니다.
-- **Compare**: 계산 시간 단축률(less computation time)과 비교 범위(Up to selected time 또는 Whole event), 같은 눈금으로 그린 두 방식의 계산 시간 막대, 결과 일치 표시를 보여 줍니다. 일치 표시는 그 시각의 격자별 최대 차이가 정확히 0이면 Identical water depths, 0보다 크면 Water depths differ, 시각별 비교 기록이 없으면 Depths not compared at this time입니다. **Map**에서 Optimized, Reference, Side by side로 지도를 바꾸며, 다른 메뉴로 가면 Optimized 단일 지도로 돌아갑니다. 일치 표시를 펼치면 확인 시각, 격자별 최대 차이, RMSE, IoU가 나오고, 10분 입력별 계산 시간 차트와 물 흐름 계산과 격자 간 유량 반영의 감소율, 처리 시간 구성은 **Computation details**에 있습니다. 계산 시간은 강우 입력, Window 갱신, Block 분류와 물리 계산만 셉니다. 결과 저장과 비교 시간, 준비부터 저장 완료까지의 전체 경과(일시 정지 포함)는 따로 표시합니다.
-- **Regions**: 저장 결과를 자치구(District) 또는 행정동(Neighborhood) 단위로 집계합니다. 기준 시각(Current time 또는 Whole event)과 침수 기준(1, 5, 10, 30cm)을 고릅니다. 지도를 누르면 그 지점이 속한 구나 동이 선택되고, 아래의 전체 목록은 이름, 소속 자치구, 침수 비율로 읽고 정렬하거나 행정동 이름으로 검색합니다. 선택한 지역에는 침수 면적과 비율, 가장 깊은 수심과 평균 수심, 면적 가중 강우량, 평균 배수능력과 펌프 제한 비율, 시간별 변화 차트가 나옵니다. 차트를 누르면 그 시각으로 이동합니다. 자치구에서 **Show neighborhoods**를 누르면 그 구의 동 목록으로 내려갑니다. **Draw an area on the map**은 통계와 AI 분석에 쓸 범위만 정하고 새 계산은 시작하지 않습니다. 누른 지점의 수심과 배수능력은 **Selected point**에, 계산 근거는 **Point details**에 나옵니다. 지역 이름은 로마자로 표기합니다(Gangnam-gu, Yeoksam 1-dong).
-- **Analysis**: 열린 결과나 연구 실험에 관해 질문(Ask a question)하고 완료한 분석을 저장합니다. 입력창 아래 분석 주제를 누르면 전체 질문이 입력창에 채워지며, 열린 결과로 답할 수 없는 주제는 보이지 않습니다. 입력창 아래에 질문 기준이 표시되고, 진행 중에는 현재 작업 한 줄만 보입니다. 결과의 지표 정의와 분석 범위는 **How this was calculated**에서 펼쳐 봅니다. 무지개 그라데이션은 AI가 질문을 처리하는 동안 입력창 테두리에만 나타납니다. AI 답변, 표 열 이름, 계산 기준 문구는 아직 한국어로 나옵니다.
-- **History**: 저장된 모의가 지역 이름, 사건 기간, 방식과 저장 시각 순서의 목록으로 나오고, 중지되거나 실패한 실행에는 상태가 붙습니다. 행을 누르면 지도에 열리고, 열린 행의 **Reuse settings**는 그 모의의 지역, 강우 기간, 설정을 Simulation에 채웁니다. 아래 **Saved questions**에서 저장한 AI 분석을 다시 열거나 Markdown으로 내보내고 삭제할 수 있습니다.
+지도 아래 가운데의 **Analysis** 독은 현재 보이는 실행에서 감지된 변화(Standing Query 이벤트)를 시간 역순으로 보여 줍니다. Replay에서는 표시 시각까지의 이벤트만 보입니다. 접힌 상태에서는 가장 최근 항목 하나만 보이고, 눌러서 펼칩니다. 입력창은 없습니다.
 
-모의를 마친 결과는 서버를 다시 시작해도 남습니다. 계산 중에 저장 결과를 보는 경우 머리글의 **Show running simulation**을 눌러 돌아갑니다. 마지막으로 연 저장 결과, 시각, 레이어, 메뉴, 비교 지도 보기, 지도 위치는 다음에 열 때 복원됩니다.
-
-실행 중에는 계산 조건이 고정됩니다. 다른 조건은 새로운 실행 ID로 계산합니다. 저장된 결과를 보면서 실시간 계산도 계속될 수 있으므로 현재 진행률과 저장 결과의 지도 시각을 구분해 확인합니다.
+이전 WCA2D 화면(Compare, Regions, Analysis, History)은 최종 대시보드에서 제거했습니다. WCA2D 계산, 비교 실험, 분석 API는 아래 명령과 API로 그대로 재현할 수 있습니다.
 
 ### 행정구역 통계와 내보내기
 
@@ -139,9 +135,26 @@ python -m antiflood.producer --experiment-window extreme --speed 60
 
 기본 배수능력은 시설 제원으로 추정한 값입니다. 서울시 셀은 지선 하수관 설계 강우강도 78.7mm/h를 쓰고, 빗물펌프장 배수구역 근사 범위는 자치구별 펌프 용량으로 제한합니다. 서울 밖 셀에는 가정 배수율(기본 5mm/h)을 적용합니다. 값은 `Dataset/processed/seoul_drainage_capacity_30m.tif`에서 읽으며, 계산 전에도 **배수능력** 레이어를 켜고 지도를 누르면 셀의 배수능력과 산정 근거를 볼 수 있습니다. 산정 방법은 [시스템 아키텍처](ARCHITECTURE.md#유효-배수능력)에 있습니다. 실제 배수량이나 시설 가동 기록이 아니며, 균일 가정 배수율을 고르면 이전처럼 모든 셀에 같은 값을 씁니다. 외곽 유출 허용은 바로 바깥의 DEM 표고를 이용하고 외부 유입은 모의하지 않습니다. 닫힌 외곽에서는 물이 영역 밖으로 나가지 않습니다. 실제 하수관망과 도로·연석·지하 진입부는 모의하지 않으며, 관측 수심과의 일치도는 검증하지 않았습니다.
 
-## SFINCS subgrid 모델 (AntiFlood 2.0, 실험 단계)
+## SFINCS subgrid 모델
 
-WCA2D 엔진과 별도로 Deltares SFINCS `v2.5.0_Hautacam_release`를 subgrid 모드로 계산할 수 있습니다. 기존 계산 경로와 결과는 바꾸지 않으며, 대시보드에는 저장 결과로만 들어갑니다. 아래 명령은 WSL Ubuntu에서 저장소 루트를 기준으로 실행합니다.
+최종 대시보드는 Deltares SFINCS `v2.5.0_Hautacam_release`를 subgrid 모드로 계산합니다. WCA2D 경로와 결과는 그대로 남아 있습니다. 아래 명령은 WSL Ubuntu에서 저장소 루트를 기준으로 실행합니다.
+
+### 필수 데이터
+
+정적 모델을 다시 만들지 않고 계산을 시작하려면 다음이 있어야 합니다. 모두 Git에서 제외되어 있으므로 기존 환경에서 같은 경로로 복사합니다. 용량은 2026년 12월 11일 측정값입니다.
+
+| 분류 | 경로 | 용량 | 용도 |
+|---|---|---:|---|
+| 필수 | `Dataset/processed/sfincs_v2/seoul_final/` | 3.3GB | 동결 정적 모델, 하천 수위 기록, 셀 대응표 |
+| 필수 | `Dataset/processed/sfincs_v2/spatial_model/` | 1.3GB | 2.5m 건물과 수면 마스크(열린 픽셀), 지도 표시 자료 |
+| 필수 | `Dataset/processed/rainfall/`와 강우 매니페스트, `Dataset/raw/rainfall/stations_epsg5181.zip`, `Dataset/processed/seoul_admin_regions_20220701.geojson`, `seoul_boundary_2025.geojson` | 약 45MB | 강우 스트림, 관측소 위치, 행정동 Key, 서울 경계 |
+| 필수 | `~/sfincs/install/lib/libsfincs.so` | | `scripts/build-sfincs.sh`로 빌드 |
+| 선택 | `Dataset/processed/sfincs_v2/terrain/` | 0.2GB | Model 탭의 5m 지형 표시, 정적 모델 재생성 |
+| 선택 Replay | `outputs/runs/final_extreme/`, `outputs/runs/final_dry/` | 각 7.3~7.5GB | 엔진 없이 보는 기준 결과 |
+
+`seoul_coarse`, `seoul_integrated`, `test_*` 정적 모델은 이전 단계의 비교 기준이며 실행에는 필요하지 않습니다. 강우와 관측소 자료의 정확한 파일 목록은 [데이터셋 문서](../Dataset/README.md)에 있습니다.
+
+### 설치와 계산
 
 ```bash
 sudo apt install gfortran autoconf automake libtool m4 pkg-config libnetcdf-dev libnetcdff-dev git make gdal-bin
@@ -162,8 +175,10 @@ export PYTHONPATH=src
 | 정적 모델(최종) | `python -m antiflood.sfincs_v2.prepare --name seoul_final` | `Dataset/processed/sfincs_v2/spatial_model/`(공통 2.5m 공간 모델)과 `seoul_final/` (동결된 최종 모델, 약 10분, 최대 7.7GB) |
 | 정적 모델(대체) | `python -m antiflood.sfincs_v2.prepare --config coarse_fallback --name seoul_coarse` | `Dataset/processed/sfincs_v2/seoul_coarse/` (서울 전체 약 8분) |
 | 지도 표시 자료 | `python -m antiflood.sfincs_v2.twin` | `spatial_model/display/`의 지형 COG와 건물 벡터 타일 |
-| 사건 계산 | `python -m antiflood.sfincs_v2.run Dataset/processed/sfincs_v2/seoul_final --run-id final_extreme --window extreme` | `outputs/runs/final_extreme/` |
-| 대시보드 등록 | `python -m antiflood.sfincs_v2.publish outputs/runs/integrated_extreme` | `outputs/frames/<실행 ID>/`, History에 SFINCS subgrid로 표시 |
+| 사건 계산 | `python -m antiflood.sfincs_v2.run Dataset/processed/sfincs_v2/seoul_final --run-id final_extreme --window extreme` | `outputs/runs/final_extreme/` (강우를 직접 읽음) |
+| 스트림 계산 | `python -m antiflood.sfincs_v2.rain_stream --window extreme --speed 0 --queue 4 --display` | `outputs/runs/stream-extreme-<시각>/`, 송신기, TCP, 제한 Queue를 거친 계산과 `stream.ndjson`, `analysis.ndjson`, `events.ndjson`. `--intervals N`은 N구간에서 멈춥니다 |
+| 증분 분석 평가 | `python scripts/sfincs-stream-analysis.py final_extreme --write-run` | `docs/results/sfincs-v2/stream-analysis-final_extreme.json`, 저장 실행에 분석과 이벤트 파일 추가 |
+| 이전 저장 형식 | `python -m antiflood.sfincs_v2.publish outputs/runs/final_extreme` | `outputs/frames/<실행 ID>/`, 기존 분석 API와 Solar 도구용 |
 
 서울 전체 통합 모델은 16코어, 메모리 15GB인 WSL에서 736.6초가 걸렸고 최대 메모리는 9.7GB였습니다. 그중 공간 모델이 168.8초, HydroMT subgrid 생성이 482.6초입니다. 공간 모델은 입력 파일과 처리 버전이 같으면 다시 쓰고, `--force-spatial`은 공간 모델을 새로 만듭니다. 메모리가 부족하면 `--bbox minx miny maxx maxy`(EPSG:5181)로 작은 영역을 먼저 만들어 시험합니다.
 

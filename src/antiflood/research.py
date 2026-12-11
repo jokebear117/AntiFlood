@@ -576,6 +576,11 @@ class ResearchDesk:
             session = self.sessions.get(self.latest) if self.latest else None
         return session.state() if session else None
 
+    def recent(self):
+        with self.lock:
+            sessions = tuple(self.sessions.values())
+        return [session.state() for session in sessions]
+
     def get(self, session_id):
         session = self.sessions.get(session_id)
         return session.state() if session else None

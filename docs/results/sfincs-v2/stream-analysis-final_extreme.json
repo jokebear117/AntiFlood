@@ -1,0 +1,180 @@
+{
+ "run": "final_extreme",
+ "intervals": 294,
+ "event_intervals": 150,
+ "regions": 426,
+ "regions_with_cells": 426,
+ "cells": 637101,
+ "window_intervals": 6,
+ "static_setup_s": 8.688029700000698,
+ "frame_mb_uncompressed": 11.997505187988281,
+ "optimized": {
+  "seconds": {
+   "count": 294,
+   "mean": 0.08809538319388087,
+   "p95": 0.180913103048806,
+   "max": 0.21439894400100457
+  },
+  "read_seconds": {
+   "count": 294,
+   "mean": 0.047274888411587876,
+   "p95": 0.058125405249575116,
+   "max": 0.0707514749992697
+  },
+  "compute_seconds": {
+   "count": 294,
+   "mean": 0.04082049478229299,
+   "p95": 0.12459622464975835,
+   "max": 0.14541938500042306
+  },
+  "frames_read": 294,
+  "frames_per_interval": 1.0,
+  "state_bytes": 715914,
+  "traced_peak_mb": {
+   "count": 294,
+   "mean": 45.315035466434196,
+   "p95": 92.54311580657959,
+   "max": 92.88424015045166
+  }
+ },
+ "baseline_b": {
+  "seconds": {
+   "count": 294,
+   "mean": 0.09946945022109342,
+   "p95": 0.19026878034937905,
+   "max": 0.2461904219999269
+  },
+  "read_seconds": {
+   "count": 294,
+   "mean": 0.05824749345574797,
+   "p95": 0.06921372420074476,
+   "max": 0.0858703300000343
+  },
+  "compute_seconds": {
+   "count": 294,
+   "mean": 0.04122195676534545,
+   "p95": 0.12146969580035143,
+   "max": 0.174196458001461
+  },
+  "frames_read": 587,
+  "frames_per_interval": 1.9965986394557824,
+  "table_bytes_at_end": 4007808,
+  "traced_peak_mb": {
+   "count": 294,
+   "mean": 45.265665115953304,
+   "p95": 92.54313106536866,
+   "max": 92.88425540924072
+  },
+  "seconds_first_last_10": [
+   0.07655476420022751,
+   0.1813770831999136
+  ]
+ },
+ "baseline_a": {
+  "sampled": [
+   {
+    "interval": 1,
+    "seconds": 0.1135736590003944,
+    "read_seconds": 0.06925425000008545,
+    "frames_read": 3
+   },
+   {
+    "interval": 49,
+    "seconds": 2.6088580020004883,
+    "read_seconds": 2.1204157379943354,
+    "frames_read": 52
+   },
+   {
+    "interval": 98,
+    "seconds": 5.184519237000131,
+    "read_seconds": 4.2661677449905255,
+    "frames_read": 101
+   },
+   {
+    "interval": 147,
+    "seconds": 7.774572680998972,
+    "read_seconds": 6.422061919001862,
+    "frames_read": 150
+   },
+   {
+    "interval": 195,
+    "seconds": 10.140065731000504,
+    "read_seconds": 8.339198524005042,
+    "frames_read": 198
+   },
+   {
+    "interval": 244,
+    "seconds": 13.62459908100027,
+    "read_seconds": 11.150423854976907,
+    "frames_read": 247
+   },
+   {
+    "interval": 293,
+    "seconds": 16.70216701499885,
+    "read_seconds": 13.66196359602327,
+    "frames_read": 296
+   }
+  ],
+  "traced_peak_mb_first3": [
+   30.83799934387207,
+   31.45909881591797,
+   31.459012985229492
+  ]
+ },
+ "max_abs_difference": {
+  "baseline_b": {
+   "flooded_m2": 0.0,
+   "change_m2": 0.0,
+   "new_m2": 0.0,
+   "receded_m2": 0.0,
+   "jaccard": 0.0,
+   "mean_depth_m": 0.0,
+   "max_depth_m": 0.0,
+   "rain_mm": 0.0,
+   "event_rain_mm": 0.0,
+   "event_max_depth_m": 0.0,
+   "rain_30min_mm": 2.842170943040401e-14,
+   "rain_60min_mm": 5.684341886080802e-14
+  },
+  "baseline_a": {
+   "flooded_m2": 0.0,
+   "change_m2": 0.0,
+   "new_m2": 0.0,
+   "receded_m2": 0.0,
+   "jaccard": 0.0,
+   "mean_depth_m": 0.0,
+   "max_depth_m": 0.0,
+   "rain_mm": 0.0,
+   "event_rain_mm": 0.0,
+   "event_max_depth_m": 0.0,
+   "rain_30min_mm": 2.842170943040401e-14,
+   "rain_60min_mm": 5.3290705182007514e-14
+  }
+ },
+ "tolerance": "1e-6 in each unit (m2, m, mm, Jaccard); both paths sum the same float64 values in a different order",
+ "events_identical_b": true,
+ "events": {
+  "total": 1286,
+  "by_query": {
+   "growth_after_rain_decline": 236,
+   "new_flooding": 623,
+   "rapid_growth": 425,
+   "spatial_shift": 2
+  },
+  "intervals_with_events": 62
+ },
+ "city_jaccard_event_period": {
+  "min": 0.44092435666466495,
+  "median": 0.958456347093906,
+  "below_0.8": 10
+ },
+ "config": {
+  "rapid_growth_m2": 50000.0,
+  "after_rain_growth_m2": 10000.0,
+  "rain_decline_ratio": 0.5,
+  "new_flood_m2": 20000.0,
+  "shift_jaccard": 0.8,
+  "shift_union_m2": 1000000.0,
+  "rearm_intervals": 3
+ }
+}

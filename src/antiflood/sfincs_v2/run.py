@@ -7,7 +7,6 @@ variables (subgrid volume, velocity) are added from sfincs_map.nc; nothing is de
 import csv
 import json
 import os
-import resource
 import shutil
 import time
 from datetime import datetime, timedelta, timezone
@@ -242,20 +241,20 @@ class FrameWriter:
         self.n += 1
         self.nc.sync()
 
-    def add_native(self, native, msk_south):
+    def add_native(self, nc, native, msk_south):
         for name, out, units in (("subgrid_volume", "water_volume_m3", native.get("subgrid_volume_units")),
                                  ("u", "velocity_u_ms", native.get("u_units")), ("v", "velocity_v_ms", native.get("v_units"))):
             if name not in native:
                 continue
-            v = self.nc.createVariable(out, "f4", ("time", "y", "x"), zlib=True, complevel=1, fill_value=np.float32(np.nan))
+            v = nc.createVariable(out, "f4", ("time", "y", "x"), zlib=True, complevel=1, fill_value=np.float32(np.nan))
             v.units = units or "unknown"
             v.long_name = f"native SFINCS map variable '{name}'"
             count = min(self.n, len(native["time_s"]) - 1)
             for k in range(count):  # native index 0 is t = 0; frame k is the end of interval k
                 v[k] = np.where(msk_south > 0, native[name][k + 1], np.nan).astype(np.float32)
         if "subgrid_volume" in native:
-            eq = self.nc.createVariable("equivalent_depth_m", "f4", ("time", "y", "x"), zlib=True, complevel=1,
-                                        fill_value=np.float32(np.nan))
+            eq = nc.createVariable("equivalent_depth_m", "f4", ("time", "y", "x"), zlib=True, complevel=1,
+                                   fill_value=np.float32(np.nan))
             eq.units, eq.long_name = "m", "native subgrid volume / 900 m2 (for comparison with WCA2D)"
             for k in range(min(self.n, len(native["time_s"]) - 1)):
                 eq[k] = np.where(msk_south > 0, native["subgrid_volume"][k + 1] / 900.0, np.nan).astype(np.float32)
@@ -288,7 +287,21 @@ def set_model_times(model_dir, tref, tstop, max_output_s):
     path.write_text("\n".join(lines) + "\n")
 
 
-def run_event(static_dir, *, run_id=None, window=None, threads=None, out_root=None, stop_after=None):
+def rain_source(dataset, codes):
+    """Default input: read the archive directly, one interval at a time, without stream timestamps."""
+    def intervals(start, end):
+        for interval in legacy.iter_rain_intervals(dataset, codes, start, end, allow_gaps=True):
+            yield interval, None
+    return intervals
+
+
+def run_event(static_dir, *, run_id=None, window=None, threads=None, out_root=None, stop_after=None,
+              on_frame=None, should_stop=None, should_pause=None, source=None, analysis=True):
+    """source(start, end) yields (RainInterval or None for an unresolved interval, stream timestamps or None)."""
+    import resource
+
+    from .stream_analysis import AnalysisWriter, RegionKeys, regional_stats, wet_pixels
+
     manifest, grid, mask_south = load_static(static_dir)
     static_dir = Path(static_dir)
     dataset = legacy.dataset_dir()
@@ -343,51 +356,105 @@ def run_event(static_dir, *, run_id=None, window=None, threads=None, out_root=No
     sump_south = load_sumps(static_dir, mask_south.shape)
     land = event.cells.land & ~sump_south[rows, cols]
     sorted_dep = sorted_subpixels(work, grid, rows, cols, open_pixel_blocks(static_dir, manifest, grid, rows, cols))
+    open_count = np.isfinite(sorted_dep).sum(axis=1)
     zmin = info["zmin"]
     frames = FrameWriter(out / "frames.nc", grid, rows, cols, tref, manifest["quality"])
+    analyst = AnalysisWriter(out, RegionKeys(grid, rows, cols, event.cells.msk, sump_south, open_count, gauges)) \
+        if analysis else None
     setup_s = time.perf_counter() - t_setup
 
-    budget_rows = []
-    latencies = []
-    ready = []
+    # Per-interval rows go to disk as they are made; the loop keeps only running values, so its memory does not
+    # grow with the stream. The rows are read back once after the run for budgets.csv and the timing summary.
+    rows_path = out / "intervals.ndjson"
+    stream_log = None
+    done = 0
+    peak_area = 0.0
     t_model = (start - tref).total_seconds()
     if t_model != event.t:
         raise ValueError("the run must start at the model start time (tref) in this version")
     stopped = None
-    flood_area = []
+    intervals = (source or rain_source(dataset, codes))(start, end)
     try:
-        for interval in legacy.iter_rain_intervals(dataset, codes, start, end, allow_gaps=True):
-            if stop_after is not None and len(latencies) >= stop_after:
-                break
-            if interval is None:
-                stopped = "unresolved rainfall (quality code missing) in an interval; stopped as in the WCA2D policy"
-                break
-            s0 = (interval.start - tref).total_seconds()
-            tick = time.perf_counter()
-            record = event.step(Interval(s0, s0 + INTERVAL_S, interval.gauge_mm, interval.start.isoformat(),
-                                         interval.quality))
-            latencies.append(time.perf_counter() - tick)
-            zs = record.zs
-            depth = np.maximum(0.0, zs - zmin)
-            fraction, open_count = flooded_fraction(sorted_dep, zs)
-            frames.write(record.t, {"water_surface_elevation_m": zs.astype(np.float32),
-                                    "max_local_depth_m": depth.astype(np.float32),
-                                    "flooded_open_fraction": fraction.astype(np.float32)})
-            area = float((fraction[land] * open_count[land]).sum() * (grid.dx / SUBGRID_PIXELS) ** 2)
-            flood_area.append(area)
-            ready.append(time.perf_counter() - tick)
-            budget_rows.append({"end_kst": interval.end.isoformat(), "t_s": record.t, **record.budget,
-                                "flooded_area_m2": area, "latency_s": latencies[-1], "frame_ready_s": ready[-1]})
-            status.update(state="running", done=len(latencies), current=interval.end.isoformat())
-            write_json(out / "status.json", status)
+        with rows_path.open("w", encoding="utf-8") as row_log:
+            for interval, timing in intervals:
+                while should_pause is not None and should_pause() and not (should_stop and should_stop()):
+                    if status.get("state") != "paused":
+                        status.update(state="paused")
+                        write_json(out / "status.json", status)
+                    time.sleep(0.5)
+                if should_stop is not None and should_stop():
+                    stopped = "Stopped by the operator."
+                    break
+                if stop_after is not None and done >= stop_after:
+                    break
+                if interval is None:
+                    stopped = "unresolved rainfall (quality code missing) in an interval; stopped as in the WCA2D policy"
+                    break
+                s0 = (interval.start - tref).total_seconds()
+                started_at = time.time()
+                tick = time.perf_counter()
+                record = event.step(Interval(s0, s0 + INTERVAL_S, interval.gauge_mm, interval.start.isoformat(),
+                                             interval.quality))
+                latency = time.perf_counter() - tick
+                computed_at = time.time()
+                zs = record.zs
+                depth = np.maximum(0.0, zs - zmin)
+                wet = wet_pixels(sorted_dep, zs)
+                fraction = np.where(open_count > 0, wet / np.maximum(open_count, 1), 0.0)
+                frames.write(record.t, {"water_surface_elevation_m": zs.astype(np.float32),
+                                        "max_local_depth_m": depth.astype(np.float32),
+                                        "flooded_open_fraction": fraction.astype(np.float32)})
+                area = float((fraction[land] * open_count[land]).sum() * (grid.dx / SUBGRID_PIXELS) ** 2)
+                peak_area = max(peak_area, area)
+                ready = time.perf_counter() - tick
+                analysis_s = None
+                if analyst is not None:
+                    t_analysis = time.perf_counter()
+                    analyst.add(regional_stats(analyst.analysis.keys, zs, wet, sorted_dep, interval.gauge_mm),
+                                time=interval.end.isoformat(), index=frames.n - 1, spinup=interval.end <= event_start)
+                    analysis_s = time.perf_counter() - t_analysis
+                row = {"end_kst": interval.end.isoformat(), "t_s": record.t, **record.budget,
+                       "flooded_area_m2": area, "latency_s": latency, "frame_ready_s": ready}
+                row_log.write(json.dumps(row) + "\n")
+                row_log.flush()
+                t_publish = time.perf_counter()
+                if on_frame is not None:
+                    on_frame(interval, event_start, tref, end, rows, cols, zs, area, record.forcing, index, weight)
+                publish_s = time.perf_counter() - t_publish
+                done += 1
+                if timing is not None:
+                    if stream_log is None:
+                        stream_log = (out / "stream.ndjson").open("w", encoding="utf-8")
+                    stream_log.write(json.dumps({
+                        **timing, "interval_end": interval.end.isoformat(), "compute_started_at": started_at,
+                        "computed_at": computed_at, "physics_s": latency, "frame_s": ready - latency,
+                        "analysis_s": analysis_s, "display_s": publish_s, "published_at": time.time(),
+                        "parent_rss_mb": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024}) + "\n")
+                    stream_log.flush()
+                status.update(state="running", done=done, current=interval.end.isoformat())
+                write_json(out / "status.json", status)
         worker_peak_kb = vm_hwm_kb(event.worker._process.pid)
     finally:
-        event.close()
-        frames_n = frames.n
+        try:
+            intervals.close() if hasattr(intervals, "close") else None
+            event.close()
+        finally:
+            frames.close()
+            if analyst is not None:
+                analyst.close()
+            if stream_log is not None:
+                stream_log.close()
+    with rows_path.open(encoding="utf-8") as row_log:
+        budget_rows = [json.loads(line) for line in row_log]
+    latencies = [row["latency_s"] for row in budget_rows]
+    ready = [row["frame_ready_s"] for row in budget_rows]
+    frames_n = frames.n
     t_native = time.perf_counter()
     native = read_native_map(work)
-    frames.add_native(native, mask_south)
-    frames.close()
+    import netCDF4
+
+    with netCDF4.Dataset(out / "frames.nc", "a") as reopened:
+        frames.add_native(reopened, native, mask_south)
     native_s = time.perf_counter() - t_native
 
     land_south = mask_south == MSK_ACTIVE
@@ -468,7 +535,8 @@ def run_event(static_dir, *, run_id=None, window=None, threads=None, out_root=No
                               "unresolved_residual = qext - Δ native land volume; it holds the outflow through msk=3 "
                               "edges, which the engine does not report per boundary."),
         "stage": stage_note,
-        "peak_flooded_area_m2": max(flood_area) if flood_area else 0.0,
+        "peak_flooded_area_m2": peak_area,
+        "analysis": "analysis.ndjson, events.ndjson (stream_analysis)" if analysis else None,
         "native_map_variables": sorted(k for k in native if not k.endswith("_units")),
         "created_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
     }

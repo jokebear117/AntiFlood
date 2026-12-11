@@ -35,6 +35,7 @@ from .experiment_windows import load_scenarios
 from .frame_records import gauge_list
 from .frames import MapRasters, array_png
 from .simulation import NativeEngine
+from .sfincs_v2.dashboard_api import LiveSimulation, router as sfincs_router
 
 LOG = logging.getLogger("antiflood")
 FRAME_PATTERN = re.compile(r"([0-9a-f]{32})_([0-9]{5})")
@@ -50,6 +51,7 @@ async def lifespan(app):
     app.state.analysis_lock = Lock()
     app.state.analyses = {}
     app.state.dataset = dataset_dir()
+    app.state.sfincs_live = LiveSimulation(output, app.state.dataset)
     app.state.simulations = app.state.rasters = app.state.preview_grid = None
     app.state.catalog = []
     errors = []
@@ -84,6 +86,7 @@ async def lifespan(app):
     try:
         yield
     finally:
+        app.state.sfincs_live.close()
         if app.state.research:
             app.state.research.shutdown()
         if app.state.simulations:
@@ -91,6 +94,7 @@ async def lifespan(app):
 
 
 app = FastAPI(title="Anti-Flood", lifespan=lifespan)
+app.include_router(sfincs_router)
 app.add_middleware(GZipMiddleware, minimum_size=2048)
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "[::1]", "testserver"])
 app.mount("/assets", StaticFiles(directory=WEB), name="assets")
@@ -1161,6 +1165,11 @@ def start_research(body: ResearchBody):
 def current_research():
     desk = research_or_503()
     return {"session": desk.current(), "auto": desk.auto_state()}
+
+
+@app.get("/api/research/history")
+def research_history():
+    return research_or_503().recent()
 
 
 @app.post("/api/research/auto")
