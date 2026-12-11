@@ -7,7 +7,6 @@ variables (subgrid volume, velocity) are added from sfincs_map.nc; nothing is de
 import csv
 import json
 import os
-import resource
 import shutil
 import time
 from datetime import datetime, timedelta, timezone
@@ -242,20 +241,20 @@ class FrameWriter:
         self.n += 1
         self.nc.sync()
 
-    def add_native(self, native, msk_south):
+    def add_native(self, nc, native, msk_south):
         for name, out, units in (("subgrid_volume", "water_volume_m3", native.get("subgrid_volume_units")),
                                  ("u", "velocity_u_ms", native.get("u_units")), ("v", "velocity_v_ms", native.get("v_units"))):
             if name not in native:
                 continue
-            v = self.nc.createVariable(out, "f4", ("time", "y", "x"), zlib=True, complevel=1, fill_value=np.float32(np.nan))
+            v = nc.createVariable(out, "f4", ("time", "y", "x"), zlib=True, complevel=1, fill_value=np.float32(np.nan))
             v.units = units or "unknown"
             v.long_name = f"native SFINCS map variable '{name}'"
             count = min(self.n, len(native["time_s"]) - 1)
             for k in range(count):  # native index 0 is t = 0; frame k is the end of interval k
                 v[k] = np.where(msk_south > 0, native[name][k + 1], np.nan).astype(np.float32)
         if "subgrid_volume" in native:
-            eq = self.nc.createVariable("equivalent_depth_m", "f4", ("time", "y", "x"), zlib=True, complevel=1,
-                                        fill_value=np.float32(np.nan))
+            eq = nc.createVariable("equivalent_depth_m", "f4", ("time", "y", "x"), zlib=True, complevel=1,
+                                   fill_value=np.float32(np.nan))
             eq.units, eq.long_name = "m", "native subgrid volume / 900 m2 (for comparison with WCA2D)"
             for k in range(min(self.n, len(native["time_s"]) - 1)):
                 eq[k] = np.where(msk_south > 0, native["subgrid_volume"][k + 1] / 900.0, np.nan).astype(np.float32)
@@ -288,7 +287,10 @@ def set_model_times(model_dir, tref, tstop, max_output_s):
     path.write_text("\n".join(lines) + "\n")
 
 
-def run_event(static_dir, *, run_id=None, window=None, threads=None, out_root=None, stop_after=None):
+def run_event(static_dir, *, run_id=None, window=None, threads=None, out_root=None, stop_after=None,
+              on_frame=None, should_stop=None):
+    import resource
+
     manifest, grid, mask_south = load_static(static_dir)
     static_dir = Path(static_dir)
     dataset = legacy.dataset_dir()
@@ -357,6 +359,9 @@ def run_event(static_dir, *, run_id=None, window=None, threads=None, out_root=No
     flood_area = []
     try:
         for interval in legacy.iter_rain_intervals(dataset, codes, start, end, allow_gaps=True):
+            if should_stop is not None and should_stop():
+                stopped = "Stopped by the operator."
+                break
             if stop_after is not None and len(latencies) >= stop_after:
                 break
             if interval is None:
@@ -378,16 +383,23 @@ def run_event(static_dir, *, run_id=None, window=None, threads=None, out_root=No
             ready.append(time.perf_counter() - tick)
             budget_rows.append({"end_kst": interval.end.isoformat(), "t_s": record.t, **record.budget,
                                 "flooded_area_m2": area, "latency_s": latencies[-1], "frame_ready_s": ready[-1]})
+            if on_frame is not None:
+                on_frame(interval, event_start, tref, end, rows, cols, zs, area, record.forcing, index, weight)
             status.update(state="running", done=len(latencies), current=interval.end.isoformat())
             write_json(out / "status.json", status)
         worker_peak_kb = vm_hwm_kb(event.worker._process.pid)
     finally:
-        event.close()
-        frames_n = frames.n
+        try:
+            event.close()
+        finally:
+            frames.close()
+    frames_n = frames.n
     t_native = time.perf_counter()
     native = read_native_map(work)
-    frames.add_native(native, mask_south)
-    frames.close()
+    import netCDF4
+
+    with netCDF4.Dataset(out / "frames.nc", "a") as reopened:
+        frames.add_native(reopened, native, mask_south)
     native_s = time.perf_counter() - t_native
 
     land_south = mask_south == MSK_ACTIVE

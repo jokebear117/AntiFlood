@@ -18,6 +18,9 @@ MERCATOR = "EPSG:3857"
 WORLD_EDGE = 20037508.342789244
 TILE_PIXELS = 256
 DEPTH_BINS = (0.001, 0.05, 0.15, 0.30)
+RAIN_BINS = (0.0001, 2, 10, 30, 60)
+RAIN_COLORS = ((0, 0, 0, 0), (183, 224, 140, 220), (52, 153, 84, 225),
+               (233, 199, 53, 235), (238, 138, 37, 240), (196, 55, 44, 245))
 DEPTH_COLORS = (
     (0, 0, 0, 0),
     (88, 199, 237, 205),
@@ -135,6 +138,9 @@ def array_png(values, valid, affine, layer="depth"):
         colors = DRAIN_COLORS
         indices = np.digitize(warped, (-1.5, -0.5, *DRAIN_BINS[1:]))
         indices[warped == nodata] = 0
+    elif layer == "rain":
+        colors = RAIN_COLORS
+        indices = np.digitize(warped, RAIN_BINS)
     else:
         colors = DEPTH_COLORS
         indices = np.digitize(warped, DEPTH_BINS)
