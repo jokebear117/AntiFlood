@@ -29,18 +29,8 @@ __pycache__/
 !/Dataset/processed/seoul_drainage_capacity_30m.tif
 !/Dataset/processed/seoul_admin_regions_20220701.geojson
 
-# Track the output directories without tracking generated files.
-/outputs/*
-!/outputs/frames/
-!/outputs/logs/
-/outputs/frames/*
-/outputs/logs/*
-!/outputs/frames/.gitkeep
-!/outputs/logs/.gitkeep
+/outputs/
 /web/vendor/
 /.ralph/
-
-# Licensed fonts and third-party reference captures stay on the local machine.
 /web/fonts/local/
-/docs/design/references/*.png
-/docs/design/references/*.json
+/AntiFlood_*.zip

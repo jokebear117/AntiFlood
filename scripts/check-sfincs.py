@@ -1,7 +1,7 @@
-"""Automatic regression checks of §13 for the SFINCS engine on small synthetic terrains.
+"""Automatic regression checks for the SFINCS engine on small synthetic terrains.
 
-Run in WSL with the SFINCS environment:
-    ~/.venvs/antiflood-sfincs/bin/python scripts/check-sfincs.py [check numbers...]
+Use the optional model-building environment in docs/RUNNING.md (hydromt_sfincs, xarray, rioxarray):
+    python scripts/check-sfincs.py [check numbers...]
 
 Each check builds its own model under $ANTIFLOOD_SFINCS_CHECKS (default ~/sfincs/checks), runs it through the XMI
 worker, and prints the measured values next to the target. Targets are regression thresholds for this

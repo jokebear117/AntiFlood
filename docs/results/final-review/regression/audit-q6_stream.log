@@ -1,9 +1,0 @@
-bounds (127.015, 37.485, 127.045, 37.505)
-start 2022-08-08T19:00:00+09:00
-intervals 14
-future_change_from 8
-future_independence {'frames': [14, 14], 'identical_before_change': True, 'different_from_change': True, 'tcp_equals_direct_session_float32': True, 'status': ['completed', 'completed'], 'pass': True}
-sender_pause {'after_sent': 5, 'at_4s': (5, 5, 5), 'at_8s': (5, 5, 5), 'pass': True}
-missing_interval {'status': 'input_gap', 'returncode': 2, 'frames': 10, 'prefix_equals_full_run': True, 'checkpoint_exists': True, 'pass': True}
-protocol_errors {'duplicate_same': {'returncode': 0, 'status': 'completed', 'frames': 14, 'duplicate_messages': 1, 'conflicting_messages': 0, 'error': None}, 'duplicate_conflict': {'returncode': 1, 'status': 'error', 'frames': 3, 'duplicate_messages': 0, 'conflicting_messages': 1, 'error': 'Conflicting retransmission for input 1 (message 1).'}, 'sequence_gap': {'returncode': 1, 'status': 'error', 'frames': 2, 'error': '구간 순번이 끊겼습니다. 기대 2, 수신 3'}, 'pass': True}
-all_pass True

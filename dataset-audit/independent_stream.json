@@ -1,9 +1,0 @@
-{
-  "research_input_sha256": "dd29a864a4248c24213333fd8f08494fbe5d1f1dfcbceec877f61f87cc3e5aa7",
-  "three_interval_sha256": "34ca407f28a337b5ec12757dd28603c8c78e3178f1c1787229cdfa7ca2897961",
-  "equal_depth_frames": 3,
-  "preserved_pre_gap_max_depth_m": 0.0870366320014,
-  "damaged_array_rejected": true,
-  "static_only_consumer": true,
-  "release_end_delay_seconds": 0.2
-}

@@ -2,3 +2,6 @@ scripts/*.sh text eol=lf
 # Frozen inputs keep the exact bytes (CRLF) whose SHA-256 the study recorded.
 Dataset/processed/seoul_boundary_2025.geojson -text
 Dataset/processed/seoul_pump_capacity_by_district.csv -text
+engine/sfincs/LICENSE -text
+engine/sfincs/patches/*.patch text eol=lf
+Dataset/processed/seoul_admin_regions_20220701.geojson -text

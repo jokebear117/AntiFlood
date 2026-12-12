@@ -12,7 +12,7 @@ DATASETS = [
      "source": "https://www.data.go.kr/data/15059920/fileData.do ; https://map.ngii.go.kr/",
      "provider": "국토지리정보원", "license": "공공데이터 (이용허락 제한 없음)",
      "vertical_datum": "Korean orthometric height (Incheon MSL), to be confirmed from file metadata",
-     "fallback": "coarse_fallback: FABDEM V1-2 30 m (EGM2008); not 5 m survey data"},
+     "fallback": "reconstructed terrain from contours and spot heights"},
     {"id": "DS02", "name": "GIS building integrated information", "required": True, "folder": "sfincs_v2/buildings",
      "patterns": ["*.zip", "*.shp", "*.gpkg"], "source": "https://www.data.go.kr/data/15083092/fileData.do ; https://www.vworld.kr/",
      "provider": "국토교통부", "license": "공공누리 1유형 (출처표시)",

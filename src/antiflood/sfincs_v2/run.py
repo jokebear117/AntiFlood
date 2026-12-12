@@ -255,7 +255,7 @@ class FrameWriter:
         if "subgrid_volume" in native:
             eq = nc.createVariable("equivalent_depth_m", "f4", ("time", "y", "x"), zlib=True, complevel=1,
                                    fill_value=np.float32(np.nan))
-            eq.units, eq.long_name = "m", "native subgrid volume / 900 m2 (for comparison with WCA2D)"
+            eq.units, eq.long_name = "m", "native subgrid volume / 900 m2"
             for k in range(min(self.n, len(native["time_s"]) - 1)):
                 eq[k] = np.where(msk_south > 0, native["subgrid_volume"][k + 1] / 900.0, np.nan).astype(np.float32)
 
@@ -264,7 +264,7 @@ class FrameWriter:
 
 
 def event_window(window_id):
-    """(start, end) of a representative period in EXPERIMENT_WINDOWS.json, the windows the WCA2D runs used."""
+    """(start, end) of a representative period in EXPERIMENT_WINDOWS.json."""
     from ..experiment_windows import load_config
 
     for window in load_config()["windows"]:
@@ -388,7 +388,7 @@ def run_event(static_dir, *, run_id=None, window=None, threads=None, out_root=No
                 if stop_after is not None and done >= stop_after:
                     break
                 if interval is None:
-                    stopped = "unresolved rainfall (quality code missing) in an interval; stopped as in the WCA2D policy"
+                    stopped = "unresolved rainfall (quality code missing) in an interval"
                     break
                 s0 = (interval.start - tref).total_seconds()
                 started_at = time.time()

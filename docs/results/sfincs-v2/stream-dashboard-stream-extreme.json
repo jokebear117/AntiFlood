@@ -53,6 +53,11 @@
    "mean": 0.213,
    "p95": 0.298,
    "max": 1.012
+  },
+  "sent_to_published": {
+   "mean": 65.916,
+   "p95": 175.571,
+   "max": 199.834
   }
  },
  "over_600s_period": 0,
@@ -81,5 +86,6 @@
   "max_abs_flooded_area_m2": 0.0,
   "max_abs_qext_m3": 0.0,
   "intervals_compared": 294
- }
+ },
+ "source": "outputs/runs/dashboard-stream-extreme/stream.ndjson, seq 0..293. published_at minus sent_at, linear percentile, seconds."
 }

@@ -1,4 +1,4 @@
-"""Receive a rainfall stream over TCP into a bounded queue, shared by the WCA2D and SFINCS consumers.
+"""Receive a rainfall stream over TCP into a bounded queue.
 
 A receiver thread reads NDJSON, validates order and values, and blocks on a full queue; blocked reads fill the
 small socket buffers, which blocks the producer (lossless backpressure). Nothing here depends on a physics engine.

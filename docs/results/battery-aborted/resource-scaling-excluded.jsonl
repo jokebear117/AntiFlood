@@ -1,1 +1,0 @@
-{"stream_id": "84af11a77e8d4cb2a47b1ecc7137fa80", "threads": 2, "mode": "optimized", "repeat": 2, "reason": "host suspended about 58 min while interval seq 24 was computed: wall-clock dequeue-to-publish 3528.6 s against 4.37 s monotonic calculation, so end-to-end latency is invalid"}

@@ -1,0 +1,92 @@
+{
+  "dry": {
+    "run_id": "final_dry",
+    "engine": {
+      "name": "SFINCS",
+      "tag": "v2.5.0_Hautacam_release",
+      "commit": "9491715c5b384c77350bd5f262f1a9afb7f33040",
+      "license": "GPL-3.0 (upstream source: https://github.com/Deltares/SFINCS)",
+      "preprocessor": "hydromt_sfincs 2.0.0"
+    },
+    "static_model": "Dataset/processed/sfincs_v2/seoul_final",
+    "tref": "2022-07-31 11:30:00+09:00",
+    "event_start": "2022-08-01 10:50:00+09:00",
+    "end": "2022-08-01 16:50:00+09:00",
+    "spinup_s": 84000.0,
+    "intervals_completed": 176,
+    "threads": 8,
+    "flood_threshold_m": 0.05,
+    "peak_flooded_area_m2": 32873750.0,
+    "timing_s": {
+      "setup": 57.17303537400005,
+      "physics_total": 1150.4202109899998,
+      "interval_p95": 9.08167972824998,
+      "interval_max": 9.52110787599986,
+      "frame_ready_p95": 9.511350221749979,
+      "frame_ready_max": 9.952949867999905,
+      "native_postprocess": 62.75437038300015,
+      "definition": "interval = XMI update_until of one 10-minute input; frame_ready adds the live frame (flooded fraction, NetCDF write)"
+    },
+    "peak_rss_mb": {
+      "worker": 2193.76171875,
+      "parent": 2728.0703125
+    },
+    "created_utc": "2026-12-10T18:11:11+00:00",
+    "source": "run-final-dry.json",
+    "last_flooded_area_m2": 19931168.75,
+    "area_source": "budgets-final-dry.csv (last row)"
+  },
+  "extreme": {
+    "run_id": "final_extreme",
+    "engine": {
+      "name": "SFINCS",
+      "tag": "v2.5.0_Hautacam_release",
+      "commit": "9491715c5b384c77350bd5f262f1a9afb7f33040",
+      "license": "GPL-3.0 (upstream source: https://github.com/Deltares/SFINCS)",
+      "preprocessor": "hydromt_sfincs 2.0.0"
+    },
+    "static_model": "Dataset/processed/sfincs_v2/seoul_final",
+    "tref": "2022-08-06 22:10:00+09:00",
+    "event_start": "2022-08-07 22:10:00+09:00",
+    "end": "2022-08-08 23:10:00+09:00",
+    "spinup_s": 86400.0,
+    "intervals_completed": 294,
+    "threads": 8,
+    "flood_threshold_m": 0.05,
+    "peak_flooded_area_m2": 81151425.0,
+    "timing_s": {
+      "setup": 55.25370918999988,
+      "physics_total": 1149.4349957869981,
+      "interval_p95": 10.478729322999856,
+      "interval_max": 11.01178698800004,
+      "frame_ready_p95": 10.915169244499998,
+      "frame_ready_max": 11.461710839000261,
+      "native_postprocess": 74.13797424300037,
+      "definition": "interval = XMI update_until of one 10-minute input; frame_ready adds the live frame (flooded fraction, NetCDF write)"
+    },
+    "peak_rss_mb": {
+      "worker": 2193.45703125,
+      "parent": 3057.09375
+    },
+    "created_utc": "2026-12-10T18:36:55+00:00",
+    "source": "run-final-extreme.json",
+    "last_flooded_area_m2": 75299650.0,
+    "area_source": "budgets-final-extreme.csv (last row)",
+    "observed_overlap": {
+      "source": "서울시 침수흔적도 OA-15636",
+      "source_url": "https://data.seoul.go.kr/dataList/OA-15636/F/1/datasetView.do",
+      "threshold_m": 0.05,
+      "observed_cells": 9653,
+      "modeled_cells": 180619,
+      "overlap_cells": 4726,
+      "observed_area_m2": 8687700.0,
+      "overlap_area_m2": 4253400.0,
+      "observed_coverage": 0.48958872889257227
+    },
+    "overlap_source": "published-final-extreme.json",
+    "depth_definition": "native SFINCS subgrid volume / 900 m2 (equivalent depth); cells mostly covered by river or other permanent water are left out and their water is reported as permanent_water_m3; virtual pump sumps (a numerical device) are not valid map cells",
+    "maximum_definition": "largest equivalent depth among the 10-minute frames"
+  },
+  "rainfall_sha256": "dd29a864a4248c24213333fd8f08494fbe5d1f1dfcbceec877f61f87cc3e5aa7",
+  "source_commit": "bc6ce7bc63d92f415b5a638bd0857d67cb0f279b"
+}
