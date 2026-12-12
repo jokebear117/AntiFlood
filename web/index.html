@@ -6,8 +6,8 @@
   <title>AntiFlood</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/assets/vendor/maplibre-gl.css">
-  <link rel="stylesheet" href="/assets/style.css?v=briefing4">
-  <script type="module" src="/assets/app.js?v=briefing4"></script>
+  <link rel="stylesheet" href="/assets/style.css?v=briefing8">
+  <script type="module" src="/assets/app.js?v=briefing8"></script>
 </head>
 <body>
   <header class="appbar">
@@ -110,22 +110,19 @@
           <svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="m5 12 5-5 5 5"/></svg>
         </summary>
         <div class="dock-log">
-          <section class="overview" aria-labelledby="overview-heading">
-            <h3 id="overview-heading">Situation <span id="overview-time"></span></h3>
-            <p id="overview-empty" class="secondary">No major change analysed yet.</p>
-            <p id="overview-title" class="lead"></p>
-            <p id="overview-detail" class="secondary"></p>
-            <ul id="overview-counts" class="counts" aria-label="Dongs by change"></ul>
+          <section aria-labelledby="overview-heading">
+            <h3 id="overview-heading">Current situation</h3>
+            <p id="overview-title" class="lead">No analysis yet.</p>
+            <p id="overview-note" class="secondary"></p>
           </section>
           <section id="developments-section" aria-labelledby="developments-heading" hidden>
-            <h3 id="developments-heading">Key developments</h3>
-            <ol id="developments"></ol>
+            <h3 id="developments-heading">Area to watch</h3>
+            <p id="development-title" class="lead"></p>
           </section>
           <section id="outlook" aria-labelledby="outlook-heading" hidden>
-            <h3 id="outlook-heading">Next 30 min <span id="outlook-time"></span></h3>
-            <div class="outlook-line"><span id="outlook-tag" class="change-tag"></span><strong id="outlook-title"></strong></div>
-            <p id="outlook-detail" class="secondary"></p>
-            <p id="outlook-basis" class="basis"></p>
+            <h3 id="outlook-heading">Next 30 min</h3>
+            <p id="outlook-title" class="lead"></p>
+            <p id="outlook-note" class="secondary"></p>
           </section>
           <section aria-labelledby="changes-heading">
             <h3 id="changes-heading">Recent changes</h3>

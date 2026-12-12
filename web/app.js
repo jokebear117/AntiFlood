@@ -404,30 +404,13 @@ function depthText(m) {
   return m >= 1 ? number.format(m) + " m" : number.format(Math.round(m * 100)) + " cm";
 }
 
-// Labels and state colours of the detected changes, insight types and outlook directions, all set by the program.
+// Labels and state colours for the recent changes log.
 const CHANGES = {
   new_flooding: ["New flooding", "new"], flood_growth: ["Spreading", "worse"], deepening: ["Deepening", "worse"],
   growth_after_rain_decline: ["Growth after rain eases", "worse"], regrowth: ["Spreading again", "worse"],
   receding: ["Receding", "ease"], cleared: ["Cleared", "ease"],
   rain_rising: ["Rain intensifying", "rain"], rain_easing: ["Rain easing", "rain"],
 };
-const INSIGHTS = {
-  regrowth: ["Spreading again", "worse"], growth_after_rain_decline: ["Growth after rain eases", "worse"],
-  local_worsening: ["Local worsening", "worse"], uneven_recovery: ["Uneven recovery", "hold"],
-  mixed_local_changes: ["Mixed changes", "hold"], scattered_worsening: ["Local worsening", "worse"],
-  depth_rising_as_extent_contracts: ["Deeper, smaller extent", "worse"], widespread_new_flooding: ["New flooding", "new"],
-  new_flooding: ["New flooding", "new"], extent_and_depth_rising: ["Extent and depth rising", "worse"],
-  growth_with_rain: ["Growth with rain", "worse"], flood_growth: ["Spreading", "worse"], deepening: ["Deepening", "worse"],
-  recovery_from_peak: ["Below peak", "ease"], flood_receding: ["Receding", "ease"], persistent_flooding: ["Persisting", "hold"],
-  flooding_cleared: ["Cleared", "ease"], steady: ["Stable", "hold"],
-};
-const DIRECTIONS = {increase: ["Flooding grows", "worse"], hold: ["Flooding holds", "hold"], ease: ["Flooding eases", "ease"],
-  uncertain: ["Uncertain", "hold"]};
-// Dongs per change type in the overview: new and cleared count this briefing window, the rest where it holds now.
-const COUNTED = [["new_flooding", "New", "new"], ["flood_growth", "Spreading", "active"], ["growth_after_rain_decline", "Growth after rain", "active"],
-  ["regrowth", "Again", "new"], ["deepening", "Deepening", "active"], ["receding", "Receding", "active"], ["cleared", "Cleared", "new"]];
-const RAIN_INSIGHTS = new Set(["growth_after_rain_decline", "growth_with_rain", "persistent_flooding"]);
-
 function regionName(region) {
   return region ? placeName(region.name) + ", " + placeName(region.district) : "Seoul";
 }
@@ -458,19 +441,6 @@ function changeDetail(change) {
   const text = change.region ? area(v.flooded_m2) + " flooded, mean depth " + depthText(v.mean_depth_m) + ", " + rain
     : area(v.flooded_m2) + " flooded across Seoul, " + rain;
   return text + (change.escalated ? ". Larger than at the last report" : "");
-}
-
-function signedArea(m2) {
-  return (m2 > 0 ? "+" : m2 < 0 ? "−" : "") + area(Math.abs(m2));
-}
-
-// Values behind a development, shown once and only those its insight is about.
-function figures(item) {
-  const v = item.values ?? {};
-  const parts = [area(v.flooded_m2) + " flooded", signedArea(v.change_m2) + " in 10 min", "mean depth " + depthText(v.mean_depth_m)];
-  if (item.insight_type === "recovery_from_peak" || item.insight_type === "regrowth") parts.push("peak " + area(v.peak_m2));
-  if (RAIN_INSIGHTS.has(item.insight_type)) parts.push("rain " + number.format(Math.round(v.rain_mm_h)) + " mm/h");
-  return parts.join(" · ");
 }
 
 const SHOWN_CHANGES = 5;
@@ -539,53 +509,30 @@ async function readBriefing() {
   renderDock();
 }
 
-function asOf(time, shown) {
-  const at = new Date(time);
-  return (shown && at < shown ? "As of " : "") + clock.format(at);
-}
-
 function renderDock() {
   const shownTime = eventSource()?.until ?? activeFrame?.time;
   const shown = shownTime ? new Date(shownTime) : null;
-  const current = briefing?.briefing, attempt = briefing?.attempt;
+  const current = briefing?.briefing;
   const overview = current?.overview;
-  el("overview-empty").hidden = Boolean(overview);
-  el("overview-title").textContent = overview?.title ?? "";
-  el("overview-detail").textContent = overview?.detail ?? "";
-  el("overview-detail").hidden = !overview?.detail;
-  let note = current ? asOf(current.time, shown) : "";
-  if (attempt?.status === "failed") note = "Program summary, Solar unavailable · " + note;
-  el("overview-time").textContent = note;
-  const counts = current?.aggregate?.by_type ?? [];
-  el("overview-counts").replaceChildren(...COUNTED.flatMap(([type, label, field]) => {
-    const value = counts.find(item => item.type === type)?.[field];
-    if (!value) return [];
-    const item = node("li");
-    item.append(tag([label, CHANGES[type][1]]), node("b", "", number.format(value)));
-    return [item];
-  }));
+  const at = current ? new Date(current.time) : null;
+  const newDongs = current?.aggregate?.by_type?.find(item => item.type === "new_flooding")?.new;
+  el("overview-title").textContent = overview?.title ?? "No analysis yet.";
+  el("overview-note").textContent = shown && at && at < shown ? "As of " + clock.format(at)
+    : newDongs > 0 ? "New flooding in " + number.format(newDongs) + (newDongs === 1 ? " dong" : " dongs") : "";
 
-  const developments = current?.developments ?? [];
-  el("developments-section").hidden = developments.length === 0;
-  el("developments").replaceChildren(...developments.map(item => {
-    const entry = node("li");
-    entry.append(changeHead(INSIGHTS[item.insight_type] ?? ["Change", "hold"], regionName(item.region)), node("strong", "", item.title));
-    if (item.detail) entry.append(node("p", "secondary", item.detail));
-    entry.append(node("p", "figures", figures(item)));
-    return entry;
-  }));
+  const focus = current?.developments?.[0];
+  el("developments-section").hidden = !focus;
+  if (focus) {
+    el("development-title").textContent = regionName(focus.region) + " · " + focus.title;
+  }
 
   const outlook = current?.outlook;
   el("outlook").hidden = !outlook;
   if (outlook) {
     const expired = outlook.expired || (shown && shown > new Date(outlook.valid_until));
-    el("outlook-time").textContent = expired ? "Expired " + clock.format(new Date(outlook.valid_until)) : "From " + clock.format(new Date(outlook.time));
-    el("outlook-tag").replaceWith(Object.assign(tag(expired ? ["No current outlook", "hold"] : DIRECTIONS[outlook.direction] ?? ["Outlook", "hold"]), {id: "outlook-tag"}));
-    el("outlook-title").textContent = expired ? "" : outlook.title;
-    el("outlook-detail").textContent = expired ? "" : outlook.detail;
-    el("outlook-detail").hidden = expired || !outlook.detail;
-    el("outlook-basis").textContent = expired ? "The last outlook covered " + clock.format(new Date(outlook.time)) + "–" + clock.format(new Date(outlook.valid_until)) + "."
-      : "If " + outlook.assumption.charAt(0).toLowerCase() + outlook.assumption.slice(1) + ". Seoul-wide, trend based, not simulated.";
+    el("outlook-title").textContent = expired ? "Outlook expired." : outlook.title;
+    el("outlook-note").textContent = !expired && outlook.direction !== "uncertain" && outlook.assumption
+      ? "Assumption · " + outlook.assumption.replace(/ over the next 30 min$/, "") : "";
   }
 
   const changes = changeGroups(briefing?.events ?? []).slice(-SHOWN_CHANGES).reverse();

@@ -679,7 +679,7 @@ Input JSON:
 Facts are computed by the program from the data and are the only basis for any claim. A fact id is "<prefix>.<fact>".
 
 Call submit_briefing with:
-- overview: the message that best explains Seoul's situation now, from the city facts and the aggregate: areas moving
+- overview: one finding that describes Seoul's situation now, from the city facts and the aggregate: areas moving
   differently, a pattern shared by many dongs, rain and flooding moving apart, a turn from growth to recovery. Never
   generalise one dong to Seoul. Use the insight "steady" only when nothing changed citywide.
 - developments: 0 to {MAX_FOCUS} items, at most one per listed region, each saying something the overview and the
@@ -687,9 +687,8 @@ Call submit_briefing with:
   belongs in the overview. Leave a region out when it adds nothing new.
 - outlook: a direction from outlook_directions for Seoul as a whole if the rain scenario happens. Use "uncertain" when
   evidence is thin or signals conflict. Falling rain does not mean flooding eases at once. The display shows the
-  scenario: the outlook detail names the observation behind the direction, never the scenario itself. The outlook
-  title states the expected direction, for example "Risk of continued flood growth", "Flood extent likely to hold",
-  "Potential recovery if rain eases", "Outlook uncertain".
+  scenario separately. The outlook title states only the expected direction, for example "Risk of continued flood
+  growth", "Flood extent likely to hold", "Flood extent likely to ease", "Outlook uncertain".
 
 insight_type must come from the insights list of the item's scope (city for the overview, that region for a
 development): the program lists there the types whose facts all hold. A fact not listed is false. Requirements:
@@ -697,11 +696,10 @@ development): the program lists there the types whose facts all hold. A fact not
 evidence_ids: the fact and value ids the item rests on.
 
 Writing: terse control room English.
-- title: 3 to 8 words, finding first, no period. Do not restate the insight label shown beside it.
-- detail: usually "". Only when a relation the title lacks matters, one sentence of at most 12 words. Never
-  restate the title, the facts list or the values.
-- The display shows place names, numbers, units, times, the rain scenario and state labels: never write them, in
-  digits or words.
+- title: 3 to 8 words, one finding, no final punctuation. Start with the situation.
+  For a development the display adds the place before the title, so omit phrases such as "in this area".
+- detail: always "".
+- Leave place names, numbers, times and the rain scenario to the display.
 - Describe relations between observed values only. No causes (drainage, sewers, pumps, rivers, terrain), no
   "because" or "due to", no rankings (largest, deepest, most), no speed words (fast, rapid, slow), no advice, no
   filler, no exclamation marks. Mean depth is an average over the flooded part of a dong, which itself changes: write

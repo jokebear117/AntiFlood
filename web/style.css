@@ -165,25 +165,18 @@ progress:indeterminate { opacity: .45; }
 .dock summary { display: flex; gap: 14px; align-items: center; padding: 12px 16px; min-height: 48px; border-radius: inherit; }
 .dock summary strong { font-weight: 500; }
 .dock summary span { flex: 1; color: var(--text-secondary); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dock details[open] #analysis-status { visibility: hidden; }
 .dock details[open] .icon { transform: rotate(180deg); }
 .dock-log { max-height: min(37dvh, 340px); overflow: auto; overscroll-behavior: contain; padding: 0 16px 16px; }
 .dock-log ol { margin: 0; padding: 0; list-style: none; }
 .dock-log li { padding: 10px 0; border-top: 1px solid var(--divider); white-space: pre-wrap; font-size: 14px; line-height: 22px; }
 .dock-log time { display: block; color: var(--text-secondary); font-size: 13px; }
 .dock-log li p { margin: 2px 0 0; }
-.dock-log h3 { display: flex; justify-content: space-between; gap: 12px; margin: 14px 0 4px; font-size: 13px; line-height: 20px; font-weight: 500; color: var(--text-secondary); }
-.dock-log h3 span { font-weight: 400; color: var(--text-muted); }
+.dock-log h3 { margin: 14px 0 4px; font-size: 13px; line-height: 20px; font-weight: 500; color: var(--text-secondary); }
 .dock-log section > p { margin: 0; font-size: 14px; line-height: 22px; }
 .dock-log strong { font-weight: 500; }
-.dock-log .lead { font-size: 17px; line-height: 24px; font-weight: 500; color: var(--ink); }
-.counts { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 6px 0 2px; padding: 0; list-style: none; font-size: 13px; line-height: 20px; color: var(--text-secondary); }
-.counts li { display: inline-flex; gap: 6px; align-items: baseline; }
-.counts b { font-weight: 500; color: var(--ink); font-variant-numeric: tabular-nums; }
-#developments li { display: grid; gap: 1px; }
-#developments strong { font-size: 15px; }
-.dock-log .figures { font-size: 13px; line-height: 20px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
-.outlook-line { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; font-size: 15px; line-height: 22px; }
-.dock-log .basis { margin-top: 2px; font-size: 13px; line-height: 20px; color: var(--text-muted); }
+.dock-log .lead { font-size: 20px; line-height: 28px; font-weight: 500; color: var(--ink); word-break: keep-all; overflow-wrap: anywhere; }
+.dock-log section > p.secondary { margin-top: 2px; }
 .change-head { display: flex; gap: 10px; align-items: baseline; font-size: 13px; line-height: 20px; color: var(--text-secondary); }
 .change-head time { display: inline; margin-left: auto; white-space: nowrap; }
 .change-tag { font-size: 13px; font-weight: 500; color: var(--ink); white-space: nowrap; }
