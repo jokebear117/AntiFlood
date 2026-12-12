@@ -1,0 +1,44 @@
+{
+  "run": "final_extreme",
+  "mode": "solar",
+  "model": "solar-mini4",
+  "analyses": 77,
+  "detection_records": 77,
+  "status": {
+    "ok": 77
+  },
+  "source": {
+    "llm": 76,
+    "mixed": 1
+  },
+  "requests": 159,
+  "lookups": {
+    "analyses_with_lookup": 77,
+    "inspected_dongs": 216,
+    "candidate_dongs": 216,
+    "inspected_all_candidates": 77
+  },
+  "dropped": {
+    "development": 38,
+    "overview": 1
+  },
+  "tokens": {
+    "prompt_tokens": 444464,
+    "completion_tokens": 32677
+  },
+  "latency_s": {
+    "mean": 1.53,
+    "max": 5.3
+  },
+  "provenance": {
+    "derived_from": "outputs/runs/final_extreme/analysis.ndjson (simulation not rerun)",
+    "analysis_sha256": "8ed6d703d3ddbebb1b4ef9f7087375f3ec1cbca52841de16f14670d75cf89980",
+    "original_briefing": "outputs/runs/final_extreme/briefing.ndjson, made by the briefing code before the structured agent; kept unchanged",
+    "original_briefing_sha256": "72c9d25211b7681dd977c4b9784afee6b6e8c45b4a585d0d5f2aef1de7c09a2e",
+    "derived_briefing_sha256": "86de32f15aae5518335b295cce7af8a82e4f0af23345cafd7d8615642bfcb9fc",
+    "git_commit": "3d103c4256303c72ad41e3af2a7799b0ad352ece",
+    "uncommitted_code": false,
+    "created_utc": "2026-12-12T18:28:13+00:00",
+    "command": "python scripts/briefing-replay.py final_extreme"
+  }
+}

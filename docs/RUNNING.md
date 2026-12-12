@@ -35,7 +35,7 @@ files="$HOME/Downloads"
 (cd "$files" && sha256sum -c AntiFlood_Replay.zip.sha256) && unzip -qn "$files/AntiFlood_Replay.zip" -d "$HOME/AntiFlood"
 ```
 
-`Dataset/processed/sfincs_v2/` 바로 아래에 `seoul_final/`과 `spatial_model/`이 있어야 한다. `Dataset/Dataset/`으로 중첩하지 않는다. `outputs/runs/final_extreme/`에는 `frames.nc`, `run_manifest.json`, `forcing.ndjson`, `budgets.csv`, `analysis-regions.json`, `analysis.ndjson`, `events.ndjson`, `status.json`이 들어간다. v1.0.0 Replay는 이 8개 파일만 사용한다. 이후 개발 버전에서 상황 분석을 보려면 `briefing.ndjson`도 함께 둔다.
+`Dataset/processed/sfincs_v2/` 바로 아래에 `seoul_final/`과 `spatial_model/`이 있어야 한다. `Dataset/Dataset/`으로 중첩하지 않는다. `outputs/runs/final_extreme/`에는 `frames.nc`, `run_manifest.json`, `forcing.ndjson`, `budgets.csv`, `analysis-regions.json`, `analysis.ndjson`, `events.ndjson`, `status.json`이 들어간다. v1.0.0 Replay는 이 8개 파일만 사용한다. 이후 개발 버전에서 상황 분석을 보려면 `briefing.ndjson`도 함께 둔다. 현재 코드의 구조화된 분석을 보려면 저장소의 `docs/results/sfincs-v2/briefing-replay-final_extreme.ndjson`을 같은 폴더에 `briefing-structured.ndjson`으로 복사한다. 이 파일이 있으면 대시보드는 `briefing.ndjson` 대신 이 파일을 보여 준다. `briefing.ndjson`은 구조화 이전 코드가 만든 원본 기록이므로 바꾸지 않는다.
 
 ## 2. SFINCS와 Python 설치
 

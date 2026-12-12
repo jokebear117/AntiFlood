@@ -48,8 +48,9 @@ def main(run_id, use_llm):
     candidates = [len(r["context"]["candidates"]) for r in looked]
     latency = [r["latency_s"] for r in analyses if r.get("latency_s") is not None]
     commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
-    dirty = bool(subprocess.run(["git", "status", "--porcelain", "--", "src", "scripts"], cwd=ROOT,
-                                capture_output=True, text=True).stdout.strip())
+    # Line endings differ between a Windows checkout and WSL git, so they do not count as changes.
+    dirty = subprocess.run(["git", "diff", "HEAD", "--quiet", "--ignore-cr-at-eol", "--", "src", "scripts"],
+                           cwd=ROOT).returncode != 0
     summary = {
         "run": run_id,
         "mode": "solar" if use_llm else "program",
