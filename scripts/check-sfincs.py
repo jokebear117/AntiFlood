@@ -556,8 +556,63 @@ def check_8():
            "<= 1e-5 m", diff <= 1e-5)
 
 
+def check_11():
+    """Native static 30/60 m quadtree: both levels receive conservative XMI forcing."""
+    import geopandas as gpd
+    from hydromt_sfincs import SfincsModel
+    from shapely.geometry import box
+
+    from antiflood.sfincs_v2.worker import SfincsWorker
+
+    grid = GridSpec(200000.0, 550000.0, 8, 8, DX)
+    extent = grid.nx * DX
+    root = ROOT / "c11_mixed"
+    root.mkdir(parents=True, exist_ok=True)
+    model = SfincsModel(root=str(root), mode="w+", write_gis=False)
+    refined = gpd.GeoDataFrame(
+        {"refinement_level": [1]},
+        geometry=[box(grid.x0 + 1, grid.y0 + 1, grid.x0 + 119, grid.y0 + 119)],
+        crs=5181,
+    )
+    model.quadtree_grid.create(
+        x0=grid.x0, y0=grid.y0, nmax=4, mmax=4, dx=60, dy=60, rotation=0, epsg=5181,
+        refinement_polygons=refined,
+    )
+    dem = detail_array(np.full((grid.ny * S, grid.nx * S), 10.0), grid)
+    elevation = [{"elevation": dem}]
+    model.quadtree_elevation.create(elevation_list=elevation)
+    model.quadtree_mask.create_active(zmin=-1e6)
+    model.quadtree_subgrid.create(
+        elevation_list=elevation, nr_subgrid_pixels=S, write_dep_tif=False, quiet=True,
+    )
+    model.config.set("tref", T0.strftime("%Y%m%d %H%M%S"))
+    model.config.set("tstart", T0.strftime("%Y%m%d %H%M%S"))
+    model.config.set("tstop", (T0 + timedelta(seconds=600)).strftime("%Y%m%d %H%M%S"))
+    model.config.set("dtmapout", 600)
+    model.write()
+
+    with SfincsWorker(root, threads=2) as worker:
+        x, y = worker.info["x"], worker.info["y"]
+        fine = (x < grid.x0 + 120) & (y < grid.y0 + 120)
+        area = np.where(fine, DX**2, 60**2)
+        initial = worker.info["zs"]
+        final = worker.step(600, area * 0.01 / 600)
+
+    volume = float(np.sum((final - initial) * area))
+    expected = extent**2 * 0.01
+    ok = (
+        int(fine.sum()) == 16 and int((~fine).sum()) == 12
+        and np.allclose(final - initial, 0.01, rtol=0, atol=1e-5)
+        and abs(volume - expected) < 0.005 * expected
+    )
+    report(11, "native mixed 30/60 m quadtree", {
+        "30m_cells": int(fine.sum()), "60m_cells": int((~fine).sum()),
+        "t_s": worker.t, "stored_m3": volume, "expected_m3": expected,
+    }, "16 fine, 12 coarse, 600 s, 10 mm per cell and volume within 0.5%", ok)
+
+
 CHECKS = {1: check_1, 2: check_2, 3: check_3, 4: check_4, 5: check_5, 6: check_6, 7: check_7, 8: check_8, 9: check_9,
-          10: check_10}
+          10: check_10, 11: check_11}
 
 if __name__ == "__main__":
     ROOT.mkdir(parents=True, exist_ok=True)

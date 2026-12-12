@@ -18,6 +18,10 @@
 
 동결 입력 검사를 통과한 뒤 `python -m antiflood.sfincs_v2.rain_stream --window extreme --intervals 3 --threads 8 --run-id final-plan-reference-smoke`로 실제 기준 엔진을 실행했다. `outputs/runs/final-plan-reference-smoke/`의 기록에서 엔진 시각 600, 1,200, 1,800초와 TCP 누락·중복 각각 0건을 확인했다. 세 구간은 모두 스핀업에 속해 이벤트는 0건이었다. 이 실행은 작동 확인에 사용했다. 전체 사건의 처리 성능은 아래 표에 따로 기록한다.
 
+HydroMT-SFINCS 2.0.0의 [quadtree 생성 API](https://deltares.github.io/hydromt_sfincs/latest/_generated/hydromt_sfincs.components.quadtree.SfincsQuadtreeGrid.create.html)와 설치된 SFINCS로 정적 혼합 격자를 확인했다. `python scripts/check-sfincs.py 11`에서 30m 셀 16개와 60m 셀 12개에 XMI로 10mm 강우에 해당하는 물을 공급했다. 엔진은 600초에 정확히 도달했다. 최종 저장량은 576.0547m³, 투입량은 576m³였다. 허용 오차 0.5% 안에 들었다.
+
+HydroMT-SFINCS는 셀당 동일한 개수의 지형 샘플을 사용한다. `nr_subgrid_pixels=12`이면 30m 셀의 내부 샘플 간격은 2.5m이고 60m 셀은 5m다. 원본 지형과 분석용 픽셀의 간격은 2.5m다. 혼합 모델의 수심 비교에서는 엔진의 내부 샘플 간격 차이도 고려해야 한다.
+
 ## 강우 스트림 처리 성능
 
 [대시보드 스트림 측정](results/sfincs-v2/stream-dashboard-stream_extreme_20261213.json)에서 송신기는 최대 속도로 보냈고 큐는 최대 4구간을 보관했다. 준비에 55.9초, 스트림 처리에 1,347.1초가 걸렸다. 게시 시점은 서버가 화면 자료를 작성한 때다. 브라우저가 그린 시간은 포함하지 않는다. 원본 294행은 [구간별 기록](results/sfincs-v2/stream-dashboard-stream_extreme_20261213.ndjson)에 있고 `python scripts/stream-latency.py stream_extreme_20261213 --reference final_extreme`으로 표를 다시 만든다. 측정한 코드는 커밋 `3d103c4`와 같다. 실행 명령은 `python -m antiflood.sfincs_v2.rain_stream --window extreme --speed 0 --queue 4 --threads 8 --display --run-id stream_extreme_20261213`이다.
