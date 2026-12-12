@@ -430,7 +430,8 @@ def run_event(static_dir, *, run_id=None, window=None, threads=None, out_root=No
                                 time=interval.end.isoformat(), index=frames.n - 1, spinup=interval.end <= event_start)
                     analysis_s = time.perf_counter() - t_analysis
                 row = {"end_kst": interval.end.isoformat(), "t_s": record.t, **record.budget,
-                       "flooded_area_m2": area, "latency_s": latency, "engine_s": record.engine_s, "frame_ready_s": ready}
+                       "flooded_area_m2": area, "latency_s": latency, "engine_s": record.engine_s,
+                       "grid_map_s": record.grid_map_s, "frame_ready_s": ready}
                 row_log.write(json.dumps(row) + "\n")
                 row_log.flush()
                 t_publish = time.perf_counter()
@@ -444,7 +445,7 @@ def run_event(static_dir, *, run_id=None, window=None, threads=None, out_root=No
                     stream_log.write(json.dumps({
                         **timing, "interval_end": interval.end.isoformat(), "compute_started_at": started_at,
                         "computed_at": computed_at, "physics_s": latency, "engine_s": record.engine_s,
-                        "frame_s": ready - latency,
+                        "grid_map_s": record.grid_map_s, "frame_s": ready - latency,
                         "analysis_s": analysis_s, "display_s": publish_s, "published_at": time.time(),
                         "parent_rss_mb": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024}) + "\n")
                     stream_log.flush()
@@ -538,6 +539,7 @@ def run_event(static_dir, *, run_id=None, window=None, threads=None, out_root=No
         "flood_threshold_m": FLOOD_THRESHOLD_M,
         "timing_s": {"setup": setup_s, "physics_total": float(lat.sum()), "interval_p95": float(np.percentile(lat, 95)),
                      "engine_total": sum(row["engine_s"] for row in budget_rows),
+                     "grid_map_total": sum(row["grid_map_s"] for row in budget_rows),
                      "interval_max": float(lat.max()),
                      "frame_ready_p95": float(np.percentile(ready, 95)) if ready else None,
                      "frame_ready_max": float(max(ready)) if ready else None, "native_postprocess": native_s,

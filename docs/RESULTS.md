@@ -52,6 +52,8 @@ HydroMT-SFINCS는 셀당 동일한 개수의 지형 샘플을 사용한다. `nr_
 
 실행 로그는 WSL의 `/root/sfincs/final-plan-runs/`, 브라우저 검증의 실제 실행 기록은 `/root/sfincs/final-plan-ui/runs/`에 있다.
 
+평가에는 `extreme`, `localized`, `dry`를 사용하며 `weak`는 개발 확인에만 사용했다. 각 조합을 같은 WSL 배포판에서 OpenMP 8스레드, TCP 최대 전송 속도, 큐 상한 4, 화면 자료 게시 활성화 조건으로 한 번씩 순차 실행한다. 운영체제 파일 캐시는 초기화하지 않는다. 설치 배포에 사용할 수심 오차의 절대 허용치에는 관측 근거가 부족하다. 그래서 공통 격자의 수심 차이, 침수 영역과 물수지, 시간 절감량을 함께 비교한다.
+
 ## 강우 스트림 처리 성능
 
 [대시보드 스트림 측정](results/sfincs-v2/stream-dashboard-stream_extreme_20261213.json)에서 송신기는 최대 속도로 보냈고 큐는 최대 4구간을 보관했다. 준비에 55.9초, 스트림 처리에 1,347.1초가 걸렸다. 게시 시점은 서버가 화면 자료를 작성한 때다. 브라우저가 그린 시간은 포함하지 않는다. 원본 294행은 [구간별 기록](results/sfincs-v2/stream-dashboard-stream_extreme_20261213.ndjson)에 있고 `python scripts/stream-latency.py stream_extreme_20261213 --reference final_extreme`으로 표를 다시 만든다. 측정한 코드는 커밋 `3d103c4`와 같다. 실행 명령은 `python -m antiflood.sfincs_v2.rain_stream --window extreme --speed 0 --queue 4 --threads 8 --display --run-id stream_extreme_20261213`이다.

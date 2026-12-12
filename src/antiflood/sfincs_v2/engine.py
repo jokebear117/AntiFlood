@@ -5,6 +5,7 @@ input sent to the engine is logged so a branch can replay it exactly (§9.3).
 """
 
 import json
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -54,6 +55,7 @@ class StepRecord:
     budget: dict
     forcing: dict = field(default_factory=dict)
     engine_s: float = 0.0
+    grid_map_s: float = 0.0
 
 
 class SfincsEvent:
@@ -96,10 +98,17 @@ class SfincsEvent:
             budget["runoff_on_boundary_cells_m3"] = lost
         if extra_source is not None:
             source += extra_source
-        native = self.face_map.aggregate(source) if self.face_map is not None else source
-        zs = self.worker.step(interval.end_s, native)
-        if self.face_map is not None:
+        grid_map_s = 0.0
+        if self.face_map is None:
+            zs = self.worker.step(interval.end_s, source)
+        else:
+            tick = time.perf_counter()
+            native = self.face_map.aggregate(source)
+            grid_map_s = time.perf_counter() - tick
+            zs = self.worker.step(interval.end_s, native)
+            tick = time.perf_counter()
             zs = self.face_map.expand(zs)
+            grid_map_s += time.perf_counter() - tick
         budget["qext_m3"] = float(source.sum() * (interval.end_s - interval.start_s))
         self.t = interval.end_s
         record = {"start_s": interval.start_s, "end_s": interval.end_s, "label": interval.label,
@@ -108,7 +117,7 @@ class SfincsEvent:
         if self.log:
             self.log.write(json.dumps(record) + "\n")
             self.log.flush()
-        return StepRecord(self.t, zs, budget, record, self.worker.engine_s)
+        return StepRecord(self.t, zs, budget, record, self.worker.engine_s, grid_map_s)
 
     def close(self):
         self.worker.close()
