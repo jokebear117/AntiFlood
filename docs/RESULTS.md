@@ -44,6 +44,14 @@ HydroMT-SFINCS는 셀당 동일한 개수의 지형 샘플을 사용한다. `nr_
 
 강우 보간, 침투, 미세 저류, 지붕 유출은 기존 30m 셀에서 계산하고 초당 유량을 face별로 합산한다. 엔진의 수위 한 값을 대응하는 30m 셀에 적용해 각 셀의 기준 고도로 수심을 계산한다. 2.5m 열린 지면 픽셀과 5cm 기준은 기존 분석에서 읽는다. 병합 셀 내부의 수면 경사와 유량은 알 수 없으므로 실험 Replay에는 30m로 환산한 유속과 저장량을 기록하지 않는다. 물수지는 SFINCS의 네이티브 저장량으로 계산한다.
 
+### 회귀 검사
+
+- `scripts/check-sfincs.py`의 엔진 검사 11개와 병합 검사 1개가 통과했다. 병합 비용과 직접 계산한 SSE의 최대 차이는 3.55×10⁻¹⁵였다. 혼합 격자 합성 검사에서 네이티브 저장량은 576.0002m³, 공급량은 576m³였다.
+- 로컬 TCP 검사에서 순번 누락, 동일·상충 재전송, 관측소 결측, 손상된 메시지, 종료 누락과 송신기 오류를 재현했다. 길이 1의 큐를 채웠을 때 수신기가 대기했고 유효한 구간의 순서를 유지했다. 기존 극한강우 Replay의 사건 12구간에서는 직접 집계와 증분 집계의 최대 차이가 4.44×10⁻¹⁶이었고 이벤트 한 건이 일치했다. 윈도우가 찬 뒤 증분 상태의 크기는 715,914바이트였다.
+- `scripts/check-briefing.py`가 응답 오류와 예외에서 프로그램의 대체 응답으로 넘어가는 경로를 통과했다. 브라우저와 API에서 기존 Replay 150구간, 처음·마지막 강우 및 수심 갱신, 미래 Replay 분석 숨김을 확인했다. Model 탭에서 관측소·펌프장과 선택 지점 정보를 표시했고 Simulation의 Run, Pause, Resume, Stop까지 확인했다. 라이브 계산은 스핀업 6구간에서 정상 중지했다.
+
+실행 로그는 WSL의 `/root/sfincs/final-plan-runs/`, 브라우저 검증의 실제 실행 기록은 `/root/sfincs/final-plan-ui/runs/`에 있다.
+
 ## 강우 스트림 처리 성능
 
 [대시보드 스트림 측정](results/sfincs-v2/stream-dashboard-stream_extreme_20261213.json)에서 송신기는 최대 속도로 보냈고 큐는 최대 4구간을 보관했다. 준비에 55.9초, 스트림 처리에 1,347.1초가 걸렸다. 게시 시점은 서버가 화면 자료를 작성한 때다. 브라우저가 그린 시간은 포함하지 않는다. 원본 294행은 [구간별 기록](results/sfincs-v2/stream-dashboard-stream_extreme_20261213.ndjson)에 있고 `python scripts/stream-latency.py stream_extreme_20261213 --reference final_extreme`으로 표를 다시 만든다. 측정한 코드는 커밋 `3d103c4`와 같다. 실행 명령은 `python -m antiflood.sfincs_v2.rain_stream --window extreme --speed 0 --queue 4 --threads 8 --display --run-id stream_extreme_20261213`이다.

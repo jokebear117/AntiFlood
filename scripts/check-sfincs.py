@@ -627,8 +627,40 @@ def check_11():
     }, "16 fine, 12 coarse, 600 s, 10 mm per cell and volume within 0.5%", ok)
 
 
+def check_12():
+    """BFR moments match direct SSE; protection and parent alignment are deterministic."""
+    from antiflood.sfincs_v2.coarsening import MERGE_THRESHOLD, merge_cost, select_merges, siblings
+
+    rng = np.random.default_rng(71)
+    noisy = 1e8 + rng.normal(size=(5, 7, 5))
+    children = siblings(noisy)
+    centered = children - children[:, :, :1]
+    deviations = centered - centered.mean(axis=2, keepdims=True)
+    direct_sse = np.square(deviations).sum(axis=(2, 3))
+    difference = float(np.max(np.abs(merge_cost(noisy) - direct_sse)))
+
+    mask = np.full((5, 7), MSK_ACTIVE, dtype=np.uint8)
+    features = np.zeros((5, 7, 5))
+    sump = np.zeros(mask.shape, dtype=bool)
+    sump[2, 2] = True
+    mask[0, 2] = 0
+    mask[0, 4] = MSK_STAGE
+    features[2, 0, 0] = np.nan
+    features[2, 4, 0] = 2.0
+    mixed, simple, cost, reasons = select_merges(mask, features, {"sump": sump})
+    repeat = select_merges(mask, features, {"sump": sump})[0]
+    ok = (
+        difference < 1e-12 and cost[1, 2] > MERGE_THRESHOLD and np.array_equal(mixed, repeat)
+        and np.array_equal(mixed, [[True, False, False], [False, False, False]])
+        and np.array_equal(simple, [[True, False, False], [False, False, True]])
+        and reasons == {"missing_feature": 1, "sump": 1}
+    )
+    report(12, "static coarsening candidates", {"sse_max_difference": difference, "mixed": mixed.tolist()},
+           "direct SSE < 1e-12 difference; odd margins, masks, threshold and protected cells respected", ok)
+
+
 CHECKS = {1: check_1, 2: check_2, 3: check_3, 4: check_4, 5: check_5, 6: check_6, 7: check_7, 8: check_8, 9: check_9,
-          10: check_10, 11: check_11}
+          10: check_10, 11: check_11, 12: check_12}
 
 if __name__ == "__main__":
     ROOT.mkdir(parents=True, exist_ok=True)
