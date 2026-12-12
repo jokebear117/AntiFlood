@@ -14,6 +14,7 @@ a real observation feed; there, a slow consumer would show up as lateness, which
 import argparse
 from collections import OrderedDict
 import json
+from pathlib import Path
 import queue
 import socket
 import subprocess
@@ -128,10 +129,11 @@ def main(argv=None):
     parser.add_argument("--queue", type=int, default=4, help="bounded queue length (intervals)")
     parser.add_argument("--intervals", type=int, help="stop after this many intervals")
     parser.add_argument("--threads", type=int)
+    parser.add_argument("--out-root", type=Path, help="directory under which to create the run")
     parser.add_argument("--display", action="store_true", help="also publish dashboard frames, as a live run does")
     args = parser.parse_args(argv)
     run_id = args.run_id or f"stream-{args.window}-{time.strftime('%Y%m%d-%H%M%S')}"
-    out = legacy.ROOT / "outputs/runs" / run_id
+    out = (args.out_root or legacy.ROOT / "outputs/runs") / run_id
     stream = RainStream(out, speed=args.speed, queue_size=args.queue)
     on_frame = None
     if args.display:
@@ -140,7 +142,7 @@ def main(argv=None):
         (out / "dashboard").mkdir(parents=True, exist_ok=True)
         on_frame = LiveFrames(out / "dashboard").append
     directory, manifest = run_event(args.static_dir, run_id=run_id, window=args.window, threads=args.threads,
-                                    stop_after=args.intervals, source=stream, on_frame=on_frame)
+                                    stop_after=args.intervals, source=stream, on_frame=on_frame, out_root=args.out_root)
     print(directory)
     print(json.dumps({k: manifest[k] for k in ("intervals_completed", "stopped", "timing_s", "peak_rss_mb")}, indent=1))
 

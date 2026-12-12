@@ -559,16 +559,19 @@ def check_8():
 def check_11():
     """Native static 30/60 m quadtree: both levels receive conservative XMI forcing."""
     import geopandas as gpd
+    import netCDF4
     from hydromt_sfincs import SfincsModel
     from shapely.geometry import box
 
+    from antiflood.sfincs_v2.coarsened_model import CommonGridMap, face_lookup
     from antiflood.sfincs_v2.worker import SfincsWorker
 
     grid = GridSpec(200000.0, 550000.0, 8, 8, DX)
     extent = grid.nx * DX
     root = ROOT / "c11_mixed"
-    root.mkdir(parents=True, exist_ok=True)
-    model = SfincsModel(root=str(root), mode="w+", write_gis=False)
+    model_dir = root / "model"
+    model_dir.mkdir(parents=True, exist_ok=True)
+    model = SfincsModel(root=str(model_dir), mode="w+", write_gis=False)
     refined = gpd.GeoDataFrame(
         {"refinement_level": [1]},
         geometry=[box(grid.x0 + 1, grid.y0 + 1, grid.x0 + 119, grid.y0 + 119)],
@@ -589,20 +592,33 @@ def check_11():
     model.config.set("tstart", T0.strftime("%Y%m%d %H%M%S"))
     model.config.set("tstop", (T0 + timedelta(seconds=600)).strftime("%Y%m%d %H%M%S"))
     model.config.set("dtmapout", 600)
+    model.config.set("storezvolume", 1)
     model.write()
 
-    with SfincsWorker(root, threads=2) as worker:
+    parents = np.ones((4, 4), dtype=bool)
+    parents[:2, :2] = False
+    mask = np.ones((grid.ny, grid.nx), dtype=np.uint8)
+    with netCDF4.Dataset(model_dir / "sfincs.nc") as written:
+        lookup = face_lookup({k: written[k][:] for k in ("mask", "level", "n", "m")}, grid, mask, parents)
+    np.savez_compressed(root / "face_mapping.npz", basis_face=lookup, basis_zmin=np.full(mask.shape, 10.0))
+    mapping = CommonGridMap(root, grid)
+    with SfincsWorker(model_dir, threads=2) as worker:
         x, y = worker.info["x"], worker.info["y"]
         fine = (x < grid.x0 + 120) & (y < grid.y0 + 120)
-        area = np.where(fine, DX**2, 60**2)
-        initial = worker.info["zs"]
-        final = worker.step(600, area * 0.01 / 600)
+        mapping.bind(worker.info, mask)
+        initial = mapping.expand(worker.info["zs"])
+        source = mapping.aggregate(np.full(mask.size, DX**2 * 0.01 / 600))
+        final = mapping.expand(worker.step(600, source))
 
-    volume = float(np.sum((final - initial) * area))
+    native_mask, _ = mapping.native_volume_masks(model_dir / "sfincs_map.nc", np.zeros(mask.shape, dtype=bool))
+    native = read_native_map(model_dir)
+    volume = float(np.nansum(native["subgrid_volume"][-1][native_mask == MSK_ACTIVE]))
+    native.close()
     expected = extent**2 * 0.01
     ok = (
         int(fine.sum()) == 16 and int((~fine).sum()) == 12
         and np.allclose(final - initial, 0.01, rtol=0, atol=1e-5)
+        and abs(source.sum() * 600 - expected) < 1e-9
         and abs(volume - expected) < 0.005 * expected
     )
     report(11, "native mixed 30/60 m quadtree", {
