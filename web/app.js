@@ -545,10 +545,6 @@ function renderDock() {
         : "주요 변화를 기다리는 중";
 }
 
-const solarLogo = el("solar-logo");
-solarLogo.addEventListener("load", () => { solarLogo.hidden = false; });
-if (solarLogo.complete && solarLogo.naturalWidth) solarLogo.hidden = false;
-
 async function init() {
   try {
     const [configuration, base, city] = await Promise.all([api(root + "/setup"), api("/api/map"), api("/api/map/seoul")]);

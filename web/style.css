@@ -171,7 +171,6 @@ progress:indeterminate { opacity: .45; }
 @keyframes solar-request { to { background-position: 0 0, -200% 0; } }
 .dock summary { display: flex; gap: 12px; align-items: center; padding: 8px 14px 8px 18px; min-height: 46px; border-radius: inherit; }
 .brand { display: inline-flex; gap: 6px; align-items: center; flex: none; }
-.brand img { height: 20px; width: auto; }
 .brand strong { font-weight: 500; }
 .dock summary > span:not(.brand) { flex: 1; min-width: 0; color: var(--text-secondary); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dock details[open]:not([data-pending]) #analysis-status { visibility: hidden; }

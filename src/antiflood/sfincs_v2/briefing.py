@@ -1298,11 +1298,15 @@ def replay(directory, ask=None, config=DetectConfig(), diverse=True, send=None, 
 
 
 PENDING = "briefing-pending"
+# Rebuilt for a finished run by scripts/briefing-replay.py; shown in place of its original briefing.ndjson.
+DERIVED = "briefing-structured.ndjson"
 
 
 def read_briefing(directory, until=None, shown=6):
     """Latest briefing, the latest attempt and recent detected changes up to a time."""
-    path = directory / "briefing.ndjson"
+    path = directory / DERIVED
+    if not path.is_file():
+        path = directory / "briefing.ndjson"
     marker = directory / PENDING
     # A marker older than one request timeout is left from a stopped run.
     pending = until is None and marker.is_file() and time.time() - marker.stat().st_mtime < AGENT_BUDGET_S + 5
