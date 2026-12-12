@@ -81,7 +81,7 @@ def shp_in(zip_path):
 
 
 class Grid5m:
-    """5 m lattice sharing the origin of the 30 m WCA2D/SFINCS grid, so 6 x 6 pixels make one cell."""
+    """5 m lattice sharing the origin of the 30 m SFINCS grid, so 6 x 6 pixels make one cell."""
 
     def __init__(self, coarse):
         factor = int(round(CELL_M / PIXEL_M))
@@ -126,7 +126,6 @@ def normalize_inputs(dataset, region, cache):
     import geopandas as gpd
     import pandas as pd
     import shapely
-    from shapely.geometry import box
     from rasterio.warp import transform_bounds
 
     files = sources(dataset)
@@ -673,7 +672,7 @@ def build(dataset=None, *, workers=6, skip_holdout=False):
         "description": "5 m terrain interpolated from NGII 1:5,000 continuous digital topographic map contours and spot heights",
         "grid": {"crs": f"EPSG:{CRS_EPSG}", "pixel_m": PIXEL_M, "width": grid.nx, "height": grid.ny,
                  "west": grid.west, "north": grid.north, "east": grid.east, "south": grid.south,
-                 "alignment": "same origin as the 30 m SFINCS/WCA2D grid (6 x 6 pixels per cell)",
+                 "alignment": "same origin as the 30 m SFINCS/grid (6 x 6 pixels per cell)",
                  "domain": "Seoul administrative boundary + 2000 m (prepare.domain_grid)"},
         "vertical": {"units": "m", "tin_pixels": "NGII map heights; the data manual (v5.1.1) states no vertical datum or unit; "
                                                  "Korean MSL (Incheon) presumed, not confirmed",

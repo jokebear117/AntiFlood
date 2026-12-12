@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-labelledby="title desc">
+<title id="title">AntiFlood | From rainfall to flood maps</title>
+<desc id="desc">Rainfall and a static Seoul model feed SFINCS. Maps and incremental analytics have separate output paths through saved results and FastAPI.</desc>
+<defs>
+<marker id="blue" markerWidth="9" markerHeight="9" refX="7.5" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#155baf"/></marker>
+<marker id="teal" markerWidth="9" markerHeight="9" refX="7.5" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#007669"/></marker>
+<marker id="ink" markerWidth="9" markerHeight="9" refX="7.5" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#142e46"/></marker>
+</defs>
+<rect width="1600" height="900" fill="white"/>
+<g font-family="Arial, sans-serif">
+<text x="58" y="69" font-size="44" font-weight="700" fill="#142e46">AntiFlood</text>
+<text x="306" y="68" font-size="34" font-weight="400" fill="#496277">From rainfall to flood maps</text>
+<text x="62" y="145" font-size="20" font-weight="700" fill="#142e46">01   DATA SOURCES</text>
+<text x="456" y="145" font-size="20" font-weight="700" fill="#155baf">02   SIMULATION</text>
+<text x="960" y="145" font-size="20" font-weight="700" fill="#007669">03   OUTPUTS</text>
+<text x="1300" y="145" font-size="20" font-weight="700" fill="#142e46">04   DASHBOARD</text>
+<rect x="60" y="180" width="330" height="122" rx="14" stroke="#c6d5e2" stroke-width="2" fill="#f6f9fc"/>
+<text x="84" y="227" font-size="27" font-weight="700" fill="#142e46">Rainfall data</text>
+<text x="84" y="268" font-size="22" font-weight="400" fill="#496277">47 gauges  /  10 min</text>
+<rect x="60" y="360" width="330" height="122" rx="14" stroke="#c6d5e2" stroke-width="2" fill="#f6f9fc"/>
+<text x="84" y="409" font-size="27" font-weight="700" fill="#142e46">Rainfall Producer</text>
+<text x="84" y="449" font-size="22" font-weight="400" fill="#496277">Archive replay</text>
+<rect x="60" y="550" width="330" height="246" rx="14" stroke="#c6d5e2" stroke-width="2" fill="#f6f9fc"/>
+<text x="84" y="601" font-size="26" font-weight="700" fill="#142e46">Static spatial model</text>
+<text x="84" y="648" font-size="22" font-weight="400" fill="#496277">Terrain and buildings</text>
+<text x="84" y="685" font-size="22" font-weight="400" fill="#496277">Roads and land cover</text>
+<text x="84" y="722" font-size="22" font-weight="400" fill="#496277">River levels and banks</text>
+<text x="84" y="759" font-size="22" font-weight="400" fill="#496277">Pumps and drainage</text>
+<path d="M225 302 V359" fill="none" stroke="#155baf" stroke-width="3" marker-end="url(#blue)"/>
+<path d="M390 422 H421 V241 H455" fill="none" stroke="#155baf" stroke-width="3" marker-end="url(#blue)"/>
+<rect x="456" y="180" width="432" height="122" rx="14" stroke="#bad5f6" stroke-width="2" fill="#eef6ff"/>
+<text x="480" y="227" font-size="27" font-weight="700" fill="#155baf">TCP Stream</text>
+<text x="480" y="268" font-size="22" font-weight="400" fill="#496277">Receiver  /  Bounded Queue (4)</text>
+<path d="M672 302 V359" fill="none" stroke="#155baf" stroke-width="3" marker-end="url(#blue)"/>
+<rect x="456" y="360" width="432" height="122" rx="14" stroke="#142e46" stroke-width="2" fill="#142e46"/>
+<text x="480" y="409" font-size="27" font-weight="700" fill="white">SFINCS Simulation Engine</text>
+<text x="480" y="449" font-size="22" font-weight="400" fill="#d5e7fa">30 m grid  /  2.5 m subgrid</text>
+<path d="M390 654 H423 V451 H455" fill="none" stroke="#142e46" stroke-width="3" marker-end="url(#ink)"/>
+<path d="M672 482 V549" fill="none" stroke="#155baf" stroke-width="3" marker-end="url(#blue)"/>
+<rect x="456" y="550" width="432" height="246" rx="14" stroke="#bad5f6" stroke-width="2" fill="#eef6ff"/>
+<text x="480" y="600" font-size="27" font-weight="700" fill="#155baf">Simulation Frames</text>
+<text x="480" y="650" font-size="22" font-weight="400" fill="#496277">Water surface elevation</text>
+<text x="480" y="687" font-size="22" font-weight="400" fill="#496277">Flooded fraction</text>
+<text x="480" y="724" font-size="22" font-weight="400" fill="#496277">Rainfall and depth maps</text>
+<rect x="960" y="180" width="272" height="202" rx="14" stroke="#c6d5e2" stroke-width="2" fill="#f6f9fc"/>
+<text x="981" y="228" font-size="26" font-weight="700" fill="#142e46">Saved results</text>
+<text x="981" y="270" font-size="22" font-weight="400" fill="#496277">NetCDF frames</text>
+<text x="981" y="309" font-size="22" font-weight="400" fill="#496277">Regional summaries</text>
+<text x="981" y="348" font-size="22" font-weight="400" fill="#496277">Event records</text>
+<rect x="960" y="461" width="584" height="335" rx="14" stroke="#98d4c8" stroke-width="2" fill="#edf9f6"/>
+<text x="988" y="513" font-size="29" font-weight="700" fill="#007669">Incremental Stream Analytics</text>
+<text x="990" y="566" font-size="19" font-weight="700" fill="#007669">01</text>
+<text x="1041" y="566" font-size="24" font-weight="400" fill="#142e46">Spatial Aggregation</text>
+<text x="990" y="613" font-size="19" font-weight="700" fill="#007669">02</text>
+<text x="1041" y="613" font-size="24" font-weight="400" fill="#142e46">Sliding Window</text>
+<text x="990" y="660" font-size="19" font-weight="700" fill="#007669">03</text>
+<text x="1041" y="660" font-size="24" font-weight="400" fill="#142e46">Incremental Aggregation</text>
+<text x="990" y="707" font-size="19" font-weight="700" fill="#007669">04</text>
+<text x="1041" y="707" font-size="24" font-weight="400" fill="#142e46">Jaccard Similarity</text>
+<text x="990" y="754" font-size="19" font-weight="700" fill="#007669">05</text>
+<text x="1041" y="754" font-size="24" font-weight="400" fill="#142e46">Standing Query</text>
+<rect x="1300" y="180" width="244" height="202" rx="14" stroke="#c6d5e2" stroke-width="2" fill="#f6f9fc"/>
+<text x="1322" y="228" font-size="25" font-weight="700" fill="#142e46">FastAPI → Web</text>
+<text x="1322" y="270" font-size="22" font-weight="400" fill="#496277">Simulation</text>
+<text x="1322" y="309" font-size="22" font-weight="400" fill="#496277">Replay</text>
+<text x="1322" y="348" font-size="22" font-weight="400" fill="#496277">Model</text>
+<path d="M888 609 H959" fill="none" stroke="#007669" stroke-width="3" marker-end="url(#teal)"/>
+<path d="M888 609 H923 V275 H959" fill="none" stroke="#155baf" stroke-width="3" marker-end="url(#blue)"/>
+<circle cx="923" cy="609" r="6" fill="#155baf"/>
+<path d="M1096 461 V383" fill="none" stroke="#007669" stroke-width="3" marker-end="url(#teal)"/>
+<path d="M1232 276 H1299" fill="none" stroke="#142e46" stroke-width="3" marker-end="url(#ink)"/>
+<path d="M1422 461 V383" fill="none" stroke="#007669" stroke-width="3" marker-end="url(#teal)"/>
+<path d="M225 796 V850 H1572 V276 H1545" fill="none" stroke="#142e46" stroke-width="3" marker-end="url(#ink)"/>
+<text x="595" y="841" font-size="20" font-weight="400" fill="#496277">Static map layers</text>
+</g></svg>

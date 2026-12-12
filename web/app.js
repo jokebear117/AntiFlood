@@ -394,14 +394,8 @@ el("next").onclick = () => {
   seekReplay(replayIndex + 1);
 };
 
-const solarSessions = new Map();
-const solarStatus = {completed: "Analysis completed", failed: "Analysis unavailable", cancelled: "Analysis stopped"};
 const SHOWN_EVENTS = 50;
 let dockEvents = [], eventsKey = "", eventsRequest;
-
-function solarText(text) {
-  return String(text ?? "").replace(/[·ㆍ・]/g, ",").replace(/[–—]/g, "-");
-}
 
 function area(m2) {
   return m2 >= 1e6 ? number.format(m2 / 1e6) + " km²" : number.format(Math.round(m2)) + " m²";
@@ -486,7 +480,7 @@ async function readEvents() {
 }
 
 function renderDock() {
-  const log = el("solar-history");
+  const log = el("analysis-history");
   log.replaceChildren();
   const groups = eventGroups(dockEvents);
   for (const group of groups.slice(-SHOWN_EVENTS).reverse()) {
@@ -506,41 +500,10 @@ function renderDock() {
     more.textContent = "Showing the latest " + SHOWN_EVENTS + " of " + groups.length + " detected changes.";
     log.append(more);
   }
-  for (const item of [...solarSessions.values()].reverse()) {
-    const detail = solarText(item.answer) || solarStatus[item.status] || "Analysis in progress";
-    const entry = document.createElement("li");
-    const time = document.createElement("time");
-    const when = new Date((item.finished_at ?? item.started_at) * 1000);
-    time.dateTime = when.toISOString();
-    time.textContent = whenText(when);
-    entry.append(time, detail);
-    for (const experiment of item.experiments ?? []) {
-      const description = {completed: "Scenario completed", failed: "Scenario failed", cancelled: "Scenario stopped",
-        queued: "Scenario queued", running: "Scenario calculating"}[experiment.status];
-      if (!description) continue;
-      const line = document.createElement("p");
-      line.textContent = experiment.status === "running" && experiment.progress > 0
-        ? description + " (" + Math.floor(experiment.progress * 100) + "%)" : description;
-      entry.append(line);
-    }
-    log.append(entry);
-  }
   const latest = groups.at(-1);
-  const session = [...solarSessions.values()].at(-1);
-  el("solar-status").textContent = latest ? clock.format(new Date(latest.time)) + "  " + latest.title
-    : session ? solarStatus[session.status] ? solarText(session.answer) || solarStatus[session.status] : "Analysis in progress"
+  el("analysis-status").textContent = latest ? clock.format(new Date(latest.time)) + "  " + latest.title
     : "Nothing detected yet";
-  el("solar-empty").hidden = Boolean(dockEvents.length || solarSessions.size);
-}
-
-async function readSolar() {
-  try {
-    const history = await api("/api/research/history");
-    for (const item of history) solarSessions.set(item.id, item);
-  } catch {
-    // Solar is optional; detected changes still show without it.
-  }
-  renderDock();
+  el("analysis-empty").hidden = Boolean(dockEvents.length);
 }
 
 async function init() {
@@ -572,5 +535,4 @@ async function init() {
 }
 
 init();
-readSolar();
-setInterval(readSolar, 8000);
+renderDock();

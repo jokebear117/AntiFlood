@@ -1,6 +1,6 @@
 """Integrated Seoul SFINCS model: every acquired layer applied on its own (§5 to §8).
 
-Cell mask. Domain = Seoul + 2 km on the WCA2D lattice. Edge cells open (msk=3) where D8 flow crosses the edge
+Cell mask. Domain = Seoul + 2 km on the lattice. Edge cells open (msk=3) where D8 flow crosses the edge
 (FABDEM outside the domain, reconstructed 30 m mean inside). Cells fully covered by buildings are excluded (msk=0).
 
 River. Rivers with matched HRFCO stations get a water-level boundary: cells fully inside the real-width water
@@ -28,7 +28,6 @@ from pathlib import Path
 import numpy as np
 import rasterio
 from rasterio.features import rasterize
-from rasterio.windows import Window
 from scipy import ndimage
 
 from .. import data as legacy
@@ -73,7 +72,6 @@ def ring_lines(cells_north, grid, name):
 
 
 def district_cells(grid):
-    from shapely.geometry import shape
     from rasterio.warp import transform_geom
 
     from ..regions import collection
@@ -404,7 +402,7 @@ def prepare_integrated(dataset=None, *, bbox=None, name=None, event_start=EVENT_
     manifest = write_manifest(out / "manifest.json", dataset, quality=quality, extra={
         "configuration": "integrated", "spatial_hash": out.name, "spatial_model": str(spatial_dir.relative_to(dataset)),
         "spatial_model_cache_key": smanifest["cache_key"],
-        "grid": {"crs": f"EPSG:{CRS_EPSG}", **grid.__dict__, "lattice": "WCA2D Seoul grid origin", "cells_by_mask": counts,
+        "grid": {"crs": f"EPSG:{CRS_EPSG}", **grid.__dict__, "lattice": "Seoul grid origin", "cells_by_mask": counts,
                  "subgrid_pixels": S, "subgrid_levels": 40},
         "domain": f"Seoul administrative boundary + {DOMAIN_BUFFER_M:.0f} m" + (f", clipped to {bbox}" if bbox else ""),
         "edge_rule": "msk=3 where D8 flow (Priority-Flood conditioned copy of FABDEM outside, reconstructed 30 m mean "

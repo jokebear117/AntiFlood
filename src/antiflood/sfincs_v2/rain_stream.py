@@ -2,7 +2,7 @@
 
     python -m antiflood.sfincs_v2.rain_stream --window extreme --speed 0 --queue 4 --intervals 48
 
-The producer (antiflood.producer, shared with WCA2D) replays the frozen 2022 archive. The receiver thread and the
+The producer (antiflood.producer) replays the frozen 2022 archive. The receiver thread and the
 bounded queue (antiflood.stream_transport) validate order, interval length and station values, and block when the
 queue is full, so the socket buffers fill and the producer's send blocks: no input is dropped or skipped. The SFINCS
 loop (run.run_event) takes one interval at a time and keeps the engine state between them.

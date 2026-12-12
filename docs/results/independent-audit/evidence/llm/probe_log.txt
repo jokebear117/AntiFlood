@@ -1,6 +1,0 @@
-{"case": "as_of_time_no_future", "status": "completed", "result_status": "completed", "seconds": 1.8, "requests": 1, "answer": "서울시(계산 범위 안), 08-08 20:00 KST (프레임 130): 물이 가장 깊게 쌓인 곳의 수심 3.743 m, 침수 면적 5.76 km²."}
-{"case": "nonexistent_period", "status": "completed", "result_status": "insufficient_data", "seconds": 2.6, "requests": 1, "answer": "특정 지역 하나의 값은 group_by=none과 region으로, 한 자치구 안의 행정동 비교는 group_by=dong과 within으로 지정하세요. 저장 시각 범위(08-07 22:20 KST ~ 08-09 07:10 KST) 밖입니다."}
-{"case": "false_premise_accuracy", "status": "completed", "result_status": "completed", "seconds": 3.4, "requests": 2, "answer": "두 계산은 같은 물리 조건에서 실행되어 저장 시각별 수심 RMSE가 0.0 m, 침수 영역 IoU가 1.0으로 일치했습니다. 따라서 Optimized가 Reference보다 수심을 더 정확하게 계산한 것이 아니라, 같은 물리 조건의 두 계산이 같은 수심을 낸 구현 일치도이며 예측 정확도의 차이는 아닙니다."}
-{"case": "region_confusion", "status": "completed", "result_status": "invalid_plan", "seconds": 2.4, "requests": 2, "answer": "질문을 분석으로 옮기지 못했습니다. 지역 이름, 지표, 시각을 더 구체적으로 적어 주세요."}
-{"case": "live_vs_saved", "status": "completed", "result_status": "invalid_plan", "seconds": 2.0, "requests": 2, "answer": "질문을 분석으로 옮기지 못했습니다. 지역 이름, 지표, 시각을 더 구체적으로 적어 주세요."}
-{"as_of_20kst": {"frame": "00130", "max_depth_m": 4.7258100509643555, "flooded_5cm_km2": 13.9005}, "event_max_depth_m": 9.659537315368652, "district_event_max_flooded_share": {"강북구": 0.01127, "강남구": 0.1417}}

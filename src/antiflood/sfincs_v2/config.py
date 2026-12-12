@@ -82,7 +82,7 @@ def raw_root(dataset):
 class Quality:
     """Flags written to manifests and frames. A flag names a gap or an assumption, never a measurement."""
 
-    terrain: str  # "dtm_5m" | "reconstructed_5m_provisional" | "coarse_fallback"
+    terrain: str  # "dtm_5m" | "reconstructed_5m_provisional"
     buildings: str  # "footprints" | "unavailable"
     landcover: str  # "landcover" | "worldcover_10m" | "fallback_uniform"
     river: str  # "observed_boundary_replay" | "river_disabled_scenario" | "scenario_stage"

@@ -311,7 +311,7 @@ def main():
                                       "below_0.8": int(sum(v < 0.8 for _, v in jac))} if jac else None,
         "config": QueryConfig().__dict__,
     }
-    out = ROOT / "docs/results/sfincs-v2" / f"stream-analysis-{args.run}.json"
+    out = run_dir / "stream-analysis.json"
     out.write_text(json.dumps(result, indent=1, ensure_ascii=False, default=float))
     print(json.dumps(result, indent=1, ensure_ascii=False, default=float))
 

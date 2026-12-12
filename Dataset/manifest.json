@@ -1415,5 +1415,25 @@
         "slots": 351
       }
     ]
+  },
+  "inputs_sha256": {
+    "raw/dem/N37E126_FABDEM_V1-2.tif": "c9eab34603f3bc8200ba78c7f4a5224c57b4f2662f7cd4a13e462c02786de04b",
+    "raw/dem/N37E127_FABDEM_V1-2.tif": "55a36559c83df1e6848f60a4acf9cc15a522e7ef8508679b948a11522b2c1b14",
+    "raw/rainfall/stations_epsg5181.zip": "7b2818a9e92f9c02608f40eb6f57e99d35ad265fc0b20562250c3c3eece0d42e",
+    "processed/seoul_drainage_capacity_30m.tif": "1f87c4fc4f739e2eacae4dab50b15eb3756d334d8ec4607f049ec277a966d295",
+    "processed/seoul_admin_regions_20220701.geojson": "0bbfd9793628f82dd210a7a4d811e073dc09bb8ea4f1dec86e2cad32071441cd",
+    "processed/seoul_boundary_2025.geojson": "e90e4a29d26565310ec1e8910e44cb95ebc43935417c1c353f7f79aa8c6f0d2c",
+    "raw/rainfall/rainfall_2022.zip": "f324bb48680e539269768d576efdc6b5fffa170058153c29ff04305747ac8035",
+    "raw/rainfall/oa-22715_2021-2024.zip": "90e8613712daad84dacbc91716586915dfad4e63e63143ee92dc031f75bb8f41",
+    "processed/rainfall/dd29a864a4248c24213333fd8f08494fbe5d1f1dfcbceec877f61f87cc3e5aa7.npy": "dd29a864a4248c24213333fd8f08494fbe5d1f1dfcbceec877f61f87cc3e5aa7",
+    "processed/rainfall/stations-1437c5a1a3a7fd800ce338963a0c144a52f5d09a21f923cd0fdfaf166bfafda2.csv": "1437c5a1a3a7fd800ce338963a0c144a52f5d09a21f923cd0fdfaf166bfafda2",
+    "raw/drainage/RAINPUMP.zip": "c51a5cb7834534034277d43a70bf2b0673f06a4e36c28bb416f893bdb45ee592",
+    "processed/seoul_pump_capacity_by_district.csv": "b8a9db7a1e74ec6802ed9bb547951ae7a8cbce04c1e1a9ad680bf3b4cac2fc10",
+    "raw/dem/fabdem_readme.txt": "5035c8bc614af0de7ae78f7ef16d19191039e55ff1129a778582c4395c68454e",
+    "raw/rainfall/stations_bessel.csv": "d0cd42f8074823d65576405e22dce6c37864a523f8baca4cf4be3afac54103f3"
+  },
+  "model_sha256": {
+    "processed/sfincs_v2/seoul_final": "a29e7fde027d635a4a4a3bb52ff0b47b0000dc61bf44a5b2b5d9bd997d0d465e",
+    "processed/sfincs_v2/spatial_model": "64ae4260217bb6b9cd97613c6bc88270f8aa96cc0de1a3489aa6a45076183adc"
   }
 }

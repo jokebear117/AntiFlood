@@ -1,331 +1,37 @@
-# AntiFlood Dataset
+# 서울 강우와 SFINCS 입력 자료
 
-AntiFlood가 2022년 서울 강우를 10분 단위로 재생하고, 모의 침수 범위를 2022년 8월 8~9일 침수흔적과 비교하는 데 쓰는 자료를 정리한다. 현재 계산에 직접 들어가는 자료는 강우, FABDEM 30m 지형, 배수능력 래스터, 행정구역 경계다. 2026년 12월에 국토지리정보원 1:5,000 연속수치지형도(등고선, 표고점, 실폭하천, 도로경계)와 GIS건물통합정보를 추가로 받았고, 등고선과 표고점으로 5m 재구성 지형을 만들었다. 새 자료와 재구성 지형은 SFINCS 통합 구성의 정적 모델에 들어가며, WCA2D 계산 경로에는 연결하지 않았다.
+[매니페스트](manifest.json)는 동결 강우의 관측소 순서, 품질 코드, 원본 식별자와 SHA-256을 기록한다. `inputs_sha256`은 개별 파일 14개, `model_sha256`은 두 모델 폴더의 상대 경로와 파일 내용을 검증한다. [설치 안내](../docs/RUNNING.md)의 검사에 통과하려면 아래 구성을 그대로 사용한다.
 
-## 1. Dataset Overview
+## 필요한 파일
 
-`raw/`에는 제공기관에서 받은 파일을 이름과 내용 그대로 두고, `processed/`에는 원본에서 잘라내거나 집계하거나 새로 계산한 파일을 둔다. AntiFlood 2.0(SFINCS subgrid) 경로에 쓰려고 받은 자료는 `raw/sfincs_v2/`와 `processed/sfincs_v2/` 아래에 따로 모았다. 용량과 이용 조건 때문에 저장소에는 이 README, [매니페스트](manifest.json), `processed/`의 행정경계 두 파일, 배수능력 래스터, 자치구별 펌프 용량 CSV만 포함한다. 나머지는 로컬에만 있다. 강우, 관측소와 펌프장 위치, FABDEM 타일, 침수흔적도, 행정동 원본은 `python -m antiflood.prepare`가 내려받는다([설치 및 실행](../docs/RUNNING.md)). 그 밖의 원본은 아래 각 절의 출처에서 직접 받아야 하며, 적어 둔 용량(바이트, B)과 해시로 같은 파일인지 확인한다.
+아래 경로는 모두 `Dataset/` 기준이다. Git에는 경계 두 개와 배수 자료 두 개, 이 문서와 매니페스트가 있다. 나머지 파일은 이용 조건을 확인한 뒤 프로젝트 제공자에게 동결본을 받아야 한다. 공개 다운로드 주소는 없다. 원본 기관에서 다시 받은 최신 자료를 그대로 넣으면 동결본의 해시와 다를 수 있다.
 
-아래 표의 "엔진 연결"은 파일이 실제 계산 입력으로 읽히는지를 뜻한다. 파일을 확보했다고 연결된 것으로 표시하지 않았다.
-
-| 분류 | 데이터셋 | 확보 상태 | 엔진 연결 |
-| --- | --- | --- | --- |
-| 지형 | FABDEM V1-2 30m | 확보 | WCA2D 지형, SFINCS 대체 구성 지형 |
-| 지형 | 국토지리정보원 5m DEM 원본 | 미확보 | 없음 |
-| 지형 | 연속수치지형도 등고선, 표고점 (1:5,000) | 확보 | 없음. 5m 재구성 지형의 입력 |
-| 지형 | 5m 재구성 지형 | 생성 | SFINCS 통합 구성의 Ground DEM |
-| 건물 | GIS건물통합정보 (서울, 인천, 경기) | 확보 | SFINCS 통합 구성의 건물 벽, 막힌 셀 경계, 지붕 강우 전달 |
-| 도로 | 연속수치지형도 도로경계 면 | 확보 | SFINCS 통합 구성의 지표 분류 |
-| 토지피복 | 세분류 토지피복지도 | 미확보 | 없음 |
-| 강우 | 서울시 10분 강우 (동결) | 확보 | WCA2D, SFINCS 강우 입력 |
-| 하천 | 연속수치지형도 실폭하천 면 | 확보 | SFINCS 통합 구성의 수역 마스크와 하천 경계 셀. 5m 재구성 지형의 표고점 제외와 FABDEM 대체 판정 |
-| 하천 | 하천 중심선, 하천구역 | 확보 | 실폭하천 면에 하천 이름을 붙이는 데 사용 |
-| 하천 수위 | 한강홍수통제소 10분 수위 | 일부 확보 | SFINCS 통합 구성의 하천 수위 경계 (2022-07-31~08-31) |
-| 배수 | 빗물펌프장 위치, 펌프 용량, 배수능력 래스터 | 확보 | WCA2D 배수능력. SFINCS는 표시와 연결표만 |
-| 배수 | 하수관로 수위 2022 | 확보 | 없음. 비교 참고 |
-| 침수 기록 | 2022 침수흔적도, 사건 보고서 | 확보 | 없음. 공간 비교에만 사용 |
-| 행정구역 | 서울시 경계, 행정동 경계 | 확보 | 계산 영역과 구별 집계 |
-
-### 행정구역 경계
-
-| 상태 | 원본 파일 | 기준 시점과 검증 |
-| --- | --- | --- |
-| 확보 완료 | `raw/admin/HangJeongDong_ver20220701.geojson` · 34,872,077 B | 통계청 SGIS가 공개한 전국 행정동 경계를 시점별로 보존한 vuski/admdongkor의 2022-07-01 판본이다. 커밋 `7360288`의 파일을 받아 SHA-256 `f1b3c582…cef3ba`를 확인했다. EPSG:4326(CRS84) GeoJSON, UTF-8, 3,513개 행정동이며 속성은 `adm_cd2`(10자리 행정기관코드), `adm_cd8`(통계청 8자리 코드), `adm_nm`, `sgg`(시군구 코드), `sggnm`이다. 행정동 경계이며 법정동이 아니다. 원자료는 SGIS 공공누리 제1유형(출처표시), 가공물은 CC BY 4.0이다. [저장소](https://github.com/vuski/admdongkor/tree/master/ver20220701) · [SGIS 자료제공](https://sgis.mods.go.kr/view/pss/openDataIntrcn) |
-
-SGIS 포털의 공식 경계 파일은 로그인 후 자료 신청이 필요해 이 판본을 썼다. 2022년 8월 8일 호우 직전 시점이라 당시 행정동 체계와 맞는다. 저장소 설명은 일부 행정동 경계가 실제와 어긋날 수 있다고 적고 있으며, 정밀한 경계가 필요하면 도로명주소 구역도(TL_SCCO_GEMD)를 신청해 비교해야 한다. 이 원본에서 만든 서울 행정동·자치구 파일과 서울시 경계는 [9절](#9-processed-datasets)에 있다.
-
-## 2. Terrain Data
-
-현재 엔진이 쓰는 지형은 FABDEM 30m다. 국토지리정보원의 5m DEM 원본은 받지 못해서, 같은 기관의 1:5,000 연속수치지형도 등고선과 표고점으로 5m 지형을 재구성했다([9절](#재구성-지형-5m)). 재구성 지형은 지도에 그려진 높이를 보간한 값이므로 5m 측량 DEM이 아니다.
-
-### FABDEM V1-2
-
-| 상태 | 원본 파일 | 기준 시점과 검증 |
-| --- | --- | --- |
-| 확보 완료 | `raw/dem/N37E127_FABDEM_V1-2.tif` · 29,241,892 B, `raw/dem/fabdem_readme.txt` · 18,866 B | Bristol 대학교의 FABDEM V1-2. 공식 묶음 ZIP에서 내려받은 동부 타일(북위 37~38°, 동경 127~128°)의 CRC `a0b509db`와 GeoTIFF 픽셀 읽기를 확인했다. 3,600 × 3,600 Float32, 약 30 m급(1각초), 수평 WGS 84(EPSG:4326), 수직 EGM2008(EPSG:3855, m), NoData `-9999`. 수직 기준은 제작자 설명서에 명시돼 있다. CC BY-NC-SA 4.0으로, 비상업 재배포 시 출처 표시와 동일 조건이 필요하다. [공식 자료](https://doi.org/10.5523/bris.s5hqmjcdj8yo2ibzi9b4ew3sn) · [원본 묶음 ZIP](https://data.bris.ac.uk/datasets/s5hqmjcdj8yo2ibzi9b4ew3sn/N30E120-N40E130_FABDEM_V1-2.zip) · [제작자 설명서](https://data.bris.ac.uk/datasets/s5hqmjcdj8yo2ibzi9b4ew3sn/readme.txt) |
-| 확보 완료 | `raw/dem/N37E126_FABDEM_V1-2.tif` · 14,408,799 B | 서울 서부 영역을 위해 같은 공식 묶음에서 받은 서부 타일이다. CRC `f4c0f290`, EPSG:4326의 3,600 × 3,600 Float32이며 NoData는 -9999다. 동부 타일과 해상도·수직 기준·이용 조건이 같다. |
-
-FABDEM은 건물과 수목 높이의 영향을 줄인 지표면 근사 자료다. 2023년 공개한 V1-2의 기반 자료는 Copernicus DEM 2021_1이며, 대체 자료를 쓴 일부 영역을 제외한 주 관측 기간은 2011~2015년이다. 서울 타일의 개별 관측일과 2022년 당시 지형 변화량은 확인하지 못했다. 실행 로더는 요청 범위에서 두 타일을 연결한 뒤 30m 투영 격자로 쌍선형 보간한다. 경도 127°를 가로지르는 영역에서 양쪽 셀을 NoData 없이 읽는 것을 확인했다. 이 해상도로는 저지대와 대략적인 흐름을 살필 수 있지만, 도로 횡단 경사, 연석, 지하 진입부는 표현하지 못한다. [FABDEM 제작 논문](https://doi.org/10.1088/1748-9326/ac4d4f) · [Copernicus DEM 제품 설명](https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM)
-
-`processed/fabdem_gangnam_1arcsec.tif`(105,823 B)는 동부 타일에서 경도 127.005~127.065°, 위도 37.470~37.535° 구간을 보간 없이 잘라낸 강남역 주변 234행 × 216열이다. 강남역 포함과 NoData 0개를 확인했다. 임시 확인용 범위이며 5개 배수분구 전체를 포함하는지는 확인하지 않았다.
-
-### 국토지리정보원 5m DEM 원본 (미확보)
-
-국토정보맵의 공개DEM은 90m 격자(EPSG:5179)만 내려받을 수 있었고, 5m 선택 항목은 확인하지 못했다. LX 공간정보 안심구역은 전국 5m DEM을 공개제한 자료로 안내하며 1:5,000 도엽별 이용 신청과 별도 반출 심사가 필요하다. 2026년 11월 18일자 국토정보플랫폼 문의가 처리된 것은 확인했지만 답변 내용(개인 신청 자격, 파일 반출 가능 여부)은 비공개라 모른다. 경위와 링크는 [확보 보고서](raw/sfincs_v2/ACQUISITION_REPORT.md#ds01-고해상도-dem)에 있다. `raw/sfincs_v2/dem_5m/`는 이 원본을 위한 자리로 비어 있다. 이 폴더에 파일이 생기면 SFINCS 매니페스트가 DS01을 확보로 판정하므로, 재구성 지형을 여기에 넣지 않는다.
-
-### 연속수치지형도 등고선과 표고점
-
-국토교통부 국토지리정보원의 전국 연속수치지형도 중 1:5,000 축척(N3 계열) 지형 레이어다. 브이월드에서 받았으며, 등고선은 시도별로 나뉜 번호 파일로 배포된다. 같이 받은 `시도별_등고선_파일_목록.xlsx`는 서울(시도 코드 11000)이 17·18·19번 파일에 걸쳐 있다고 적는다. 인천과 경기는 다른 번호에도 걸쳐 있지만, 재구성 지형의 입력 지원 거리를 보면 받은 세 파일과 표고점이 서울+2km 계산 영역 전체를 덮는다([9절](#재구성-지형-5m)).
-
-| 항목 | 등고선 `N3L_F0010000` | 표고점 `N3P_F0020000` |
-| --- | --- | --- |
-| 저장 경로 | `raw/sfincs_v2/contours/` | `raw/sfincs_v2/spot_heights/` |
-| 원본 파일 | `(연속수치지형도)등고선_017.zip` · 652,303,926 B, `…_018.zip` · 1,057,863,039 B, `…_019.zip` · 1,292,345,841 B | `N3P_F0020000.zip` · 131,987,226 B |
-| SHA-256 | 017 `3607b2c9…`, 018 `77ea0ae6…`, 019 `1f358847…` | `c2546c9b…` |
-| 형식 | ZIP 안의 Shapefile(LineString, 2D) | ZIP 안의 Shapefile(Point, 2D) |
-| 피처 수 | 017 100,000, 018 180,000, 019 88,941 | 전국 5,378,365 |
-| 공간 범위 | 017·018은 수도권과 중부, 019는 남북으로 긴 범위(EPSG:5179 경계상자 기준) | 전국 |
-| 제작 시점 | DBF 갱신일 2025-09-10. 피처별 제작정보 `FMTA`는 갱신 영역 일련번호이며 촬영·측량 연도는 미확인 | DBF 갱신일 2025-09-09. 촬영·측량 연도 미확인 |
-| 축척 | 1:5,000 | 1:5,000 |
-| 수평 좌표계 | KGD2002 / Unified CS(EPSG:5179), PRJ와 shp.xml에 명시 | 같음 |
-| 수직 기준면 | 미확인. 설명서 v5.1.1과 메타데이터에 기준면 표기가 없다. 국가 기본도는 인천만 평균해수면을 쓰는 것으로 알려져 있으나 이 파일에서 확인하지 못했다 | 같음 |
-| 높이 필드 | `CONT`(등고수치, NUMBER(7,2)). shp.xml의 처리 이력상 원천 필드 `CTRLN_HG`(정수형)를 옮긴 값. Z 좌표는 없다 | `NUME`(수치, NUMBER(7,2)). 원천 `ALPT_HG`(실수형). Z 좌표는 없다 |
-| 단위 | m로 판단. 설명서에 단위 표기는 없고 값 범위와 등고 간격이 m 단위와 맞는다 | 같음 |
-| 기타 필드 | `DIVI` 구분(CTD001 계곡선, CTD002 주곡선, CTD003 간곡선), `SCLS` 통합코드(F00171xx 볼록지, F00172xx 오목지), `UFID`, `FMTA` | `SCLS` F0027217(표고점), `UFID`, `FMTA` |
-| 실측 여부 | 지도 제작 과정에서 도화한 등고선. 개별 측량 방법(`MESRMTH_SE`)은 배포 파일에 없다 | 도화 또는 측량 표고점. 개별 방법은 배포 파일에 없다 |
-| 이용 조건 | 브이월드 배포 조건 미확인. 국가 공간정보의 외부 반출 제한 규정이 적용될 수 있어 로컬 보관만 한다 | 같음 |
-| AntiFlood 활용 | 5m 재구성 지형의 구조선 입력 | 5m 재구성 지형의 점 입력 |
-
-`raw/sfincs_v2/연속수치지형도_데이터_설명서.pdf`(755,629 B, SHA-256 `a392799b…`)는 국토지리정보원 「전국 연속수치지형도 코드 및 레이어 설명서」 v5.1.1이다. 레이어 명명 규칙(N 다음 숫자 1·3·4가 1:1,000·1:5,000·1:25,000), 위 필드 정의와 코드표를 여기서 확인했다.
-
-## 3. Buildings
-
-| 항목 | GIS건물통합정보 `AL_D010` |
+| 경로 | 내용과 용도 |
 | --- | --- |
-| 제공기관 | 국토교통부. 브이월드 전체 배포본 |
-| 저장 경로 | `raw/sfincs_v2/buildings/` |
-| 원본 파일 | `AL_D010_11_20261209.zip`(서울) · 140,177,670 B, `AL_D010_28_20261209.zip`(인천) · 55,535,559 B, `AL_D010_41_20261209.zip`(경기) · 394,980,805 B |
-| SHA-256 | 서울 `be86e255…`, 인천 `b5735c59…`, 경기 `d23c803a…` |
-| 형식 | Shapefile(Polygon), 시도별. 경기 ZIP에는 `AL_D010_41_20261209.shp`, `(2).shp`, `(3).shp` 세 파일이 들어 있다 |
-| 피처 수 | 서울 695,789, 인천 310,214, 경기 1,000,000 + 1,000,000 + 298,195 |
-| 시간 범위 | 파일명의 기준일 2026-12-09, 표본 피처의 `A22` 2026/12/06. 2022년 8월 당시의 건물과 다를 수 있다 |
-| 공간 범위 | 시도별 전역. 서울 파일의 경계상자는 서울 밖까지 넓게 잡혀 있어 일부 피처의 위치 확인이 필요하다 |
-| 수평 좌표계 | KGD2002 / Central Belt 2010(EPSG:5186). 계산 격자(EPSG:5181)와 다르다 |
-| 수직 기준면 | 해당 없음(높이는 건물 자체 높이) |
-| 주요 필드 | 파일 필드명은 `A0`~`A28` 코드다. 「국가정보자원 개방·공유체계 공간정보 컬럼정의서」 1.8 GIS건물통합정보조회서비스가 `A0`~`A22`를 정의한다. AntiFlood는 `A1` GIS건물통합식별번호, `A9` 건축물용도명, `A13` 사용승인일자, `A16` 높이("건물의 높이", 단위 표기 없음, m로 읽음)만 쓴다. `A23`~`A28`은 정의서에 없으므로 층수로 보이는 `A26`도 쓰지 않는다. 서울 계산 영역 698,505동 가운데 `A16`이 0보다 큰 건물은 307,397동(44%)이다 |
-| 실측 여부 | 건축물대장과 도형을 결합한 행정 자료. 높이의 측정 방법 미확인 |
-| 이용 조건 | 공공데이터포털 표기 공공누리 제1유형(출처표시) |
-| AntiFlood 활용 | SFINCS 통합 구성의 건물 장애물과 지붕 강우 전달([9절](#sfincs-통합-공간-모델)). 대시보드 3D 건물 표시 |
+| `processed/sfincs_v2/seoul_final/` | 30m 계산 격자, 하천 수위, 지형, 펌프 연결과 셀 대응표 |
+| `processed/sfincs_v2/spatial_model/` | 2.5m 지표 자료, 셀 통계, 지형과 건물 표시용 `display/` 포함 |
+| `processed/rainfall/` | `dd29a864a4248c24213333fd8f08494fbe5d1f1dfcbceec877f61f87cc3e5aa7.npy`와 `stations-1437c5a1a3a7fd800ce338963a0c144a52f5d09a21f923cd0fdfaf166bfafda2.csv` |
+| `raw/rainfall/` | `rainfall_2022.zip`, `oa-22715_2021-2024.zip`, `stations_bessel.csv`, `stations_epsg5181.zip`. 원본 대조와 관측소 위치 확인에 사용 |
+| `raw/dem/` | `N37E126_FABDEM_V1-2.tif`, `N37E127_FABDEM_V1-2.tif`, 원저작권 고지를 담은 `fabdem_readme.txt` |
+| `raw/drainage/` | `RAINPUMP.zip` 펌프장 위치 |
+| `processed/` | `seoul_admin_regions_20220701.geojson`, `seoul_boundary_2025.geojson`, `seoul_drainage_capacity_30m.tif`, `seoul_pump_capacity_by_district.csv` |
 
-통합 구성은 `A1`과 도형이 같은 중복 397동을 지우고, 사용승인일이 2022년 8월 31일 뒤인 757동은 계산에서 빼고 표시에만 남긴다. 건물 면적의 2.5m 화소는 지면 위 6m 가상 벽으로 올리며, 이 높이는 실제 건물 높이가 아니라 물이 넘지 못하게 하는 계산용 값이다. 화면의 3D 높이는 `A16` 기록값만 쓰고, 기록이 없는 건물은 평면으로 그린다. 높이를 층수나 다른 값으로 추정하지 않았다.
+두 모델과 14개 파일의 합계는 4,907,673,034바이트다. 이 중 Git에 들어 있는 네 파일을 제외한 외부 전달분은 4,906,548,056바이트다. 원본 ZIP은 풀지 않는다. 수치지도 원본이나 시설 보고서 원문은 모델 재구축과 출처 확인용이며 실행에는 필요 없다.
 
-## 4. Roads and Land Cover
+## 출처와 가공
 
-| 항목 | 연속수치지형도 도로경계 면 `N3A_A0010000` |
+| 제공 기관과 확보 경로 | 사용 방법과 이용 조건 |
 | --- | --- |
-| 제공기관 | 국토교통부 국토지리정보원, 브이월드 |
-| 저장 경로 | `raw/sfincs_v2/roads/` |
-| 원본 파일 | `(연속수치지형도)도로경계_면_001.zip` · 773,432,615 B, `…_002.zip` · 989,356,899 B |
-| SHA-256 | 001 `4bc564bb…`, 002 `7ad329ca…` |
-| 형식 | Shapefile(Polygon). 001에는 공간 인덱스 `.sbn`·`.sbx`가 있다 |
-| 피처 수와 범위 | 001 3,999,999, 002 4,971,150. 둘 다 전국에 가까운 경계상자 |
-| 시간 범위 | DBF 갱신일 2025-09-10. 피처별 제작 연도 미확인 |
-| 축척과 좌표계 | 1:5,000, EPSG:5179 |
-| 주요 필드 | `SCLS` 도로 구분(예: A0013118 부지안도로, A0013111 고속국도), `UFID`, `FMTA`. 폭과 포장 속성은 이 레이어에 없다 |
-| 실측 여부 | 지도 도화로 그린 도로 점유 영역. 높이 정보 없음 |
-| 이용 조건 | 등고선과 같음, 미확인 |
-| AntiFlood 활용 | SFINCS 통합 구성에서 도로 화소를 불투수면으로 분류한다. 높이가 없어 지형 보간과 연석 표현에는 쓰지 않았다 |
-
-세분류 토지피복지도(기후에너지환경부)는 받지 못했다. 환경공간정보서비스의 자료 신청 화면에서 인증서 이름 불일치 오류가 나서 신청하지 못했다. 자세한 내용은 [확보 보고서](raw/sfincs_v2/ACQUISITION_REPORT.md#ds03-세분류-토지피복지도)에 있다. 대신 통합 구성은 아래의 전 지구 토지피복 자료를 쓴다. 대체 구성(`seoul_coarse`)은 여전히 Manning n 0.04, 침투 0, 미세 저류 1mm를 전 영역에 쓴다.
-
-| 항목 | ESA WorldCover 2021 v200 (10m) |
-| --- | --- |
-| 제공기관 | 유럽우주국(ESA). [공식 배포 경로](https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/) |
-| 저장 경로와 파일 | `raw/sfincs_v2/worldcover/ESA_WorldCover_10m_2021_v200_N36E126_Map.tif` · 87,371,384 B, SHA-256 `85e6cfa1…`. 서버 Last-Modified 2022-10-26 |
-| 형식과 범위 | GeoTIFF, EPSG:4326, 36,000 × 36,000 화소(북위 36~39도, 동경 126~129도). NoData 0 |
-| 시간 범위 | 2021년 위성 영상 분류. 2022년 8월과 1년 남짓 차이 |
-| 이용 조건 | CC BY 4.0 |
-| AntiFlood 활용 | 건물, 하천, 도로가 아닌 화소의 지표 분류. 최근린으로 2.5m 격자에 옮긴다. 분류 코드 50(Built-up)은 "개발지"라는 분류이며 측정한 불투수율이 아니다 |
-
-지표 분류의 우선순위는 건물 > 실폭하천 > 도로 > WorldCover > unknown이다. WorldCover 코드는 10 forest, 20·30·100 grassland, 40 cropland, 50 impervious, 60 bare, 70 unknown, 80 water, 90·95 wetland로 옮긴다. 분류별 Manning n, 침투, 미세 저류 값은 `src/antiflood/sfincs_v2/config.py`의 `SURFACE_CLASSES`에 있으며 서울에서 측정한 값이 아닌 초기 가정이다. 침투와 미세 저류는 AntiFlood의 강우 분배 단계에서 한 번만 빼고, SFINCS 자체의 침투와 강우 입력은 끈다.
-
-## 5. Rainfall
-
-최종 강우 배열의 SHA-256은 `dd29a864a4248c24213333fd8f08494fbe5d1f1dfcbceec877f61f87cc3e5aa7`이다. 이 배열과 매니페스트의 253개 연속 기간을 연구 기준으로 동결했다. 연간 강우는 관측·추정·미확정 상태를 구분해 분석하고, 침수는 초기 조건을 명시한 연속 기간별로 분석한다. [동결 입력](../docs/RESEARCH.md#22-동결-입력) · [호우와 침수 분석 기간](../docs/RESEARCH.md#24-대표-실험-기간)
-
-2022년 52,560개 구간, 좌표를 확인한 관측소 47곳을 정규화했다. OA-1168 실측 2,237,837개를 보존하고 OA-22715 실측 6,100개를 보완했다. 남은 결측 가운데 72,661개는 같은 구간의 실제 관측값을 역거리 가중 평균(IDW)으로 추정했다. 5,020구간은 아직 한 곳 이상 미확정이며, 47곳 모두 입력이 확정된 구간은 47,540개다. 전체 연도를 하나의 연속 모의로 계산할 수 없다. [자료 품질](../docs/RESEARCH.md#21-원본-강우의-품질) · [추정 검증과 한계](../docs/RESEARCH.md#22-동결-입력)
-
-저장소 루트의 설치된 Python 환경에서 다음 명령을 실행한다.
-
-```bash
-python -m antiflood.prepare
-```
-
-강우 자료를 이미 받았다면 `python -m antiflood.rainfall_build`로 오프라인에서 다시 생성할 수 있다. [매니페스트](manifest.json)는 원본과 산출물의 SHA-256, 관측소 매핑, 47곳 기준 연속 구간, 추정 규칙을 기록한다. `processed/rainfall/`의 배열에는 10분 우량(mm)과 관측 출처, 추정 또는 미확정 상태가 함께 들어간다. 인덱스 0은 2022년 1월 1일 00:00 KST에 시작한다. 예를 들어 13:09 관측은 13:00 이상 13:10 미만의 누적량이며 송신기는 13:10에 해당하는 재생 시각에 공급한다. 오프라인 추정이 포함된 연구 입력의 재생은 당시 실시간 관측의 재현과는 별개다.
-
-서울 기본 격자의 관측소 배정 배열에는 셀별 관측소 인덱스, 인덱스 순서대로 나열한 관측소 코드, 격자 변환과 좌표계가 들어 있다. 인덱스 `-1`은 계산 영역 밖이다. `python scripts/audit-dataset-inputs.py`로 다시 생성한다. [공간 배정 및 SHA-256](../dataset-audit/spatial_consistency.json)
-
-| 상태 | 원본 파일 | 기준 시점과 검증 |
-| --- | --- | --- |
-| 확보 완료 | `raw/rainfall/rainfall_2022.zip` · 6,402,218 B | 2022년 서울시 월별 CSV 12개, CP949. 8월 파일의 212,458행 중 8월 7~10일 관측 27,050행과 48개 관측소 ID를 확인했다. [서울시 치수안전과 OA-1168](https://data.seoul.go.kr/dataList/OA-1168/F/1/datasetView.do) |
-| 확보 완료 | `raw/rainfall/oa-22715_2021-2024.zip` · 23,391,436 B | 관측소별 2022년 CSV 48개. 좌표가 확인된 47곳에 대해 같은 관측소와 정규 시각으로 대조했다. [서울시 과거 강우량 OA-22715](https://data.seoul.go.kr/dataList/OA-22715/F/1/datasetView.do) |
-| 확보 완료 | `raw/rainfall/stations_epsg5181.zip` · 2,980 B | 서울시가 EPSG:5181로 공개한 관측소 위치 Shapefile이다. `GAUGE_CODE`로 관측 48개 지점 중 47개를 연결했다. 위치가 없는 `1104`는 계산에 쓰지 않는다. 공개 목록의 파일 수정일은 2022-11-11이다. [서울시 치수안전과 OA-1168](https://data.seoul.go.kr/dataList/OA-1168/F/1/datasetView.do) |
-| 참고 | `raw/rainfall/stations_bessel.csv` · 4,162 B | 2025-05-09에 수정된 위치 목록 47행이다. 좌표계 식별자가 확인되지 않아 재생에 쓰지 않는다. |
-| 신청 필요 | 기상청 강남(400)·서초(401)·동작(410) AWS 및 서울(108) ASOS | 공식 보고서에서 기상청 1분 관측 집계값을 확보했다. 원시 AWS 파일은 기상자료개방포털 로그인 후 8월 8일과 9일을 각각 조회하거나 파일셋에서 신청한다. 서울시 관측소 코드 체계와 별개다. [기상청 AWS](https://data.kma.go.kr/data/grnd/selectAwsRltmList.do?pgmNo=56) · [ASOS](https://data.kma.go.kr/data/grnd/selectAsosRltmList.do?pgmNo=36) |
-
-10분 재생 CSV는 UTF-8이며 `timestamp` ← 자료수집 시각, `station_id` ← 강우량계 코드, `rainfall_mm` ← 10분우량으로 매핑했다. UTC+09:00을 붙이고 시각과 관측소 ID 순으로 정렬했다. 8월 7일 00:09부터 10일 23:59까지 같은 관측소·시각 조합의 중복, 빈 강우량, 음수 강우량은 없었다. 전체 행 중 52행은 통상적인 10분 종료분(09·19·29·39·49·59분)과 달랐고, 예상한 정규 슬롯 27,648개 중 650개에서 해당 시각의 관측을 찾지 못했다. 정규 시각 외 관측도 10분 CSV에 보존했다. 예를 들어 시각이 13:09라면 서울시 정의상 13:00:00~13:09:59의 누적량이다. [서울시 강우량 데이터 설명](https://data.seoul.go.kr/bsp/wgs/dataView/data300View/1115.do)
-
-시간별 집계 CSV는 KST 정시를 시작으로 하는 96시간과 48개 지점, 총 4,608행이다. 해당 시간의 정규 관측 6개가 모두 있는 4,417행만 합산했다. 나머지 191행의 `rainfall_mm`은 공란이고, `on_grid_sample_count`에 실제 정규 슬롯 개수를 기록했다. 비정규 시각의 자료는 포함 구간이 겹칠 수 있어 시간 합계에서 제외했다.
-
-재생에서는 EPSG:5181 위치 자료를 사용한다. 2022년 8월 당일의 위치 이력은 확인하지 못했다. 각 계산 셀에 가장 가까운 관측소를 배정하며, 관측소와 셀의 거리가 12 km를 넘는 범위는 계산 대상에서 제외하도록 설정 범위를 줄여야 한다. 서울시 포털은 두 강우 원본의 이용허락범위를 제한 없음으로 표시한다. [서울시 강우량 정보](https://data.seoul.go.kr/dataList/OA-1168/A/1/datasetView.do)
-
-강우와 침수 원본은 서울시 파일 목록의 다운로드 폼에서 받았다. [공식 파일 서버](https://datafile.seoul.go.kr/bigfile/iot/inf/nio_download.do?&useCache=false)에 POST로 다음 값을 보낸다. 모든 요청의 `seqNo`는 빈 값이다.
-
-| 파일 | `infId` | `infSeq` | `seq` |
-| --- | --- | --- | --- |
-| 2022년 강우 ZIP | OA-1168 | 3 | 202214 |
-| 2021~2024년 관측소별 강우 ZIP | OA-22715 | 1 | 3 |
-| 관측소 위치 CSV | OA-1168 | 3 | 999999 |
-| 관측소 위치 Shapefile (EPSG:5181) | OA-1168 | 3 | 999998 |
-| 2022년 침수 ZIP | OA-15636 | 1 | 30 |
-| 필드 설명 PDF | OA-15636 | 1 | 98 |
-
-## 6. Rivers and Water Level
-
-SFINCS 통합 구성은 실폭하천을 수역 마스크로, 수위관측소의 10분 해발수위를 하천 수위 경계로 쓴다([9절](#sfincs-통합-공간-모델)). 대체 구성(`seoul_coarse`)은 하천 수위 경계 없이 하도를 일반 지형으로 계산한다.
-
-| 항목 | 연속수치지형도 실폭하천 `N3A_E0032111` |
-| --- | --- |
-| 제공기관 | 국토교통부 국토지리정보원, 브이월드 |
-| 저장 경로와 파일 | `raw/sfincs_v2/river/N3A_E0032111.zip` · 225,200,893 B, SHA-256 `a0c1a098…` |
-| 형식과 범위 | Shapefile(Polygon), 전국 25,848개 |
-| 시간 범위 | DBF 갱신일 2021-05-26. 다른 1:5,000 레이어(2025년)보다 오래된 배포본이다 |
-| 축척과 좌표계 | 1:5,000, EPSG:5179. 수직 정보 없음 |
-| 주요 필드 | `SCLS` E0032111(실폭하천), `UFID`, `FMTA`. 하폭, 하상고, 수위 속성은 없다 |
-| 실측 여부 | 지도 도화로 그린 하천 수면 영역. 하상 지형이 아니다 |
-| 이용 조건 | 등고선과 같음, 미확인 |
-| AntiFlood 활용 | 5m 재구성 지형에서 하천 면 안의 표고점(교량 높이로 판단)을 빼고 면 안쪽 대체 여부를 판정한다. 통합 구성에서는 2.5m 수역 마스크와 하천 ID를 만든다. 하천 이름은 중심선 자료의 하천 폴리곤과 면적의 20% 이상 겹칠 때만 붙인다. 하상 표고를 만들지 않는다 |
-
-| 상태 | 원본 파일 | 내용 |
-| --- | --- | --- |
-| 확보 완료 | `raw/sfincs_v2/river/river_centerlines_20260914.zip` · 72,696,125 B, `river_zones_20260914.zip` · 28,715,753 B | 기후에너지환경부 하천 중심선과 법정 하천구역. 하천구역은 수면 폴리곤이 아니다. [중심선](https://www.data.go.kr/data/15165046/fileData.do) · [하천구역](https://www.data.go.kr/data/15165008/fileData.do) |
-| 일부 확보 | `raw/sfincs_v2/stage/` 아래 10분 수위 XLSX | 한강홍수통제소 실시간 수문자료에서 받은 2022년 관측이다. 수위(m), 유량(m³/s), 해발수위(EL.m) 열이 있으며 해발수위의 수직 기준면 명칭은 파일에 없다. 실시간 원시 자료라 보정된 최종 자료와 다를 수 있다. 관측소별 기간과 행 수는 [확보 보고서](raw/sfincs_v2/ACQUISITION_REPORT.md#ds05-하천-수위)에 있다. 2022년 전체 10분 관측 중 일부만 있다 |
-| 확보 완료 | `raw/sfincs_v2/stage/hrfco_wl_station_info_20261106.csv`, `hrfco_wl_station_sections_20260922.csv` | 수위관측소 제원과 하천 단면. 제원은 2026년 메타데이터만 있어 2022년 영점표고는 따로 확인할 수 없다 |
-| 확보 완료 | `raw/sfincs_v2/stage/observations/*_10min.xlsx` | 2022-07-31~08-31 10분 수위 13개 관측소: 한강 본류 행주대교, 한강대교, 잠수교, 청담대교, 광진교와 지류 시흥대교, 오금교(안양천), 창동교, 중랑교(중랑천), 대곡교(탄천), 대치교(양재천), 월계2교(우이천), 너부대교(목감천). 시트 `수위`, 열 시간, 수위(m), 유량(m³/s), 해발수위(El.m) |
-
-해발수위는 영점표고 + 수위다. 잠수교(영점표고 −0.068 m, 수위 3.26 m → 3.19 El.m)와 중랑교(9.165 m + 0.73 m → 9.90 El.m)에서 제원과 파일 값이 맞는 것을 확인했고, 읽기 코드(`src/antiflood/sfincs_v2/stage.py`)는 모든 행에서 이 관계가 0.015 m 안에서 맞는지 검사한다. 파일의 해발수위를 그대로 쓰며 영점표고를 다시 더하지 않는다. 기준면 이름은 파일에 없지만 「공간정보관리법」 제6조에 따라 국가 높이 기준(인천 평균해수면)으로 본다. 20분 이하의 빈 시각만 선형으로 잇고, 더 긴 공백은 채우지 않는다.
-
-관측소 하나에 여러 파일이 있으므로 읽기 코드는 파일마다 해발수위 − 수위로 영점표고를 역산한다. 관측소의 영점표고는 행 수가 가장 많은 값으로 정하고, 그 값과 다르거나 파일 안에서 0.015 m 넘게 흔들리는 파일은 계산에서 뺀다. 처음 받은 잠수교, 한강대교, 행주대교의 2022-08-08~08-14 파일은 이 검사에서 걸렸다. 머리글 주소가 잠수교와 한강대교 파일은 청담대교, 행주대교 파일은 잠수교였고, 잠수교와 한강대교 파일은 값까지 같았다. 2026년 12월 10일에 관측소별 상세 화면과 머리글 주소를 대조해 다시 받았고(역산 영점표고 −0.07, 2.07, 0.80 m), 이전 파일은 `raw/sfincs_v2/stage/rejected/20220808_20220814_wrong_station/`에 보존했다. 교체 뒤 13개 관측소 모두 버린 파일이 없다.
-
-너부대교(목감천)는 2022년 파일에서 역산한 영점표고가 7.370 m이고 2026년 제원(DS06)은 6.867 m다. 영점표고가 그사이 바뀐 것으로 보고 2022년 파일의 해발수위를 그대로 쓰며, 이 차이는 모델 매니페스트의 `zero_note`에 남긴다.
-
-## 7. Drainage Facilities
-
-2022년 관로 수위는 확보했다. 관망 연결, 배수분구 경계, 서초·사평 펌프장 제원과 실제 운영자료는 제공 신청이 필요하다.
-
-| 상태 | 원본 파일 | 기준 시점과 검증 |
-| --- | --- | --- |
-| 확보 완료 | `raw/drainage/하수관로_수위_현황_2022.zip` · 663,993,530 B | 2022년 1~12월 서울시 관로 수위, CP949로 읽을 수 있는 월별 CSV 12개, 전체 ZIP CRC 통과. 주요 필드는 고유번호, 구분코드·명, 측정일자, 측정수위, 통신상태다. 행에 좌표와 시차 표기가 없다. 서울시 API 명세에 수위 단위와 기준면 표기가 없어 적용 전 확인이 필요하다. 관측자료 이용허락범위 제한 없음. [서울특별시 물재생계획과 OA-2527](https://data.seoul.go.kr/dataList/OA-2527/F/1/datasetView.do) |
-| 확보 완료 | `raw/drainage/RAINPUMP.zip` · 5,949 B | 서울시 파일의 수정일은 2022-04-03이다. ZIP CRC와 Shapefile MultiPoint 118건을 확인했다. `PUMP_NM`에 서초·사평·반포·잠원 등이 있다. 배수구역 연결 확인에 쓸 수 있는 시설 위치 목록이다. `.prj`가 없어 포털의 EPSG:5186(미터) 선언을 참조한다. `.cpg`는 UTF-8로 되어 있지만 DBF 한국어는 CP949로 해독된다. 서초·사평의 `OPR_YN`·`EST_DT`는 공란이고 용량 필드가 없다. 이용허락범위 제한 없음. [서울특별시 치수안전과 OA-21179](https://data.seoul.go.kr/dataList/OA-21179/S/1/datasetView.do) |
-| 부분 확보 | `raw/drainage/seoul_drainage_pump_inventory_OA-15794.csv` · 31,013 B | Sheet에서 내보낸 CP949 CSV 96행이다. 2012·2014·2015년 하천기본계획의 시설물명·주소·배수장 최대배수량·펌프규격·전양정·유수지용량 등을 담는다. 좌표와 필드별 수치 단위가 CSV에서 확인되지 않았다. 강남·서초구의 대치·양재 항목이 있고 핵심 대상인 서초·사평 펌프장 행은 없다. 자료는 역사적 설계 참고용이다. 공공누리 4유형(출처표시, 상업적 이용·변경 금지). [서울특별시·서울지방국토관리청 OA-15794](https://data.seoul.go.kr/dataList/OA-15794/S/1/datasetView.do) |
-| 확보 완료 | `raw/drainage/seoul_sewer_master_plan_2040_tancheon.pdf` · 46,539,626 B | 2024년 공개한 2040 하수도정비기본계획 제4장-3 탄천처리구역, PDF 352쪽을 열었다. PDF 184쪽(인쇄면 4-1714)은 서초3·4·5, 논현, 역삼이 강남역 중점관리지역이라고 명시한다. 같은 페이지의 1시간 110 mm는 상향한 방재성능목표 강우량이다. 관로별 설계 통수능·실제 유량의 단위는 별도 원자료에서 확인해야 한다. 공공누리 4유형. [서울특별시 물재생계획과 보고서 목록](https://news.seoul.go.kr/env/archives/561308) · [탄천처리구역 원본 PDF](https://news.seoul.go.kr/env/files/2024/12/6762120e0254a4.52248180.pdf) |
-| 확보 완료 | `raw/drainage/2022-07-19_seoul_council_311_2.pdf` · 247,821 B | 서울시의회 제311회 도시안전건설위원회 제2차 회의록 36쪽을 열었다. PDF 27쪽은 반포천 유역분리터널과 하수박스 연결을 2022년 5월에 마치고 6월부터 완전 통수했다고 기록한다. 공사 준공일은 9월 30일이다. 회의록에서 별도 재배포 조건을 확인하지 못했다. [서울시의회 회의록](https://ms.smc.seoul.kr/record/recordView.do?key=e7ba49cb4d2e17853d9c7380fa75c741bf86242b7fa8b21f4d1d5e0247922b419d32eae8515c179d) · [정보소통광장 원본 PDF](https://opengov.seoul.go.kr/og/com/download.php?dtype=basic&nid=29427101&rid=F0000073888665&uri=%2Ffiles%2Fdcdata%2F100050%2F20231011%2FF0000073888665.pdf) · [서울시 건설알림이](https://cis.seoul.go.kr/TotalAlimi_new/PopInfo.action?cmd=info1&pjt_cd=1112018013055) |
-| 확보 완료 | `raw/drainage/kwra_2026_swmm_banpo.pdf` · 4,423,977 B | 한국수자원학회 논문, PDF 15쪽. §3.1–3.3과 Fig. 1·3에 반포 배수구역 7개 분구, 서초·사평 펌프, 강우와 수위 관측 검증 조건이 있다. PDF 4·7쪽(인쇄면 134·137) 확인. 서울시가 제공한 자료의 누락값을 연구팀이 보완해 모형을 구성했다. 논문 페이지의 비상업 조건 문구와 CC BY 4.0 링크가 달라 재배포 조건은 학회 확인이 필요하다. [Kwon 외 2026 원문 및 발행 정보](https://jkwra.or.kr/articles/xml/rraX/) · [원본 PDF](https://jkwra.or.kr/articles/pdf/rraX/kwra-2026-059-02-0.pdf) |
-| 확보 완료 | `raw/drainage/kosham_2022_22_5_227.pdf`, 618,010 B | 김응석, 이승현(2022), 한국방재학회논문집 22권 5호 227~234쪽. PDF 4쪽 Table 2에 2014년 기준 서울 20개 자치구의 빗물펌프장 수, 배수면적(ha), 펌프 마력, 토출량(m³/min), 유수지 면적과 용량이 있다. 합계는 111개소, 26,671.6ha, 181,891 m³/min이다. 강북, 도봉, 서대문, 종로, 중구는 펌프장이 없어 표에 없다. 재배포 조건은 확인하지 못해 로컬 참고용으로 보관한다. [DOI](https://doi.org/10.9798/KOSHAM.2022.22.5.227) |
-
-다음 두 자료도 확인했지만 계산에는 쓰지 않았다. [강남구 스마트 수방 알리미](https://subang.gangnam.go.kr/pumpjang/viewSisulM.do)는 대치빗물펌프장의 배수량을 18,720 m³/분, 수혜면적을 155 ha로 적는다. 이 값은 OA-15794와 논문의 대치 값(3,120 m³/분, 5.57~5.8 km²)과 맞지 않고 단위 정의도 확인할 수 없었다. [서울시 수방시설 가동준비 발표](https://news.seoul.go.kr/env/archives/513097)(2021-06-08 수정)는 빗물펌프장 120개소 중 22개소가 30년 빈도 95mm/h 기준에 못 미친다고 적지만 자치구별 수치가 없다.
-
-서울시 수위 원본에서 8월 8~9일 서초구(22)·강남구(23) 센서 32개(각각 14·18개), 82,421행을 확인했다. 논문에서 사용한 서초 센서 `22-0002`, `22-0006`, `22-0010`, `22-0012`는 8월 8일 12시부터 9일 05시까지 각 718개 고유 시각에서 수위가 기록됐고 모두 통신양호였다. 1분·2분 간격이 주로 나타났으며 일부 간격은 더 길다. 포털의 30분 표기는 갱신 주기다. 서초와 강남 행은 행정구역 기준으로 확인했으므로 센서 좌표와 연결 관로 식별자를 받은 뒤 모형의 검증 지점으로 연결할 수 있다. 논문의 수위 그래프는 m 단위를 사용한다. [서울시 원본과 API](https://data.seoul.go.kr/dataList/OA-2527/A/1/datasetView.do) · [논문 §3.3 및 Fig. 3](https://jkwra.or.kr/articles/xml/rraX/)
-
-8월 12일 서울시의회에서 물순환안전국장은 호우 당시 분리터널로 물이 흐르는 것을 확인했다고 답했다. 9월 20일 회의에서는 도시기반시설본부장이 터널이 만수로 흐른 것으로 보고받았고 통과량 통계를 보유한다고 답했다. 시각별 통과량은 확보하지 못했다. 서운로 등 관로 확장과 잠원·사평·반포 펌프 교체는 서울시가 2023~2024년 완료 사업으로 보고했다. [8월 12일 회의록](https://ms.smc.seoul.kr/record/recordView.do?key=b606eff5bb8b1b79f670fd2b6dd1eb18f6070d5d9446f34639a85eede92d405e7bfdc0e95bf4a1e2&memberName=) · [9월 20일 회의록](https://ms.smc.seoul.kr/record/recordView.do?key=277afdfa6afc969b0f11cce3c8969c29d67d8a17f1c648d66c3bec51bdb8a453541a7134d71eb65f&keyword=) · [서울시 후속 배수개선](https://news.seoul.go.kr/env/archives/559911)
-
-### 배수자료 확보 순서
-
-1. **신청 필요 — 2022-08-08 기준 하수도관리전산시스템의 관로·맨홀·토구 GIS와 배수분구 경계.** 서울시 물재생계획과 GIS(02-2133-3799), 강남구 치수과 하수팀(02-3423-6614), 서초구 물관리과 하수팀(02-2155-7140)이 신청 창구다. 서울시 GIS 구축 현황 및 연구진에 대한 제공 사례를 확인했다. 프로젝트 범위의 공개 GIS 다운로드 경로는 찾지 못했다. 서울기록원의 `RG303535-SR119889-FI84786-IT1204061`은 과거 논현·역삼·서초4·5의 1:600 관망도 목록이며 정보공개청구로 열람을 신청할 수 있다. 당시 관망에는 일정 기간 변경 이력이 필요하다. [서울시 하수도 GIS](https://news.seoul.go.kr/env/archives/747) · [강남구 치수과](https://www.gangnam.go.kr/dept/info/view.do?ndi_dept_id=3220204) · [서초구 물관리과](https://www.seocho.go.kr/site/seocho/group/emp2020/DepartList.do?searchCdIdx=d00000369) · [서울기록원 소장목록](https://archives.seoul.go.kr/item/1204061)
-2. **신청 필요 — 펌프장 시설대장·반포천 분리터널 도면·2022년 8월 운전 기록.** 서울시 치수안전과(02-2133-3871 또는 OA-15794 제원 문의 02-2133-3880), 서초구 물관리과 기전팀, 서울시 도시기반시설본부에 문의한다. 2014년 논문은 서초펌프장 유수지 2,600 m³, 펌프 5대와 대당 분당토출량 280톤을 서술한다. 2022년 적용 및 실제 가동량은 미확인이다. 서울시는 2020년 빗물펌프장 시설용량 증대 타당성조사 용역과 2021년 증설 연차별 추진계획(하천관리과-12672)을 보유한 것으로 시의회 자료에서 확인된다. [서초 펌프장 2014년 연구 56쪽](https://journal.kci.go.kr/cemtp/archive/articlePdf?artiId=ART001908665) · [2026년도 시의회 예산 예비심사 자료](https://ms.smc.seoul.kr/attach/record/SEOUL/appendix/a11/A0070043.pdf?time=20260522110638)
-3. **신청 필요 — SWMM 입력과 배수분구별 설계 조건.** 배수분구별 관망 연결과 소유역의 면적·불투수율·유출계수·계획 배수량 자료를 서울시 물재생계획과에 문의한다. 2017년 연구는 요청한 5개 분구(7.4 km²), 2026년 연구는 서초1·2를 포함한 7개 분구(12.40 km²)를 사용했다. 2026년 연구팀의 검증용 SWMM `.inp`, 소유역 GIS, 보완값 목록, 관측소 대응표 공개 첨부는 확인하지 못했다. 한국환경연구원 교신저자 또는 연구진에 제공 가능 범위를 문의한다. [5개 분구 선행연구](https://www.j-komes.or.kr/_PR/view/?aidx=10923&bidx=817) · [2026년 연구 논문](https://jkwra.or.kr/articles/xml/rraX/)
-
-**정보공개청구 문안**
-
-> 2022년 8월 8~9일 서울 강남역 일대 침수 재현 연구를 위해, 반포 배수구역의 논현·역삼·서초3·4·5 배수분구와 직접 연결되는 상·하류(서초1·2, 반포천 방류구 포함)의 2022년 8월 8일 기준 공공하수도 자료를 요청합니다. 배수분구 경계와 ID, 관로·맨홀·토구·빗물받이 GIS 및 시설물대장, 상·하류 연결 ID, 관경·단면·길이·경사·관저고·지반고·조도계수, 관로별 설계 최대 통수능(m³/s), 배수분구별 설계 배수량 및 유출계수가 있는 부분을 제공해 주십시오. 서초·사평 빗물펌프장과 연결 시설, 반포천 유역분리터널, 서운로 저지고지수로의 시설물대장·준공도면·변경 이력(통수 개시일 포함)과 8월 7~10일(KST) 가동·장애·수위·유량·토출량·수문 개도 기록도 요청합니다. 수위 센서 ID와 좌표·연결 관로, 측정 단위·기준고·관측 간격, 보유 시 SWMM 입력 파일과 입력값의 기준 시점을 포함해 주십시오. 공간자료는 보유한 원본 형식(GPKG, SHP, DWG/DXF 등), 시계열과 속성은 CSV 등 전자파일로 요청하며 좌표계·단위·필드 설명을 함께 부탁드립니다. 제공이 제한되는 항목은 공개 가능한 필드·공간 범위의 부분 제공 또는 열람 절차와 보유 부서를 안내해 주십시오.
-
-[정보공개포털](https://www.open.go.kr) · [공공데이터 제공 신청](https://www.data.go.kr/tcs/dor/insertDataOfferReqstProcssView.do)
-
-서울 열린데이터광장 다운로드 요청은 POST다. OA-2527은 `https://datafile.seoul.go.kr/bigfile/iot/inf/nio_download.do?&useCache=false`에 `infId=OA-2527&infSeq=3&seq=13&seqNo=`, OA-21179는 같은 주소에 `infId=OA-21179&infSeq=2&seq=1&seqNo=`를 보낸다. OA-15794의 CSV는 [Sheet 화면](https://data.seoul.go.kr/dataList/sheetView.do?infId=OA-15794&srvType=S)이 `https://datafile.seoul.go.kr/bigfile/iot/sheet/csv/download.do`에서 내보낸 파일이다.
-
-## 8. Observed Flood Records
-
-### 침수흔적도
-
-**확보 완료.** `raw/inundation/inundation_2022.zip` 3,651,334 B와 `raw/inundation/inundation_fields.pdf` 137,879 B를 받았다. 원본 ZIP은 2026년 1월 7일 게시된 수정본이다. 서울 전역의 폴리곤 19,881건을 읽었으며, 연도 속성 `F_YR`에는 2022년 19,482건과 2023년 399건이 섞여 있다. CRS는 PRJ의 KGD2002 / Unified CS(EPSG:5179, m)이며, DBF 인코딩은 CP949다. 필드 설명 PDF는 2025년 5월 19일 게시 파일로 한 쪽을 열어 면적 단위와 시각 표기 규칙을 확인했다. 포털 이용허락범위는 제한 없음으로 표시된다. [서울시 침수흔적도 OA-15636](https://data.seoul.go.kr/dataList/OA-15636/F/1/datasetView.do)
-
-강남역 주변 침수 폴리곤(`processed/inundation_gangnam_20220808_09.zip`)은 EPSG:5179 Shapefile이다. 서울교통공사 강남역 기준점(37.497958°N, 127.027539°E)을 중심으로 동서·남북 각 ±1 km 사각형에 피처의 경계상자가 닿고, `F_YR`이 2022이며 `F_SAT_YMD`에서 8월 8일 또는 9일을 읽을 수 있는 피처를 골랐다. 강남구 58건, 서초구 224건이며 원래 폴리곤을 유지했다. 이 범위는 공식 배수분구 경계를 대신하지 않는다. [서울교통공사 역사 좌표](https://www.data.go.kr/data/15099316/fileData.do)
-
-`F_SHIM`은 침수심(m), `F_AVR_HGT`는 평균 침수위(해발고도, 공식 수직 기준 미확인), `F_AREA`는 침수면적(㎡)이다. `F_SAT_YMD`·`F_END_YMD`, `F_SAT_TM`·`F_END_TM`은 시작·종료 날짜와 시각이다. 날짜에 시각이 붙은 경우, 시각이 한두 자리인 경우, 종료값이 비어 있는 경우가 있어 원본 문자열을 유지했다. 침수흔적도는 조사 이후 만든 공간 자료다. 폴리곤 중첩과 조사 범위를 확인한 뒤 공간 검증에 쓰고, 침수심을 연속 시계열로 해석하거나 면적 필드를 단순 합산하지 않는다. 신고되지 않은 곳이 침수되지 않았다는 뜻은 아니다. [재해지도 속성정보 구축 지침](https://law.go.kr/flDownload.do?flSeq=140110577)
-
-### 2022년 8월 호우와 피해 기록
-
-| 상태 | 원본 파일 | 확인한 근거 |
-| --- | --- | --- |
-| 확보 완료 | `raw/event_2022/krihs_2022_flood.pdf` · 3,555,951 B | 국토연구원 2022-09-07 이슈리포트 67호, 12쪽. 2쪽 그림 1의 AWS 관측 집계, 3쪽 그림 2의 강남대로·서초대로 피해 위치, 4쪽의 반포천 임시 통수와 사후 면적 분석을 확인했다. [원본 PDF](https://www.krihs.re.kr/boardDownload.es?bid=0008&list_no=384324&seq=2) |
-| 확보 완료 | `raw/event_2022/si_infographic_334.jpg` · 1,731,476 B | 서울연구원 2022-08-29 인포그래픽, 2,480 × 8,976 픽셀. 1분 AWS·ASOS 관측을 집계한 강남 1시간 최대 116.0 mm와 서초 110.5 mm는 원문에서 확인 가능하다. [게시물](https://www.si.re.kr/bbs/view.do?key=2024100042&pstSn=2208290002) · [본문 이미지](https://www.si.re.kr/common/ckeditor/getImg.do?upKey=bbs&dateKey=202208&fileName=1661737007001.jpg) |
-| 확보 완료 | `raw/event_2022/seoul_city_emergency_briefing_20220812.pdf` · 1,129,536 B | 서울시 물순환안전국의 8월 12일 업무보고, 6쪽. 2~4쪽에 강우, 단계별 대응, 분리터널 통수, 서초 지하상가 피해가 있다. [시의회 첨부 원본](https://ms.smc.seoul.kr/record/appendixDownload.do?download=Y&key=0e4ffd51e00b3613782e78b385145bd61bd7ce551fdcf6469d7aea8106e159a895151257e1ff0461) |
-| 확보 완료 | `raw/event_2022/seoul_council_disaster_review_2022.pdf` · 1,030,214 B | 서울시의회 특별재난지역 지정 촉구 건의안 심사보고서, 13쪽. 7~8쪽의 피해 집계는 서울시 보고 범위이며 강남역 관측값으로 쓰지 않는다. [시의회 첨부 원본](https://ms.smc.seoul.kr/record/appendixDownload.do?key=5d847d1a4baecd320fed95a6f03663b80fb1d793fddd1d43cb32ae605d0213e53891085c8c2dc17a) |
-| 확보 완료 | `raw/event_2022/seoul_mayor_20220808.html` · 37,648 B | 서울시 시장실 원문 HTML에 8월 8~9일의 상황 보고·현장 방문 시각이 있다. 21시 30분경 기록은 신논현역·신사역 현장 확인 시각이다. [서울시 원문](https://mayor.seoul.go.kr/oh/seoul/videoView.do?curPage=100&photoGallerySn=685) |
-| 확보 완료 | `raw/event_2022/seoul_council_20230619.html` · 231,130 B | 서울시의회 제319회 회의록의 사후 발언에 8월 8일 역삼초교 교차로 일대 지하주차장 피해가 나온다. 침수 시작 시각과 깊이는 확인하지 못했다. [시의회 원문](https://mas.smc.seoul.kr/record/recordView.do?key=1eed6e7cb10c3bf05e1385259d319bed9259166fbc6d8800a73c850f2b625ba9cb2f02e36aa28eba) |
-
-사건 기록 CSV(`processed/event_20220808_09.csv`)에 KST 시각 또는 기간, 시각 정밀도, 위치, 관측 집계·행정 보고·사후 분석 구분, 값과 단위, 출처와 근거 위치를 남겼다. 시각을 확인한 행을 먼저 시간순으로 배치했다. 보고서의 강우 누적값은 각 집계 기간을 따른다. 2022년 8월 KRIHS 비교 침수면적(통수 전제 235→204 ha)은 사후 자료에 인용된 분석값이다. 유역분리터널의 실제 통수는 공식 기록에서 확인했으며 시간별 유량은 미확보다. 이 절의 PDF·JPG·HTML에는 공간 CRS가 없다. 원문 파일별 재배포 허락을 확인하지 못해 로컬 참고용으로 보관한다.
-
-## 9. Processed Datasets
-
-| 파일 | 내용 | 다시 만드는 명령 |
-| --- | --- | --- |
-| `processed/rainfall/*.npy`, `stations-*.csv` | 동결 10분 강우 배열과 관측소 목록([5절](#5-rainfall)) | `python -m antiflood.rainfall_build` |
-| `processed/rainfall_20220807_10_10min.csv`, `…_hourly.csv` | 8월 7~10일 10분·시간 강우 | `python -m antiflood.prepare` |
-| `processed/event_20220808_09.csv`, `inundation_gangnam_20220808_09.zip`, `fabdem_gangnam_1arcsec.tif` | 사건 기록과 강남역 주변 발췌 | `python -m antiflood.prepare` |
-| `processed/sewer_water_level_2022-08-08_09_seocho_gangnam.csv` | 8월 8~9일 서초·강남 관로 수위 | [7절](#7-drainage-facilities) 참조 |
-| `processed/seoul_boundary_2025.geojson` | 계산 영역에 쓰는 2025년 SGIS 서울시 경계 | 저장소에 포함 |
-| `processed/seoul_admin_regions_20220701.geojson` | 서울 행정동 426개와 자치구 25개 | `python -m antiflood.regions` |
-| `processed/seoul_pump_capacity_by_district.csv`, `seoul_drainage_capacity_30m.tif` | 자치구별 펌프 용량과 30m 배수능력 | `python -m antiflood.drainage` |
-| `processed/sfincs_v2/seoul_coarse/`, `test_gangnam/` | SFINCS 대체 구성 정적 모델(FABDEM 30m) | `python -m antiflood.sfincs_v2.prepare --config coarse_fallback --name seoul_coarse` |
-| `processed/sfincs_v2/spatial_model/` | SFINCS 통합 구성의 2.5m 공간 계층과 표시용 타일 | `python -m antiflood.sfincs_v2.spatial`, `python -m antiflood.sfincs_v2.twin` |
-| `processed/sfincs_v2/seoul_integrated/` | SFINCS 통합 구성 정적 모델 | `python -m antiflood.sfincs_v2.prepare --name seoul_integrated` |
-| `processed/sfincs_v2/seoul_final/` | SFINCS 최종 물리 모델(가상 집수정 포함, 12월 11일 동결) | `python -m antiflood.sfincs_v2.prepare --name seoul_final` |
-| `processed/sfincs_v2/terrain/` | 5m 재구성 지형과 출처 마스크, 지원 거리, 메타데이터, 미리보기 | `python -m antiflood.sfincs_v2.terrain` |
-
-최종 SFINCS 실행에 쓰는 데이터는 세 종류로 나뉜다. 필수 실행 데이터는 `processed/sfincs_v2/seoul_final/`(동결 정적 모델, 하천 수위 기록), `processed/sfincs_v2/spatial_model/`(열린 픽셀 마스크와 지도 표시 자료), `processed/rainfall/`의 동결 강우와 관측소 목록, `raw/rainfall/`의 강우 원본과 관측소 위치, `raw/dem/`의 FABDEM 타일 두 개(대시보드 지도의 기준 격자), `raw/drainage/RAINPUMP.zip`, 그리고 저장소에 있는 행정경계 두 파일이다. 이것과 빌드한 SFINCS 라이브러리가 있으면 HydroMT로 정적 모델을 다시 만들지 않고 계산을 시작한다. 선택적 Replay 데이터는 `outputs/runs/final_extreme/`과 `outputs/runs/final_dry/`이며 데이터셋에 포함하지 않는다. 두 묶음의 정확한 파일 목록, 용량, 만드는 명령은 실행 문서에 있다. 연구 기록(성능 측정, 검증 근거, 모델링 가정)은 저장소의 `docs/results/`에 있다. `seoul_coarse`, `seoul_integrated`, `test_*`는 이전 단계 비교용이라 실행에 필요하지 않다. [설치와 실행](../docs/RUNNING.md#필수-데이터)
-
-`sewer_water_level_2022-08-08_09_seocho_gangnam.csv` (4,698,076 B)는 8월 원본에서 두 구의 8월 8~9일 관측만 선택한 UTF-8 BOM CSV다. 관측값과 여섯 컬럼을 유지하고 `측정일자`·`고유번호` 순서로 정렬했다. 관측값 공란 0개, 센서와 관측 시각이 같은 중복 0개, 통신양호 82,421행이며 빠진 분의 값을 보간하지 않았다.
-
-[`seoul_pump_capacity_by_district.csv`](processed/seoul_pump_capacity_by_district.csv)는 김응석·이승현(2022) Table 2를 옮긴 UTF-8 CSV 20행이다. 값은 원문 숫자를 그대로 적었다. `district_code`는 RAINPUMP.zip `ETC` 코드를 100으로 나눈 몫이며, 서초구 2401~2408, 강남구 101~105처럼 펌프장 위치와 자치구를 연결한다. 시뮬레이션은 토출량을 배수면적으로 나눠 mm/h로 바꾼 값(토출량 × 6 ÷ 면적)을 펌프 주변 배수능력의 상한으로 쓴다. 지선 하수관 설계 강우강도 78.7mm/h는 2040 하수도정비기본계획 PDF의 표 4.6-131(10년 빈도)에서 가져왔다. 같은 문서는 2022년 당시 설계빈도를 지선 10년, 간선 30년으로 적고 있다. 산정 방법은 [시스템 아키텍처](../docs/ARCHITECTURE.md#유효-배수능력)에 있다.
-
-[`seoul_drainage_capacity_30m.tif`](processed/seoul_drainage_capacity_30m.tif)는 위 두 자료와 RAINPUMP.zip으로 만든 배수능력 래스터다. EPSG:5181, 30m, 1,074행 × 1,328열이며 서울 기본 계산 격자와 같은 원점을 쓴다. 밴드 1은 유효 배수능력, 밴드 2는 설계 배수능력(둘 다 mm/h, 보정계수 1.0), 밴드 3은 출처(1 하수관 설계, 2 펌프 상한)다. 서울시 행정경계 밖은 NoData이고 실행에서는 가정 배수율로 채운다. GeoTIFF 태그에 단위, 기준연도, 출처, 산정 방법을 남겼다. 서울시 셀 526,834개가 하수관 설계값, 146,249개가 펌프 상한을 받는다. 입력 표나 펌프장 위치 파일이 더 최신이면 서버가 자동으로 다시 만든다.
-
-[`seoul_admin_regions_20220701.geojson`](processed/seoul_admin_regions_20220701.geojson)(680,181 B)은 행정동 원본에서 서울(`sido` 11) 행정동 426개를 골라 `adm_cd2` 순으로 정리하고, 시군구 코드로 합쳐 자치구 25개를 만든 파일이다. 피처마다 수준(district, dong), 코드, 이름, 상위 자치구, EPSG:5181 기준 면적(m²), 대표 지점을 담고 좌표는 소수 6자리로 반올림했다. shapely가 필요하다. 계산 격자에는 셀 중심이 속한 행정동을 배정하고, 기존 서울시 경계(2025년 SGIS) 밖 완충 영역은 어느 구에도 넣지 않는다. 서울 전역 실행에서 구별로 배정한 격자 면적은 이 파일의 면적과 0.1% 안에서 일치했다.
-
-### 재구성 지형 (5m)
-
-`processed/sfincs_v2/terrain/`에 있는 서울+2km 계산 영역의 5m 지형이다. 2절의 등고선을 구조선, 표고점을 점 입력으로 넣고 QGIS `qgis:tininterpolation`(선형)으로 보간했다. 지도에 그려진 높이를 보간한 값이므로 5m 측량 DEM이 아니며, 이 파일을 SFINCS 2.5m subgrid에 넣어도 2.5m급 지형 정보가 새로 생기지 않는다. 생성 방법, 판단 근거, 평가 수치는 [생성 보고](processed/sfincs_v2/terrain/terrain_generation_report.md), 입력 해시와 매개변수는 `terrain_metadata.json`에 있다.
-
-| 파일 | 내용 |
-| --- | --- |
-| `dem_reconstructed_5m.tif` · 97,827,557 B | GeoTIFF Float32, EPSG:5181, 5m, 8,226열 × 6,882행, 서쪽 177,150.06 m, 북쪽 468,921.23 m. 30m SFINCS·WCA2D 격자와 원점이 같아 6 × 6픽셀이 한 셀이다. 단위 m, NoData −9999, DEFLATE 무손실 압축. SHA-256 `30edf2fe…` |
-| `terrain_source_mask_5m.tif` | 픽셀 출처. 0 NoData, 1 등고선·표고점 TIN, 2 FABDEM 대체값 |
-| `terrain_support_distance_5m.tif` | 가장 가까운 등고선·표고점 픽셀까지 거리(m). 보간 근거의 거리이며 표고 오차가 아니다 |
-| `terrain_metadata.json`, `terrain_generation_report.md` | 입력 파일 해시, 소프트웨어 버전, 매개변수, 평가 수치와 해석 |
-| `previews/` | 표고, 음영기복, 경사, FABDEM 차이와 출처 지도, 입력 지원 거리, 강남역·대림 저지대·반포 한강변·관악산 비교 |
-
-계산 영역 픽셀의 95.76%가 TIN 값이고 4.24%가 FABDEM 대체값이다. 대체값은 한강 같은 실폭하천 면 안에서 입력이 30m 넘게 떨어진 곳(28.4 km²)과 입력이 300m 넘게 떨어진 곳(10.1 km², 대부분 한강 본류)에 들어갔다. 하천 수면 위 교량 높이로 보이는 표고점 880개는 입력에서 뺐다. 수직 기준면이 다른 FABDEM(EGM2008)을 변환 없이 이어 붙였으므로 대체 영역 경계에 단차가 있을 수 있다. 함몰부는 채우지 않았다.
-
-비교 지점 네 곳의 타일에서 표고점 10%를 빼고 다시 보간했을 때, 뺀 점에서의 RMSE는 TIN 1.49~2.31 m, 같은 점의 FABDEM 3.06~7.87 m였다. 같은 지도의 점으로 한 검사라 독립적인 지형 정확도가 아니다. 30m로 평균한 TIN과 FABDEM의 차이는 중앙값 +0.29 m, 표준편차 5.13 m다.
-
-생성 명령과 QGIS 설치는 [실행 문서](../docs/RUNNING.md#5m-재구성-지형)에 있다. 노트북 WSL(16코어, 15GB)에서 캐시 없이 약 3분 걸렸고 최대 메모리는 5.4 GB였다. SFINCS 통합 구성은 이 지형을 2.5m 공간 모델의 지면으로 쓴다.
-
-### SFINCS 통합 공간 모델
-
-`processed/sfincs_v2/spatial_model/`은 30m 계산 격자를 12 × 12로 나눈 2.5m 격자(16,452열 × 13,764행, EPSG:5181, 원점은 30m 격자와 같음)에 모든 공간 자료를 맞춘 결과다. 연속 값인 지형은 5m에서 쌍선형으로, 범주 값인 건물, 도로, 하천, 토지피복은 래스터화나 최근린으로 옮긴다. 256 × 256셀 타일 단위로 읽고 쓰며, 입력 해시와 규칙으로 만든 캐시 키가 같으면 다시 만들지 않는다. 함몰부를 채우거나 하도를 파지 않는다. 노트북 WSL에서 약 2분 반 걸렸다.
-
-| 파일 | 내용 |
-| --- | --- |
-| `ground_dem_2p5m.tif` | 재구성 지면(m). 화면 표시와 수심 재구성에 쓴다 |
-| `physics_dem_2p5m.tif` | 계산용 지형. 2022년 건물 화소만 지면 + 6m |
-| `building_mask_2p5m.tif`, `road_mask_2p5m.tif`, `river_mask_2p5m.tif` | 건물, 도로, 실폭하천 화소. 하천 마스크 값은 하천 ID다 |
-| `surface_class_2p5m.tif`, `manning_2p5m.tif`, `infiltration_2p5m.tif`, `microstorage_2p5m.tif` | 지표 분류와 분류별 매개변수 |
-| `cells_30m.npz`, `building_fraction_30m.tif` | 30m 셀별 건물 점유율, 막힌 셀 경계, 연결성 경고, 수역 비율, 하천 ID, 지면 평균과 열린 화소 최저값, 분류별 열린 면적 |
-| `buildings.gpkg`, `river_network.gpkg` | 표시와 추적용 건물(기록 높이, 높이 출처, 가상 벽)과 하천 폴리곤 |
-| `display/terrain_5m.tif`, `display/buildings.mbtiles` | 대시보드 3D용 지형(개관 포함 COG)과 건물 벡터 타일(확대 13~16) |
-| `spatial_model_manifest.json` | 규칙, 코드표, 입력 해시, 통계, 처리 시간 |
-
-서울 계산 영역에서 건물 698,505동, 도로 면 389,636개, 실폭하천 폴리곤을 이름별로 자른 452개 조각(이름이 붙은 조각 117개, 70개 하천)을 썼다. 실폭하천 면은 한강과 지류 하구가 한 폴리곤으로 이어진 경우가 있어, 하천 이름 면으로 잘라 겹친 곳은 큰 하천에 주고 남은 부분은 이름 없이 둔다. 이름 붙은 수역은 56.2 km², 이름 없는 수역은 3.8 km²다. 건물과 도로가 겹친 화소는 159,181개, 도로와 하천이 겹친 화소(주로 교량)는 240,238개이며 우선순위에 따라 건물과 하천으로 분류했다. 건물이 셀 전체를 덮은 30m 셀은 1,744개, 건물로 막힌 셀 경계는 12,875개, 열린 화소가 서로 이어지지 않아 경고한 셀은 149,864개다. 열린 지표 면적은 불투수 539.4, 산림 579.2, 농경 69.4, 초지 55.3, 수역 56.7, 나지 11.7 km²다. 지붕 면적은 이 표에 넣지 않고 정적 모델의 `roof_transfers.npz`로 따로 옮긴다.
-
-## 10. Data Limitations
-
-현재 자료로 KST 기준 10분 강우 스트리밍 입력을 만들고, 30 m급 지형에서 강남역 주변 저지대를 확인하며, 관측된 침수 폴리곤으로 모의 침수 범위를 비교할 수 있다. 강남·서초 수위 시계열은 센서와 관로의 연결을 확보한 뒤 수위 검증에 쓸 수 있다. 지하공간별 침수 시작 시각, 시간별 지표 침수심과 실제 배수량을 수치로 검증할 자료는 부족하다.
-
-대시보드와 TCP 송신기는 같은 동결 강우 배열을 사용한다. 주요 실험은 서울 전역 47곳의 실측만 있는 다섯 기간에서 실행한다. IDW가 포함된 극한 호우 연장은 별도 보조 기간으로 둔다. 수신기는 필요한 우량이 미확정이면 해당 구간을 계산하기 전에 멈추고 직전 수심을 저장한다. 침수흔적도 비교는 8월 8~9일 시작 기록의 폴리곤을 30m 격자에 합집합으로 투영하고 모의 최대 수심 5cm 이상인 셀과 겹치는 범위를 계산한다. 서울 기본 계산 영역에는 2025년 SGIS 서울시 행정경계와 인접 지형을 포함한다. [대표 실험 기간](../EXPERIMENT_WINDOWS.json) · [SGIS 행정구역 경계](https://www.data.go.kr/data/15129688/fileData.do)
-
-2026년 12월에 받은 자료는 다음 한계가 있다. 연속수치지형도의 높이에는 수직 기준면과 단위가 적혀 있지 않고(인천만 평균해수면, m로 추정), 측량·도화 연도를 모르므로 2022년 8월 지형과 다를 수 있다. 5m 재구성 지형은 등고선 사이를 평면으로 채우므로 도로 횡단 경사, 연석, 지하 진입부를 표현하지 못하고, 하천 수면은 하상이 아니다. 건물 자료는 2026년 12월 기준이며 높이(`A16`)는 서울 건물의 44%에만 있다. 도로경계와 실폭하천에는 높이가 없다. 국토지리정보원 5m DEM 원본, 세분류 토지피복지도, 2022년 전체 하천 수위와 하상 측량은 여전히 없다. 그래서 SFINCS 통합 구성은 잠정(provisional) 구성으로 표시한다.
-
-추가 확보는 당시 관망·배수분구 GIS와 시설 가동 기록을 우선한다. 다음으로 2022년 기준 관측소 경위도를 받으면 관측 강우의 공간 보간을 준비할 수 있다. 지점별 침수 개시·심화·해소 시각이 필요하면 서울시 재난안전대책본부와 강남·서초 관할 구청의 8월 8~9일 상황일지, 도로 통제 시각, 현장 수위·침수심 관측자료 중 공개 가능한 범위를 요청한다.
-
-연간 수위 ZIP, 하수도정비기본계획 PDF, FABDEM 동부 타일은 `Dataset/.gitignore`로 기본 스테이징에서 제외했다. 2026년 12월에 받은 연속수치지형도와 건물 원본, 5m 재구성 지형은 저장소 루트의 `.gitignore` 규칙(`/Dataset/*`, `/Dataset/processed/*`)으로 Git에서 제외된다. 다운로드 폴더에서 옮긴 12개 파일의 이동 전후 SHA-256은 `raw/sfincs_v2/move_log_20261210.json`에 있다.
+| 서울특별시 [강우량 OA-1168](https://data.seoul.go.kr/dataList/OA-1168/S/1/datasetView.do), [과거 강우량 OA-22715](https://data.seoul.go.kr/dataList/OA-22715/F/1/datasetView.do) | 2022년 기록을 10분 단위로 정렬하고 좌표를 확인한 47곳을 사용했다. 두 출처의 관측과 결측 추정값을 품질 코드로 구분한다. 포털은 이용허락범위 제한 없음으로 표시한다. |
+| 통계청 [SGIS](https://sgis.mods.go.kr/view/pss/openDataIntrcn), [vuski 행정동 경계](https://github.com/vuski/admdongkor/tree/7360288277dfd12d74e54b959c59bdd66f852e3a/ver20220701) | 서울 시계와 2022년 7월 행정동을 선별해 셀 중심을 배정했다. SGIS 출처를 표시하고 행정동 가공물의 CC BY 4.0 고지를 유지한다. |
+| Bristol 대학교와 Fathom, Hawker 외의 [FABDEM V1-2](https://doi.org/10.5523/bris.s5hqmjcdj8yo2ibzi9b4ew3sn) | 서울 두 타일을 지도 지형과 재구성 지형의 보완에 사용한다. [제작자 고지](https://data.bris.ac.uk/datasets/s5hqmjcdj8yo2ibzi9b4ew3sn/readme.txt)와 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)에 따라 출처와 변경 사항을 밝히고 비상업 조건, 가공물의 동일조건 공유와 Copernicus 고지를 유지한다. |
+| 국토지리정보원 [수치지형도](https://www.data.go.kr/data/3049889/fileData.do), [브이월드](https://www.vworld.kr/) | 1:5,000 연속수치지형도의 등고선과 표고점으로 5m 지면을 복원하고 도로와 실폭하천을 격자화했다. 일반 수치지형도 목록은 이용 제한 없음으로 표시하지만 실제 내려받은 연속수치지형도 판본과 가공물의 반출 및 재배포 조건은 별도 확인이 필요하다. |
+| 국토교통부 [GIS건물통합정보](https://www.data.go.kr/data/15083092/fileData.do) | 브이월드 AL_D010 건물 윤곽을 격자화하고 지붕 유출 경로를 구성했다. 공공데이터포털은 공공누리 제1유형으로 출처 표시를 요구한다. 2026년 판본을 사용해 2022년 당시와 다를 수 있다. |
+| [ESA WorldCover 2021 v200](https://esa-worldcover.org/en/data-access) | 10m 토지 피복을 최근접 방식으로 변환했다. © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium. CC BY 4.0. |
+| 한강홍수통제소 [수위](https://www.hrfco.go.kr/sumun/waterlevelList.do), [관측소](https://www.data.go.kr/data/15117648/fileData.do), [단면](https://www.data.go.kr/data/15167458/fileData.do), [하천 자료](https://www.data.go.kr/data/15165046/fileData.do) | 하천 경계 수위와 위치를 연결했다. 수위 시계열을 포함하는 모델을 전달하기 전 제공처의 원자료와 가공물 이용 조건을 확인한다. |
+| 서울시 [펌프장 위치](https://data.seoul.go.kr/dataList/OA-21179/S/1/datasetView.do), [배수장 제원](https://data.seoul.go.kr/dataList/OA-15794/S/1/datasetView.do), [김응석과 이승현, 2022, 표 2](https://doi.org/10.9798/KOSHAM.2022.22.5.227) | 시설 위치를 변환하고 제원과 2014년 자치구 통계로 배수능력을 추정했다. 지도용 래스터에는 서울시 하수도정비기본계획의 지선 설계 강우강도를 사용했다. 포털의 현재 표시와 확보 당시 제원 자료의 공공누리 제4유형 기록이 달라 해당 판본의 변경 허용 여부를 확인해야 한다. 논문 원문은 배포하지 않는다. |
+| 서울시 [침수흔적도 OA-15636](https://data.seoul.go.kr/dataList/OA-15636/F/1/datasetView.do) | 2022년 8월 침수흔적을 모의 격자와 비교했다. 제출본에는 집계 수치만 남긴다. |
+
+## 전달 범위
+
+소프트웨어 사용 조건은 데이터에 자동으로 적용되지 않는다. 정적 모델에는 원본에서 가공한 건물 도형과 수위, 배수시설 정보도 들어 있다. 개별 자료를 열람할 수 있어도 결합한 모델과 Replay의 재배포 권한까지 확인된 것은 아니다. 공개 공유와 수업 제출 전에 제공 기관에 해당 판본의 가공 및 전달 허용 범위를 확인한다. 직접 취득이 필요한 경우 수신자가 해당 기관에서 이용 승인을 받아야 한다.

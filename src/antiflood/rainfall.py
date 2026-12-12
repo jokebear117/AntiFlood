@@ -27,7 +27,7 @@ class RainfallArchive:
         try:
             manifest = json.loads((dataset / MANIFEST).read_text(encoding="utf-8"))
         except FileNotFoundError as exc:
-            raise FileNotFoundError("Prepare the research rainfall with python -m antiflood.prepare first.") from exc
+            raise FileNotFoundError("Install the frozen dataset as described in docs/RUNNING.md.") from exc
         metadata = manifest["rainfall"]
         if metadata["schema"] != 1 or metadata["quality"] != {str(key): value for key, value in QUALITY.items()}:
             raise ValueError("Unsupported research rainfall schema.")
@@ -42,7 +42,7 @@ class RainfallArchive:
                 if file_digest(source, "sha256").hexdigest() != self.identity:
                     raise ValueError("Research rainfall does not match the manifest SHA-256.")
         except FileNotFoundError as exc:
-            raise FileNotFoundError("Prepare the research rainfall with python -m antiflood.prepare first.") from exc
+            raise FileNotFoundError("Install the frozen dataset as described in docs/RUNNING.md.") from exc
         self.rows = np.load(dataset / path, mmap_mode="r", allow_pickle=False)
         if (self.rows.dtype != DTYPE or not self.codes or len(self.index) != len(self.codes)
                 or self.rows.shape != (int((YEAR_END - YEAR_START) / INTERVAL), len(self.codes))):

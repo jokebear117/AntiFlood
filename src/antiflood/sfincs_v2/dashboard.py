@@ -18,7 +18,7 @@ from .config import INTERVAL_S
 from .model import MSK_ACTIVE
 from .rainfall import idw_weights
 
-BUILTIN = {"final_extreme": "Extreme rain", "final_dry": "No rain"}
+BUILTIN = {"final_extreme": "Extreme rain"}
 NETCDF_LOCK = Lock()
 
 

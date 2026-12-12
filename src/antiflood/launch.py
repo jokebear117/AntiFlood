@@ -37,7 +37,7 @@ def main():
             if state or process.poll() is not None:
                 break
             time.sleep(.5)
-    if state and state.get("application") == "antiflood" and state.get("replay_ready") and state.get("map_ready"):
+    if state and state.get("application") == "antiflood" and state.get("stream_ready") and state.get("map_ready"):
         print("AntiFlood ready at http://127.0.0.1:8000")
         return
     if process is not None and process.poll() is None:

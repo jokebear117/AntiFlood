@@ -1,7 +1,0 @@
-candidate,obtained,temporal_resolution,spatial_scope,located_regular_observations,all_station_missing_intervals,aug_8_9_observations,decision,evidence
-OA-1168,official year ZIP,10-minute accumulation,47 confirmed sites,2237837,1056,13193,primary,candidates/seoul_quality.json
-OA-22715,official 2021-2024 ZIP,10-minute accumulation,47 confirmed sites matched by station name,2238396,674,13056,add 6100 uncontested missing keys only,candidates/seoul_quality.json
-OA-1168 plus OA-22715,both official ZIPs,10-minute accumulation,47 confirmed sites,2243937,674,13194,selected,candidates/seoul_quality.json
-KMA AWS,2022 official yearbook and station roster; minute archive requires authorization,1-minute product; actual 10-minute completeness and longest gap unmeasured,44 nominal stations near default grid including 27 with Seoul addresses,,,,excluded; no clear advantage as an independent network,candidates/kma.md
-KMA ASOS,metadata and daily totals,minute product and acquired daily totals,separate station network,,,,comparison only; daily totals do not form 10-minute inputs,candidates/kma_quality.json
-KMA radar and RRBF-KMA,official product metadata and RRBF NetCDF samples,10-minute mean rate for RRBF,500 m estimated grid,,,,excluded; estimated product with different timestamp convention,candidates/radar_quality.json

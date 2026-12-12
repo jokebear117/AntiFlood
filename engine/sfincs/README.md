@@ -1,13 +1,14 @@
-# SFINCS (AntiFlood 2.0 engine)
+# SFINCS 빌드와 패치
 
-AntiFlood 2.0은 Deltares SFINCS를 수정 없이 빌드해 쓰는 것을 원칙으로 한다. 소스와 바이너리는 저장소에 넣지 않고, 아래 고정 태그를 받아 `scripts/build-sfincs.sh`로 WSL에서 빌드한다.
+Copyright (C) Stichting Deltares, 2016-2026.
+
+[빌드 스크립트](../../scripts/build-sfincs.sh)는 [Deltares 소스](https://github.com/Deltares/SFINCS/tree/9491715c5b384c77350bd5f262f1a9afb7f33040)를 받아 2026년 12월 10일 작성한 구간 종료 패치를 적용한다. 원본 소스와 바이너리는 저장소에 포함하지 않는다. 이 디렉터리의 [GPL-3.0 전문](LICENSE)은 SFINCS에 해당한다. 수정본을 배포할 때는 변경 사실과 날짜, 저작권 및 라이선스 고지를 유지하고 GPL에 따라 대응 소스를 제공해야 한다. 외부 구성 요소별 고지는 [원본 설명서](https://github.com/Deltares/SFINCS/blob/9491715c5b384c77350bd5f262f1a9afb7f33040/README.rst)에 있다.
 
 | 항목 | 값 |
 | --- | --- |
 | upstream | https://github.com/Deltares/SFINCS |
 | 태그 | `v2.5.0_Hautacam_release` |
 | 커밋 | `9491715c5b384c77350bd5f262f1a9afb7f33040` |
-| 라이선스 | GPL-3.0. 배포할 때는 upstream 라이선스·저작권 고지와 대응 소스, 아래 패치를 함께 제공해야 한다. 별도 worker 프로세스 구조는 기술적 격리일 뿐 라이선스 의무를 면제하지 않는다. |
 | 빌드 | upstream `source/build_scripts/build_gfortran_cpu.sh`와 같은 configure 옵션에 `--enable-shared`, `-fPIC`를 더해 `bin/sfincs`와 `lib/libsfincs.so`를 같은 소스로 만든다. Fortran 모듈 의존성 때문에 `make`는 직렬로 실행한다. |
 | 필요 패키지 | gfortran, autoconf, automake, libtool, m4, pkg-config, libnetcdff-dev |
 
