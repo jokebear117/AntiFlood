@@ -8,6 +8,16 @@
 - SFINCS `v2.5.0_Hautacam_release`의 `9491715`에 구간 종료 시각 패치를 적용했다. 물리 계산에 OpenMP 8스레드를 썼다. 동결 모델은 `seoul_final`, 47개 관측소 강우의 SHA-256은 [매니페스트](../Dataset/manifest.json)에 있다.
 - 극한강우 사건은 2022년 8월 7일 22시 10분부터 8일 23시 10분까지 150구간이다. 하루 전부터 계산한 준비 구간 144개를 포함해 총 294구간을 측정했다.
 
+### 공간 최적화 비교 기준
+
+기준 모델은 `seoul_final`의 균일 30m 계산 셀이다. 지형과 침수 면적의 계산 단위는 2.5m 픽셀(30m 셀당 12×12개)이다. 모델은 서울 경계에서 2km까지 포함한다. 육상 초기 수심은 0m이며, 한강에는 5개 관측소의 수위로 초기 수위와 시간별 경계를 설정한다. Extreme 기준 시작은 2022-08-06 22:10 KST, 사건 시작은 8월 7일 22:10, 끝은 8월 8일 23:10(미포함)이다. 24시간 스핀업 뒤 10분 강우 150구간을 처리한다.
+
+동결 강우와 모델 두 디렉터리의 기준 SHA-256 및 개별 입력의 해시는 [매니페스트](../Dataset/manifest.json)에 있다. 기준 실행 환경은 WSL2(커널 6.18.58.1), Intel Core Ultra X7 358H(16 논리 CPU), 가용 시스템 RAM 약 15GiB, OpenMP 8스레드였다. Python 3.12.3, FastAPI 0.165.0, NumPy 2.5.5, rasterio 1.5.2, netCDF4 1.7.5.1.post1을 사용했다. 모델 생성 도구는 HydroMT-SFINCS 2.0.0이다. 설치된 패치 엔진 `libsfincs.so`의 SHA-256은 `6259aa2fc13954b08b6ede3fb654bd16b184ff66f107fdf01a4d911c10e70ad8`이다.
+
+모델 제작의 `GridSpec.dx`, `cells_30m.npz`, `cell_mapping.npz`는 행과 열을 공유한다. 실행 경로도 같은 행과 열로 엔진 셀을 지형 픽셀, 강우 및 펌프 입력, 출력 프레임에 연결한다. 분석에서 행정동 키는 30m 셀의 위치로 배정되고, 면적은 2.5m 픽셀 수에서 환산된다. 혼합 격자는 이 연결을 검증해야 같은 분석과 대시보드에서 결과를 비교할 수 있다.
+
+동결 입력 검사를 통과한 뒤 `python -m antiflood.sfincs_v2.rain_stream --window extreme --intervals 3 --threads 8 --run-id final-plan-reference-smoke`로 실제 기준 엔진을 실행했다. `outputs/runs/final-plan-reference-smoke/`의 기록에서 엔진 시각 600, 1,200, 1,800초와 TCP 누락·중복 각각 0건을 확인했다. 세 구간은 모두 스핀업에 속해 이벤트는 0건이었다. 이 실행은 작동 확인에 사용했다. 전체 사건의 처리 성능은 아래 표에 따로 기록한다.
+
 ## 강우 스트림 처리 성능
 
 [대시보드 스트림 측정](results/sfincs-v2/stream-dashboard-stream_extreme_20261213.json)에서 송신기는 최대 속도로 보냈고 큐는 최대 4구간을 보관했다. 준비에 55.9초, 스트림 처리에 1,347.1초가 걸렸다. 게시 시점은 서버가 화면 자료를 작성한 때다. 브라우저가 그린 시간은 포함하지 않는다. 원본 294행은 [구간별 기록](results/sfincs-v2/stream-dashboard-stream_extreme_20261213.ndjson)에 있고 `python scripts/stream-latency.py stream_extreme_20261213 --reference final_extreme`으로 표를 다시 만든다. 측정한 코드는 커밋 `3d103c4`와 같다. 실행 명령은 `python -m antiflood.sfincs_v2.rain_stream --window extreme --speed 0 --queue 4 --threads 8 --display --run-id stream_extreme_20261213`이다.
