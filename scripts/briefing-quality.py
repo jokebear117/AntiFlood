@@ -10,7 +10,8 @@ Outlook check: every briefing's outlook is compared afterwards with Seoul's floo
 rain that actually fell, read from analysis.ndjson. Those later values are read here only, never while briefing.
 
 usage: python scripts/briefing-quality.py <run_id> [--llm]
-  --llm  send only the representative intervals to Solar (no other request) and score those replies;
+  --llm  send only the representative intervals to Solar (no other request) and score those replies, with each
+         request's lookups (docs/results/sfincs-v2/briefing-quality-sample-<run>.json);
          without it the current briefing.ndjson of the run is scored.
 """
 
@@ -223,7 +224,9 @@ def main(run_id, use_llm):
             rows, problems = score(record, known)
             entry[side] = {"time": record["time"], "source": record.get("source", "llm"), "items": rows,
                            "problems": dict(problems), "outlook": outlook_of(record),
-                           "dropped": record.get("dropped"), "reply": record.get("reply")}
+                           "dropped": record.get("dropped"), "reply": record.get("reply"),
+                           "status": record.get("status"), "requests": record.get("requests"),
+                           "steps": record.get("steps"), "usage": record.get("usage")}
         samples[name] = entry
     result = {"run": run_id, "samples": samples,
               "totals": {"before": aggregate_scores(samples, "before"), "after": aggregate_scores(samples, "after")},

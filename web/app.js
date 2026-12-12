@@ -1,5 +1,4 @@
 import {SeoulMap, makeMiniMap} from "./map.js";
-import {placeName} from "./place-name.js";
 
 const el = id => document.getElementById(id);
 const root = "/api/sfincs";
@@ -404,15 +403,14 @@ function depthText(m) {
   return m >= 1 ? number.format(m) + " m" : number.format(Math.round(m * 100)) + " cm";
 }
 
-// Labels and state colours for the recent changes log.
+// Labels for the recent changes log.
 const CHANGES = {
-  new_flooding: ["New flooding", "new"], flood_growth: ["Spreading", "worse"], deepening: ["Deepening", "worse"],
-  growth_after_rain_decline: ["Growth after rain eases", "worse"], regrowth: ["Spreading again", "worse"],
-  receding: ["Receding", "ease"], cleared: ["Cleared", "ease"],
-  rain_rising: ["Rain intensifying", "rain"], rain_easing: ["Rain easing", "rain"],
+  new_flooding: "신규 침수", flood_growth: "침수 확대", deepening: "수심 증가",
+  growth_after_rain_decline: "강우 감소 후 확대", regrowth: "재확대",
+  receding: "침수 축소", cleared: "침수 해소", rain_rising: "강우 강화", rain_easing: "강우 약화",
 };
 function regionName(region) {
-  return region ? placeName(region.name) + ", " + placeName(region.district) : "Seoul";
+  return region ? region.district + " " + region.name : "서울";
 }
 
 function node(tag, className, text) {
@@ -422,25 +420,19 @@ function node(tag, className, text) {
   return item;
 }
 
-function tag([label, state]) {
-  const item = node("span", "change-tag", label);
-  item.dataset.state = state;
-  return item;
-}
-
-function changeHead(labelState, region, time) {
-  const head = node("div", "change-head");
-  head.append(tag(labelState), node("span", "", region));
+function itemHead(label, region, time) {
+  const head = node("p", "item-head");
+  head.append(node("strong", "", label), node("span", "", region));
   if (time) head.append(node("time", "", time));
   return head;
 }
 
 function changeDetail(change) {
   const v = change.values;
-  const rain = "rain " + number.format(Math.round(v.rain_mm_h)) + " mm/h";
-  const text = change.region ? area(v.flooded_m2) + " flooded, mean depth " + depthText(v.mean_depth_m) + ", " + rain
-    : area(v.flooded_m2) + " flooded across Seoul, " + rain;
-  return text + (change.escalated ? ". Larger than at the last report" : "");
+  const rain = "강우 " + number.format(Math.round(v.rain_mm_h)) + " mm/h";
+  const text = change.region ? "침수 " + area(v.flooded_m2) + ", 평균 수심 " + depthText(v.mean_depth_m) + ", " + rain
+    : "서울 침수 " + area(v.flooded_m2) + ", " + rain;
+  return text + (change.escalated ? " (직전 보고보다 확대)" : "");
 }
 
 const SHOWN_CHANGES = 5;
@@ -464,14 +456,14 @@ function changeGroups(changes) {
     }
   }
   return merged.map(group => {
-    const time = clock.format(new Date(group.start)) + (group.end !== group.start ? "–" + clock.format(new Date(group.end)) : "");
+    const time = clock.format(new Date(group.start)) + (group.end !== group.start ? "~" + clock.format(new Date(group.end)) : "");
     const unique = [...new Map(group.list.map(item => [item.region?.code ?? "seoul", item])).values()];
     if (unique.length === 1) return {time, end: group.end, type: group.type, where: regionName(unique[0].region), detail: changeDetail(unique[0])};
-    if (group.type === "cleared") return {time, end: group.end, type: group.type, where: unique.length + " dongs",
-      detail: unique.slice(0, 4).map(item => regionName(item.region)).join(", ") + (unique.length > 4 ? " and others" : "")};
+    if (group.type === "cleared") return {time, end: group.end, type: group.type, where: unique.length + "개 동",
+      detail: unique.slice(0, 4).map(item => regionName(item.region)).join(", ") + (unique.length > 4 ? " 외" : "")};
     const largest = [...unique].sort((a, b) => b.values.flooded_m2 - a.values.flooded_m2).slice(0, 3);
-    return {time, end: group.end, type: group.type, where: unique.length + " dongs",
-      detail: "Largest: " + largest.map(item => regionName(item.region) + " (" + area(item.values.flooded_m2) + ")").join(", ")};
+    return {time, end: group.end, type: group.type, where: unique.length + "개 동",
+      detail: "면적 상위: " + largest.map(item => regionName(item.region) + " (" + area(item.values.flooded_m2) + ")").join(", ")};
   });
 }
 
@@ -516,38 +508,46 @@ function renderDock() {
   const overview = current?.overview;
   const at = current ? new Date(current.time) : null;
   const newDongs = current?.aggregate?.by_type?.find(item => item.type === "new_flooding")?.new;
-  el("overview-title").textContent = overview?.title ?? "No analysis yet.";
-  el("overview-note").textContent = shown && at && at < shown ? "As of " + clock.format(at)
-    : newDongs > 0 ? "New flooding in " + number.format(newDongs) + (newDongs === 1 ? " dong" : " dongs") : "";
+  el("overview-title").textContent = overview?.title ?? "아직 분석 결과가 없습니다.";
+  el("overview-note").textContent = shown && at && at < shown ? clock.format(at) + " 기준"
+    : newDongs > 0 ? "신규 침수 " + number.format(newDongs) + "개 동" : "";
 
   const focus = current?.developments?.[0];
   el("developments-section").hidden = !focus;
   if (focus) {
-    el("development-title").textContent = regionName(focus.region) + " · " + focus.title;
+    const title = focus.title.replace(/^이 동(?:에서|의|은|이)?\s+/, "");
+    el("development-title").textContent = regionName(focus.region) + " " + title;
   }
 
   const outlook = current?.outlook;
   el("outlook").hidden = !outlook;
   if (outlook) {
     const expired = outlook.expired || (shown && shown > new Date(outlook.valid_until));
-    el("outlook-title").textContent = expired ? "Outlook expired." : outlook.title;
+    el("outlook-title").textContent = expired ? "전망이 만료됐습니다." : outlook.title;
     el("outlook-note").textContent = !expired && outlook.direction !== "uncertain" && outlook.assumption
-      ? "Assumption · " + outlook.assumption.replace(/ over the next 30 min$/, "") : "";
+      ? "가정 · " + outlook.assumption.replace(/^향후 30분 /, "") : "";
   }
 
   const changes = changeGroups(briefing?.events ?? []).slice(-SHOWN_CHANGES).reverse();
   el("analysis-history").replaceChildren(...changes.map(group => {
     const entry = node("li");
-    entry.append(changeHead(CHANGES[group.type] ?? ["Change", "hold"], group.where, group.time), node("p", "secondary", group.detail));
+    entry.append(itemHead(CHANGES[group.type] ?? "변화", group.where, group.time), node("p", "secondary", group.detail));
     return entry;
   }));
   el("changes-empty").hidden = changes.length > 0;
 
+  const pending = Boolean(briefing?.pending);
+  el("analysis").toggleAttribute("data-pending", pending);
   const newest = changes[0];
-  el("analysis-status").textContent = overview ? clock.format(new Date(current.time)) + "  " + overview.title
-    : newest ? newest.time + "  " + (CHANGES[newest.type]?.[0] ?? "Change") + " in " + newest.where
-      : "Watching for major changes";
+  el("analysis-status").textContent = pending ? "최근 변화를 분석하는 중"
+    : overview ? clock.format(new Date(current.time)) + "  " + overview.title
+      : newest ? newest.time + "  " + newest.where + " " + (CHANGES[newest.type] ?? "변화")
+        : "주요 변화를 기다리는 중";
 }
+
+const solarLogo = el("solar-logo");
+solarLogo.addEventListener("load", () => { solarLogo.hidden = false; });
+if (solarLogo.complete && solarLogo.naturalWidth) solarLogo.hidden = false;
 
 async function init() {
   try {

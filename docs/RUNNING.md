@@ -71,7 +71,7 @@ python -m antiflood.api
 | 탭 | 확인 방법 |
 | --- | --- |
 | Simulation | Extreme rain을 선택하고 Run을 누른다. 모델을 읽은 뒤 준비 구간부터 계산한다. Pause와 Stop은 구간 경계에서 반영되며 Resume으로 이어 갈 수 있다. |
-| Replay | Extreme rain을 고르고 Play 또는 시간 슬라이더로 사건 150구간을 탐색한다. Analysis를 열면 해당 시각의 서울 전체 상황과 변화 유형별 동 수, 주요 지역 분석(최대 세 지역), 30분 조건부 전망, 최근 감지한 변화를 볼 수 있다. 기준 시각에서 30분이 지난 전망은 만료로 표시된다. |
+| Replay | Extreme rain을 고르고 Play 또는 시간 슬라이더로 사건 150구간을 탐색한다. 하단 Solar 독을 열면 해당 시각의 서울 전체 상황과 변화 유형별 동 수, 주요 지역 분석(최대 세 지역), 30분 조건부 전망, 최근 감지한 변화를 볼 수 있다. 기준 시각에서 30분이 지난 전망은 만료로 표시된다. 분석 문장과 독의 라벨은 한국어로 표시된다. |
 | Model | 지형, 건물, 도로, 토지 피복, 관측소, 배수능력, 펌프장, 배수 구역, 하천 경계를 선택한다. 지도에서 지점을 눌러 선택한 레이어의 값을 확인한다. |
 
 서버는 터미널에서 Ctrl+C로 종료한다. Windows 드라이브에 설치했다면 기본 WSL 배포판과 위 가상환경을 준비한 뒤 `Launch.cmd`로도 열 수 있다. 이 실행기는 8000번 포트를 사용하며 이번 분리 검증에서는 직접 실행하지 않았다.
@@ -86,7 +86,13 @@ python -m antiflood.sfincs_v2.rain_stream --window extreme --intervals 3
 
 `intervals_completed`가 3이고 `outputs/runs/stream-*/`에 `stream.ndjson`과 `analysis.ndjson`이 생긴다. 세 구간은 준비 구간이므로 이벤트가 없는 것이 정상이다.
 
-아래 명령은 연구 전체를 다시 측정할 때만 사용한다. 첫 줄은 제공된 Replay로 세 분석 방법을 비교한다. 공통 준비와 캐시 예열 뒤 전체 재계산은 7개 표본, 나머지는 모든 구간을 평가한다. 결과는 실행 폴더의 `stream-analysis.json`에 쓴다. `max_abs_difference`와 `events_identical_b`를 확인한다. 둘째 줄은 같은 Replay로 Solar 호출 정책 세 가지를 비교해 `docs/results/sfincs-v2/briefing-policy-final_extreme.json`을 쓴다. `--llm`을 붙이면 감쇠 윈도우 정책의 요청을 Solar에 실제로 보내고 Replay용 `briefing.ndjson`을 다시 만든다. `scripts/briefing-quality.py final_extreme`은 대표 구간 응답을 개선 전 기록과 같은 사실로 채점하고 30분 전망을 사후 비교해 `briefing-quality-final_extreme.json`을 쓴다. Solar를 부르지 않는다. 셋째 줄은 화면 자료를 포함한 전체 TCP 재생이다. 마지막 두 줄은 같은 SFINCS 모델에 파일 입력을 직접 공급해 비교 실행을 만든다. 새 실행은 기존에 없는 ID를 사용한다.
+상황 분석의 응답 검증과 도구 조회 흐름은 대표 Replay에서 Solar 대신 가짜 응답을 넣어 검사한다. API 키가 필요 없고 마지막 줄이 `All briefing checks passed`여야 한다.
+
+```bash
+python scripts/check-briefing.py
+```
+
+아래 명령은 연구 전체를 다시 측정할 때만 사용한다. 첫 줄은 제공된 Replay로 세 분석 방법을 비교한다. 공통 준비와 캐시 예열 뒤 전체 재계산은 7개 표본, 나머지는 모든 구간을 평가한다. 결과는 실행 폴더의 `stream-analysis.json`에 쓴다. `max_abs_difference`와 `events_identical_b`를 확인한다. 둘째 줄은 같은 Replay로 Solar 호출 정책 세 가지를 비교해 `docs/results/sfincs-v2/briefing-policy-final_extreme.json`을 쓴다. `--llm`을 붙이면 감쇠 윈도우 정책의 요청을 Solar에 실제로 보내고 Replay용 `briefing.ndjson`을 다시 만든다. `scripts/briefing-quality.py final_extreme`은 대표 구간 응답을 개선 전 기록과 같은 사실로 채점하고 30분 전망을 사후 비교해 `briefing-quality-final_extreme.json`을 쓴다. Solar를 부르지 않는다. `--llm`을 붙이면 대표 여섯 구간만 Solar에 보내고 조회 단계와 함께 `briefing-quality-sample-final_extreme.json`에 쓴다. 셋째 줄은 화면 자료를 포함한 전체 TCP 재생이다. 마지막 두 줄은 같은 SFINCS 모델에 파일 입력을 직접 공급해 비교 실행을 만든다. 새 실행은 기존에 없는 ID를 사용한다.
 
 ```bash
 python scripts/sfincs-stream-analysis.py final_extreme
@@ -96,7 +102,7 @@ python -m antiflood.sfincs_v2.run Dataset/processed/sfincs_v2/seoul_final --wind
 python -m antiflood.sfincs_v2.run Dataset/processed/sfincs_v2/seoul_final --window dry --threads 8 --run-id direct_dry
 ```
 
-Replay가 없다면 직접 계산한 뒤 첫 명령의 ID를 `direct_extreme`으로 바꾼다. 무강우 비교에는 `direct_dry`를 쓴다. TCP 기록의 `published_at`에서 각각 `sent_at`, `received_at`, `dequeued_at`을 빼면 [결과표](RESULTS.md)의 구간별 지연을 구할 수 있다. `stream-summary.json`은 누락과 중복을, `run_manifest.json`은 실행 조건을 담는다.
+Replay가 없다면 직접 계산한 뒤 첫 명령의 ID를 `direct_extreme`으로 바꾼다. 무강우 비교에는 `direct_dry`를 쓴다. TCP 기록의 `published_at`에서 각각 `sent_at`, `received_at`, `dequeued_at`을 빼면 [결과표](RESULTS.md)의 구간별 지연을 구할 수 있다. `python scripts/stream-latency.py <run_id> --reference final_extreme`은 이 집계를 하고 원본 `stream.ndjson`을 `docs/results/sfincs-v2/stream-dashboard-<run_id>.ndjson`으로 복사해 결과와 함께 보관한다. `stream-summary.json`은 누락과 중복을, `run_manifest.json`은 실행 조건을 담는다.
 
 ## 5. 문제가 생길 때
 

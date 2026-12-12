@@ -35,6 +35,7 @@
 
     <aside class="panel" aria-label="Dashboard controls">
       <section id="water-panel" role="tabpanel" aria-labelledby="simulation-tab">
+        <div class="block">
         <div id="simulation-controls">
           <label for="scenario">Rainfall scenario</label>
           <select id="scenario" disabled></select>
@@ -76,58 +77,61 @@
           </div>
         </div>
         <p id="panel-message" class="secondary panel-message" role="status"></p>
+        </div>
 
-        <figure class="rain-figure">
+        <figure class="rain-figure block">
           <figcaption>Model rainfall intensity <span>mm/h</span></figcaption>
           <canvas id="rain-map" width="640" height="394" role="img" aria-label="Rainfall across Seoul"></canvas>
           <div id="rain-scale" class="rain-scale"></div>
           <p id="rain-note" class="secondary">Waiting for a completed interval</p>
         </figure>
-        <dl class="readouts">
+        <dl class="readouts block">
           <div><dt>Flooded area</dt><dd id="flooded-area">-</dd><small>At least 5 cm deep</small></div>
           <div><dt>Deepest water</dt><dd id="max-depth">-</dd><small>Above open ground</small></div>
         </dl>
       </section>
 
       <section id="model-panel" role="tabpanel" aria-labelledby="model-tab" hidden>
-        <fieldset class="layers">
-          <legend>Map layers</legend>
-          <div id="model-layers"></div>
-        </fieldset>
-        <p id="model-message" class="secondary" role="status"></p>
-        <section id="model-detail" class="model-detail" aria-live="polite" hidden>
+        <div class="block">
+          <fieldset class="layers">
+            <legend>Map layers</legend>
+            <div id="model-layers"></div>
+          </fieldset>
+          <p id="model-message" class="secondary" role="status"></p>
+        </div>
+        <section id="model-detail" class="model-detail block" aria-live="polite" hidden>
           <div class="detail-heading"><h2>Selected location</h2><button id="clear-selection" type="button" class="quiet">Clear</button></div>
           <dl id="model-values"></dl>
         </section>
-        <section id="model-key" class="model-key" hidden aria-label="Layer legends"></section>
+        <section id="model-key" class="model-key block" hidden aria-label="Layer legends"></section>
       </section>
     </aside>
 
-    <section class="dock" aria-label="Analysis">
-      <details id="analysis">
+    <section class="dock" aria-label="Solar 분석">
+      <details id="analysis" lang="ko">
         <summary>
-          <strong>Analysis</strong><span id="analysis-status">Watching for major changes</span>
+          <span class="brand"><img id="solar-logo" src="/assets/brand/solar.svg" alt="" hidden><strong>Solar</strong></span><span id="analysis-status">주요 변화를 기다리는 중</span>
           <svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="m5 12 5-5 5 5"/></svg>
         </summary>
         <div class="dock-log">
           <section aria-labelledby="overview-heading">
-            <h3 id="overview-heading">Current situation</h3>
-            <p id="overview-title" class="lead">No analysis yet.</p>
+            <h3 id="overview-heading">현재 상황</h3>
+            <p id="overview-title" class="lead">아직 분석 결과가 없습니다.</p>
             <p id="overview-note" class="secondary"></p>
           </section>
           <section id="developments-section" aria-labelledby="developments-heading" hidden>
-            <h3 id="developments-heading">Area to watch</h3>
+            <h3 id="developments-heading">주목할 지역</h3>
             <p id="development-title" class="lead"></p>
           </section>
           <section id="outlook" aria-labelledby="outlook-heading" hidden>
-            <h3 id="outlook-heading">Next 30 min</h3>
+            <h3 id="outlook-heading">향후 30분 전망</h3>
             <p id="outlook-title" class="lead"></p>
             <p id="outlook-note" class="secondary"></p>
           </section>
           <section aria-labelledby="changes-heading">
-            <h3 id="changes-heading">Recent changes</h3>
-            <p id="changes-empty" class="secondary">Nothing detected yet.</p>
-            <ol id="analysis-history" aria-label="Recent changes"></ol>
+            <h3 id="changes-heading">최근 변화</h3>
+            <p id="changes-empty" class="secondary">아직 감지한 변화가 없습니다.</p>
+            <ol id="analysis-history" aria-label="최근 변화"></ol>
           </section>
         </div>
       </details>
