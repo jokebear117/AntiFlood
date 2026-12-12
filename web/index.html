@@ -6,8 +6,8 @@
   <title>AntiFlood</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/assets/vendor/maplibre-gl.css">
-  <link rel="stylesheet" href="/assets/style.css?v=stream">
-  <script type="module" src="/assets/app.js?v=stream"></script>
+  <link rel="stylesheet" href="/assets/style.css?v=briefing8">
+  <script type="module" src="/assets/app.js?v=briefing8"></script>
 </head>
 <body>
   <header class="appbar">
@@ -106,12 +106,29 @@
     <section class="dock" aria-label="Analysis">
       <details id="analysis">
         <summary>
-          <strong>Analysis</strong><span id="analysis-status">No analysis yet</span>
+          <strong>Analysis</strong><span id="analysis-status">Watching for major changes</span>
           <svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="m5 12 5-5 5 5"/></svg>
         </summary>
         <div class="dock-log">
-          <p id="analysis-empty" class="secondary">Nothing detected yet.</p>
-          <ol id="analysis-history" aria-label="Analysis history"></ol>
+          <section aria-labelledby="overview-heading">
+            <h3 id="overview-heading">Current situation</h3>
+            <p id="overview-title" class="lead">No analysis yet.</p>
+            <p id="overview-note" class="secondary"></p>
+          </section>
+          <section id="developments-section" aria-labelledby="developments-heading" hidden>
+            <h3 id="developments-heading">Area to watch</h3>
+            <p id="development-title" class="lead"></p>
+          </section>
+          <section id="outlook" aria-labelledby="outlook-heading" hidden>
+            <h3 id="outlook-heading">Next 30 min</h3>
+            <p id="outlook-title" class="lead"></p>
+            <p id="outlook-note" class="secondary"></p>
+          </section>
+          <section aria-labelledby="changes-heading">
+            <h3 id="changes-heading">Recent changes</h3>
+            <p id="changes-empty" class="secondary">Nothing detected yet.</p>
+            <ol id="analysis-history" aria-label="Recent changes"></ol>
+          </section>
         </div>
       </details>
     </section>

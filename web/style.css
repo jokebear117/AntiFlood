@@ -20,6 +20,8 @@
   --divider: #DEDEDE; --control-border: #C8C8C8;
   --selection: #202020; --selection-text: #FFFFFF;
   --error: #A3302B; --error-tint: #FBF0EF; --warn: #7A5410; --warn-tint: #FAF4E6;
+  /* Flood state markers in the analysis dock, the only colour there. */
+  --state-new: #2F6DB5; --state-worse: #B4472B; --state-ease: #3C7D4F;
 
   --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 20px; --space-6: 24px; --space-8: 32px; --space-10: 40px;
   --header: 64px; --panel: 400px; --control: 40px; --radius: 4px;
@@ -163,12 +165,26 @@ progress:indeterminate { opacity: .45; }
 .dock summary { display: flex; gap: 14px; align-items: center; padding: 12px 16px; min-height: 48px; border-radius: inherit; }
 .dock summary strong { font-weight: 500; }
 .dock summary span { flex: 1; color: var(--text-secondary); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dock details[open] #analysis-status { visibility: hidden; }
 .dock details[open] .icon { transform: rotate(180deg); }
 .dock-log { max-height: min(37dvh, 340px); overflow: auto; overscroll-behavior: contain; padding: 0 16px 16px; }
-.dock-log ol { padding: 0; list-style: none; }
+.dock-log ol { margin: 0; padding: 0; list-style: none; }
 .dock-log li { padding: 10px 0; border-top: 1px solid var(--divider); white-space: pre-wrap; font-size: 14px; line-height: 22px; }
 .dock-log time { display: block; color: var(--text-secondary); font-size: 13px; }
 .dock-log li p { margin: 2px 0 0; }
+.dock-log h3 { margin: 14px 0 4px; font-size: 13px; line-height: 20px; font-weight: 500; color: var(--text-secondary); }
+.dock-log section > p { margin: 0; font-size: 14px; line-height: 22px; }
+.dock-log strong { font-weight: 500; }
+.dock-log .lead { font-size: 20px; line-height: 28px; font-weight: 500; color: var(--ink); word-break: keep-all; overflow-wrap: anywhere; }
+.dock-log section > p.secondary { margin-top: 2px; }
+.change-head { display: flex; gap: 10px; align-items: baseline; font-size: 13px; line-height: 20px; color: var(--text-secondary); }
+.change-head time { display: inline; margin-left: auto; white-space: nowrap; }
+.change-tag { font-size: 13px; font-weight: 500; color: var(--ink); white-space: nowrap; }
+.change-tag::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--state, var(--text-muted)); }
+.change-tag[data-state="new"] { --state: var(--state-new); }
+.change-tag[data-state="worse"] { --state: var(--state-worse); }
+.change-tag[data-state="ease"] { --state: var(--state-ease); }
+.change-tag[data-state="rain"] { --state: var(--chart-rain); }
 
 @media (max-width: 1439px) {
   .workspace { --panel: 380px; --inset: 16px; }

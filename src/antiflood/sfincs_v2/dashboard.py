@@ -5,7 +5,7 @@ import json
 from datetime import datetime, timedelta
 from functools import lru_cache
 from pathlib import Path
-from threading import Lock
+from threading import Event, Lock
 
 import numpy as np
 from rasterio.features import geometry_mask
@@ -165,16 +165,26 @@ def _archive_frame(directory, dataset, index):
 
 
 def run_live(static_dir, directory, window):
+    from .briefing import LiveBriefing
     from .rain_stream import RainStream
     from .run import run_event
 
     display = directory / "dashboard"
     display.mkdir()
     publisher = LiveFrames(display)
-    # Speed 0: the replayed archive is sent as fast as the bounded queue accepts it, so SFINCS sets the pace.
-    run_event(static_dir, run_id=directory.name, window=window, out_root=directory.parent,
-              on_frame=publisher.append, should_stop=(directory / "stop-requested").exists,
-              should_pause=(directory / "pause-requested").exists, source=RainStream(directory, speed=0, queue_size=4))
+    # The briefing follows analysis.ndjson in its own threads; the SFINCS loop never waits for it or for Solar.
+    finished = Event()
+    briefing = LiveBriefing(directory)
+    briefing.start(finished.is_set)
+    try:
+        # Speed 0: the replayed archive is sent as fast as the bounded queue accepts it, so SFINCS sets the pace.
+        run_event(static_dir, run_id=directory.name, window=window, out_root=directory.parent,
+                  on_frame=publisher.append, should_stop=(directory / "stop-requested").exists,
+                  should_pause=(directory / "pause-requested").exists,
+                  source=RainStream(directory, speed=0, queue_size=4))
+    finally:
+        finished.set()
+        briefing.close()
 
 
 def read_events(directory, until=None):

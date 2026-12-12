@@ -42,7 +42,7 @@ AntiFlood가 강우와 공간 자료를 준비하고 외부 엔진 SFINCS가 지
 
 ## 설치 및 실행
 
-Windows 11의 WSL2 Ubuntu 24.04에서 확인했다. Python 3.11 이상과 WebGL 2 브라우저가 필요하다. **GitHub에는 동결 모델과 강우 배열이 없다.** [데이터 이용 조건](Dataset/README.md)을 확인하고 제공자에게 필수 데이터 4.57GiB를 요청한다. API 키는 필요 없다.
+Windows 11의 WSL2 Ubuntu 24.04에서 확인했다. Python 3.11 이상과 WebGL 2 브라우저가 필요하다. v1.0.0은 API 키 없이 실행할 수 있다. **GitHub에는 동결 모델과 강우 배열이 없다.** [데이터 이용 조건](Dataset/README.md)을 확인한 뒤 프로젝트 제공자에게 수업 평가용 `AntiFlood_Dataset.zip`(4.57GiB)과 선택 자료 `AntiFlood_Replay.zip`(2.80GiB)을 요청한다. [Google Drive의 부분 자료](https://drive.google.com/drive/folders/1rJ0fEQGB8H2TuwAfn_cXLvR4EaDeCbot)는 접근 권한이 필요하며 정적 모델을 포함하지 않는다.
 
 ```bash
 sudo apt update
@@ -52,7 +52,7 @@ git clone --branch v1.0.0 https://github.com/jokebear117/AntiFlood.git ~/AntiFlo
 cd ~/AntiFlood
 ```
 
-전달받은 압축을 풀어 `Dataset/`을 저장소 루트의 같은 폴더에 합친다. 선택 자료인 `outputs/runs/final_extreme/`을 추가하면 계산 없이 Replay를 볼 수 있다. 소스가 포함된 전달본은 복제 단계를 건너뛰고 압축을 푼 `AntiFlood/`에서 실행한다.
+두 ZIP은 위에서 복제한 `~/AntiFlood/`에서 푼다. 각각 `Dataset/`과 `outputs/runs/final_extreme/`이 생긴다. [체크섬 확인과 압축 해제 명령](docs/RUNNING.md#1-환경과-입력-준비)을 참고한다. 통합본 `AntiFlood_v1.0.0_Code_Data.zip`을 받았다면 복제와 개별 ZIP 해제를 건너뛰고, 압축을 풀어 생긴 `AntiFlood/`에서 아래 명령을 실행한다.
 
 ```bash
 bash scripts/build-sfincs.sh

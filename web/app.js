@@ -51,7 +51,7 @@ function renderFrame(frame, depth, rain) {
   setMetric("flooded-area", area >= 1e6 ? area / 1e6 : area, area >= 1e6 ? "km²" : "m²");
   const maxDepth = frame?.max_depth_m;
   setMetric("max-depth", maxDepth == null || maxDepth >= 1 ? maxDepth : maxDepth * 100, maxDepth >= 1 ? "m" : "cm");
-  readEvents();
+  readBriefing();
 }
 
 async function image(url, signal) {
@@ -348,7 +348,7 @@ function changeMode(next, tab) {
   el("replay-controls").hidden = simulation;
   el("depth-key").hidden = modelMode || !setup?.map;
   if (map) map.ready.then(() => map.setMode(mode));
-  readEvents();
+  readBriefing();
   if (!setup) return;
   if (simulation) {
     if (liveState) applyLive(liveState);
@@ -394,57 +394,85 @@ el("next").onclick = () => {
   seekReplay(replayIndex + 1);
 };
 
-const SHOWN_EVENTS = 50;
-let dockEvents = [], eventsKey = "", eventsRequest;
+let briefing = null, briefingKey = "", briefingRequest;
 
 function area(m2) {
   return m2 >= 1e6 ? number.format(m2 / 1e6) + " km²" : number.format(Math.round(m2)) + " m²";
 }
 
-const EVENT_TITLES = {
-  rapid_growth: ["Flooding grew fast in ", "neighborhoods", "change_30min_m2"],
-  growth_after_rain_decline: ["Flooding kept growing after rain eased in ", "neighborhoods", "change_30min_m2"],
-  new_flooding: ["New flooding in ", "neighborhoods", "new_m2"],
+function depthText(m) {
+  return m >= 1 ? number.format(m) + " m" : number.format(Math.round(m * 100)) + " cm";
+}
+
+// Labels and state colours for the recent changes log.
+const CHANGES = {
+  new_flooding: ["New flooding", "new"], flood_growth: ["Spreading", "worse"], deepening: ["Deepening", "worse"],
+  growth_after_rain_decline: ["Growth after rain eases", "worse"], regrowth: ["Spreading again", "worse"],
+  receding: ["Receding", "ease"], cleared: ["Cleared", "ease"],
+  rain_rising: ["Rain intensifying", "rain"], rain_easing: ["Rain easing", "rain"],
 };
-
 function regionName(region) {
-  return placeName(region.name) + ", " + placeName(region.district);
+  return region ? placeName(region.name) + ", " + placeName(region.district) : "Seoul";
 }
 
-function eventDetail(event) {
-  const v = event.evidence;
-  return {
-    rapid_growth: "+" + area(v.change_30min_m2) + " in 30 min, " + area(v.flooded_m2) + " flooded now",
-    growth_after_rain_decline: "+" + area(v.change_30min_m2) + " in 30 min. Rainfall " + number.format(v.rain_30min_mm)
-      + " mm in the last 30 min, " + number.format(v.rain_previous_30min_mm) + " mm in the 30 min before",
-    new_flooding: area(v.new_m2) + " flooded that was dry 10 min earlier",
-    spatial_shift: Math.round(v.jaccard * 100) + "% of the flooded area is shared with 10 min earlier. "
-      + area(v.new_m2) + " newly flooded, " + area(v.receded_m2) + " dried",
-  }[event.query] ?? "";
+function node(tag, className, text) {
+  const item = document.createElement(tag);
+  if (className) item.className = className;
+  if (text != null) item.textContent = text;
+  return item;
 }
 
-// One entry per interval and query: a burst over many neighborhoods is one change, listed by its largest cases.
-function eventGroups(events) {
+function tag([label, state]) {
+  const item = node("span", "change-tag", label);
+  item.dataset.state = state;
+  return item;
+}
+
+function changeHead(labelState, region, time) {
+  const head = node("div", "change-head");
+  head.append(tag(labelState), node("span", "", region));
+  if (time) head.append(node("time", "", time));
+  return head;
+}
+
+function changeDetail(change) {
+  const v = change.values;
+  const rain = "rain " + number.format(Math.round(v.rain_mm_h)) + " mm/h";
+  const text = change.region ? area(v.flooded_m2) + " flooded, mean depth " + depthText(v.mean_depth_m) + ", " + rain
+    : area(v.flooded_m2) + " flooded across Seoul, " + rain;
+  return text + (change.escalated ? ". Larger than at the last report" : "");
+}
+
+const SHOWN_CHANGES = 5;
+
+// A burst of the same change in one interval is one entry; the same change in back-to-back entries merges into one.
+function changeGroups(changes) {
   const groups = new Map();
-  for (const event of events) {
-    const key = event.time + "|" + event.query;
+  for (const change of changes) {
+    const key = change.time + "|" + change.type;
     if (!groups.has(key)) groups.set(key, []);
-    groups.get(key).push(event);
+    groups.get(key).push(change);
   }
-  return [...groups.values()].map(items => {
-    const first = items[0];
-    if (first.query === "spatial_shift") return {time: first.time, title: "Flood pattern changed across Seoul", detail: eventDetail(first)};
-    const [prefix, plural, measure] = EVENT_TITLES[first.query] ?? ["Change detected in ", "neighborhoods", "flooded_m2"];
-    if (items.length === 1) return {time: first.time, title: prefix + regionName(first.region), detail: eventDetail(first)};
-    const largest = [...items].sort((a, b) => b.evidence[measure] - a.evidence[measure]).slice(0, 3);
-    return {time: first.time, title: prefix + items.length + " " + plural,
-      detail: "Largest: " + largest.map(item => regionName(item.region) + " (" + area(item.evidence[measure]) + ")").join(", ")};
+  const merged = [];
+  for (const list of groups.values()) {
+    const last = merged.at(-1);
+    if (last && last.type === list[0].type) {
+      last.list.push(...list);
+      last.end = list[0].time;
+    } else {
+      merged.push({type: list[0].type, start: list[0].time, end: list[0].time, list: [...list]});
+    }
+  }
+  return merged.map(group => {
+    const time = clock.format(new Date(group.start)) + (group.end !== group.start ? "–" + clock.format(new Date(group.end)) : "");
+    const unique = [...new Map(group.list.map(item => [item.region?.code ?? "seoul", item])).values()];
+    if (unique.length === 1) return {time, end: group.end, type: group.type, where: regionName(unique[0].region), detail: changeDetail(unique[0])};
+    if (group.type === "cleared") return {time, end: group.end, type: group.type, where: unique.length + " dongs",
+      detail: unique.slice(0, 4).map(item => regionName(item.region)).join(", ") + (unique.length > 4 ? " and others" : "")};
+    const largest = [...unique].sort((a, b) => b.values.flooded_m2 - a.values.flooded_m2).slice(0, 3);
+    return {time, end: group.end, type: group.type, where: unique.length + " dongs",
+      detail: "Largest: " + largest.map(item => regionName(item.region) + " (" + area(item.values.flooded_m2) + ")").join(", ")};
   });
-}
-
-function whenText(time) {
-  const when = new Date(time);
-  return date.format(when) + " " + clock.format(when) + " KST";
 }
 
 function eventSource() {
@@ -456,54 +484,69 @@ function eventSource() {
   return frame && replayId && activeFrame ? {source: "replay", id: replayId, until: frame.time} : null;
 }
 
-async function readEvents() {
+async function readBriefing() {
   const target = eventSource();
-  const key = target ? [target.source, target.id, target.until ?? target.key].join("|") : mode;
-  if (key === eventsKey) return;
-  eventsKey = key;
-  eventsRequest?.abort();
+  // A live analysis arrives after its interval, so the live key also turns over every few seconds.
+  const key = target ? [target.source, target.id, target.until ?? target.key,
+    target.source === "live" ? Math.floor(Date.now() / 5000) : ""].join("|") : mode;
+  if (key === briefingKey) return;
+  briefingKey = key;
+  briefingRequest?.abort();
   if (!target) {
-    dockEvents = [];
+    briefing = null;
     renderDock();
     return;
   }
-  const request = eventsRequest = new AbortController();
+  const request = briefingRequest = new AbortController();
   const query = target.until ? "?until=" + encodeURIComponent(target.until) : "";
   try {
-    const events = await api(root + "/" + target.source + "/" + target.id + "/events" + query, {signal: request.signal});
-    if (eventsKey === key) dockEvents = events;
+    const result = await api(root + "/" + target.source + "/" + target.id + "/briefing" + query, {signal: request.signal});
+    if (briefingKey === key) briefing = result;
   } catch {
     if (request.signal.aborted) return;
-    if (eventsKey === key) dockEvents = [];
+    if (briefingKey === key) briefing = null;
   }
   renderDock();
 }
 
 function renderDock() {
-  const log = el("analysis-history");
-  log.replaceChildren();
-  const groups = eventGroups(dockEvents);
-  for (const group of groups.slice(-SHOWN_EVENTS).reverse()) {
-    const entry = document.createElement("li");
-    const time = document.createElement("time");
-    time.dateTime = new Date(group.time).toISOString();
-    time.textContent = whenText(group.time);
-    const line = document.createElement("p");
-    line.className = "secondary";
-    line.textContent = group.detail;
-    entry.append(time, group.title, line);
-    log.append(entry);
+  const shownTime = eventSource()?.until ?? activeFrame?.time;
+  const shown = shownTime ? new Date(shownTime) : null;
+  const current = briefing?.briefing;
+  const overview = current?.overview;
+  const at = current ? new Date(current.time) : null;
+  const newDongs = current?.aggregate?.by_type?.find(item => item.type === "new_flooding")?.new;
+  el("overview-title").textContent = overview?.title ?? "No analysis yet.";
+  el("overview-note").textContent = shown && at && at < shown ? "As of " + clock.format(at)
+    : newDongs > 0 ? "New flooding in " + number.format(newDongs) + (newDongs === 1 ? " dong" : " dongs") : "";
+
+  const focus = current?.developments?.[0];
+  el("developments-section").hidden = !focus;
+  if (focus) {
+    el("development-title").textContent = regionName(focus.region) + " · " + focus.title;
   }
-  if (groups.length > SHOWN_EVENTS) {
-    const more = document.createElement("li");
-    more.className = "secondary";
-    more.textContent = "Showing the latest " + SHOWN_EVENTS + " of " + groups.length + " detected changes.";
-    log.append(more);
+
+  const outlook = current?.outlook;
+  el("outlook").hidden = !outlook;
+  if (outlook) {
+    const expired = outlook.expired || (shown && shown > new Date(outlook.valid_until));
+    el("outlook-title").textContent = expired ? "Outlook expired." : outlook.title;
+    el("outlook-note").textContent = !expired && outlook.direction !== "uncertain" && outlook.assumption
+      ? "Assumption · " + outlook.assumption.replace(/ over the next 30 min$/, "") : "";
   }
-  const latest = groups.at(-1);
-  el("analysis-status").textContent = latest ? clock.format(new Date(latest.time)) + "  " + latest.title
-    : "Nothing detected yet";
-  el("analysis-empty").hidden = Boolean(dockEvents.length);
+
+  const changes = changeGroups(briefing?.events ?? []).slice(-SHOWN_CHANGES).reverse();
+  el("analysis-history").replaceChildren(...changes.map(group => {
+    const entry = node("li");
+    entry.append(changeHead(CHANGES[group.type] ?? ["Change", "hold"], group.where, group.time), node("p", "secondary", group.detail));
+    return entry;
+  }));
+  el("changes-empty").hidden = changes.length > 0;
+
+  const newest = changes[0];
+  el("analysis-status").textContent = overview ? clock.format(new Date(current.time)) + "  " + overview.title
+    : newest ? newest.time + "  " + (CHANGES[newest.type]?.[0] ?? "Change") + " in " + newest.where
+      : "Watching for major changes";
 }
 
 async function init() {
@@ -528,7 +571,10 @@ async function init() {
     map.setMode(mode);
     if (mode === "replay") loadReplay();
     await pollLive();
-    setInterval(() => { if (!commandPending) pollLive(); }, 1600);
+    setInterval(() => {
+      if (!commandPending) pollLive();
+      readBriefing();
+    }, 1600);
   } catch (error) {
     el("map-status").textContent = error.message;
   }
