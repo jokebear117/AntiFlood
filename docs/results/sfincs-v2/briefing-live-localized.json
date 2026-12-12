@@ -1,0 +1,48 @@
+{
+  "window": "localized",
+  "conditions": "8 threads, speed 0, queue 4, dashboard frames published; single run each on the development laptop",
+  "with_briefing_path": "dashboard live run (LiveBriefing threads, 5 Solar requests)",
+  "without_briefing_path": "python -m antiflood.sfincs_v2.rain_stream --display",
+  "event_intervals": "last 32 of 176 (after the 24 h spin-up)",
+  "runs": {
+    "with_briefing": {
+      "run": "dashboard-0e0a58bf74ac44d58ce7fbc7054534df",
+      "all": {
+        "intervals": 176,
+        "physics_s_mean": 1.984,
+        "physics_s_p95": 2.23,
+        "dequeue_to_publish_s_mean": 2.437,
+        "dequeue_to_publish_s_p95": 2.709,
+        "dequeue_to_publish_s_max": 3.245
+      },
+      "event": {
+        "intervals": 32,
+        "physics_s_mean": 2.195,
+        "physics_s_p95": 2.381,
+        "dequeue_to_publish_s_mean": 2.667,
+        "dequeue_to_publish_s_p95": 2.83,
+        "dequeue_to_publish_s_max": 3.245
+      }
+    },
+    "without_briefing": {
+      "run": "nobriefing_localized",
+      "all": {
+        "intervals": 176,
+        "physics_s_mean": 2.058,
+        "physics_s_p95": 2.334,
+        "dequeue_to_publish_s_mean": 2.559,
+        "dequeue_to_publish_s_p95": 2.902,
+        "dequeue_to_publish_s_max": 3.486
+      },
+      "event": {
+        "intervals": 32,
+        "physics_s_mean": 2.299,
+        "physics_s_p95": 2.525,
+        "dequeue_to_publish_s_mean": 2.832,
+        "dequeue_to_publish_s_p95": 3.034,
+        "dequeue_to_publish_s_max": 3.486
+      }
+    }
+  },
+  "flooded_area_max_abs_difference_m2": 0.0
+}

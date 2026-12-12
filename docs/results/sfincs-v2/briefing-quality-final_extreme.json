@@ -1,0 +1,1187 @@
+{
+  "run": "final_extreme",
+  "samples": {
+    "extreme_rain": {
+      "time": "2022-08-08T17:50:00+09:00",
+      "before": {
+        "time": "2022-08-08T17:50:00+09:00",
+        "source": "llm",
+        "items": [
+          {
+            "scope": "1162073500",
+            "type": "flood_growth",
+            "title": "Flood spreads while depth falls",
+            "detail": "Flooded area grows fast, but mean depth is dropping. Rain is rising and heavy.",
+            "unsupported": null,
+            "wording": "banned wording: fast",
+            "type_supported": true,
+            "title_words": 5,
+            "detail_words": 14
+          },
+          {
+            "scope": "1141058500",
+            "type": "flood_growth",
+            "title": "Flood grows with rising rain",
+            "detail": "Flooded area is expanding and mean depth is easing. Rain is rising and heavy.",
+            "unsupported": null,
+            "wording": null,
+            "type_supported": true,
+            "title_words": 5,
+            "detail_words": 14
+          }
+        ],
+        "problems": {
+          "unsupported_claim": 0,
+          "banned_wording": 1,
+          "type_without_facts": 0,
+          "detail_repeats_title": 0,
+          "repeated_type_across_regions": 1,
+          "similar_title_across_regions": 0
+        },
+        "outlook": null,
+        "dropped": [
+          "banned wording"
+        ],
+        "reply": null
+      },
+      "after": {
+        "time": "2022-08-08T17:50:00+09:00",
+        "source": "mixed",
+        "items": [
+          {
+            "scope": "seoul",
+            "type": "widespread_new_flooding",
+            "title": "Flood extent at peak with heavy rain",
+            "detail": "",
+            "unsupported": null,
+            "wording": null,
+            "type_supported": true,
+            "title_words": 7,
+            "detail_words": 0
+          },
+          {
+            "scope": "1162073500",
+            "type": "flood_growth",
+            "title": "Flood area grows while depth falls",
+            "detail": "",
+            "unsupported": null,
+            "wording": null,
+            "type_supported": true,
+            "title_words": 6,
+            "detail_words": 0
+          },
+          {
+            "scope": "1129077000",
+            "type": "new_flooding",
+            "title": "New flooding starts at event peak",
+            "detail": "",
+            "unsupported": null,
+            "wording": null,
+            "type_supported": true,
+            "title_words": 6,
+            "detail_words": 0
+          },
+          {
+            "scope": "1150053500",
+            "type": "regrowth",
+            "title": "Flooding expands again after receding",
+            "detail": "",
+            "unsupported": null,
+            "wording": null,
+            "type_supported": true,
+            "title_words": 5,
+            "detail_words": 0
+          }
+        ],
+        "problems": {
+          "unsupported_claim": 0,
+          "banned_wording": 0,
+          "type_without_facts": 0,
+          "detail_repeats_title": 0,
+          "repeated_type_across_regions": 0,
+          "similar_title_across_regions": 0
+        },
+        "outlook": [
+          "increase",
+          "Risk of continued flood growth",
+          ""
+        ],
+        "dropped": [
+          "development: unsupported claim: peak",
+          "detail: detail length",
+          "detail: detail length",
+          "detail: numbers, units or non-ASCII text",
+          "detail: detail length"
+        ],
+        "reply": {
+          "developments": [
+            {
+              "region_id": "1162073500",
+              "insight_type": "flood_growth",
+              "evidence_ids": [
+                "r1.rainfall_rising",
+                "r1.heavy_rain",
+                "r1.flood_area_expanding",
+                "r1.mean_depth_falling",
+                "r1.below_event_peak",
+                "r1.persistent_flooding"
+              ],
+              "title": "Flood area grows while depth falls",
+              "detail": "Extent expands with rising rain; mean depth drops from 3.26 to 0.96 m."
+            },
+            {
+              "region_id": "1129077000",
+              "insight_type": "new_flooding",
+              "evidence_ids": [
+                "r2.rainfall_rising",
+                "r2.heavy_rain",
+                "r2.flood_area_expanding",
+                "r2.mean_depth_falling",
+                "r2.at_event_peak",
+                "r2.new_flooding"
+              ],
+              "title": "New flooding starts at event peak",
+              "detail": "Area expands from 6956 to 32688 m2 as rain rises; depth falls from 0.85 to 0.28 m."
+            },
+            {
+              "region_id": "1150053500",
+              "insight_type": "regrowth",
+              "evidence_ids": [
+                "r3.rainfall_rising",
+                "r3.heavy_rain",
+                "r3.flood_area_expanding",
+                "r3.mean_depth_falling",
+                "r3.persistent_flooding",
+                "r3.regrowth"
+              ],
+              "title": "Flood area regrows below peak",
+              "detail": "Area rises from 91744 to 245744 m2; depth falls from 0.26 to 0.17 m."
+            }
+          ],
+          "overview": {
+            "detail": "Seoul flood extent is at its event peak and expanding with rising heavy rain; 78 dongs show changes, with new flooding and growth widespread while some dongs recede or clear.",
+            "evidence_ids": [
+              "c.rainfall_rising",
+              "c.heavy_rain",
+              "c.flood_area_expanding",
+              "c.at_event_peak",
+              "c.widespread_new_flooding",
+              "c.dongs_worsening",
+              "c.dongs_receding"
+            ],
+            "insight_type": "widespread_new_flooding",
+            "title": "Flood extent at peak with heavy rain"
+          },
+          "outlook": {
+            "detail": "Rain is rising toward 70 mm/h following the last hour's trend, so flood growth is likely to continue.",
+            "direction": "increase",
+            "evidence_ids": [
+              "c.rainfall_rising",
+              "c.flood_area_expanding",
+              "c.at_event_peak"
+            ],
+            "title": "Risk of continued flood growth"
+          }
+        }
+      }
+    },
+    "new_flooding": {
+      "time": "2022-08-08T12:30:00+09:00",
+      "before": {
+        "time": "2022-08-08T12:30:00+09:00",
+        "source": "llm",
+        "items": [
+          {
+            "scope": "1153075000",
+            "type": "flood_growth",
+            "title": "Deepest water, rain rising",
+            "detail": "Flooded area and depth keep climbing as rain strengthens. This region leads the city's flooding.",
+            "unsupported": "unsupported claim: rain rising",
+            "wording": "banned wording: deepest",
+            "type_supported": true,
+            "title_words": 4,
+            "detail_words": 15
+          },
+          {
+            "scope": "1153053000",
+            "type": "new_flooding",
+            "title": "New flooding, water deepening",
+            "detail": "Fresh flooding appears while depth rises. Rain is strengthening here too.",
+            "unsupported": "unsupported claim: rain is strengthening",
+            "wording": null,
+            "type_supported": true,
+            "title_words": 4,
+            "detail_words": 11
+          }
+        ],
+        "problems": {
+          "unsupported_claim": 2,
+          "banned_wording": 1,
+          "type_without_facts": 0,
+          "detail_repeats_title": 0,
+          "repeated_type_across_regions": 0,
+          "similar_title_across_regions": 0
+        },
+        "outlook": [
+          "increase",
+          "Flooding rises if rain rises",
+          "With rain climbing toward the scenario level, flooded area and depth are expected to keep growing from recent trends."
+        ],
+        "dropped": [],
+        "reply": null
+      },
+      "after": {
+        "time": "2022-08-08T12:30:00+09:00",
+        "source": "llm",
+        "items": [
+          {
+            "scope": "seoul",
+            "type": "widespread_new_flooding",
+            "title": "Widespread new flooding as rain rises",
+            "detail": "",
+            "unsupported": null,
+            "wording": null,
+            "type_supported": true,
+            "title_words": 6,
+            "detail_words": 0
+          },
+          {
+            "scope": "1153053000",
+            "type": "new_flooding",
+            "title": "New flooding with rising mean depth",
+            "detail": "Extent and depth both at event peak as heavy rain continues.",
+            "unsupported": null,
+            "wording": null,
+            "type_supported": true,
+            "title_words": 6,
+            "detail_words": 11
+          }
+        ],
+        "problems": {
+          "unsupported_claim": 0,
+          "banned_wording": 0,
+          "type_without_facts": 0,
+          "detail_repeats_title": 0,
+          "repeated_type_across_regions": 0,
+          "similar_title_across_regions": 0
+        },
+        "outlook": [
+          "increase",
+          "Risk of continued flood growth",
+          ""
+        ],
+        "dropped": [
+          "development: already reported for this region",
+          "development: same insight as another item",
+          "detail: detail length",
+          "detail: detail length"
+        ],
+        "reply": {
+          "developments": [
+            {
+              "region_id": "1153075000",
+              "insight_type": "new_flooding",
+              "evidence_ids": [
+                "r1.new_flooding",
+                "r1.flood_area_expanding",
+                "r1.mean_depth_rising",
+                "r1.at_event_peak",
+                "r1.heavy_rain"
+              ],
+              "title": "New flooding with rising mean depth",
+              "detail": "Extent and depth both at event peak as heavy rain continues."
+            },
+            {
+              "region_id": "1153053000",
+              "insight_type": "new_flooding",
+              "evidence_ids": [
+                "r2.new_flooding",
+                "r2.flood_area_expanding",
+                "r2.mean_depth_rising",
+                "r2.at_event_peak",
+                "r2.heavy_rain"
+              ],
+              "title": "New flooding with rising mean depth",
+              "detail": "Extent and depth both at event peak as heavy rain continues."
+            },
+            {
+              "region_id": "1150051000",
+              "insight_type": "new_flooding",
+              "evidence_ids": [
+                "r3.new_flooding",
+                "r3.flood_area_expanding",
+                "r3.mean_depth_rising",
+                "r3.at_event_peak",
+                "r3.heavy_rain"
+              ],
+              "title": "New flooding with rising mean depth",
+              "detail": "Extent and depth both at event peak as heavy rain continues."
+            }
+          ],
+          "overview": {
+            "detail": "Rainfall is rising and flood area is expanding citywide, with widespread new flooding and many dongs worsening; all three representative dongs are at their event peak.",
+            "evidence_ids": [
+              "c.rainfall_rising",
+              "c.flood_area_expanding",
+              "c.at_event_peak",
+              "c.widespread_new_flooding",
+              "c.dongs_worsening",
+              "c.rain_mm_h",
+              "c.area_m2",
+              "c.change_m2"
+            ],
+            "insight_type": "widespread_new_flooding",
+            "title": "Widespread new flooding as rain rises"
+          },
+          "outlook": {
+            "detail": "Rainfall is rising and flood area is expanding citywide, with widespread new flooding and many dongs worsening; all three representative dongs are at their event peak.",
+            "evidence_ids": [
+              "c.rainfall_rising",
+              "c.flood_area_expanding",
+              "c.at_event_peak",
+              "c.widespread_new_flooding",
+              "c.dongs_worsening"
+            ],
+            "direction": "increase",
+            "title": "Risk of continued flood growth"
+          }
+        }
+      }
+    },
+    "growth_after_rain_decline": {
+      "time": "2022-08-08T13:50:00+09:00",
+      "before": {
+        "time": "2022-08-08T13:50:00+09:00",
+        "source": "llm",
+        "items": [
+          {
+            "scope": "1165062100",
+            "type": "growth_after_rain_decline",
+            "title": "Flood area near peak, depth still climbing",
+            "detail": "Area is easing from its high while water deepens. Rain has fallen off.",
+            "unsupported": null,
+            "wording": null,
+            "type_supported": false,
+            "title_words": 7,
+            "detail_words": 13
+          },
+          {
+            "scope": "1171056600",
+            "type": "new_flooding",
+            "title": "New flooding with area and depth rising",
+            "detail": "Flood area is expanding and water is getting deeper. Rain is easing but still falling.",
+            "unsupported": "unsupported claim: new",
+            "wording": null,
+            "type_supported": false,
+            "title_words": 7,
+            "detail_words": 15
+          }
+        ],
+        "problems": {
+          "unsupported_claim": 1,
+          "banned_wording": 0,
+          "type_without_facts": 2,
+          "detail_repeats_title": 0,
+          "repeated_type_across_regions": 0,
+          "similar_title_across_regions": 0
+        },
+        "outlook": [
+          "hold",
+          "Flooding holds if rain stays near current level",
+          "With rain holding steady, flooding is expected to stay about where it is rather than grow or recede."
+        ],
+        "dropped": [],
+        "reply": null
+      },
+      "after": {
+        "time": "2022-08-08T13:50:00+09:00",
+        "source": "mixed",
+        "items": [
+          {
+            "scope": "seoul",
+            "type": "scattered_worsening",
+            "title": "Some dongs worsen as Seoul's extent holds",
+            "detail": "",
+            "unsupported": null,
+            "wording": null,
+            "type_supported": true,
+            "title_words": 7,
+            "detail_words": 0
+          },
+          {
+            "scope": "1165062100",
+            "type": "deepening",
+            "title": "Mean depth keeps rising",
+            "detail": "Area near its event peak while depth climbs.",
+            "unsupported": null,
+            "wording": null,
+            "type_supported": true,
+            "title_words": 4,
+            "detail_words": 8
+          },
+          {
+            "scope": "1171056600",
+            "type": "extent_and_depth_rising",
+            "title": "Extent and depth rising at the peak",
+            "detail": "Area and depth both up this interval.",
+            "unsupported": null,
+            "wording": null,
+            "type_supported": true,
+            "title_words": 7,
+            "detail_words": 7
+          }
+        ],
+        "problems": {
+          "unsupported_claim": 0,
+          "banned_wording": 0,
+          "type_without_facts": 0,
+          "detail_repeats_title": 0,
+          "repeated_type_across_regions": 0,
+          "similar_title_across_regions": 1
+        },
+        "outlook": [
+          "uncertain",
+          "Outlook uncertain",
+          "Rain is light and falling, but flooding has not receded yet."
+        ],
+        "dropped": [
+          "overview: mixed_local_changes lacks dongs_receding",
+          "development: same insight as another item"
+        ],
+        "reply": {
+          "developments": [
+            {
+              "region_id": "1165062100",
+              "insight_type": "deepening",
+              "evidence_ids": [
+                "r1.mean_depth_rising",
+                "r1.persistent_flooding",
+                "r1.at_event_peak",
+                "r1.rainfall_declining"
+              ],
+              "title": "Mean depth keeps rising",
+              "detail": "Area near its event peak while depth climbs."
+            },
+            {
+              "region_id": "1171056600",
+              "insight_type": "extent_and_depth_rising",
+              "evidence_ids": [
+                "r2.flood_area_expanding",
+                "r2.mean_depth_rising",
+                "r2.at_event_peak",
+                "r2.persistent_flooding"
+              ],
+              "title": "Extent and depth rising at the peak",
+              "detail": "Area and depth both up this interval."
+            },
+            {
+              "region_id": "1165057000",
+              "insight_type": "deepening",
+              "evidence_ids": [
+                "r3.mean_depth_rising",
+                "r3.persistent_flooding"
+              ],
+              "title": "Mean depth keeps rising",
+              "detail": "Area contracting while depth climbs."
+            }
+          ],
+          "overview": {
+            "detail": "Seoul's flood extent is contracting while many dongs deepen, and a few are worsening as rain eases.",
+            "evidence_ids": [
+              "c.rainfall_declining",
+              "c.rain_light",
+              "c.dongs_worsening",
+              "c.change_m2",
+              "c.area_m2",
+              "c.peak_m2"
+            ],
+            "insight_type": "mixed_local_changes",
+            "title": "Extent contracts as many dongs deepen"
+          },
+          "outlook": {
+            "detail": "Rain is light and falling, but flooding has not receded yet.",
+            "evidence_ids": [
+              "c.rainfall_declining",
+              "c.rain_light",
+              "c.change_m2"
+            ],
+            "direction": "uncertain",
+            "title": "Outlook uncertain"
+          }
+        }
+      }
+    },
+    "recovery": {
+      "time": "2022-08-08T17:10:00+09:00",
+      "before": {
+        "time": "2022-08-08T17:10:00+09:00",
+        "source": "llm",
+        "items": [
+          {
+            "scope": "1120062000",
+            "type": "deepening",
+            "title": "Water still deepening as rain fades",
+            "detail": "Flooded area is shrinking but mean depth keeps rising. Rain has eased and the decline continues.",
+            "unsupported": "unsupported claim: area is shrinking",
+            "wording": null,
+            "type_supported": true,
+            "title_words": 6,
+            "detail_words": 16
+          }
+        ],
+        "problems": {
+          "unsupported_claim": true,
+          "banned_wording": false,
+          "type_without_facts": false,
+          "detail_repeats_title": false,
+          "repeated_type_across_regions": 0,
+          "similar_title_across_regions": 0
+        },
+        "outlook": null,
+        "dropped": [
+          "title contradicts the detected change",
+          "title contradicts the detected change",
+          "numbers, units or non-ASCII text"
+        ],
+        "reply": null
+      },
+      "after": {
+        "time": "2022-08-08T17:10:00+09:00",
+        "source": "llm",
+        "items": [
+          {
+            "scope": "seoul",
+            "type": "uneven_recovery",
+            "title": "Recovery uneven as flood area contracts",
+            "detail": "",
+            "unsupported": null,
+            "wording": null,
+            "type_supported": true,
+            "title_words": 6,
+            "detail_words": 0
+          },
+          {
+            "scope": "1154567000",
+            "type": "local_worsening",
+            "title": "Mean depth rises as area shrinks",
+            "detail": "",
+            "unsupported": null,
+            "wording": null,
+            "type_supported": true,
+            "title_words": 6,
+            "detail_words": 0
+          },
+          {
+            "scope": "1159052000",
+            "type": "persistent_flooding",
+            "title": "Flooding persists with little rain",
+            "detail": "",
+            "unsupported": null,
+            "wording": null,
+            "type_supported": true,
+            "title_words": 5,
+            "detail_words": 0
+          }
+        ],
+        "problems": {
+          "unsupported_claim": 0,
+          "banned_wording": 0,
+          "type_without_facts": 0,
+          "detail_repeats_title": 0,
+          "repeated_type_across_regions": 0,
+          "similar_title_across_regions": 0
+        },
+        "outlook": [
+          "ease",
+          "Flood extent likely to ease",
+          ""
+        ],
+        "dropped": [
+          "development: same insight as another item",
+          "detail: detail length",
+          "detail: banned wording: forecast",
+          "detail: numbers, units or non-ASCII text",
+          "detail: numbers, units or non-ASCII text"
+        ],
+        "reply": {
+          "developments": [
+            {
+              "region_id": "1154567000",
+              "insight_type": "local_worsening",
+              "evidence_ids": [
+                "r1.flood_area_contracting",
+                "r1.mean_depth_rising",
+                "r1.local_worsening",
+                "r1.below_event_peak"
+              ],
+              "title": "Mean depth rises as area shrinks",
+              "detail": "Flood area falls while mean depth holds at 0.41 m."
+            },
+            {
+              "region_id": "1150059100",
+              "insight_type": "local_worsening",
+              "evidence_ids": [
+                "r2.flood_area_contracting",
+                "r2.mean_depth_rising",
+                "r2.local_worsening",
+                "r2.below_event_peak"
+              ],
+              "title": "Mean depth rises as area shrinks",
+              "detail": "Flood area falls while mean depth holds at 0.34 m."
+            },
+            {
+              "region_id": "1159052000",
+              "insight_type": "persistent_flooding",
+              "evidence_ids": [
+                "r3.persistent_flooding",
+                "r3.rain_light",
+                "r3.mean_depth_rising",
+                "r3.local_worsening"
+              ],
+              "title": "Flooding persists with little rain",
+              "detail": "Area falls while mean depth holds at 0.9 m."
+            }
+          ],
+          "overview": {
+            "detail": "Seoul flood area is contracting below its event peak while some dongs deepen and others recede or clear.",
+            "evidence_ids": [
+              "c.flood_area_contracting",
+              "c.below_event_peak",
+              "c.dongs_worsening",
+              "c.dongs_receding",
+              "c.rain_light"
+            ],
+            "insight_type": "uneven_recovery",
+            "title": "Recovery uneven as flood area contracts"
+          },
+          "outlook": {
+            "detail": "With no rain forecast, flood extent is likely to keep easing, though depth changes may lag.",
+            "direction": "ease",
+            "evidence_ids": [
+              "c.rain_light",
+              "c.flood_area_contracting",
+              "c.below_event_peak"
+            ],
+            "title": "Flood extent likely to ease"
+          }
+        }
+      }
+    },
+    "mixed_changes": {
+      "time": "2022-08-08T14:50:00+09:00",
+      "before": {
+        "time": "2022-08-08T14:50:00+09:00",
+        "source": "llm",
+        "items": [
+          {
+            "scope": "1120079000",
+            "type": "growth_after_rain_decline",
+            "title": "Flooding spreads as rain fades",
+            "detail": "Flooded area and depth keep rising while rain falls off. Water response lags the rain decline.",
+            "unsupported": "unsupported claim: depth keep rising",
+            "wording": null,
+            "type_supported": true,
+            "title_words": 5,
+            "detail_words": 16
+          },
+          {
+            "scope": "1138064000",
+            "type": "new_flooding",
+            "title": "New flooding with deeper water",
+            "detail": "Fresh flooding appears and water deepens. Rain is easing but still falling.",
+            "unsupported": "unsupported claim: new",
+            "wording": null,
+            "type_supported": false,
+            "title_words": 5,
+            "detail_words": 12
+          },
+          {
+            "scope": "1120055000",
+            "type": "deepening",
+            "title": "Water deepens on a small flooded area",
+            "detail": "Flooded area grows slowly while mean depth rises. Rain has eased off.",
+            "unsupported": null,
+            "wording": "banned wording: slowly",
+            "type_supported": true,
+            "title_words": 7,
+            "detail_words": 12
+          }
+        ],
+        "problems": {
+          "unsupported_claim": 2,
+          "banned_wording": 1,
+          "type_without_facts": 1,
+          "detail_repeats_title": 0,
+          "repeated_type_across_regions": 0,
+          "similar_title_across_regions": 1
+        },
+        "outlook": [
+          "increase",
+          "Flooding expected to grow if rain holds",
+          "With rain holding near the same level, flooding is expected to keep spreading and deepening."
+        ],
+        "dropped": [],
+        "reply": null
+      },
+      "after": {
+        "time": "2022-08-08T14:50:00+09:00",
+        "source": "mixed",
+        "items": [
+          {
+            "scope": "seoul",
+            "type": "mixed_local_changes",
+            "title": "Growth and recovery coexist across Seoul",
+            "detail": "",
+            "unsupported": null,
+            "wording": null,
+            "type_supported": true,
+            "title_words": 6,
+            "detail_words": 0
+          },
+          {
+            "scope": "1120079000",
+            "type": "growth_after_rain_decline",
+            "title": "Flood growth after rainfall eases",
+            "detail": "",
+            "unsupported": null,
+            "wording": null,
+            "type_supported": true,
+            "title_words": 5,
+            "detail_words": 0
+          },
+          {
+            "scope": "1165057000",
+            "type": "deepening",
+            "title": "Mean depth rising in a small area",
+            "detail": "",
+            "unsupported": null,
+            "wording": null,
+            "type_supported": true,
+            "title_words": 7,
+            "detail_words": 0
+          },
+          {
+            "scope": "1117062500",
+            "type": "extent_and_depth_rising",
+            "title": "Flood area and depth rising at the peak",
+            "detail": "Both extent and mean depth increase.",
+            "unsupported": null,
+            "wording": null,
+            "type_supported": true,
+            "title_words": 8,
+            "detail_words": 6
+          }
+        ],
+        "problems": {
+          "unsupported_claim": 0,
+          "banned_wording": 0,
+          "type_without_facts": 0,
+          "detail_repeats_title": 0,
+          "repeated_type_across_regions": 0,
+          "similar_title_across_regions": 1
+        },
+        "outlook": [
+          "uncertain",
+          "Outlook uncertain",
+          ""
+        ],
+        "dropped": [
+          "overview: unsupported claim: recovery as extent",
+          "detail: detail length",
+          "detail: unsupported claim: depth falls",
+          "detail: unsupported claim: area shrinks"
+        ],
+        "reply": {
+          "developments": [
+            {
+              "region_id": "1120079000",
+              "insight_type": "growth_after_rain_decline",
+              "evidence_ids": [
+                "r1.rainfall_declining",
+                "r1.rain_light",
+                "r1.flood_area_expanding",
+                "r1.at_event_peak",
+                "r1.persistent_flooding"
+              ],
+              "title": "Flood growth after rainfall eases",
+              "detail": "Area expands while depth falls and rain lightens."
+            },
+            {
+              "region_id": "1165057000",
+              "insight_type": "deepening",
+              "evidence_ids": [
+                "r2.mean_depth_rising",
+                "r2.persistent_flooding"
+              ],
+              "title": "Mean depth rising in a small area",
+              "detail": "Area shrinks while depth climbs."
+            },
+            {
+              "region_id": "1117062500",
+              "insight_type": "extent_and_depth_rising",
+              "evidence_ids": [
+                "r3.flood_area_expanding",
+                "r3.mean_depth_rising",
+                "r3.at_event_peak",
+                "r3.persistent_flooding"
+              ],
+              "title": "Flood area and depth rising at the peak",
+              "detail": "Both extent and mean depth increase."
+            }
+          ],
+          "overview": {
+            "detail": "Seoul's flood extent is below its event peak and contracting, yet some dongs worsen while others recede, so change is uneven across the city.",
+            "evidence_ids": [
+              "c.rain_light",
+              "c.below_event_peak",
+              "c.dongs_worsening",
+              "c.dongs_receding",
+              "c.change_m2"
+            ],
+            "insight_type": "mixed_local_changes",
+            "title": "Uneven recovery as extent contracts"
+          },
+          "outlook": {
+            "detail": "Rain is light and the extent is below its peak, but worsening dongs keep the direction unclear.",
+            "evidence_ids": [
+              "c.rain_light",
+              "c.below_event_peak",
+              "c.dongs_worsening"
+            ],
+            "direction": "uncertain",
+            "title": "Outlook uncertain"
+          }
+        }
+      }
+    },
+    "calm": {
+      "time": "2022-08-08T08:40:00+09:00",
+      "before": {
+        "time": "2022-08-08T08:40:00+09:00",
+        "source": "llm",
+        "items": [
+          {
+            "scope": "1156054000",
+            "type": "new_flooding",
+            "title": "New flooding spreads across the area",
+            "detail": "Flooded area and depth are both rising while rain strengthens. The increase is ongoing, not a one-off spike.",
+            "unsupported": "citywide wording in a development",
+            "wording": "numbers, units or non-ASCII text",
+            "type_supported": true,
+            "title_words": 6,
+            "detail_words": 18
+          }
+        ],
+        "problems": {
+          "unsupported_claim": true,
+          "banned_wording": true,
+          "type_without_facts": false,
+          "detail_repeats_title": false,
+          "repeated_type_across_regions": 0,
+          "similar_title_across_regions": 0
+        },
+        "outlook": null,
+        "dropped": [
+          "banned wording"
+        ],
+        "reply": null
+      },
+      "after": {
+        "time": "2022-08-08T08:40:00+09:00",
+        "source": "mixed",
+        "items": [
+          {
+            "scope": "seoul",
+            "type": "flood_growth",
+            "title": "Flood area expanding citywide",
+            "detail": "",
+            "unsupported": null,
+            "wording": null,
+            "type_supported": true,
+            "title_words": 4,
+            "detail_words": 0
+          },
+          {
+            "scope": "1156054000",
+            "type": "new_flooding",
+            "title": "Flooding begins in this dong",
+            "detail": "",
+            "unsupported": null,
+            "wording": null,
+            "type_supported": true,
+            "title_words": 5,
+            "detail_words": 0
+          }
+        ],
+        "problems": {
+          "unsupported_claim": 0,
+          "banned_wording": 0,
+          "type_without_facts": 0,
+          "detail_repeats_title": 0,
+          "repeated_type_across_regions": 0,
+          "similar_title_across_regions": 0
+        },
+        "outlook": [
+          "increase",
+          "Risk of continued flood growth",
+          ""
+        ],
+        "dropped": [
+          "development: numbers, units or non-ASCII text",
+          "detail: numbers, units or non-ASCII text",
+          "detail: detail length"
+        ],
+        "reply": {
+          "developments": [
+            {
+              "region_id": "1156054000",
+              "insight_type": "new_flooding",
+              "evidence_ids": [
+                "r1.new_flooding",
+                "r1.area_m2",
+                "r1.change_m2",
+                "r1.depth_m",
+                "r1.rain_mm_h"
+              ],
+              "title": "New flooding in one dong",
+              "detail": "Flood area grows while depth stays shallow and rain is light."
+            }
+          ],
+          "outlook": {
+            "detail": "Rain is light and flood area is expanding, so growth may continue if the rain assumption holds.",
+            "direction": "increase",
+            "evidence_ids": [
+              "c.rain_light",
+              "c.flood_area_expanding",
+              "c.area_m2",
+              "c.change_m2"
+            ],
+            "title": "Risk of continued flood growth"
+          },
+          "overview": {
+            "detail": "Seoul flood area is expanding and has reached its event peak, with one dong newly flooded.",
+            "evidence_ids": [
+              "c.rain_light",
+              "c.flood_area_expanding",
+              "c.area_m2",
+              "c.change_m2",
+              "c.peak_m2"
+            ],
+            "insight_type": "flood_growth",
+            "title": "Flood area expanding citywide"
+          }
+        }
+      }
+    }
+  },
+  "totals": {
+    "before": {
+      "items": 11,
+      "unsupported_claim": 7,
+      "banned_wording": 4,
+      "type_without_facts": 3,
+      "detail_repeats_title": 0,
+      "repeated_type_across_regions": 1,
+      "similar_title_across_regions": 1,
+      "title_words_mean": 5.55,
+      "detail_words_mean": 14.18,
+      "items_with_detail": 11
+    },
+    "after": {
+      "items": 18,
+      "unsupported_claim": 0,
+      "banned_wording": 0,
+      "type_without_facts": 0,
+      "detail_repeats_title": 0,
+      "repeated_type_across_regions": 0,
+      "similar_title_across_regions": 2,
+      "title_words_mean": 5.89,
+      "detail_words_mean": 8,
+      "items_with_detail": 4
+    }
+  },
+  "outlook_check": {
+    "definition": "observed = Seoul flooded area 30 min later vs now: above +3 % increase, below -3 % ease, else hold (relative to max(area, 0.1 km2)); rain matched when the next 30 min mean is within max(2 mm/h, 30 %) of the scenario rate",
+    "before": {
+      "all": {
+        "outlooks": 42,
+        "uncertain": 0,
+        "directed": 42,
+        "agree": 17,
+        "by_direction": {
+          "increase": {
+            "n": 41,
+            "agree": 17
+          },
+          "hold": {
+            "n": 1,
+            "agree": 0
+          },
+          "ease": {
+            "n": 0,
+            "agree": 0
+          }
+        },
+        "observed": {
+          "increase": 17,
+          "ease": 16,
+          "hold": 9
+        }
+      }
+    },
+    "program": {
+      "all": {
+        "outlooks": 74,
+        "uncertain": 30,
+        "directed": 44,
+        "agree": 28,
+        "by_direction": {
+          "increase": {
+            "n": 42,
+            "agree": 28
+          },
+          "hold": {
+            "n": 0,
+            "agree": 0
+          },
+          "ease": {
+            "n": 2,
+            "agree": 0
+          }
+        },
+        "observed": {
+          "increase": 35,
+          "ease": 27,
+          "hold": 12
+        }
+      },
+      "rain_matched": {
+        "outlooks": 32,
+        "uncertain": 15,
+        "directed": 17,
+        "agree": 14,
+        "by_direction": {
+          "increase": {
+            "n": 17,
+            "agree": 14
+          },
+          "hold": {
+            "n": 0,
+            "agree": 0
+          },
+          "ease": {
+            "n": 0,
+            "agree": 0
+          }
+        },
+        "observed": {
+          "increase": 14,
+          "ease": 14,
+          "hold": 4
+        }
+      },
+      "rain_differed": {
+        "outlooks": 42,
+        "uncertain": 15,
+        "directed": 27,
+        "agree": 14,
+        "by_direction": {
+          "increase": {
+            "n": 25,
+            "agree": 14
+          },
+          "hold": {
+            "n": 0,
+            "agree": 0
+          },
+          "ease": {
+            "n": 2,
+            "agree": 0
+          }
+        },
+        "observed": {
+          "increase": 21,
+          "ease": 13,
+          "hold": 8
+        }
+      }
+    },
+    "current": {
+      "all": {
+        "outlooks": 74,
+        "uncertain": 23,
+        "directed": 51,
+        "agree": 30,
+        "by_direction": {
+          "increase": {
+            "n": 44,
+            "agree": 28
+          },
+          "hold": {
+            "n": 5,
+            "agree": 1
+          },
+          "ease": {
+            "n": 2,
+            "agree": 1
+          }
+        },
+        "observed": {
+          "increase": 35,
+          "ease": 27,
+          "hold": 12
+        }
+      },
+      "rain_matched": {
+        "outlooks": 32,
+        "uncertain": 11,
+        "directed": 21,
+        "agree": 15,
+        "by_direction": {
+          "increase": {
+            "n": 17,
+            "agree": 14
+          },
+          "hold": {
+            "n": 3,
+            "agree": 0
+          },
+          "ease": {
+            "n": 1,
+            "agree": 1
+          }
+        },
+        "observed": {
+          "increase": 14,
+          "ease": 14,
+          "hold": 4
+        }
+      },
+      "rain_differed": {
+        "outlooks": 42,
+        "uncertain": 12,
+        "directed": 30,
+        "agree": 15,
+        "by_direction": {
+          "increase": {
+            "n": 27,
+            "agree": 14
+          },
+          "hold": {
+            "n": 2,
+            "agree": 1
+          },
+          "ease": {
+            "n": 1,
+            "agree": 0
+          }
+        },
+        "observed": {
+          "increase": 21,
+          "ease": 13,
+          "hold": 8
+        }
+      }
+    }
+  }
+}

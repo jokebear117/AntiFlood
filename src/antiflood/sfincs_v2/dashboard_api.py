@@ -15,6 +15,7 @@ from pydantic import BaseModel
 
 from ..data import ROOT
 from ..experiment_windows import load_config
+from .briefing import read_briefing
 from .dashboard import BUILTIN, archive_frame, archive_index, frame_grid, read_analysis, read_events, read_json
 from .model_view import ModelView
 from .xmi import library_path
@@ -234,6 +235,15 @@ def events(request: Request, source: Literal["live", "replay"], run_id: str, unt
     """Standing query events (newest last); Replay passes the shown interval's end so later events stay hidden."""
     try:
         return read_events(run_directory(request, run_id, source), until)
+    except ValueError as exc:
+        raise HTTPException(422, "Give the time as an ISO 8601 timestamp.") from exc
+
+
+@router.get("/{source}/{run_id}/briefing")
+def briefing(request: Request, source: Literal["live", "replay"], run_id: str, until: str | None = None):
+    """Checked Solar situation items, the latest outlook and recent detected changes up to the shown interval."""
+    try:
+        return read_briefing(run_directory(request, run_id, source), until)
     except ValueError as exc:
         raise HTTPException(422, "Give the time as an ISO 8601 timestamp.") from exc
 
