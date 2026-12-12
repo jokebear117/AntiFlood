@@ -22,6 +22,16 @@ HydroMT-SFINCS 2.0.0의 [quadtree 생성 API](https://deltares.github.io/hydromt
 
 HydroMT-SFINCS는 셀당 동일한 개수의 지형 샘플을 사용한다. `nr_subgrid_pixels=12`이면 30m 셀의 내부 샘플 간격은 2.5m이고 60m 셀은 5m다. 원본 지형과 분석용 픽셀의 간격은 2.5m다. 혼합 모델의 수심 비교에서는 엔진의 내부 샘플 간격 차이도 고려해야 한다.
 
+### 서울 혼합 격자의 병합 후보
+
+기존 30m 자료에서 평균 고도, 평균과 최저 개방 지형의 고도차, 토지 피복 면적으로 가중 평균한 Manning 계수, 건물 면적 비율, 불투수 지표 면적 비율을 사용했다. 각각 5m, 2m, 0.025, 0.25, 0.25로 나눠 척도를 맞추고 같은 가중치를 적용했다. 특징이 누락된 형제 집합은 병합 대상에서 제외했다.
+
+남서쪽 격자 원점에 정렬한 30m 형제 네 개에서만 `(N, SUM, SUMSQ)`를 더했다. 기초 셀의 면적은 같으므로 각각 `N=1`이고 자식의 SSE는 0이다. 같은 부모의 첫 자식 값을 뺀 float64 특징에서 `SUMSQ - SUM² / N`을 계산해 특징별로 합산했다. 후보 계산은 고정된 특징 수에 대해 셀 수에 비례한다. 이 복잡도는 후보 계산에 한정된다.
+
+활성 육상 형제가 아닌 묶음과 관측 수위 적용 셀, 하천, 장벽 주변 및 연결성 경고, 유량 측정선 주변, 펌프 접점, 가상 집수정, 배수 구역 폴리곤이 닿는 묶음을 보호했다. 최저 개방 지형이 15m 이하이거나 DEM에서 계산한 D8 상류 누적 셀이 100개 이상인 지점도 보호했다. 이 두 기준은 저지대와 집수 경로의 근사이며 좁은 유로의 연결성은 별도로 확인해야 한다.
+
+`PYTHONPATH=src python -m antiflood.sfincs_v2.coarsening outputs/experiments/final-plan-merges`가 저장한 후보에서 비용 상한 0.10, 0.25, 0.50에 해당하는 부모는 각각 3,933개, 6,071개, 8,309개였다. 개발 검증의 시작값은 0.25로 두었다. 기준 활성 셀 983,609개 중 후보 혼합 격자는 30m 셀 959,325개와 60m 셀 6,071개를 남긴다. 물리 제약만 적용한 단순 병합 대조군은 30m 셀 575,197개와 60m 셀 102,103개를 남긴다. 두 후보가 차지하는 격자 면적은 각각 885.2481km²다. 이 수치는 병합 선택 결과이며 엔진의 격자와 유량 연결 수는 모델 생성 후 확인한다.
+
 ## 강우 스트림 처리 성능
 
 [대시보드 스트림 측정](results/sfincs-v2/stream-dashboard-stream_extreme_20261213.json)에서 송신기는 최대 속도로 보냈고 큐는 최대 4구간을 보관했다. 준비에 55.9초, 스트림 처리에 1,347.1초가 걸렸다. 게시 시점은 서버가 화면 자료를 작성한 때다. 브라우저가 그린 시간은 포함하지 않는다. 원본 294행은 [구간별 기록](results/sfincs-v2/stream-dashboard-stream_extreme_20261213.ndjson)에 있고 `python scripts/stream-latency.py stream_extreme_20261213 --reference final_extreme`으로 표를 다시 만든다. 측정한 코드는 커밋 `3d103c4`와 같다. 실행 명령은 `python -m antiflood.sfincs_v2.rain_stream --window extreme --speed 0 --queue 4 --threads 8 --display --run-id stream_extreme_20261213`이다.
