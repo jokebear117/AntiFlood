@@ -1,4 +1,5 @@
 """Verify the files in the frozen SFINCS submission without modifying them."""
+import argparse
 from hashlib import file_digest, sha256
 import json
 
@@ -22,10 +23,17 @@ def model_digest(directory):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--include-source", action="store_true", help="require the original rainfall source files too")
+    args = parser.parse_args()
     root = dataset_dir()
     manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
     rain = manifest["rainfall"]
-    checks = manifest["inputs_sha256"]
+    checks = {
+        **manifest["inputs_sha256"],
+        **{name: expected for name, expected in manifest.get("rainfall_source_only_sha256", {}).items()
+           if args.include_source or (root / name).is_file()},
+    }
     if not load_config()["rainfall_sha256"] == rain["sha256"] == checks[rain["path"]]:
         raise SystemExit("Rainfall identity mismatch")
     failed = []
