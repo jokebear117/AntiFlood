@@ -1,0 +1,1325 @@
+{
+  "analysis_cells": 637101,
+  "sample_depth": "maximum local depth per common 30 m cell",
+  "spatial_scope": "Seoul analysis mask; original 2.5 m open pixels for the 5 cm footprint",
+  "observations_per_model_per_window": 1,
+  "material": {
+    "reference": {
+      "historical_total_s": 564.800373412,
+      "hydromt_write_s": 503.6296758159999
+    },
+    "simple": {
+      "output_creation_to_manifest_s": 279.9687469005585
+    },
+    "mixed": {
+      "output_creation_to_manifest_s": 351.0513505935669
+    }
+  },
+  "windows": {
+    "extreme": {
+      "reference": {
+        "run_id": "eval-extreme-reference",
+        "static_model": "/root/sfincs/final-plan-reference",
+        "event_start": "2022-08-07 22:10:00+09:00",
+        "spinup_intervals": 144,
+        "event_intervals": 150,
+        "threads": 8,
+        "native_mesh_and_subgrid_bytes": 2420794643,
+        "active_faces": 983609,
+        "active_uv": 1960545,
+        "engine_step_estimate": 77087,
+        "setup_s": 23.812875577,
+        "native_postprocess_s": 63.128273589999935,
+        "wall_s": 1339.485876259,
+        "interval_s": {
+          "engine_s": {
+            "sum": 1006.5146299319991,
+            "mean": 3.4235191494285684,
+            "p95": 10.158854711800005,
+            "max": 10.783152555000015
+          },
+          "physics_s": {
+            "sum": 1072.9853083949988,
+            "mean": 3.649609892499996,
+            "p95": 10.396994596749947,
+            "max": 11.006382311000038
+          },
+          "grid_map_s": {
+            "sum": 0.0,
+            "mean": 0.0,
+            "p95": 0.0,
+            "max": 0.0
+          },
+          "frame_s": {
+            "sum": 86.89659952300127,
+            "mean": 0.295566665044222,
+            "p95": 0.3608359941500168,
+            "max": 0.4686424669999951
+          },
+          "analysis_s": {
+            "sum": 11.096936573999947,
+            "mean": 0.037744682224489616,
+            "p95": 0.12289771584999583,
+            "max": 0.1846404860000348
+          },
+          "display_s": {
+            "sum": 58.85023181099951,
+            "mean": 0.20017085649999833,
+            "p95": 0.28102507615000716,
+            "max": 0.8484726710000032
+          }
+        },
+        "peak_rss_mib": {
+          "worker": 2183.77734375,
+          "parent": 2953.5546875
+        },
+        "event_flows_m3": {
+          "qext_m3": {
+            "signed_sum": 145428917.5827605,
+            "absolute": {
+              "sum": 145428917.5827605,
+              "mean": 969526.1172184034,
+              "p95": 5451378.589024558,
+              "max": 6688859.616200013
+            }
+          },
+          "river_exchange_m3": {
+            "signed_sum": -106374064.26194549,
+            "absolute": {
+              "sum": 106429255.17772794,
+              "mean": 709528.3678515196,
+              "p95": 1855507.3540700658,
+              "max": 2568376.1430859566
+            }
+          },
+          "edge_inflow_m3": {
+            "signed_sum": 139037236.45986176,
+            "absolute": {
+              "sum": 139037236.45986176,
+              "mean": 926914.9097324117,
+              "p95": 2967302.439542495,
+              "max": 3658775.988638395
+            }
+          },
+          "edge_outflow_m3": {
+            "signed_sum": 139037236.45986176,
+            "absolute": {
+              "sum": 139037236.45986176,
+              "mean": 926914.9097324117,
+              "p95": 2967302.439542495,
+              "max": 3658775.988638395
+            }
+          },
+          "pumped_m3": {
+            "signed_sum": 37991562.4764943,
+            "absolute": {
+              "sum": 37991562.4764943,
+              "mean": 253277.08317662866,
+              "p95": 972326.594018966,
+              "max": 1123089.1782826185
+            }
+          },
+          "zone_drained_m3": {
+            "signed_sum": 37940332.69824871,
+            "absolute": {
+              "sum": 37940332.69824871,
+              "mean": 252935.55132165804,
+              "p95": 971969.1929020333,
+              "max": 1123030.6554357826
+            }
+          },
+          "unresolved_residual_m3": {
+            "signed_sum": -18244.890027346763,
+            "absolute": {
+              "sum": 90639.55373150861,
+              "mean": 604.2636915433908,
+              "p95": 3027.01927466043,
+              "max": 5560.843478970928
+            }
+          }
+        },
+        "event_initial_native_active_volume_m3": 15883975.22130749,
+        "event_final_native_active_volume_m3": 128667965.49617907,
+        "max_interval_qext_difference_m3": 0.0,
+        "engine_speedup": 1.0,
+        "engine_savings_fraction": 0.0
+      },
+      "simple": {
+        "run_id": "eval-extreme-simple",
+        "static_model": "/root/sfincs/final-plan-simple",
+        "event_start": "2022-08-07 22:10:00+09:00",
+        "spinup_intervals": 144,
+        "event_intervals": 150,
+        "threads": 8,
+        "native_mesh_and_subgrid_bytes": 1375731103,
+        "active_faces": 677300,
+        "active_uv": 1378125,
+        "engine_step_estimate": 76853,
+        "setup_s": 23.574704157000042,
+        "native_postprocess_s": 0.004956452999977046,
+        "wall_s": 1122.6858899520003,
+        "interval_s": {
+          "engine_s": {
+            "sum": 795.0530832059976,
+            "mean": 2.704262187775502,
+            "p95": 7.966868051050164,
+            "max": 8.253906247000032
+          },
+          "physics_s": {
+            "sum": 862.8431825329999,
+            "mean": 2.9348407569149657,
+            "p95": 8.19776429429994,
+            "max": 8.537958414000059
+          },
+          "grid_map_s": {
+            "sum": 1.1789651219996813,
+            "mean": 0.004010085448978508,
+            "p95": 0.004430158650029626,
+            "max": 0.005230384000014965
+          },
+          "frame_s": {
+            "sum": 88.78800696500048,
+            "mean": 0.3020000236904778,
+            "p95": 0.3635691120999922,
+            "max": 0.4434698700001718
+          },
+          "analysis_s": {
+            "sum": 17.785482055999637,
+            "mean": 0.060494836925168834,
+            "p95": 0.12487559604992383,
+            "max": 0.19764889900034177
+          },
+          "display_s": {
+            "sum": 68.46128937200046,
+            "mean": 0.23286152847619207,
+            "p95": 0.3015221989000678,
+            "max": 0.9853995329999634
+          }
+        },
+        "peak_rss_mib": {
+          "worker": 1413.2578125,
+          "parent": 2823.078125
+        },
+        "event_flows_m3": {
+          "qext_m3": {
+            "signed_sum": 145428917.5827605,
+            "absolute": {
+              "sum": 145428917.5827605,
+              "mean": 969526.1172184034,
+              "p95": 5451378.589024558,
+              "max": 6688859.616200013
+            }
+          },
+          "river_exchange_m3": {
+            "signed_sum": -106009318.17827702,
+            "absolute": {
+              "sum": 106067788.61771345,
+              "mean": 707118.5907847564,
+              "p95": 1839521.6371003373,
+              "max": 2554419.477825165
+            }
+          },
+          "edge_inflow_m3": {
+            "signed_sum": 139182493.05534044,
+            "absolute": {
+              "sum": 139182493.05534044,
+              "mean": 927883.287035603,
+              "p95": 2973728.8683586405,
+              "max": 3658855.8063561413
+            }
+          },
+          "edge_outflow_m3": {
+            "signed_sum": 139182493.05534044,
+            "absolute": {
+              "sum": 139182493.05534044,
+              "mean": 927883.287035603,
+              "p95": 2973728.8683586405,
+              "max": 3658855.8063561413
+            }
+          },
+          "pumped_m3": {
+            "signed_sum": 37986252.66338228,
+            "absolute": {
+              "sum": 37986252.66338228,
+              "mean": 253241.6844225485,
+              "p95": 972470.502981633,
+              "max": 1122801.917476654
+            }
+          },
+          "zone_drained_m3": {
+            "signed_sum": 37944299.661077514,
+            "absolute": {
+              "sum": 37944299.661077514,
+              "mean": 252961.99774051676,
+              "p95": 972107.5628138434,
+              "max": 1122752.3099368655
+            }
+          },
+          "unresolved_residual_m3": {
+            "signed_sum": -303.8604961657302,
+            "absolute": {
+              "sum": 84949.70175296365,
+              "mean": 566.3313450197577,
+              "p95": 3104.8313409422976,
+              "max": 5806.673412207747
+            }
+          }
+        },
+        "event_initial_native_active_volume_m3": 15883978.647597369,
+        "event_final_native_active_volume_m3": 128140025.21379063,
+        "max_interval_qext_difference_m3": 0.0,
+        "engine_speedup": 1.265971607673411,
+        "engine_savings_fraction": 0.21009286943031125,
+        "frame_comparison": {
+          "all_open_land_cells": {
+            "cell_intervals": 95565150,
+            "mae_m": 0.03933746398004961,
+            "rmse_m": 0.17002131856422567,
+            "max_abs_m": 9.937446594238281
+          },
+          "wet_union_cells_5cm": {
+            "cell_intervals": 15465858,
+            "mae_m": 0.23726785083648902,
+            "rmse_m": 0.4224706686310727,
+            "max_abs_m": 9.937446594238281
+          },
+          "jaccard_5cm": {
+            "mean": 0.5372337280956639,
+            "minimum": 0.0573971196124378
+          },
+          "seoul_area_abs_difference_m2": {
+            "sum": 100947831.25,
+            "mean": 672985.5416666666,
+            "p95": 895591.875,
+            "max": 897518.75
+          },
+          "seoul_peak_5cm_area_m2": 58537137.5,
+          "reference_seoul_peak_5cm_area_m2": 58654043.75
+        }
+      },
+      "mixed": {
+        "run_id": "eval-extreme-mixed",
+        "static_model": "/root/sfincs/final-plan-mixed-v2",
+        "event_start": "2022-08-07 22:10:00+09:00",
+        "spinup_intervals": 144,
+        "event_intervals": 150,
+        "threads": 8,
+        "native_mesh_and_subgrid_bytes": 1833601951,
+        "active_faces": 965396,
+        "active_uv": 1930944,
+        "engine_step_estimate": 77052,
+        "setup_s": 29.118285941999602,
+        "native_postprocess_s": 0.003902737000316847,
+        "wall_s": 1333.9153498340002,
+        "interval_s": {
+          "engine_s": {
+            "sum": 1017.9678138710051,
+            "mean": 3.462475557384371,
+            "p95": 10.290991882350044,
+            "max": 10.861808202000248
+          },
+          "physics_s": {
+            "sum": 1085.7979630989971,
+            "mean": 3.693190350676861,
+            "p95": 10.531415787750143,
+            "max": 11.089527728999656
+          },
+          "grid_map_s": {
+            "sum": 1.2270113029962886,
+            "mean": 0.004173507833320709,
+            "p95": 0.004597479750054842,
+            "max": 0.005897046000427508
+          },
+          "frame_s": {
+            "sum": 85.41717228600282,
+            "mean": 0.29053459961225453,
+            "p95": 0.3723105748500984,
+            "max": 0.40572817500014935
+          },
+          "analysis_s": {
+            "sum": 11.044142644004296,
+            "mean": 0.037565111034028216,
+            "p95": 0.12264442399989546,
+            "max": 0.14839851800024917
+          },
+          "display_s": {
+            "sum": 59.8051414689985,
+            "mean": 0.2034188485340085,
+            "p95": 0.2879910738999797,
+            "max": 0.9285199420000936
+          }
+        },
+        "peak_rss_mib": {
+          "worker": 1923.77734375,
+          "parent": 2856.4375
+        },
+        "event_flows_m3": {
+          "qext_m3": {
+            "signed_sum": 145428917.5827605,
+            "absolute": {
+              "sum": 145428917.5827605,
+              "mean": 969526.1172184034,
+              "p95": 5451378.589024558,
+              "max": 6688859.616200013
+            }
+          },
+          "river_exchange_m3": {
+            "signed_sum": -106364967.4067396,
+            "absolute": {
+              "sum": 106420449.63218749,
+              "mean": 709469.6642145832,
+              "p95": 1855715.1752670987,
+              "max": 2567793.166680336
+            }
+          },
+          "edge_inflow_m3": {
+            "signed_sum": 139090389.5085592,
+            "absolute": {
+              "sum": 139090389.5085592,
+              "mean": 927269.2633903946,
+              "p95": 2965519.5317869885,
+              "max": 3659778.134424085
+            }
+          },
+          "edge_outflow_m3": {
+            "signed_sum": 139090389.5085592,
+            "absolute": {
+              "sum": 139090389.5085592,
+              "mean": 927269.2633903946,
+              "p95": 2965519.5317869885,
+              "max": 3659778.134424085
+            }
+          },
+          "pumped_m3": {
+            "signed_sum": 37998073.22049893,
+            "absolute": {
+              "sum": 37998073.22049893,
+              "mean": 253320.48813665952,
+              "p95": 972295.7827308476,
+              "max": 1123070.6828063726
+            }
+          },
+          "zone_drained_m3": {
+            "signed_sum": 37940373.213842295,
+            "absolute": {
+              "sum": 37940373.213842295,
+              "mean": 252935.82142561532,
+              "p95": 971933.9255214399,
+              "max": 1123021.197280541
+            }
+          },
+          "unresolved_residual_m3": {
+            "signed_sum": -22311.296103068893,
+            "absolute": {
+              "sum": 86778.32655704155,
+              "mean": 578.5221770469437,
+              "p95": 3533.9138483474567,
+              "max": 8658.82454566122
+            }
+          }
+        },
+        "event_initial_native_active_volume_m3": 15883934.998999791,
+        "event_final_native_active_volume_m3": 128609741.7760438,
+        "max_interval_qext_difference_m3": 0.0,
+        "engine_speedup": 0.9887489724302253,
+        "engine_savings_fraction": -0.011379053615723222,
+        "frame_comparison": {
+          "all_open_land_cells": {
+            "cell_intervals": 95565150,
+            "mae_m": 0.00031745927570487844,
+            "rmse_m": 0.004785640716972761,
+            "max_abs_m": 1.5491657257080078
+          },
+          "wet_union_cells_5cm": {
+            "cell_intervals": 9176604,
+            "mae_m": 0.002567621431796798,
+            "rmse_m": 0.01496041052302181,
+            "max_abs_m": 1.5491657257080078
+          },
+          "jaccard_5cm": {
+            "mean": 0.9669534052662232,
+            "minimum": 0.9097424179476526
+          },
+          "seoul_area_abs_difference_m2": {
+            "sum": 2654243.75,
+            "mean": 17694.958333333332,
+            "p95": 65174.99999999997,
+            "max": 81931.25
+          },
+          "seoul_peak_5cm_area_m2": 58585462.5,
+          "reference_seoul_peak_5cm_area_m2": 58654043.75
+        }
+      }
+    },
+    "localized": {
+      "reference": {
+        "run_id": "eval-localized-reference",
+        "static_model": "/root/sfincs/final-plan-reference",
+        "event_start": "2022-08-17 13:10:00+09:00",
+        "spinup_intervals": 144,
+        "event_intervals": 32,
+        "threads": 8,
+        "native_mesh_and_subgrid_bytes": 2420794643,
+        "active_faces": 983609,
+        "active_uv": 1960545,
+        "engine_step_estimate": 38911,
+        "setup_s": 26.022615662000135,
+        "native_postprocess_s": 17.665247507999993,
+        "wall_s": 445.4764258629998,
+        "interval_s": {
+          "engine_s": {
+            "sum": 273.40088683700014,
+            "mean": 1.5534141297556827,
+            "p95": 1.7984435562500494,
+            "max": 2.3553289239998776
+          },
+          "physics_s": {
+            "sum": 311.46480718899784,
+            "mean": 1.7696864044829423,
+            "p95": 2.055923571250105,
+            "max": 2.582216539000001
+          },
+          "grid_map_s": {
+            "sum": 0.0,
+            "mean": 0.0,
+            "p95": 0.0,
+            "max": 0.0
+          },
+          "frame_s": {
+            "sum": 45.52845416399987,
+            "mean": 0.25868439865909015,
+            "p95": 0.29409090824992745,
+            "max": 0.34240124600000854
+          },
+          "analysis_s": {
+            "sum": 3.808029913003793,
+            "mean": 0.02163653359661246,
+            "p95": 0.02344657200023903,
+            "max": 0.040124826000464964
+          },
+          "display_s": {
+            "sum": 28.329197934001513,
+            "mean": 0.16096135189773586,
+            "p95": 0.20196661625050183,
+            "max": 0.7199916619993019
+          }
+        },
+        "peak_rss_mib": {
+          "worker": 2184.12890625,
+          "parent": 2721.9921875
+        },
+        "event_flows_m3": {
+          "qext_m3": {
+            "signed_sum": 356856.2010621367,
+            "absolute": {
+              "sum": 356856.2010621367,
+              "mean": 11151.756283191771,
+              "p95": 72100.51520909069,
+              "max": 126400.47616250676
+            }
+          },
+          "river_exchange_m3": {
+            "signed_sum": -27201777.597669363,
+            "absolute": {
+              "sum": 27201777.597669363,
+              "mean": 850055.5499271676,
+              "p95": 1166079.0751289725,
+              "max": 1222485.7353317738
+            }
+          },
+          "edge_inflow_m3": {
+            "signed_sum": 32455158.33492335,
+            "absolute": {
+              "sum": 32455158.33492335,
+              "mean": 1014223.6979663547,
+              "p95": 1436873.4590454102,
+              "max": 1507824.611825943
+            }
+          },
+          "edge_outflow_m3": {
+            "signed_sum": 32455158.33492335,
+            "absolute": {
+              "sum": 32455158.33492335,
+              "mean": 1014223.6979663547,
+              "p95": 1436873.4590454102,
+              "max": 1507824.611825943
+            }
+          },
+          "pumped_m3": {
+            "signed_sum": 123706.99903003166,
+            "absolute": {
+              "sum": 123706.99903003166,
+              "mean": 3865.8437196884893,
+              "p95": 4603.287701065203,
+              "max": 4734.348173943988
+            }
+          },
+          "zone_drained_m3": {
+            "signed_sum": 121188.02369649037,
+            "absolute": {
+              "sum": 121188.02369649037,
+              "mean": 3787.125740515324,
+              "p95": 4539.004595032782,
+              "max": 4657.2864188573285
+            }
+          },
+          "unresolved_residual_m3": {
+            "signed_sum": 8622.857766738976,
+            "absolute": {
+              "sum": 10281.559704660729,
+              "mean": 321.2987407706478,
+              "p95": 815.6523480054457,
+              "max": 940.7564274222823
+            }
+          }
+        },
+        "event_initial_native_active_volume_m3": 23806873.555095695,
+        "event_final_native_active_volume_m3": 18901726.16113711,
+        "max_interval_qext_difference_m3": 0.0,
+        "engine_speedup": 1.0,
+        "engine_savings_fraction": 0.0
+      },
+      "simple": {
+        "run_id": "eval-localized-simple",
+        "static_model": "/root/sfincs/final-plan-simple",
+        "event_start": "2022-08-17 13:10:00+09:00",
+        "spinup_intervals": 144,
+        "event_intervals": 32,
+        "threads": 8,
+        "native_mesh_and_subgrid_bytes": 1375731103,
+        "active_faces": 677300,
+        "active_uv": 1378125,
+        "engine_step_estimate": 38800,
+        "setup_s": 24.435772621999604,
+        "native_postprocess_s": 0.004756405000080122,
+        "wall_s": 416.296791021,
+        "interval_s": {
+          "engine_s": {
+            "sum": 210.2372026229923,
+            "mean": 1.1945295603579107,
+            "p95": 1.4005739654996887,
+            "max": 1.5222560489992247
+          },
+          "physics_s": {
+            "sum": 248.0137522630048,
+            "mean": 1.409169046948891,
+            "p95": 1.6572925632497117,
+            "max": 1.7436069029999999
+          },
+          "grid_map_s": {
+            "sum": 0.7140767469909406,
+            "mean": 0.004057254244266708,
+            "p95": 0.0044880087498313515,
+            "max": 0.005941239000094356
+          },
+          "frame_s": {
+            "sum": 49.21124325100209,
+            "mean": 0.27960933665342097,
+            "p95": 0.3102115015003619,
+            "max": 0.5014084450003793
+          },
+          "analysis_s": {
+            "sum": 8.455095745996005,
+            "mean": 0.04804031673861366,
+            "p95": 0.060475242750044345,
+            "max": 0.08595610599968495
+          },
+          "display_s": {
+            "sum": 35.00125174499317,
+            "mean": 0.19887074855109754,
+            "p95": 0.23919899199995598,
+            "max": 0.8082154450003145
+          }
+        },
+        "peak_rss_mib": {
+          "worker": 1413.234375,
+          "parent": 2765.28125
+        },
+        "event_flows_m3": {
+          "qext_m3": {
+            "signed_sum": 356856.2010621367,
+            "absolute": {
+              "sum": 356856.2010621367,
+              "mean": 11151.756283191771,
+              "p95": 72100.51520909069,
+              "max": 126400.47616250676
+            }
+          },
+          "river_exchange_m3": {
+            "signed_sum": -27200685.271561146,
+            "absolute": {
+              "sum": 27200685.271561146,
+              "mean": 850021.4147362858,
+              "p95": 1166117.4174810648,
+              "max": 1222535.8583068848
+            }
+          },
+          "edge_inflow_m3": {
+            "signed_sum": 32455965.561921135,
+            "absolute": {
+              "sum": 32455965.561921135,
+              "mean": 1014248.9238100355,
+              "p95": 1436893.7410860062,
+              "max": 1507846.4253234863
+            }
+          },
+          "edge_outflow_m3": {
+            "signed_sum": 32455965.561921135,
+            "absolute": {
+              "sum": 32455965.561921135,
+              "mean": 1014248.9238100355,
+              "p95": 1436893.7410860062,
+              "max": 1507846.4253234863
+            }
+          },
+          "pumped_m3": {
+            "signed_sum": 123241.34732394767,
+            "absolute": {
+              "sum": 123241.34732394767,
+              "mean": 3851.292103873365,
+              "p95": 4603.415287821182,
+              "max": 4734.252583350291
+            }
+          },
+          "zone_drained_m3": {
+            "signed_sum": 121214.48068769975,
+            "absolute": {
+              "sum": 121214.48068769975,
+              "mean": 3787.952521490617,
+              "p95": 4539.063588347158,
+              "max": 4657.199458571566
+            }
+          },
+          "unresolved_residual_m3": {
+            "signed_sum": 6849.77220156719,
+            "absolute": {
+              "sum": 7986.334506541956,
+              "mean": 249.57295332943613,
+              "p95": 617.6420286797219,
+              "max": 943.5079874210933
+            }
+          }
+        },
+        "event_initial_native_active_volume_m3": 23806900.534172017,
+        "event_final_native_active_volume_m3": 18901626.6726726,
+        "max_interval_qext_difference_m3": 0.0,
+        "engine_speedup": 1.3004400906497795,
+        "engine_savings_fraction": 0.23102955131109593,
+        "frame_comparison": {
+          "all_open_land_cells": {
+            "cell_intervals": 20387232,
+            "mae_m": 0.03637304439902312,
+            "rmse_m": 0.16839912327532477,
+            "max_abs_m": 9.937446594238281
+          },
+          "wet_union_cells_5cm": {
+            "cell_intervals": 1526272,
+            "mae_m": 0.48223843120326043,
+            "rmse_m": 0.6153856214105592,
+            "max_abs_m": 9.937446594238281
+          },
+          "jaccard_5cm": {
+            "mean": 0.3323459382658964,
+            "minimum": 0.10785211772256806
+          },
+          "seoul_area_abs_difference_m2": {
+            "sum": 28210800.0,
+            "mean": 881587.5,
+            "p95": 894121.25,
+            "max": 895387.5
+          },
+          "seoul_peak_5cm_area_m2": 1669450.0,
+          "reference_seoul_peak_5cm_area_m2": 808118.75
+        }
+      },
+      "mixed": {
+        "run_id": "eval-localized-mixed",
+        "static_model": "/root/sfincs/final-plan-mixed-v2",
+        "event_start": "2022-08-17 13:10:00+09:00",
+        "spinup_intervals": 144,
+        "event_intervals": 32,
+        "threads": 8,
+        "native_mesh_and_subgrid_bytes": 1833601951,
+        "active_faces": 965396,
+        "active_uv": 1930944,
+        "engine_step_estimate": 38948,
+        "setup_s": 27.79600154199943,
+        "native_postprocess_s": 0.008735591000004206,
+        "wall_s": 463.9784471720004,
+        "interval_s": {
+          "engine_s": {
+            "sum": 269.5449941099987,
+            "mean": 1.5315056483522653,
+            "p95": 1.770347861499431,
+            "max": 2.634601243000361
+          },
+          "physics_s": {
+            "sum": 307.225073720002,
+            "mean": 1.7455970097727387,
+            "p95": 2.035638527499941,
+            "max": 2.964259640999444
+          },
+          "grid_map_s": {
+            "sum": 0.739185702008399,
+            "mean": 0.004199918761411358,
+            "p95": 0.004590138999901683,
+            "max": 0.0061022600002615945
+          },
+          "frame_s": {
+            "sum": 45.027343985995685,
+            "mean": 0.25583718173861186,
+            "p95": 0.2994475977500315,
+            "max": 0.39358179699956963
+          },
+          "analysis_s": {
+            "sum": 3.8347123969997483,
+            "mean": 0.021788138619316753,
+            "p95": 0.023757540500128016,
+            "max": 0.042998124999940046
+          },
+          "display_s": {
+            "sum": 30.189811003991963,
+            "mean": 0.17153301706813615,
+            "p95": 0.20911335350001536,
+            "max": 0.7040999939999892
+          }
+        },
+        "peak_rss_mib": {
+          "worker": 1923.90625,
+          "parent": 2778.86328125
+        },
+        "event_flows_m3": {
+          "qext_m3": {
+            "signed_sum": 356856.2010621367,
+            "absolute": {
+              "sum": 356856.2010621367,
+              "mean": 11151.756283191771,
+              "p95": 72100.51520909069,
+              "max": 126400.47616250676
+            }
+          },
+          "river_exchange_m3": {
+            "signed_sum": -27203589.278866053,
+            "absolute": {
+              "sum": 27203589.278866053,
+              "mean": 850112.1649645641,
+              "p95": 1166084.4870470166,
+              "max": 1222538.7393891811
+            }
+          },
+          "edge_inflow_m3": {
+            "signed_sum": 32455084.14873433,
+            "absolute": {
+              "sum": 32455084.14873433,
+              "mean": 1014221.3796479478,
+              "p95": 1436875.228954792,
+              "max": 1507829.134607315
+            }
+          },
+          "edge_outflow_m3": {
+            "signed_sum": 32455084.14873433,
+            "absolute": {
+              "sum": 32455084.14873433,
+              "mean": 1014221.3796479478,
+              "p95": 1436875.228954792,
+              "max": 1507829.134607315
+            }
+          },
+          "pumped_m3": {
+            "signed_sum": 123919.20241842704,
+            "absolute": {
+              "sum": 123919.20241842704,
+              "mean": 3872.475075575845,
+              "p95": 4603.349118811701,
+              "max": 4734.315291462521
+            }
+          },
+          "zone_drained_m3": {
+            "signed_sum": 121201.22048526205,
+            "absolute": {
+              "sum": 121201.22048526205,
+              "mean": 3787.538140164439,
+              "p95": 4539.005154888354,
+              "max": 4657.242372345938
+            }
+          },
+          "unresolved_residual_m3": {
+            "signed_sum": 10393.242647735635,
+            "absolute": {
+              "sum": 12025.240261195635,
+              "mean": 375.7887581623636,
+              "p95": 935.0784892559706,
+              "max": 2355.46041353303
+            }
+          }
+        },
+        "event_initial_native_active_volume_m3": 23806888.322673354,
+        "event_final_native_active_volume_m3": 18901856.411219478,
+        "max_interval_qext_difference_m3": 0.0,
+        "engine_speedup": 1.0143051913827341,
+        "engine_savings_fraction": 0.01410343898884392,
+        "frame_comparison": {
+          "all_open_land_cells": {
+            "cell_intervals": 20387232,
+            "mae_m": 0.00010946938187301591,
+            "rmse_m": 0.003285372029629025,
+            "max_abs_m": 0.71099853515625
+          },
+          "wet_union_cells_5cm": {
+            "cell_intervals": 105995,
+            "mae_m": 0.014629879394044707,
+            "rmse_m": 0.04369820453043301,
+            "max_abs_m": 0.71099853515625
+          },
+          "jaccard_5cm": {
+            "mean": 0.9773424722574966,
+            "minimum": 0.9523338824821527
+          },
+          "seoul_area_abs_difference_m2": {
+            "sum": 169812.5,
+            "mean": 5306.640625,
+            "p95": 6467.8125,
+            "max": 6762.5
+          },
+          "seoul_peak_5cm_area_m2": 807756.25,
+          "reference_seoul_peak_5cm_area_m2": 808118.75
+        }
+      }
+    },
+    "dry": {
+      "reference": {
+        "run_id": "eval-dry-reference",
+        "static_model": "/root/sfincs/final-plan-reference",
+        "event_start": "2022-08-01 10:50:00+09:00",
+        "spinup_intervals": 140,
+        "event_intervals": 36,
+        "threads": 8,
+        "native_mesh_and_subgrid_bytes": 2420794643,
+        "active_faces": 983609,
+        "active_uv": 1960545,
+        "engine_step_estimate": 70857,
+        "setup_s": 24.139578314000573,
+        "native_postprocess_s": 52.45072529299978,
+        "wall_s": 1341.5939869550002,
+        "interval_s": {
+          "engine_s": {
+            "sum": 1098.8153717299992,
+            "mean": 6.2432691575568136,
+            "p95": 8.840009843250755,
+            "max": 9.242250797000452
+          },
+          "physics_s": {
+            "sum": 1140.247302449995,
+            "mean": 6.478677854829517,
+            "p95": 9.0614174345003,
+            "max": 9.504183899999589
+          },
+          "grid_map_s": {
+            "sum": 0.0,
+            "mean": 0.0,
+            "p95": 0.0,
+            "max": 0.0
+          },
+          "frame_s": {
+            "sum": 57.13509633200283,
+            "mean": 0.32463122915910697,
+            "p95": 0.3795693989995925,
+            "max": 0.43022995600040304
+          },
+          "analysis_s": {
+            "sum": 8.364238413983912,
+            "mean": 0.047524081897635864,
+            "p95": 0.07061575524994623,
+            "max": 0.1085627470001782
+          },
+          "display_s": {
+            "sum": 42.024730198000725,
+            "mean": 0.23877687612500412,
+            "p95": 0.270944659999941,
+            "max": 0.8466616410005372
+          }
+        },
+        "peak_rss_mib": {
+          "worker": 2184.171875,
+          "parent": 2722.0390625
+        },
+        "event_flows_m3": {
+          "qext_m3": {
+            "signed_sum": 0.0,
+            "absolute": {
+              "sum": 0.0,
+              "mean": 0.0,
+              "p95": 0.0,
+              "max": 0.0
+            }
+          },
+          "river_exchange_m3": {
+            "signed_sum": -22891152.5875026,
+            "absolute": {
+              "sum": 22891152.5875026,
+              "mean": 635865.34965285,
+              "p95": 1193075.5326473713,
+              "max": 1354176.5447294712
+            }
+          },
+          "edge_inflow_m3": {
+            "signed_sum": 32430510.849042375,
+            "absolute": {
+              "sum": 32430510.849042375,
+              "mean": 900847.5235845104,
+              "p95": 1402153.7186553758,
+              "max": 1411549.7427269658
+            }
+          },
+          "edge_outflow_m3": {
+            "signed_sum": 32430510.849042375,
+            "absolute": {
+              "sum": 32430510.849042375,
+              "mean": 900847.5235845104,
+              "p95": 1402153.7186553758,
+              "max": 1411549.7427269658
+            }
+          },
+          "pumped_m3": {
+            "signed_sum": 2665691.0435376754,
+            "absolute": {
+              "sum": 2665691.0435376754,
+              "mean": 74046.97343160209,
+              "p95": 90734.27152457647,
+              "max": 93055.75030602515
+            }
+          },
+          "zone_drained_m3": {
+            "signed_sum": 2661002.163348077,
+            "absolute": {
+              "sum": 2661002.163348077,
+              "mean": 73916.7267596688,
+              "p95": 90510.93244506732,
+              "max": 92856.24103304182
+            }
+          },
+          "unresolved_residual_m3": {
+            "signed_sum": 9269.312881413149,
+            "absolute": {
+              "sum": 9495.382170057972,
+              "mean": 263.7606158349437,
+              "p95": 473.13934573181905,
+              "max": 513.1124348423909
+            }
+          }
+        },
+        "event_initial_native_active_volume_m3": 41903140.312006466,
+        "event_final_native_active_volume_m3": 32354512.737585276,
+        "max_interval_qext_difference_m3": 0.0,
+        "engine_speedup": 1.0,
+        "engine_savings_fraction": 0.0
+      },
+      "simple": {
+        "run_id": "eval-dry-simple",
+        "static_model": "/root/sfincs/final-plan-simple",
+        "event_start": "2022-08-01 10:50:00+09:00",
+        "spinup_intervals": 140,
+        "event_intervals": 36,
+        "threads": 8,
+        "native_mesh_and_subgrid_bytes": 1375731103,
+        "active_faces": 677300,
+        "active_uv": 1378125,
+        "engine_step_estimate": 70310,
+        "setup_s": 21.679352095000468,
+        "native_postprocess_s": 0.008521784000549815,
+        "wall_s": 1096.0950626940003,
+        "interval_s": {
+          "engine_s": {
+            "sum": 862.9472537959973,
+            "mean": 4.9031093965681665,
+            "p95": 6.868850865249442,
+            "max": 7.523606018000464
+          },
+          "physics_s": {
+            "sum": 903.8814550690022,
+            "mean": 5.135690085619331,
+            "p95": 7.088971474750224,
+            "max": 7.7984280769996985
+          },
+          "grid_map_s": {
+            "sum": 0.734343536997585,
+            "mean": 0.004172406460213551,
+            "p95": 0.004659578750306537,
+            "max": 0.005357214000468957
+          },
+          "frame_s": {
+            "sum": 58.844806588997926,
+            "mean": 0.3343454919829428,
+            "p95": 0.3619550490002439,
+            "max": 0.45039362299939967
+          },
+          "analysis_s": {
+            "sum": 12.230398162998426,
+            "mean": 0.06949089865340015,
+            "p95": 0.08882085675008966,
+            "max": 0.10751902799984236
+          },
+          "display_s": {
+            "sum": 47.3258138719948,
+            "mean": 0.2688966697272432,
+            "p95": 0.30467566550009906,
+            "max": 0.8757098809992385
+          }
+        },
+        "peak_rss_mib": {
+          "worker": 1413.01953125,
+          "parent": 2765.734375
+        },
+        "event_flows_m3": {
+          "qext_m3": {
+            "signed_sum": 0.0,
+            "absolute": {
+              "sum": 0.0,
+              "mean": 0.0,
+              "p95": 0.0,
+              "max": 0.0
+            }
+          },
+          "river_exchange_m3": {
+            "signed_sum": -22871470.5415079,
+            "absolute": {
+              "sum": 22871470.5415079,
+              "mean": 635318.6261529973,
+              "p95": 1192232.218747437,
+              "max": 1353364.9288862944
+            }
+          },
+          "edge_inflow_m3": {
+            "signed_sum": 32431764.28533286,
+            "absolute": {
+              "sum": 32431764.28533286,
+              "mean": 900882.3412592461,
+              "p95": 1402273.4349917346,
+              "max": 1411538.689033616
+            }
+          },
+          "edge_outflow_m3": {
+            "signed_sum": 32431764.28533286,
+            "absolute": {
+              "sum": 32431764.28533286,
+              "mean": 900882.3412592461,
+              "p95": 1402273.4349917346,
+              "max": 1411538.689033616
+            }
+          },
+          "pumped_m3": {
+            "signed_sum": 2697951.4039311125,
+            "absolute": {
+              "sum": 2697951.4039311125,
+              "mean": 74943.09455364202,
+              "p95": 91572.23340028897,
+              "max": 93867.15197544545
+            }
+          },
+          "zone_drained_m3": {
+            "signed_sum": 2686428.4574979963,
+            "absolute": {
+              "sum": 2686428.4574979963,
+              "mean": 74623.01270827767,
+              "p95": 91001.15132246111,
+              "max": 93253.66875826921
+            }
+          },
+          "unresolved_residual_m3": {
+            "signed_sum": 9174.288025543501,
+            "absolute": {
+              "sum": 9174.288025543501,
+              "mean": 254.84133404287502,
+              "p95": 476.30171834665816,
+              "max": 503.740859859623
+            }
+          }
+        },
+        "event_initial_native_active_volume_m3": 41781632.09210369,
+        "event_final_native_active_volume_m3": 32212164.06025318,
+        "max_interval_qext_difference_m3": 0.0,
+        "engine_speedup": 1.2733285457441894,
+        "engine_savings_fraction": 0.21465673306212119,
+        "frame_comparison": {
+          "all_open_land_cells": {
+            "cell_intervals": 22935636,
+            "mae_m": 0.03751855201136041,
+            "rmse_m": 0.16917063968272458,
+            "max_abs_m": 9.251047134399414
+          },
+          "wet_union_cells_5cm": {
+            "cell_intervals": 2954592,
+            "mae_m": 0.28761182467519913,
+            "rmse_m": 0.4712561305329147,
+            "max_abs_m": 9.251047134399414
+          },
+          "jaccard_5cm": {
+            "mean": 0.9170035143496066,
+            "minimum": 0.9075756433980011
+          },
+          "seoul_area_abs_difference_m2": {
+            "sum": 26983225.0,
+            "mean": 749534.0277777778,
+            "p95": 778387.5,
+            "max": 785775.0
+          },
+          "seoul_peak_5cm_area_m2": 16346862.5,
+          "reference_seoul_peak_5cm_area_m2": 15624187.5
+        }
+      },
+      "mixed": {
+        "run_id": "eval-dry-mixed",
+        "static_model": "/root/sfincs/final-plan-mixed-v2",
+        "event_start": "2022-08-01 10:50:00+09:00",
+        "spinup_intervals": 140,
+        "event_intervals": 36,
+        "threads": 8,
+        "native_mesh_and_subgrid_bytes": 1833601951,
+        "active_faces": 965396,
+        "active_uv": 1930944,
+        "engine_step_estimate": 70864,
+        "setup_s": 29.14521692499966,
+        "native_postprocess_s": 0.007217018999654101,
+        "wall_s": 1333.3166225250006,
+        "interval_s": {
+          "engine_s": {
+            "sum": 1097.723596974014,
+            "mean": 6.2370658918978075,
+            "p95": 8.845749818499826,
+            "max": 9.553212996999719
+          },
+          "physics_s": {
+            "sum": 1140.9881930420006,
+            "mean": 6.482887460465912,
+            "p95": 9.119447164249323,
+            "max": 9.778292203000092
+          },
+          "grid_map_s": {
+            "sum": 0.744568918992627,
+            "mean": 0.004230505221549017,
+            "p95": 0.004556592499966428,
+            "max": 0.005656213999827742
+          },
+          "frame_s": {
+            "sum": 56.47956334299488,
+            "mean": 0.32090660990338,
+            "p95": 0.37851873950012305,
+            "max": 0.39870630399946094
+          },
+          "analysis_s": {
+            "sum": 8.332834076997642,
+            "mean": 0.04734564816475933,
+            "p95": 0.07350232450016847,
+            "max": 0.10397426599956816
+          },
+          "display_s": {
+            "sum": 42.5050510099918,
+            "mean": 0.2415059716476807,
+            "p95": 0.27203650724959516,
+            "max": 0.9026824209995539
+          }
+        },
+        "peak_rss_mib": {
+          "worker": 1923.66796875,
+          "parent": 2778.8046875
+        },
+        "event_flows_m3": {
+          "qext_m3": {
+            "signed_sum": 0.0,
+            "absolute": {
+              "sum": 0.0,
+              "mean": 0.0,
+              "p95": 0.0,
+              "max": 0.0
+            }
+          },
+          "river_exchange_m3": {
+            "signed_sum": -22893694.541438818,
+            "absolute": {
+              "sum": 22893694.541438818,
+              "mean": 635935.9594844116,
+              "p95": 1193156.0413232446,
+              "max": 1354250.040127635
+            }
+          },
+          "edge_inflow_m3": {
+            "signed_sum": 32431901.737145785,
+            "absolute": {
+              "sum": 32431901.737145785,
+              "mean": 900886.1593651607,
+              "p95": 1402249.409414434,
+              "max": 1411597.4025418777
+            }
+          },
+          "edge_outflow_m3": {
+            "signed_sum": 32431901.737145785,
+            "absolute": {
+              "sum": 32431901.737145785,
+              "mean": 900886.1593651607,
+              "p95": 1402249.409414434,
+              "max": 1411597.4025418777
+            }
+          },
+          "pumped_m3": {
+            "signed_sum": 2680009.633703294,
+            "absolute": {
+              "sum": 2680009.633703294,
+              "mean": 74444.71204731373,
+              "p95": 90971.74960911274,
+              "max": 93222.16782547534
+            }
+          },
+          "zone_drained_m3": {
+            "signed_sum": 2675477.4858599235,
+            "absolute": {
+              "sum": 2675477.4858599235,
+              "mean": 74318.81905166454,
+              "p95": 90756.47662898205,
+              "max": 93034.24620004965
+            }
+          },
+          "unresolved_residual_m3": {
+            "signed_sum": 9501.449984781735,
+            "absolute": {
+              "sum": 9983.025969615497,
+              "mean": 277.3062769337638,
+              "p95": 462.9341047623311,
+              "max": 511.1342062554322
+            }
+          }
+        },
+        "event_initial_native_active_volume_m3": 41889611.804113634,
+        "event_final_native_active_volume_m3": 32341903.15842188,
+        "max_interval_qext_difference_m3": 0.0,
+        "engine_speedup": 1.0009945807478264,
+        "engine_savings_fraction": 0.0009935925398151246,
+        "frame_comparison": {
+          "all_open_land_cells": {
+            "cell_intervals": 22935636,
+            "mae_m": 0.0002629690501153545,
+            "rmse_m": 0.004835621969374524,
+            "max_abs_m": 0.71099853515625
+          },
+          "wet_union_cells_5cm": {
+            "cell_intervals": 1369421,
+            "mae_m": 0.0036224345810929237,
+            "rmse_m": 0.019358270600711876,
+            "max_abs_m": 0.71099853515625
+          },
+          "jaccard_5cm": {
+            "mean": 0.995625725977535,
+            "minimum": 0.9922834991769697
+          },
+          "seoul_area_abs_difference_m2": {
+            "sum": 299625.0,
+            "mean": 8322.916666666666,
+            "p95": 38646.875,
+            "max": 40518.75
+          },
+          "seoul_peak_5cm_area_m2": 15631893.75,
+          "reference_seoul_peak_5cm_area_m2": 15624187.5
+        }
+      }
+    }
+  }
+}
