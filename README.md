@@ -48,22 +48,25 @@ AntiFlood가 30m 격자에서 강우 유출을 계산하고 외부 엔진 SFINCS
 
 ## 설치 및 실행
 
-Windows 11의 WSL2 Ubuntu 24.04에서 확인했다. Python 3.11 이상과 WebGL 2 브라우저가 필요하다. v1.0.0은 API 키 없이 실행할 수 있다. **GitHub에는 동결 모델과 강우 배열이 없다.** [데이터 이용 조건](Dataset/README.md)을 확인한 뒤 프로젝트 제공자에게 수업 평가용 `AntiFlood_Dataset.zip`(4.57GiB)과 선택 자료 `AntiFlood_Replay.zip`(2.80GiB)을 요청한다. [Google Drive의 부분 자료](https://drive.google.com/drive/folders/1rJ0fEQGB8H2TuwAfn_cXLvR4EaDeCbot)는 접근 권한이 필요하며 정적 모델을 포함하지 않는다.
+Windows 11의 WSL2 Ubuntu 24.04에서 확인했다. Python 3.11 이상과 WebGL 2 브라우저가 필요하다. 소스는 Git으로 받고, 동결 모델과 강우 배열은 제공받은 `AntiFlood_Dataset/` 폴더에 들어 있다. [데이터 이용 조건](Dataset/README.md)을 확인한다. 기본 실행에는 API 키와 Replay가 필요 없다.
 
 ```bash
-sudo apt update
-sudo apt install build-essential git ca-certificates patch python3 python3-venv \
-  gfortran autoconf automake libtool m4 pkg-config libnetcdf-dev libnetcdff-dev
-git clone --branch v1.0.0 https://github.com/jokebear117/AntiFlood.git ~/AntiFlood
+git clone https://github.com/jokebear117/AntiFlood.git ~/AntiFlood
 cd ~/AntiFlood
+release_commit='전달받은-커밋-ID'
+git checkout --detach "$release_commit"
+data_dir="$HOME/Downloads/AntiFlood_Dataset"
+cp -an "$data_dir/." Dataset/
 ```
 
-두 ZIP은 위에서 복제한 `~/AntiFlood/`에서 푼다. 각각 `Dataset/`과 `outputs/runs/final_extreme/`이 생긴다. [체크섬 확인과 압축 해제 명령](docs/RUNNING.md#1-환경과-입력-준비)을 참고한다. 통합본 `AntiFlood_v1.0.0_Code_Data.zip`을 받았다면 복제와 개별 ZIP 해제를 건너뛰고, 압축을 풀어 생긴 `AntiFlood/`에서 아래 명령을 실행한다.
+`data_dir`는 받은 폴더의 실제 WSL 경로로 바꾼다. `Dataset/processed/sfincs_v2/` 아래에 `seoul_final/`과 `spatial_model/`이 보여야 한다. [시스템 패키지](docs/RUNNING.md#2-sfincs와-python-설치)를 설치한 뒤 다음 명령을 실행한다.
 
 ```bash
-bash scripts/build-sfincs.sh
-python3 -m venv ~/.venvs/antiflood
-source ~/.venvs/antiflood/bin/activate
+export SFINCS_ROOT="$PWD/outputs/engine"
+export SFINCS_LIBRARY="$SFINCS_ROOT/install/lib/libsfincs.so"
+test -f "$SFINCS_LIBRARY" || bash scripts/build-sfincs.sh
+python3 -m venv .venv
+source .venv/bin/activate
 python -m pip install -e .
 python -c "from antiflood.prepare import prepare_maplibre; prepare_maplibre()"
 python scripts/check-frozen-inputs.py
