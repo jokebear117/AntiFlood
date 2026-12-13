@@ -104,6 +104,30 @@ python -m antiflood.sfincs_v2.run Dataset/processed/sfincs_v2/seoul_final --wind
 
 Replay가 없다면 직접 계산한 뒤 첫 명령의 ID를 `direct_extreme`으로 바꾼다. 무강우 비교에는 `direct_dry`를 쓴다. TCP 기록의 `published_at`에서 각각 `sent_at`, `received_at`, `dequeued_at`을 빼면 [결과표](RESULTS.md)의 구간별 지연을 구할 수 있다. `python scripts/stream-latency.py <run_id> --reference final_extreme`은 이 집계를 하고 원본 `stream.ndjson`을 `docs/results/sfincs-v2/stream-dashboard-<run_id>.ndjson`으로 복사해 결과와 함께 보관한다. `stream-summary.json`은 누락과 중복을, `run_manifest.json`은 실행 조건을 담는다.
 
+### 30m/60m 비교 실험
+
+기본 모델을 실행하려면 이 절은 건너뛴다. 실험 모델을 만들 때는 별도 가상환경에 프로젝트와 `hydromt_sfincs==2.0.0 pyflwdir ipython matplotlib openpyxl`을 설치한다. 모델 생성과 비교에서 원본은 읽기만 한다. 명령은 저장소 루트에서 실행한다.
+
+```bash
+reference="$PWD/Dataset/processed/sfincs_v2/seoul_final"
+experiment="$HOME/antiflood-depth"
+python -m antiflood.sfincs_v2.coarsening "$experiment/selection"
+parents="$experiment/selection/merge-parents.npz"
+python -m antiflood.sfincs_v2.coarsened_model "$reference" "$parents" simple "$experiment/simple"
+python -m antiflood.sfincs_v2.coarsened_model "$reference" "$parents" mixed "$experiment/mixed"
+```
+
+다음 계산에는 일반 실행용 가상환경을 사용한다. `runs`는 아직 없는 폴더를 지정한다. 세 사건과 세 모델을 모두 재생하며 시험 장비에서 약 2시간 28분이 걸렸다. 시험에서 전체 실행 폴더는 약 40GiB를 사용했다. 실험을 시작하기 전에 충분한 저장 공간을 확보하고 다른 모델이나 분석을 동시에 실행하지 않는다.
+
+```bash
+python scripts/run-sfincs-depth.py "$experiment/runs" "$reference" "$experiment/simple" "$experiment/mixed"
+OPENBLAS_NUM_THREADS=1 python scripts/compare-sfincs-depth.py "$experiment/runs" "$experiment/depth.json"
+OPENBLAS_NUM_THREADS=1 python scripts/sfincs-stream-analysis.py "$experiment/runs/eval-extreme-reference"
+python scripts/stream-latency.py eval-extreme-reference --runs-root "$experiment/runs" --summary-only
+```
+
+마지막 명령은 저장소의 `docs/results/sfincs-v2/stream-dashboard-eval-extreme-reference.json`에 집계값을 쓴다. 기존 집계값을 보존하려면 실험 기록용 작업 복사본에서 실행한다. 구간별 원본 로그와 프레임은 `runs/`에 남는다.
+
 ## 5. 문제가 생길 때
 
 - Run이 비활성화되면 모델 경로와 `ldd ~/sfincs/install/lib/libsfincs.so`의 누락 항목을 확인한다. 빌드 오류는 `~/sfincs/` 아래 단계별 로그에 남는다.

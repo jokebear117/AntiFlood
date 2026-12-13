@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-labelledby="title desc">
 <title id="title">AntiFlood | From rainfall to flood maps</title>
-<desc id="desc">Rainfall and a static Seoul model feed SFINCS. Maps and incremental analytics have separate output paths through saved results and FastAPI.</desc>
+<desc id="desc">AntiFlood computes runoff on 30 m cells and sums it per native SFINCS face. The default grid is uniform 30 m, with separately built 30/60 m experimental grids. Water levels return to the common grid for maps and incremental analysis.</desc>
 <defs>
 <marker id="blue" markerWidth="9" markerHeight="9" refX="7.5" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#155baf"/></marker>
 <marker id="teal" markerWidth="9" markerHeight="9" refX="7.5" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#007669"/></marker>
@@ -22,25 +22,27 @@
 <text x="84" y="449" font-size="22" font-weight="400" fill="#496277">Archive replay</text>
 <rect x="60" y="550" width="330" height="246" rx="14" stroke="#c6d5e2" stroke-width="2" fill="#f6f9fc"/>
 <text x="84" y="601" font-size="26" font-weight="700" fill="#142e46">Static spatial model</text>
-<text x="84" y="648" font-size="22" font-weight="400" fill="#496277">Terrain and buildings</text>
-<text x="84" y="685" font-size="22" font-weight="400" fill="#496277">Roads and land cover</text>
-<text x="84" y="722" font-size="22" font-weight="400" fill="#496277">River levels and banks</text>
-<text x="84" y="759" font-size="22" font-weight="400" fill="#496277">Pumps and drainage</text>
+<text x="84" y="648" font-size="22" font-weight="400" fill="#496277">Terrain, buildings, roads</text>
+<text x="84" y="685" font-size="22" font-weight="400" fill="#496277">Rivers, pumps, drainage</text>
+<text x="84" y="722" font-size="22" font-weight="400" fill="#496277">Uniform 30 m inputs</text>
+<text x="84" y="759" font-size="22" font-weight="400" fill="#496277">Merge constraints</text>
 <path d="M225 302 V359" fill="none" stroke="#155baf" stroke-width="3" marker-end="url(#blue)"/>
 <path d="M390 422 H421 V241 H455" fill="none" stroke="#155baf" stroke-width="3" marker-end="url(#blue)"/>
 <rect x="456" y="180" width="432" height="122" rx="14" stroke="#bad5f6" stroke-width="2" fill="#eef6ff"/>
 <text x="480" y="227" font-size="27" font-weight="700" fill="#155baf">TCP Stream</text>
 <text x="480" y="268" font-size="22" font-weight="400" fill="#496277">Receiver  /  Bounded Queue (4)</text>
 <path d="M672 302 V359" fill="none" stroke="#155baf" stroke-width="3" marker-end="url(#blue)"/>
+<text x="688" y="337" font-size="18" fill="#496277">30 m runoff to face qext</text>
 <rect x="456" y="360" width="432" height="122" rx="14" stroke="#142e46" stroke-width="2" fill="#142e46"/>
-<text x="480" y="409" font-size="27" font-weight="700" fill="white">SFINCS Simulation Engine</text>
-<text x="480" y="449" font-size="22" font-weight="400" fill="#d5e7fa">30 m grid  /  2.5 m subgrid</text>
+<text x="480" y="403" font-size="27" font-weight="700" fill="white">SFINCS Simulation Engine</text>
+<text x="480" y="437" font-size="21" font-weight="400" fill="#d5e7fa">Uniform 30 m (default)</text>
+<text x="480" y="464" font-size="21" font-weight="400" fill="#d5e7fa">30/60 m quadtree (experiment)</text>
 <path d="M390 654 H423 V451 H455" fill="none" stroke="#142e46" stroke-width="3" marker-end="url(#ink)"/>
 <path d="M672 482 V549" fill="none" stroke="#155baf" stroke-width="3" marker-end="url(#blue)"/>
 <rect x="456" y="550" width="432" height="246" rx="14" stroke="#bad5f6" stroke-width="2" fill="#eef6ff"/>
-<text x="480" y="600" font-size="27" font-weight="700" fill="#155baf">Simulation Frames</text>
-<text x="480" y="650" font-size="22" font-weight="400" fill="#496277">Water surface elevation</text>
-<text x="480" y="687" font-size="22" font-weight="400" fill="#496277">Flooded fraction</text>
+<text x="480" y="600" font-size="24" font-weight="700" fill="#155baf">Common 30 m frames</text>
+<text x="480" y="650" font-size="22" font-weight="400" fill="#496277">Expand native water levels</text>
+<text x="480" y="687" font-size="22" font-weight="400" fill="#496277">Threshold open 2.5 m pixels</text>
 <text x="480" y="724" font-size="22" font-weight="400" fill="#496277">Rainfall and depth maps</text>
 <rect x="960" y="180" width="272" height="202" rx="14" stroke="#c6d5e2" stroke-width="2" fill="#f6f9fc"/>
 <text x="981" y="228" font-size="26" font-weight="700" fill="#142e46">Saved results</text>
@@ -59,6 +61,7 @@
 <text x="1041" y="707" font-size="24" font-weight="400" fill="#142e46">Jaccard Similarity</text>
 <text x="990" y="754" font-size="19" font-weight="700" fill="#007669">05</text>
 <text x="1041" y="754" font-size="24" font-weight="400" fill="#142e46">Standing Query</text>
+<text x="1041" y="781" font-size="18" fill="#496277">Asynchronous briefing and fallback</text>
 <rect x="1300" y="180" width="244" height="202" rx="14" stroke="#c6d5e2" stroke-width="2" fill="#f6f9fc"/>
 <text x="1322" y="228" font-size="25" font-weight="700" fill="#142e46">FastAPI → Web</text>
 <text x="1322" y="270" font-size="22" font-weight="400" fill="#496277">Simulation</text>
