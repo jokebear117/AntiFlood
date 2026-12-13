@@ -39,8 +39,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("run")
     parser.add_argument("--reference")
+    parser.add_argument("--runs-root", type=Path, help="directory containing run IDs")
+    parser.add_argument("--summary-only", action="store_true", help="keep raw rows in the original run directory")
     args = parser.parse_args()
-    runs = Path(os.getenv("ANTIFLOOD_OUTPUT", ROOT / "outputs")).resolve() / "runs"
+    runs = args.runs_root or Path(os.getenv("ANTIFLOOD_OUTPUT", ROOT / "outputs")).resolve() / "runs"
     run = runs / args.run
     raw = run / "stream.ndjson"
     rows = [json.loads(line) for line in raw.read_text(encoding="utf-8").splitlines() if line.strip()]
@@ -72,6 +74,9 @@ def main():
         "input_checks": {**summary["consumer"], **summary["receiver"]},
         "peak_parent_rss_mb": max(r.get("parent_rss_mb") or 0 for r in rows),
     }
+    for key in ("engine_s", "grid_map_s"):
+        if all(key in row for row in rows):
+            result["per_interval_s"][key.removesuffix("_s")] = stats([r[key] for r in rows])
     if args.reference:
         mine, ref = budgets(run / "budgets.csv"), budgets(runs / args.reference / "budgets.csv")
         same = [(a, b) for a, b in zip(mine, ref) if a[0] == b[0]]
@@ -80,15 +85,18 @@ def main():
             "max_abs_flooded_area_m2": max(abs(a[1] - b[1]) for a, b in same),
             "max_abs_qext_m3": max(abs(a[2] - b[2]) for a, b in same)}
     target = ROOT / "docs/results/sfincs-v2" / f"stream-dashboard-{args.run}"
-    shutil.copyfile(raw, target.with_suffix(".ndjson"))
+    if not args.summary_only:
+        shutil.copyfile(raw, target.with_suffix(".ndjson"))
     commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
     result["provenance"] = {
-        "raw_rows": target.with_suffix(".ndjson").name,
+        "raw_rows": str(raw) if args.summary_only else target.with_suffix(".ndjson").name,
         "raw_sha256": hashlib.sha256(raw.read_bytes()).hexdigest(),
         "rainfall_sha256": summary.get("hello", {}).get("rainfall_sha256"),
         "git_commit_at_aggregation": commit,
         "aggregate": f"python scripts/stream-latency.py {args.run}"
-                     + (f" --reference {args.reference}" if args.reference else ""),
+                     + (f" --reference {args.reference}" if args.reference else "")
+                     + (f" --runs-root {args.runs_root}" if args.runs_root else "")
+                     + (" --summary-only" if args.summary_only else ""),
         "definitions": "sent_to_published = published_at - sent_at; received/dequeued likewise; queue_wait = "
                        "dequeued_at - queued_at; all per interval, Unix seconds",
     }

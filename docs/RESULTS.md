@@ -81,6 +81,16 @@ HydroMT-SFINCS는 셀당 동일한 개수의 지형 샘플을 사용한다. `nr_
 
 ## 강우 스트림 처리 성능
 
+공간 최적화 평가에서도 세 모델의 라이브 게시를 켰다. 아래 값은 극한강우 기준과 BFR 실험의 각각 294구간에서 얻었다. 두 실행 모두 수신 오류, 입력 누락과 중복은 0건이었고, 큐는 설정한 최대 4구간을 넘지 않았다. 기준 실행의 구간별 침수 면적과 유입량은 파일 입력을 사용하는 대표 Replay와 모두 일치했다.
+
+| 지연(초) | 기준 평균 / P95 / 최대 | BFR 평균 / P95 / 최대 |
+| --- | --- | --- |
+| 송신 직전부터 게시 | 59.612 / 164.146 / 189.592 | 59.131 / 165.125 / 192.817 |
+| 수신부터 게시 | 24.549 / 66.776 / 69.061 | 24.781 / 67.572 / 69.560 |
+| 큐 인출부터 게시 | 4.183 / 11.166 / 11.788 | 4.225 / 11.286 / 11.866 |
+
+게시 시점은 서버가 화면 자료를 기록한 때이며 브라우저 렌더링은 측정하지 않았다. 실행 코드는 `3de45c4`, 엔진 바이너리와 동결 입력은 위 기준과 같다. 평가 명령은 `python -m antiflood.sfincs_v2.rain_stream --static-dir <모델> --window extreme --speed 0 --queue 4 --threads 8 --display --out-root /root/sfincs/final-plan-evaluation --run-id <ID>`였다. 각 결과에 원본 로그 경로, 해시와 집계 명령을 함께 남겼다. Solar 키 없이 실행했다. [기준](results/sfincs-v2/stream-dashboard-eval-extreme-reference.json) · [BFR](results/sfincs-v2/stream-dashboard-eval-extreme-mixed.json)
+
 [대시보드 스트림 측정](results/sfincs-v2/stream-dashboard-stream_extreme_20261213.json)에서 송신기는 최대 속도로 보냈고 큐는 최대 4구간을 보관했다. 준비에 55.9초, 스트림 처리에 1,347.1초가 걸렸다. 게시 시점은 서버가 화면 자료를 작성한 때다. 브라우저가 그린 시간은 포함하지 않는다. 원본 294행은 [구간별 기록](results/sfincs-v2/stream-dashboard-stream_extreme_20261213.ndjson)에 있고 `python scripts/stream-latency.py stream_extreme_20261213 --reference final_extreme`으로 표를 다시 만든다. 측정한 코드는 커밋 `3d103c4`와 같다. 실행 명령은 `python -m antiflood.sfincs_v2.rain_stream --window extreme --speed 0 --queue 4 --threads 8 --display --run-id stream_extreme_20261213`이다.
 
 | 측정 구간 | 평균(초) | P95(초) | 최대(초) |

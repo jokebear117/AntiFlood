@@ -1,0 +1,96 @@
+{
+ "run": "eval-extreme-mixed",
+ "intervals": 294,
+ "seq": [
+  0,
+  293
+ ],
+ "settings": {
+  "speed": 0.0,
+  "queue_size": 4,
+  "threads": 8,
+  "window": "extreme",
+  "note": "speed 0 sends as fast as backpressure allows; 600 s is the period a real-time 10-minute feed would allow"
+ },
+ "per_interval_s": {
+  "sent_to_published": {
+   "mean": 59.131,
+   "p95": 165.125,
+   "max": 192.817
+  },
+  "received_to_published": {
+   "mean": 24.781,
+   "p95": 67.572,
+   "max": 69.56
+  },
+  "dequeued_to_published": {
+   "mean": 4.225,
+   "p95": 11.286,
+   "max": 11.866
+  },
+  "queue_wait": {
+   "mean": 16.522,
+   "p95": 45.043,
+   "max": 46.971
+  },
+  "physics": {
+   "mean": 3.693,
+   "p95": 10.531,
+   "max": 11.09
+  },
+  "frame": {
+   "mean": 0.291,
+   "p95": 0.372,
+   "max": 0.406
+  },
+  "analysis": {
+   "mean": 0.038,
+   "p95": 0.123,
+   "max": 0.148
+  },
+  "display": {
+   "mean": 0.203,
+   "p95": 0.288,
+   "max": 0.929
+  },
+  "engine": {
+   "mean": 3.462,
+   "p95": 10.291,
+   "max": 10.862
+  },
+  "grid_map": {
+   "mean": 0.004,
+   "p95": 0.005,
+   "max": 0.006
+  }
+ },
+ "over_600s_period": 0,
+ "wall_s": {
+  "stream_total": 1242.2
+ },
+ "queue_length_max": 4,
+ "receiver_blocked_s_total": 1186.2,
+ "producer": {
+  "blocked_s": 1105.7,
+  "max_lateness_s": 1060.7
+ },
+ "input_checks": {
+  "duplicates": 0,
+  "gaps": 0,
+  "duplicate_messages": 0,
+  "unmapped_station_readings": 0,
+  "invalid_readings": 0,
+  "conflicting_readings": 0,
+  "malformed_lines": 0,
+  "conflicting_messages": 0
+ },
+ "peak_parent_rss_mb": 2778.46875,
+ "provenance": {
+  "raw_rows": "/root/sfincs/final-plan-evaluation/eval-extreme-mixed/stream.ndjson",
+  "raw_sha256": "39dd9c3ee1a21fe53d4039e6246a3ec109033b1129204f288aa00ec7b7d34531",
+  "rainfall_sha256": "dd29a864a4248c24213333fd8f08494fbe5d1f1dfcbceec877f61f87cc3e5aa7",
+  "git_commit_at_aggregation": "0af938189c9b1fb7ab5896bd79435f778eb11357",
+  "aggregate": "python scripts/stream-latency.py eval-extreme-mixed --runs-root /root/sfincs/final-plan-evaluation --summary-only",
+  "definitions": "sent_to_published = published_at - sent_at; received/dequeued likewise; queue_wait = dequeued_at - queued_at; all per interval, Unix seconds"
+ }
+}

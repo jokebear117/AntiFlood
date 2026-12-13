@@ -1,0 +1,102 @@
+{
+ "run": "eval-extreme-reference",
+ "intervals": 294,
+ "seq": [
+  0,
+  293
+ ],
+ "settings": {
+  "speed": 0.0,
+  "queue_size": 4,
+  "threads": 8,
+  "window": "extreme",
+  "note": "speed 0 sends as fast as backpressure allows; 600 s is the period a real-time 10-minute feed would allow"
+ },
+ "per_interval_s": {
+  "sent_to_published": {
+   "mean": 59.612,
+   "p95": 164.146,
+   "max": 189.592
+  },
+  "received_to_published": {
+   "mean": 24.549,
+   "p95": 66.776,
+   "max": 69.061
+  },
+  "dequeued_to_published": {
+   "mean": 4.183,
+   "p95": 11.166,
+   "max": 11.788
+  },
+  "queue_wait": {
+   "mean": 16.368,
+   "p95": 44.528,
+   "max": 46.506
+  },
+  "physics": {
+   "mean": 3.65,
+   "p95": 10.397,
+   "max": 11.006
+  },
+  "frame": {
+   "mean": 0.296,
+   "p95": 0.361,
+   "max": 0.469
+  },
+  "analysis": {
+   "mean": 0.038,
+   "p95": 0.123,
+   "max": 0.185
+  },
+  "display": {
+   "mean": 0.2,
+   "p95": 0.281,
+   "max": 0.848
+  },
+  "engine": {
+   "mean": 3.424,
+   "p95": 10.159,
+   "max": 10.783
+  },
+  "grid_map": {
+   "mean": 0.0,
+   "p95": 0.0,
+   "max": 0.0
+  }
+ },
+ "over_600s_period": 0,
+ "wall_s": {
+  "stream_total": 1229.9
+ },
+ "queue_length_max": 4,
+ "receiver_blocked_s_total": 1175.3,
+ "producer": {
+  "blocked_s": 1073.7,
+  "max_lateness_s": 1040.3
+ },
+ "input_checks": {
+  "duplicates": 0,
+  "gaps": 0,
+  "duplicate_messages": 0,
+  "unmapped_station_readings": 0,
+  "invalid_readings": 0,
+  "conflicting_readings": 0,
+  "malformed_lines": 0,
+  "conflicting_messages": 0
+ },
+ "peak_parent_rss_mb": 2722.0078125,
+ "equal_to_direct_run": {
+  "reference": "final_extreme",
+  "intervals_compared": 294,
+  "max_abs_flooded_area_m2": 0.0,
+  "max_abs_qext_m3": 0.0
+ },
+ "provenance": {
+  "raw_rows": "/root/sfincs/final-plan-evaluation/eval-extreme-reference/stream.ndjson",
+  "raw_sha256": "f92952469ef1c96f99c8918f51d744b6fa624b3bb3d1a225506030fe05a56f94",
+  "rainfall_sha256": "dd29a864a4248c24213333fd8f08494fbe5d1f1dfcbceec877f61f87cc3e5aa7",
+  "git_commit_at_aggregation": "0af938189c9b1fb7ab5896bd79435f778eb11357",
+  "aggregate": "python scripts/stream-latency.py eval-extreme-reference --reference final_extreme --runs-root /root/sfincs/final-plan-evaluation --summary-only",
+  "definitions": "sent_to_published = published_at - sent_at; received/dequeued likewise; queue_wait = dequeued_at - queued_at; all per interval, Unix seconds"
+ }
+}
