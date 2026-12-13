@@ -5,6 +5,7 @@ input sent to the engine is logged so a branch can replay it exactly (§9.3).
 """
 
 import json
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -53,21 +54,31 @@ class StepRecord:
     zs: np.ndarray
     budget: dict
     forcing: dict = field(default_factory=dict)
+    engine_s: float = 0.0
+    grid_map_s: float = 0.0
 
 
 class SfincsEvent:
-    def __init__(self, model_dir, grid, mask, partitioner, threads=None, log_path=None):
+    def __init__(self, model_dir, grid, mask, partitioner, threads=None, log_path=None, face_map=None):
         self.worker = SfincsWorker(model_dir, threads)
-        self.cells = CellMap.from_engine(self.worker.info, grid, mask)
+        self.face_map = face_map
+        try:
+            self.cells = (face_map.bind(self.worker.info, mask) if face_map is not None
+                          else CellMap.from_engine(self.worker.info, grid, mask))
+        except Exception:
+            self.worker.close()
+            raise
         self.partitioner = partitioner
         if partitioner is not None and partitioner.n != len(self.cells.msk):
+            self.worker.close()
             raise ValueError("partitioner cells differ from engine cells")
         self.log = open(log_path, "a") if log_path else None
         self.t = self.worker.t
 
     @property
     def zs0(self):
-        return self.worker.info["zs"]
+        zs = self.worker.info["zs"]
+        return self.face_map.expand(zs) if self.face_map is not None else zs
 
     def step(self, interval: Interval, extra_source=None):
         if interval.start_s != self.t:
@@ -87,7 +98,17 @@ class SfincsEvent:
             budget["runoff_on_boundary_cells_m3"] = lost
         if extra_source is not None:
             source += extra_source
-        zs = self.worker.step(interval.end_s, source)
+        grid_map_s = 0.0
+        if self.face_map is None:
+            zs = self.worker.step(interval.end_s, source)
+        else:
+            tick = time.perf_counter()
+            native = self.face_map.aggregate(source)
+            grid_map_s = time.perf_counter() - tick
+            zs = self.worker.step(interval.end_s, native)
+            tick = time.perf_counter()
+            zs = self.face_map.expand(zs)
+            grid_map_s += time.perf_counter() - tick
         budget["qext_m3"] = float(source.sum() * (interval.end_s - interval.start_s))
         self.t = interval.end_s
         record = {"start_s": interval.start_s, "end_s": interval.end_s, "label": interval.label,
@@ -96,7 +117,7 @@ class SfincsEvent:
         if self.log:
             self.log.write(json.dumps(record) + "\n")
             self.log.flush()
-        return StepRecord(self.t, zs, budget, record)
+        return StepRecord(self.t, zs, budget, record, self.worker.engine_s, grid_map_s)
 
     def close(self):
         self.worker.close()

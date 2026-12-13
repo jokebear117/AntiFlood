@@ -1,0 +1,1392 @@
+{
+  "run": "final_extreme",
+  "samples": {
+    "extreme_rain": {
+      "time": "2022-08-08T17:50:00+09:00",
+      "before": {
+        "time": "2022-08-08T17:50:00+09:00",
+        "source": "llm",
+        "items": [
+          {
+            "scope": "1162073500",
+            "type": "flood_growth",
+            "title": "Flood spreads while depth falls",
+            "detail": "Flooded area grows fast, but mean depth is dropping. Rain is rising and heavy.",
+            "unsupported": null,
+            "wording": "numbers, units or non-Hangul text",
+            "type_supported": true,
+            "title_words": 5,
+            "detail_words": 14
+          },
+          {
+            "scope": "1141058500",
+            "type": "flood_growth",
+            "title": "Flood grows with rising rain",
+            "detail": "Flooded area is expanding and mean depth is easing. Rain is rising and heavy.",
+            "unsupported": null,
+            "wording": "numbers, units or non-Hangul text",
+            "type_supported": true,
+            "title_words": 5,
+            "detail_words": 14
+          }
+        ],
+        "problems": {
+          "unsupported_claim": 0,
+          "banned_wording": 2,
+          "type_without_facts": 0,
+          "detail_repeats_title": 2,
+          "repeated_type_across_regions": 1,
+          "similar_title_across_regions": 0
+        },
+        "outlook": null,
+        "dropped": [
+          "banned wording"
+        ],
+        "reply": null,
+        "status": "ok",
+        "requests": null,
+        "steps": null,
+        "usage": {
+          "prompt_tokens": 1851,
+          "completion_tokens": 339,
+          "total_tokens": 2190,
+          "prompt_tokens_details": {
+            "cached_tokens": 0,
+            "audio_tokens": 0
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0,
+            "audio_tokens": 0,
+            "accepted_prediction_tokens": 0,
+            "rejected_prediction_tokens": 0
+          }
+        }
+      },
+      "after": {
+        "time": "2022-08-08T17:50:00+09:00",
+        "source": "llm",
+        "items": [
+          {
+            "scope": "seoul",
+            "type": "widespread_new_flooding",
+            "title": "여러 동에서 신규 침수 발생",
+            "detail": "",
+            "unsupported": null,
+            "wording": null,
+            "type_supported": true,
+            "title_words": 5,
+            "detail_words": 0
+          },
+          {
+            "scope": "1162073500",
+            "type": "growth_with_rain",
+            "title": "강우 강화와 함께 침수 확대",
+            "detail": "",
+            "unsupported": null,
+            "wording": null,
+            "type_supported": true,
+            "title_words": 5,
+            "detail_words": 0
+          },
+          {
+            "scope": "1129077000",
+            "type": "new_flooding",
+            "title": "이 동에서 침수 시작",
+            "detail": "",
+            "unsupported": null,
+            "wording": null,
+            "type_supported": true,
+            "title_words": 4,
+            "detail_words": 0
+          },
+          {
+            "scope": "1150053500",
+            "type": "regrowth",
+            "title": "축소 이후 침수 다시 확대",
+            "detail": "",
+            "unsupported": null,
+            "wording": null,
+            "type_supported": true,
+            "title_words": 5,
+            "detail_words": 0
+          }
+        ],
+        "problems": {
+          "unsupported_claim": 0,
+          "banned_wording": 0,
+          "type_without_facts": 0,
+          "detail_repeats_title": 0,
+          "repeated_type_across_regions": 0,
+          "similar_title_across_regions": 0
+        },
+        "outlook": [
+          "increase",
+          "침수 확대 위험 지속",
+          ""
+        ],
+        "dropped": [],
+        "reply": {
+          "developments": [
+            {
+              "evidence_ids": [
+                "r1.area_m2",
+                "r1.change_m2",
+                "r1.rain_mm_h",
+                "r1.depth_m",
+                "r1.peak_m2"
+              ],
+              "insight_type": "growth_with_rain",
+              "region_id": "1162073500"
+            },
+            {
+              "evidence_ids": [
+                "r2.area_m2",
+                "r2.change_m2",
+                "r2.rain_mm_h",
+                "r2.depth_m",
+                "r2.peak_m2"
+              ],
+              "insight_type": "new_flooding",
+              "region_id": "1129077000"
+            },
+            {
+              "evidence_ids": [
+                "r3.area_m2",
+                "r3.change_m2",
+                "r3.rain_mm_h",
+                "r3.depth_m",
+                "r3.peak_m2"
+              ],
+              "insight_type": "regrowth",
+              "region_id": "1150053500"
+            }
+          ],
+          "outlook": {
+            "direction": "increase",
+            "evidence_ids": [
+              "c.rain_mm_h",
+              "c.rain_hour_mm_h",
+              "c.area_m2",
+              "c.change_m2",
+              "c.peak_m2"
+            ]
+          },
+          "overview": {
+            "evidence_ids": [
+              "c.rain_mm_h",
+              "c.rain_hour_mm_h",
+              "c.area_m2",
+              "c.change_m2",
+              "c.peak_m2"
+            ],
+            "insight_type": "widespread_new_flooding"
+          }
+        },
+        "status": "ok",
+        "requests": 2,
+        "steps": [
+          {
+            "tool": "inspect_regions",
+            "region_ids": [
+              "1162073500",
+              "1129077000",
+              "1150053500"
+            ],
+            "returned": [
+              "1162073500",
+              "1129077000",
+              "1150053500"
+            ],
+            "observation_bytes": 1871
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 5931,
+          "completion_tokens": 400,
+          "total_tokens": 6331
+        }
+      }
+    },
+    "new_flooding": {
+      "time": "2022-08-08T12:30:00+09:00",
+      "before": {
+        "time": "2022-08-08T12:30:00+09:00",
+        "source": "llm",
+        "items": [
+          {
+            "scope": "1153075000",
+            "type": "flood_growth",
+            "title": "Deepest water, rain rising",
+            "detail": "Flooded area and depth keep climbing as rain strengthens. This region leads the city's flooding.",
+            "unsupported": null,
+            "wording": "numbers, units or non-Hangul text",
+            "type_supported": true,
+            "title_words": 4,
+            "detail_words": 15
+          },
+          {
+            "scope": "1153053000",
+            "type": "new_flooding",
+            "title": "New flooding, water deepening",
+            "detail": "Fresh flooding appears while depth rises. Rain is strengthening here too.",
+            "unsupported": null,
+            "wording": "numbers, units or non-Hangul text",
+            "type_supported": true,
+            "title_words": 4,
+            "detail_words": 11
+          }
+        ],
+        "problems": {
+          "unsupported_claim": 0,
+          "banned_wording": 2,
+          "type_without_facts": 0,
+          "detail_repeats_title": 2,
+          "repeated_type_across_regions": 0,
+          "similar_title_across_regions": 0
+        },
+        "outlook": [
+          "increase",
+          "Flooding rises if rain rises",
+          "With rain climbing toward the scenario level, flooded area and depth are expected to keep growing from recent trends."
+        ],
+        "dropped": [],
+        "reply": null,
+        "status": "ok",
+        "requests": null,
+        "steps": null,
+        "usage": {
+          "prompt_tokens": 1870,
+          "completion_tokens": 341,
+          "total_tokens": 2211,
+          "prompt_tokens_details": {
+            "cached_tokens": 0,
+            "audio_tokens": 0
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0,
+            "audio_tokens": 0,
+            "accepted_prediction_tokens": 0,
+            "rejected_prediction_tokens": 0
+          }
+        }
+      },
+      "after": {
+        "time": "2022-08-08T12:30:00+09:00",
+        "source": "llm",
+        "items": [
+          {
+            "scope": "seoul",
+            "type": "widespread_new_flooding",
+            "title": "여러 동에서 신규 침수 발생",
+            "detail": "",
+            "unsupported": null,
+            "wording": null,
+            "type_supported": true,
+            "title_words": 5,
+            "detail_words": 0
+          },
+          {
+            "scope": "1153075000",
+            "type": "extent_and_depth_rising",
+            "title": "침수 면적과 수심 함께 증가",
+            "detail": "",
+            "unsupported": null,
+            "wording": null,
+            "type_supported": true,
+            "title_words": 5,
+            "detail_words": 0
+          },
+          {
+            "scope": "1153053000",
+            "type": "new_flooding",
+            "title": "이 동에서 침수 시작",
+            "detail": "",
+            "unsupported": null,
+            "wording": null,
+            "type_supported": true,
+            "title_words": 4,
+            "detail_words": 0
+          },
+          {
+            "scope": "1150051000",
+            "type": "deepening",
+            "title": "평균 수심 계속 상승",
+            "detail": "",
+            "unsupported": null,
+            "wording": null,
+            "type_supported": true,
+            "title_words": 4,
+            "detail_words": 0
+          }
+        ],
+        "problems": {
+          "unsupported_claim": 0,
+          "banned_wording": 0,
+          "type_without_facts": 0,
+          "detail_repeats_title": 0,
+          "repeated_type_across_regions": 0,
+          "similar_title_across_regions": 0
+        },
+        "outlook": [
+          "increase",
+          "침수 확대 위험 지속",
+          ""
+        ],
+        "dropped": [],
+        "reply": {
+          "developments": [
+            {
+              "evidence_ids": [
+                "c.rain_mm_h",
+                "c.area_m2",
+                "c.change_m2",
+                "c.peak_m2",
+                "r1.area_m2",
+                "r1.change_m2",
+                "r1.depth_m",
+                "r1.depth_change_m",
+                "r1.rain_mm_h",
+                "r1.peak_m2"
+              ],
+              "insight_type": "extent_and_depth_rising",
+              "region_id": "1153075000"
+            },
+            {
+              "evidence_ids": [
+                "c.rain_mm_h",
+                "c.area_m2",
+                "c.change_m2",
+                "c.peak_m2",
+                "r2.area_m2",
+                "r2.change_m2",
+                "r2.depth_m",
+                "r2.depth_change_m",
+                "r2.rain_mm_h",
+                "r2.peak_m2"
+              ],
+              "insight_type": "new_flooding",
+              "region_id": "1153053000"
+            },
+            {
+              "evidence_ids": [
+                "c.rain_mm_h",
+                "c.area_m2",
+                "c.change_m2",
+                "c.peak_m2",
+                "r3.area_m2",
+                "r3.change_m2",
+                "r3.depth_m",
+                "r3.depth_change_m",
+                "r3.rain_mm_h",
+                "r3.peak_m2"
+              ],
+              "insight_type": "deepening",
+              "region_id": "1150051000"
+            }
+          ],
+          "outlook": {
+            "direction": "increase",
+            "evidence_ids": [
+              "c.rain_mm_h",
+              "c.rain_hour_mm_h",
+              "c.area_m2",
+              "c.change_m2",
+              "c.peak_m2"
+            ]
+          },
+          "overview": {
+            "evidence_ids": [
+              "c.rain_mm_h",
+              "c.rain_hour_mm_h",
+              "c.area_m2",
+              "c.change_m2",
+              "c.peak_m2"
+            ],
+            "insight_type": "widespread_new_flooding"
+          }
+        },
+        "status": "ok",
+        "requests": 2,
+        "steps": [
+          {
+            "tool": "inspect_regions",
+            "region_ids": [
+              "1153075000",
+              "1153053000",
+              "1150051000"
+            ],
+            "returned": [
+              "1153075000",
+              "1153053000",
+              "1150051000"
+            ],
+            "observation_bytes": 1859
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 5592,
+          "completion_tokens": 501,
+          "total_tokens": 6093
+        }
+      }
+    },
+    "growth_after_rain_decline": {
+      "time": "2022-08-08T13:50:00+09:00",
+      "before": {
+        "time": "2022-08-08T13:50:00+09:00",
+        "source": "llm",
+        "items": [
+          {
+            "scope": "1165062100",
+            "type": "growth_after_rain_decline",
+            "title": "Flood area near peak, depth still climbing",
+            "detail": "Area is easing from its high while water deepens. Rain has fallen off.",
+            "unsupported": null,
+            "wording": "numbers, units or non-Hangul text",
+            "type_supported": false,
+            "title_words": 7,
+            "detail_words": 13
+          },
+          {
+            "scope": "1171056600",
+            "type": "new_flooding",
+            "title": "New flooding with area and depth rising",
+            "detail": "Flood area is expanding and water is getting deeper. Rain is easing but still falling.",
+            "unsupported": null,
+            "wording": "numbers, units or non-Hangul text",
+            "type_supported": false,
+            "title_words": 7,
+            "detail_words": 15
+          }
+        ],
+        "problems": {
+          "unsupported_claim": 0,
+          "banned_wording": 2,
+          "type_without_facts": 2,
+          "detail_repeats_title": 2,
+          "repeated_type_across_regions": 0,
+          "similar_title_across_regions": 0
+        },
+        "outlook": [
+          "hold",
+          "Flooding holds if rain stays near current level",
+          "With rain holding steady, flooding is expected to stay about where it is rather than grow or recede."
+        ],
+        "dropped": [],
+        "reply": null,
+        "status": "ok",
+        "requests": null,
+        "steps": null,
+        "usage": {
+          "prompt_tokens": 2018,
+          "completion_tokens": 357,
+          "total_tokens": 2375,
+          "prompt_tokens_details": {
+            "cached_tokens": 0,
+            "audio_tokens": 0
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0,
+            "audio_tokens": 0,
+            "accepted_prediction_tokens": 0,
+            "rejected_prediction_tokens": 0
+          }
+        }
+      },
+      "after": {
+        "time": "2022-08-08T13:50:00+09:00",
+        "source": "llm",
+        "items": [
+          {
+            "scope": "seoul",
+            "type": "scattered_worsening",
+            "title": "서울 면적은 유지, 일부 동은 악화",
+            "detail": "",
+            "unsupported": null,
+            "wording": null,
+            "type_supported": true,
+            "title_words": 6,
+            "detail_words": 0
+          },
+          {
+            "scope": "1171056600",
+            "type": "extent_and_depth_rising",
+            "title": "침수 면적과 수심 함께 증가",
+            "detail": "",
+            "unsupported": null,
+            "wording": null,
+            "type_supported": true,
+            "title_words": 5,
+            "detail_words": 0
+          },
+          {
+            "scope": "1165062100",
+            "type": "deepening",
+            "title": "평균 수심 계속 상승",
+            "detail": "",
+            "unsupported": null,
+            "wording": null,
+            "type_supported": true,
+            "title_words": 4,
+            "detail_words": 0
+          }
+        ],
+        "problems": {
+          "unsupported_claim": 0,
+          "banned_wording": 0,
+          "type_without_facts": 0,
+          "detail_repeats_title": 0,
+          "repeated_type_across_regions": 0,
+          "similar_title_across_regions": 0
+        },
+        "outlook": [
+          "uncertain",
+          "전망 판단 어려움",
+          ""
+        ],
+        "dropped": [],
+        "reply": {
+          "developments": [
+            {
+              "evidence_ids": [
+                "r2.flood_area_expanding",
+                "r2.mean_depth_rising",
+                "r2.at_event_peak",
+                "r2.persistent_flooding"
+              ],
+              "insight_type": "extent_and_depth_rising",
+              "region_id": "1171056600"
+            },
+            {
+              "evidence_ids": [
+                "r1.mean_depth_rising",
+                "r1.at_event_peak",
+                "r1.persistent_flooding",
+                "r1.rainfall_declining"
+              ],
+              "insight_type": "deepening",
+              "region_id": "1165062100"
+            }
+          ],
+          "outlook": {
+            "direction": "uncertain",
+            "evidence_ids": [
+              "c.rain_mm_h",
+              "c.rain_hour_mm_h",
+              "c.area_m2",
+              "c.change_m2",
+              "c.peak_m2"
+            ]
+          },
+          "overview": {
+            "evidence_ids": [
+              "c.rain_mm_h",
+              "c.rain_hour_mm_h",
+              "c.area_m2",
+              "c.change_m2",
+              "c.peak_m2"
+            ],
+            "insight_type": "scattered_worsening"
+          }
+        },
+        "status": "ok",
+        "requests": 2,
+        "steps": [
+          {
+            "tool": "inspect_regions",
+            "region_ids": [
+              "1165062100",
+              "1171056600"
+            ],
+            "returned": [
+              "1165062100",
+              "1171056600"
+            ],
+            "observation_bytes": 1231
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 5339,
+          "completion_tokens": 317,
+          "total_tokens": 5656
+        }
+      }
+    },
+    "recovery": {
+      "time": "2022-08-08T17:10:00+09:00",
+      "before": {
+        "time": "2022-08-08T17:10:00+09:00",
+        "source": "llm",
+        "items": [
+          {
+            "scope": "1120062000",
+            "type": "deepening",
+            "title": "Water still deepening as rain fades",
+            "detail": "Flooded area is shrinking but mean depth keeps rising. Rain has eased and the decline continues.",
+            "unsupported": null,
+            "wording": "numbers, units or non-Hangul text",
+            "type_supported": true,
+            "title_words": 6,
+            "detail_words": 16
+          }
+        ],
+        "problems": {
+          "unsupported_claim": false,
+          "banned_wording": true,
+          "type_without_facts": false,
+          "detail_repeats_title": true,
+          "repeated_type_across_regions": 0,
+          "similar_title_across_regions": 0
+        },
+        "outlook": null,
+        "dropped": [
+          "title contradicts the detected change",
+          "title contradicts the detected change",
+          "numbers, units or non-ASCII text"
+        ],
+        "reply": null,
+        "status": "ok",
+        "requests": null,
+        "steps": null,
+        "usage": {
+          "prompt_tokens": 1961,
+          "completion_tokens": 480,
+          "total_tokens": 2441,
+          "prompt_tokens_details": {
+            "cached_tokens": 768,
+            "audio_tokens": 0
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0,
+            "audio_tokens": 0,
+            "accepted_prediction_tokens": 0,
+            "rejected_prediction_tokens": 0
+          }
+        }
+      },
+      "after": {
+        "time": "2022-08-08T17:10:00+09:00",
+        "source": "llm",
+        "items": [
+          {
+            "scope": "seoul",
+            "type": "uneven_recovery",
+            "title": "서울 전체 회복이 고르지 않음",
+            "detail": "",
+            "unsupported": null,
+            "wording": null,
+            "type_supported": true,
+            "title_words": 5,
+            "detail_words": 0
+          },
+          {
+            "scope": "1154567000",
+            "type": "depth_rising_as_extent_contracts",
+            "title": "면적은 줄고 평균 수심은 상승",
+            "detail": "",
+            "unsupported": null,
+            "wording": null,
+            "type_supported": true,
+            "title_words": 5,
+            "detail_words": 0
+          },
+          {
+            "scope": "1159052000",
+            "type": "persistent_flooding",
+            "title": "약한 비에도 침수 지속",
+            "detail": "",
+            "unsupported": null,
+            "wording": null,
+            "type_supported": true,
+            "title_words": 4,
+            "detail_words": 0
+          }
+        ],
+        "problems": {
+          "unsupported_claim": 0,
+          "banned_wording": 0,
+          "type_without_facts": 0,
+          "detail_repeats_title": 0,
+          "repeated_type_across_regions": 0,
+          "similar_title_across_regions": 0
+        },
+        "outlook": [
+          "ease",
+          "강우 약화 시 회복 가능성",
+          ""
+        ],
+        "dropped": [
+          "development: same insight as another item"
+        ],
+        "reply": {
+          "developments": [
+            {
+              "evidence_ids": [
+                "r1.area_m2",
+                "r1.change_m2",
+                "r1.depth_m",
+                "r1.depth_change_m",
+                "r1.rain_mm_h",
+                "r1.rain_hour_mm_h",
+                "r1.peak_m2"
+              ],
+              "insight_type": "depth_rising_as_extent_contracts",
+              "region_id": "1154567000"
+            },
+            {
+              "evidence_ids": [
+                "r2.area_m2",
+                "r2.change_m2",
+                "r2.depth_m",
+                "r2.depth_change_m",
+                "r2.rain_mm_h",
+                "r2.rain_hour_mm_h",
+                "r2.peak_m2"
+              ],
+              "insight_type": "depth_rising_as_extent_contracts",
+              "region_id": "1150059100"
+            },
+            {
+              "evidence_ids": [
+                "r3.area_m2",
+                "r3.change_m2",
+                "r3.depth_m",
+                "r3.rain_mm_h",
+                "r3.rain_hour_mm_h",
+                "r3.peak_m2"
+              ],
+              "insight_type": "persistent_flooding",
+              "region_id": "1159052000"
+            }
+          ],
+          "outlook": {
+            "direction": "ease",
+            "evidence_ids": [
+              "c.rain_mm_h",
+              "c.rain_hour_mm_h",
+              "c.area_m2",
+              "c.change_m2",
+              "c.peak_m2"
+            ]
+          },
+          "overview": {
+            "evidence_ids": [
+              "c.rain_mm_h",
+              "c.rain_hour_mm_h",
+              "c.area_m2",
+              "c.change_m2",
+              "c.peak_m2"
+            ],
+            "insight_type": "uneven_recovery"
+          }
+        },
+        "status": "ok",
+        "requests": 2,
+        "steps": [
+          {
+            "tool": "inspect_regions",
+            "region_ids": [
+              "1154567000",
+              "1150059100",
+              "1159052000"
+            ],
+            "returned": [
+              "1154567000",
+              "1150059100",
+              "1159052000"
+            ],
+            "observation_bytes": 1956
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 5754,
+          "completion_tokens": 449,
+          "total_tokens": 6203
+        }
+      }
+    },
+    "mixed_changes": {
+      "time": "2022-08-08T14:50:00+09:00",
+      "before": {
+        "time": "2022-08-08T14:50:00+09:00",
+        "source": "llm",
+        "items": [
+          {
+            "scope": "1120079000",
+            "type": "growth_after_rain_decline",
+            "title": "Flooding spreads as rain fades",
+            "detail": "Flooded area and depth keep rising while rain falls off. Water response lags the rain decline.",
+            "unsupported": null,
+            "wording": "numbers, units or non-Hangul text",
+            "type_supported": true,
+            "title_words": 5,
+            "detail_words": 16
+          },
+          {
+            "scope": "1138064000",
+            "type": "new_flooding",
+            "title": "New flooding with deeper water",
+            "detail": "Fresh flooding appears and water deepens. Rain is easing but still falling.",
+            "unsupported": null,
+            "wording": "numbers, units or non-Hangul text",
+            "type_supported": false,
+            "title_words": 5,
+            "detail_words": 12
+          },
+          {
+            "scope": "1120055000",
+            "type": "deepening",
+            "title": "Water deepens on a small flooded area",
+            "detail": "Flooded area grows slowly while mean depth rises. Rain has eased off.",
+            "unsupported": null,
+            "wording": "numbers, units or non-Hangul text",
+            "type_supported": true,
+            "title_words": 7,
+            "detail_words": 12
+          }
+        ],
+        "problems": {
+          "unsupported_claim": 0,
+          "banned_wording": 3,
+          "type_without_facts": 1,
+          "detail_repeats_title": 3,
+          "repeated_type_across_regions": 0,
+          "similar_title_across_regions": 0
+        },
+        "outlook": [
+          "increase",
+          "Flooding expected to grow if rain holds",
+          "With rain holding near the same level, flooding is expected to keep spreading and deepening."
+        ],
+        "dropped": [],
+        "reply": null,
+        "status": "ok",
+        "requests": null,
+        "steps": null,
+        "usage": {
+          "prompt_tokens": 1974,
+          "completion_tokens": 456,
+          "total_tokens": 2430,
+          "prompt_tokens_details": {
+            "cached_tokens": 0,
+            "audio_tokens": 0
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0,
+            "audio_tokens": 0,
+            "accepted_prediction_tokens": 0,
+            "rejected_prediction_tokens": 0
+          }
+        }
+      },
+      "after": {
+        "time": "2022-08-08T14:50:00+09:00",
+        "source": "llm",
+        "items": [
+          {
+            "scope": "seoul",
+            "type": "mixed_local_changes",
+            "title": "확대와 축소가 동시에 나타남",
+            "detail": "",
+            "unsupported": null,
+            "wording": null,
+            "type_supported": true,
+            "title_words": 4,
+            "detail_words": 0
+          },
+          {
+            "scope": "1120079000",
+            "type": "growth_after_rain_decline",
+            "title": "강우 약화 뒤에도 침수 확대 지속",
+            "detail": "",
+            "unsupported": null,
+            "wording": null,
+            "type_supported": true,
+            "title_words": 6,
+            "detail_words": 0
+          },
+          {
+            "scope": "1165057000",
+            "type": "deepening",
+            "title": "평균 수심 계속 상승",
+            "detail": "",
+            "unsupported": null,
+            "wording": null,
+            "type_supported": true,
+            "title_words": 4,
+            "detail_words": 0
+          },
+          {
+            "scope": "1117062500",
+            "type": "extent_and_depth_rising",
+            "title": "침수 면적과 수심 함께 증가",
+            "detail": "",
+            "unsupported": null,
+            "wording": null,
+            "type_supported": true,
+            "title_words": 5,
+            "detail_words": 0
+          }
+        ],
+        "problems": {
+          "unsupported_claim": 0,
+          "banned_wording": 0,
+          "type_without_facts": 0,
+          "detail_repeats_title": 0,
+          "repeated_type_across_regions": 0,
+          "similar_title_across_regions": 0
+        },
+        "outlook": [
+          "uncertain",
+          "전망 판단 어려움",
+          ""
+        ],
+        "dropped": [],
+        "reply": {
+          "developments": [
+            {
+              "evidence_ids": [
+                "r1.area_m2",
+                "r1.change_m2",
+                "r1.rain_mm_h",
+                "r1.rain_hour_mm_h",
+                "r1.depth_m",
+                "r1.peak_m2"
+              ],
+              "insight_type": "growth_after_rain_decline",
+              "region_id": "1120079000"
+            },
+            {
+              "evidence_ids": [
+                "r2.area_m2",
+                "r2.change_m2",
+                "r2.depth_m",
+                "r2.depth_change_m",
+                "r2.rain_mm_h",
+                "r2.peak_m2"
+              ],
+              "insight_type": "deepening",
+              "region_id": "1165057000"
+            },
+            {
+              "evidence_ids": [
+                "r3.area_m2",
+                "r3.change_m2",
+                "r3.depth_m",
+                "r3.depth_change_m",
+                "r3.rain_mm_h",
+                "r3.peak_m2"
+              ],
+              "insight_type": "extent_and_depth_rising",
+              "region_id": "1117062500"
+            }
+          ],
+          "outlook": {
+            "direction": "uncertain",
+            "evidence_ids": [
+              "c.rain_mm_h",
+              "c.rain_hour_mm_h",
+              "c.area_m2",
+              "c.change_m2",
+              "c.peak_m2"
+            ]
+          },
+          "overview": {
+            "evidence_ids": [
+              "c.rain_mm_h",
+              "c.rain_hour_mm_h",
+              "c.area_m2",
+              "c.change_m2",
+              "c.peak_m2"
+            ],
+            "insight_type": "mixed_local_changes"
+          }
+        },
+        "status": "ok",
+        "requests": 2,
+        "steps": [
+          {
+            "tool": "inspect_regions",
+            "region_ids": [
+              "1120079000",
+              "1165057000",
+              "1117062500"
+            ],
+            "returned": [
+              "1120079000",
+              "1165057000",
+              "1117062500"
+            ],
+            "observation_bytes": 1745
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 5775,
+          "completion_tokens": 424,
+          "total_tokens": 6199
+        }
+      }
+    },
+    "calm": {
+      "time": "2022-08-08T08:40:00+09:00",
+      "before": {
+        "time": "2022-08-08T08:40:00+09:00",
+        "source": "llm",
+        "items": [
+          {
+            "scope": "1156054000",
+            "type": "new_flooding",
+            "title": "New flooding spreads across the area",
+            "detail": "Flooded area and depth are both rising while rain strengthens. The increase is ongoing, not a one-off spike.",
+            "unsupported": null,
+            "wording": "numbers, units or non-Hangul text",
+            "type_supported": true,
+            "title_words": 6,
+            "detail_words": 18
+          }
+        ],
+        "problems": {
+          "unsupported_claim": false,
+          "banned_wording": true,
+          "type_without_facts": false,
+          "detail_repeats_title": true,
+          "repeated_type_across_regions": 0,
+          "similar_title_across_regions": 0
+        },
+        "outlook": null,
+        "dropped": [
+          "banned wording"
+        ],
+        "reply": null,
+        "status": "ok",
+        "requests": null,
+        "steps": null,
+        "usage": {
+          "prompt_tokens": 1374,
+          "completion_tokens": 233,
+          "total_tokens": 1607,
+          "prompt_tokens_details": {
+            "cached_tokens": 0,
+            "audio_tokens": 0
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0,
+            "audio_tokens": 0,
+            "accepted_prediction_tokens": 0,
+            "rejected_prediction_tokens": 0
+          }
+        }
+      },
+      "after": {
+        "time": "2022-08-08T08:40:00+09:00",
+        "source": "llm",
+        "items": [
+          {
+            "scope": "seoul",
+            "type": "flood_growth",
+            "title": "서울 전역 침수 면적 확대",
+            "detail": "",
+            "unsupported": null,
+            "wording": null,
+            "type_supported": true,
+            "title_words": 5,
+            "detail_words": 0
+          },
+          {
+            "scope": "1156054000",
+            "type": "new_flooding",
+            "title": "이 동에서 침수 시작",
+            "detail": "",
+            "unsupported": null,
+            "wording": null,
+            "type_supported": true,
+            "title_words": 4,
+            "detail_words": 0
+          }
+        ],
+        "problems": {
+          "unsupported_claim": 0,
+          "banned_wording": 0,
+          "type_without_facts": 0,
+          "detail_repeats_title": 0,
+          "repeated_type_across_regions": 0,
+          "similar_title_across_regions": 0
+        },
+        "outlook": [
+          "increase",
+          "침수 확대 위험 지속",
+          ""
+        ],
+        "dropped": [],
+        "reply": {
+          "developments": [
+            {
+              "evidence_ids": [
+                "r1.area_m2",
+                "r1.change_m2",
+                "r1.peak_m2",
+                "r1.depth_m",
+                "r1.rain_mm_h",
+                "r1.rain_hour_mm_h",
+                "r1.new_flooding",
+                "r1.at_event_peak",
+                "r1.shallow_water"
+              ],
+              "insight_type": "new_flooding",
+              "region_id": "1156054000"
+            }
+          ],
+          "outlook": {
+            "direction": "increase",
+            "evidence_ids": [
+              "c.rain_mm_h",
+              "c.rain_hour_mm_h",
+              "c.area_m2",
+              "c.change_m2",
+              "c.peak_m2"
+            ]
+          },
+          "overview": {
+            "evidence_ids": [
+              "c.rain_mm_h",
+              "c.rain_hour_mm_h",
+              "c.area_m2",
+              "c.change_m2",
+              "c.peak_m2"
+            ],
+            "insight_type": "flood_growth"
+          }
+        },
+        "status": "ok",
+        "requests": 2,
+        "steps": [
+          {
+            "tool": "inspect_regions",
+            "region_ids": [
+              "1156054000"
+            ],
+            "returned": [
+              "1156054000"
+            ],
+            "observation_bytes": 548
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 4291,
+          "completion_tokens": 274,
+          "total_tokens": 4565
+        }
+      }
+    }
+  },
+  "totals": {
+    "before": {
+      "items": 11,
+      "unsupported_claim": 0,
+      "banned_wording": 11,
+      "type_without_facts": 3,
+      "detail_repeats_title": 11,
+      "repeated_type_across_regions": 1,
+      "similar_title_across_regions": 0,
+      "title_words_mean": 5.55,
+      "detail_words_mean": 14.18,
+      "items_with_detail": 11
+    },
+    "after": {
+      "items": 20,
+      "unsupported_claim": 0,
+      "banned_wording": 0,
+      "type_without_facts": 0,
+      "detail_repeats_title": 0,
+      "repeated_type_across_regions": 0,
+      "similar_title_across_regions": 0,
+      "title_words_mean": 4.7,
+      "detail_words_mean": null,
+      "items_with_detail": 0
+    }
+  },
+  "outlook_check": {
+    "definition": "observed = Seoul flooded area 30 min later vs now: above +3 % increase, below -3 % ease, else hold (relative to max(area, 0.1 km2)); rain matched when the next 30 min mean is within max(2 mm/h, 30 %) of the scenario rate",
+    "before": {
+      "all": {
+        "outlooks": 42,
+        "uncertain": 0,
+        "directed": 42,
+        "agree": 17,
+        "by_direction": {
+          "increase": {
+            "n": 41,
+            "agree": 17
+          },
+          "hold": {
+            "n": 1,
+            "agree": 0
+          },
+          "ease": {
+            "n": 0,
+            "agree": 0
+          }
+        },
+        "observed": {
+          "increase": 17,
+          "ease": 16,
+          "hold": 9
+        }
+      }
+    },
+    "program": {
+      "all": {
+        "outlooks": 74,
+        "uncertain": 30,
+        "directed": 44,
+        "agree": 28,
+        "by_direction": {
+          "increase": {
+            "n": 42,
+            "agree": 28
+          },
+          "hold": {
+            "n": 0,
+            "agree": 0
+          },
+          "ease": {
+            "n": 2,
+            "agree": 0
+          }
+        },
+        "observed": {
+          "increase": 35,
+          "ease": 27,
+          "hold": 12
+        }
+      },
+      "rain_matched": {
+        "outlooks": 32,
+        "uncertain": 15,
+        "directed": 17,
+        "agree": 14,
+        "by_direction": {
+          "increase": {
+            "n": 17,
+            "agree": 14
+          },
+          "hold": {
+            "n": 0,
+            "agree": 0
+          },
+          "ease": {
+            "n": 0,
+            "agree": 0
+          }
+        },
+        "observed": {
+          "increase": 14,
+          "ease": 14,
+          "hold": 4
+        }
+      },
+      "rain_differed": {
+        "outlooks": 42,
+        "uncertain": 15,
+        "directed": 27,
+        "agree": 14,
+        "by_direction": {
+          "increase": {
+            "n": 25,
+            "agree": 14
+          },
+          "hold": {
+            "n": 0,
+            "agree": 0
+          },
+          "ease": {
+            "n": 2,
+            "agree": 0
+          }
+        },
+        "observed": {
+          "increase": 21,
+          "ease": 13,
+          "hold": 8
+        }
+      }
+    },
+    "current": {
+      "all": {
+        "outlooks": 74,
+        "uncertain": 30,
+        "directed": 44,
+        "agree": 28,
+        "by_direction": {
+          "increase": {
+            "n": 42,
+            "agree": 28
+          },
+          "hold": {
+            "n": 0,
+            "agree": 0
+          },
+          "ease": {
+            "n": 2,
+            "agree": 0
+          }
+        },
+        "observed": {
+          "increase": 35,
+          "ease": 27,
+          "hold": 12
+        }
+      },
+      "rain_matched": {
+        "outlooks": 32,
+        "uncertain": 15,
+        "directed": 17,
+        "agree": 14,
+        "by_direction": {
+          "increase": {
+            "n": 17,
+            "agree": 14
+          },
+          "hold": {
+            "n": 0,
+            "agree": 0
+          },
+          "ease": {
+            "n": 0,
+            "agree": 0
+          }
+        },
+        "observed": {
+          "increase": 14,
+          "ease": 14,
+          "hold": 4
+        }
+      },
+      "rain_differed": {
+        "outlooks": 42,
+        "uncertain": 15,
+        "directed": 27,
+        "agree": 14,
+        "by_direction": {
+          "increase": {
+            "n": 25,
+            "agree": 14
+          },
+          "hold": {
+            "n": 0,
+            "agree": 0
+          },
+          "ease": {
+            "n": 2,
+            "agree": 0
+          }
+        },
+        "observed": {
+          "increase": 21,
+          "ease": 13,
+          "hold": 8
+        }
+      }
+    }
+  }
+}

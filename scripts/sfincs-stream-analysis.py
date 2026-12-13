@@ -11,8 +11,10 @@ event rainfall, event max depth, and the standing queries.
   table rows it needs (all rows for event totals) plus frames i and i-1 for the pixel overlap.
 - Optimized: folds frame i into the fixed-size FloodAnalysis state; reads frame i only.
 Frames are read from frames.nc in every method, after one untimed pass over all frames so that every method sees
-the same warm file cache; reading and computing are timed apart. Times exclude the static setup shared by all
-(subgrid pixels, keys).
+the same warm file cache; reading and computing are timed apart. Each frame read takes the two variables at that
+time only. The timed span is the same for the optimized path and Baseline B: frame reads, regional statistics, the
+interval's values, the standing-query decisions and the rounded per-region summary. Times exclude the static setup
+shared by all (subgrid pixels, keys). Baseline A makes no event decisions.
 Baseline A runs on --sample evenly spaced intervals only, because its cost grows with i.
 """
 
@@ -32,7 +34,7 @@ sys.path.insert(0, str(ROOT / "src"))
 from antiflood import data as legacy  # noqa: E402
 from antiflood.sfincs_v2.run import load_static, load_sumps, open_pixel_blocks, sorted_subpixels  # noqa: E402
 from antiflood.sfincs_v2.stream_analysis import (PIXEL_M2, RAIN_EPS_MM, SHORT, WINDOW, FloodAnalysis, RegionKeys, Trigger,  # noqa: E402
-                                                 QueryConfig, overlap, regional_stats)
+                                                 QueryConfig, overlap, regional_stats, rounded)
 
 FIELDS = ("flooded_m2", "change_m2", "new_m2", "receded_m2", "jaccard", "mean_depth_m", "max_depth_m", "rain_mm",
           "rain_30min_mm", "rain_60min_mm", "event_rain_mm", "event_max_depth_m")
@@ -44,6 +46,7 @@ class Frames:
 
         self.nc = netCDF4.Dataset(path)
         self.rows, self.cols, self.open_count = rows, cols, open_count
+        self.frame_bytes = 2 * int(np.prod(self.nc["water_surface_elevation_m"].shape[1:])) * 4  # shape only, no read
         self.reads = 0
         self.bytes = 0
         self.read_s = 0.0
@@ -56,7 +59,7 @@ class Frames:
         zs = self.nc["water_surface_elevation_m"][i].filled(np.nan)[self.rows, self.cols].astype(np.float64)
         fraction = self.nc["flooded_open_fraction"][i].filled(0)[self.rows, self.cols]
         self.reads += 1
-        self.bytes += 2 * self.nc["water_surface_elevation_m"][0].size * 4
+        self.bytes += self.frame_bytes
         self.read_s += time.perf_counter() - start
         return zs, np.rint(fraction.astype(np.float64) * self.open_count).astype(np.int64)
 
@@ -247,11 +250,12 @@ def main():
         r0, s0 = frames.reads, frames.read_s
         t = time.perf_counter()
         values = baseline_b(frames, keys, sorted_dep, gauges, i, table)
+        b_events += events_from(values, i, spin[i], b_triggers, config)
+        {k: rounded(values[k]) for k in FIELDS}  # the same per-region summary the optimized path returns
         b_time.append(time.perf_counter() - t)
         b_read.append(frames.read_s - s0)
         b_reads.append(frames.reads - r0)
         compare(opt_out[i], values, b_errors)
-        b_events += events_from(values, i, spin[i], b_triggers, config)
     table_bytes = table.nbytes()
 
     # Baseline A on sampled intervals.
@@ -289,7 +293,7 @@ def main():
         by_query[name] = by_query.get(name, 0) + 1
     event_frames = sorted({i for i, _, _ in opt_events})
     jac = [(i, opt_out[i]["_city_jaccard"]) for i in range(1, count) if not spin[i]]
-    frame_mb = frames.nc["water_surface_elevation_m"][0].size * 4 * 2 / 2**20
+    frame_mb = frames.frame_bytes / 2**20
     result = {
         "run": args.run, "intervals": count, "event_intervals": int(sum(not s for s in spin)),
         "regions": keys.size, "regions_with_cells": int((keys.cell_count > 0).sum()), "cells": int(len(keys.cells)),
@@ -310,6 +314,8 @@ def main():
         "city_jaccard_event_period": {"min": min(v for _, v in jac), "median": float(np.median([v for _, v in jac])),
                                       "below_0.8": int(sum(v < 0.8 for _, v in jac))} if jac else None,
         "config": QueryConfig().__dict__,
+        "per_interval": {"optimized_s": opt_time, "baseline_b_s": b_time, "baseline_b_frames_read": b_reads,
+                         "table_row_bytes": table_bytes / count},
     }
     out = run_dir / "stream-analysis.json"
     out.write_text(json.dumps(result, indent=1, ensure_ascii=False, default=float))

@@ -556,8 +556,111 @@ def check_8():
            "<= 1e-5 m", diff <= 1e-5)
 
 
+def check_11():
+    """Native static 30/60 m quadtree: both levels receive conservative XMI forcing."""
+    import geopandas as gpd
+    import netCDF4
+    from hydromt_sfincs import SfincsModel
+    from shapely.geometry import box
+
+    from antiflood.sfincs_v2.coarsened_model import CommonGridMap, face_lookup
+    from antiflood.sfincs_v2.worker import SfincsWorker
+
+    grid = GridSpec(200000.0, 550000.0, 8, 8, DX)
+    extent = grid.nx * DX
+    root = ROOT / "c11_mixed"
+    model_dir = root / "model"
+    model_dir.mkdir(parents=True, exist_ok=True)
+    model = SfincsModel(root=str(model_dir), mode="w+", write_gis=False)
+    refined = gpd.GeoDataFrame(
+        {"refinement_level": [1]},
+        geometry=[box(grid.x0 + 1, grid.y0 + 1, grid.x0 + 119, grid.y0 + 119)],
+        crs=5181,
+    )
+    model.quadtree_grid.create(
+        x0=grid.x0, y0=grid.y0, nmax=4, mmax=4, dx=60, dy=60, rotation=0, epsg=5181,
+        refinement_polygons=refined,
+    )
+    dem = detail_array(np.full((grid.ny * S, grid.nx * S), 10.0), grid)
+    elevation = [{"elevation": dem}]
+    model.quadtree_elevation.create(elevation_list=elevation)
+    model.quadtree_mask.create_active(zmin=-1e6)
+    model.quadtree_subgrid.create(
+        elevation_list=elevation, nr_subgrid_pixels=S, write_dep_tif=False, quiet=True,
+    )
+    model.config.set("tref", T0.strftime("%Y%m%d %H%M%S"))
+    model.config.set("tstart", T0.strftime("%Y%m%d %H%M%S"))
+    model.config.set("tstop", (T0 + timedelta(seconds=600)).strftime("%Y%m%d %H%M%S"))
+    model.config.set("dtmapout", 600)
+    model.config.set("storezvolume", 1)
+    model.write()
+
+    parents = np.ones((4, 4), dtype=bool)
+    parents[:2, :2] = False
+    mask = np.ones((grid.ny, grid.nx), dtype=np.uint8)
+    with netCDF4.Dataset(model_dir / "sfincs.nc") as written:
+        lookup = face_lookup({k: written[k][:] for k in ("mask", "level", "n", "m")}, grid, mask, parents)
+    np.savez_compressed(root / "face_mapping.npz", basis_face=lookup, basis_zmin=np.full(mask.shape, 10.0))
+    mapping = CommonGridMap(root, grid)
+    with SfincsWorker(model_dir, threads=2) as worker:
+        x, y = worker.info["x"], worker.info["y"]
+        fine = (x < grid.x0 + 120) & (y < grid.y0 + 120)
+        mapping.bind(worker.info, mask)
+        initial = mapping.expand(worker.info["zs"])
+        source = mapping.aggregate(np.full(mask.size, DX**2 * 0.01 / 600))
+        final = mapping.expand(worker.step(600, source))
+
+    native_mask, _ = mapping.native_volume_masks(model_dir / "sfincs_map.nc", np.zeros(mask.shape, dtype=bool))
+    native = read_native_map(model_dir)
+    volume = float(np.nansum(native["subgrid_volume"][-1][native_mask == MSK_ACTIVE]))
+    native.close()
+    expected = extent**2 * 0.01
+    ok = (
+        int(fine.sum()) == 16 and int((~fine).sum()) == 12
+        and np.allclose(final - initial, 0.01, rtol=0, atol=1e-5)
+        and abs(source.sum() * 600 - expected) < 1e-9
+        and abs(volume - expected) < 0.005 * expected
+    )
+    report(11, "native mixed 30/60 m quadtree", {
+        "30m_cells": int(fine.sum()), "60m_cells": int((~fine).sum()),
+        "t_s": worker.t, "stored_m3": volume, "expected_m3": expected,
+    }, "16 fine, 12 coarse, 600 s, 10 mm per cell and volume within 0.5%", ok)
+
+
+def check_12():
+    """BFR moments match direct SSE; protection and parent alignment are deterministic."""
+    from antiflood.sfincs_v2.coarsening import MERGE_THRESHOLD, merge_cost, select_merges, siblings
+
+    rng = np.random.default_rng(71)
+    noisy = 1e8 + rng.normal(size=(5, 7, 5))
+    children = siblings(noisy)
+    centered = children - children[:, :, :1]
+    deviations = centered - centered.mean(axis=2, keepdims=True)
+    direct_sse = np.square(deviations).sum(axis=(2, 3))
+    difference = float(np.max(np.abs(merge_cost(noisy) - direct_sse)))
+
+    mask = np.full((5, 7), MSK_ACTIVE, dtype=np.uint8)
+    features = np.zeros((5, 7, 5))
+    sump = np.zeros(mask.shape, dtype=bool)
+    sump[2, 2] = True
+    mask[0, 2] = 0
+    mask[0, 4] = MSK_STAGE
+    features[2, 0, 0] = np.nan
+    features[2, 4, 0] = 2.0
+    mixed, simple, cost, reasons = select_merges(mask, features, {"sump": sump})
+    repeat = select_merges(mask, features, {"sump": sump})[0]
+    ok = (
+        difference < 1e-12 and cost[1, 2] > MERGE_THRESHOLD and np.array_equal(mixed, repeat)
+        and np.array_equal(mixed, [[True, False, False], [False, False, False]])
+        and np.array_equal(simple, [[True, False, False], [False, False, True]])
+        and reasons == {"missing_feature": 1, "sump": 1}
+    )
+    report(12, "static coarsening candidates", {"sse_max_difference": difference, "mixed": mixed.tolist()},
+           "direct SSE < 1e-12 difference; odd margins, masks, threshold and protected cells respected", ok)
+
+
 CHECKS = {1: check_1, 2: check_2, 3: check_3, 4: check_4, 5: check_5, 6: check_6, 7: check_7, 8: check_8, 9: check_9,
-          10: check_10}
+          10: check_10, 11: check_11, 12: check_12}
 
 if __name__ == "__main__":
     ROOT.mkdir(parents=True, exist_ok=True)

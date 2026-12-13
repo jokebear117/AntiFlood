@@ -6,6 +6,7 @@ spawned child process that owns the model directory, loads libsfincs.so, and ans
 
 import multiprocessing
 import os
+import time
 import traceback
 
 import numpy as np
@@ -34,6 +35,7 @@ def _serve(connection, model_dir, threads, library):
             "zmin": engine.view("subgrid_z_zmin").copy(),
             "zs": zs.copy(),
             "qext_dtype": str(qext.dtype),
+            "coordinate_dtype": engine.view("z_xz").dtype.str,
         }))
         while True:
             command, payload = connection.recv()
@@ -45,8 +47,10 @@ def _serve(connection, model_dir, threads, library):
                     if source.shape != qext.shape:
                         raise ValueError(f"qext shape {source.shape} != engine {qext.shape}")
                     qext[:] = source.astype(qext.dtype, copy=False)
+                tick = time.perf_counter()
                 engine.update_until(float(t_end))
-                connection.send(("ok", {"t": engine.current_time(), "zs": zs.copy()}))
+                engine_s = time.perf_counter() - tick
+                connection.send(("ok", {"t": engine.current_time(), "zs": zs.copy(), "engine_s": engine_s}))
             elif command == "finalize":
                 engine.finalize()
                 connection.send(("ok", None))
@@ -87,6 +91,7 @@ class SfincsWorker:
         self._connection.send(("step", (float(t_end), source_m3s)))
         result = self._receive()
         self.t = result["t"]
+        self.engine_s = result["engine_s"]
         if self.t != t_end:
             raise RuntimeError(f"engine time {self.t} != requested end {t_end}")
         return result["zs"]

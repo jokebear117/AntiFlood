@@ -1,22 +1,24 @@
 # 서울 강우와 SFINCS 입력 자료
 
-[매니페스트](manifest.json)는 동결 강우의 관측소 순서, 품질 코드, 원본 식별자와 SHA-256을 기록한다. `inputs_sha256`은 개별 파일 14개, `model_sha256`은 두 모델 폴더의 상대 경로와 파일 내용을 검증한다. [설치 안내](../docs/RUNNING.md)의 검사에 통과하려면 아래 구성을 그대로 사용한다.
+[매니페스트](manifest.json)의 데이터 버전은 `seoul-2022-sfincs-v2-frozen`이다. `inputs_sha256`은 설치 파일 11개, `model_sha256`은 두 모델 폴더의 상대 경로와 파일 내용을 검증한다. 강우 매니페스트에는 관측소 순서, 품질 코드, 원본 식별자와 SHA-256도 있다. [설치 안내](../docs/RUNNING.md)
 
 ## 필요한 파일
 
-아래 경로는 모두 `Dataset/` 기준이다. Git에는 경계 두 개와 배수 자료 두 개, 이 문서와 매니페스트가 있다. 나머지 파일은 이용 조건을 확인한 뒤 프로젝트 제공자에게 동결본을 받아야 한다. 공개 다운로드 주소는 없다. 원본 기관에서 다시 받은 최신 자료를 그대로 넣으면 동결본의 해시와 다를 수 있다.
+아래 경로는 모두 `Dataset/` 기준이다. Git에서 경계 두 개와 배수 자료 두 개를 받고, 전달 폴더에서 나머지 입력을 받는다. 양쪽 매니페스트는 동일하다. `AntiFlood_Dataset/`에서 `raw/`와 `processed/`를 복제본의 `Dataset/`에 합친다. 폴더째 넣으면 `Dataset/AntiFlood_Dataset/`로 중첩된다. 원본 기관의 최신 자료는 동결본과 해시가 다를 수 있다. [복사 명령](../docs/RUNNING.md#1-환경과-입력-준비)
 
 | 경로 | 내용과 용도 |
 | --- | --- |
 | `processed/sfincs_v2/seoul_final/` | 30m 계산 격자, 하천 수위, 지형, 펌프 연결과 셀 대응표 |
 | `processed/sfincs_v2/spatial_model/` | 2.5m 지표 자료, 셀 통계, 지형과 건물 표시용 `display/` 포함 |
 | `processed/rainfall/` | `dd29a864a4248c24213333fd8f08494fbe5d1f1dfcbceec877f61f87cc3e5aa7.npy`와 `stations-1437c5a1a3a7fd800ce338963a0c144a52f5d09a21f923cd0fdfaf166bfafda2.csv` |
-| `raw/rainfall/` | `rainfall_2022.zip`, `oa-22715_2021-2024.zip`, `stations_bessel.csv`, `stations_epsg5181.zip`. 원본 대조와 관측소 위치 확인에 사용 |
+| `raw/rainfall/` | `stations_epsg5181.zip`, 관측소 좌표와 이름 |
 | `raw/dem/` | `N37E126_FABDEM_V1-2.tif`, `N37E127_FABDEM_V1-2.tif`, 원저작권 고지를 담은 `fabdem_readme.txt` |
 | `raw/drainage/` | `RAINPUMP.zip` 펌프장 위치 |
 | `processed/` | `seoul_admin_regions_20220701.geojson`, `seoul_boundary_2025.geojson`, `seoul_drainage_capacity_30m.tif`, `seoul_pump_capacity_by_district.csv` |
 
-두 모델과 14개 파일의 합계는 4,907,673,034바이트다. 이 중 Git에 들어 있는 네 파일을 제외한 외부 전달분은 4,906,548,056바이트다. 원본 ZIP은 풀지 않는다. 수치지도 원본이나 시설 보고서 원문은 모델 재구축과 출처 확인용이며 실행에는 필요 없다.
+설치하면 `python scripts/check-frozen-inputs.py`로 검사한다. 관측소와 펌프장 원본 ZIP은 풀지 않는다. 강우 배열을 만드는 데 사용한 원본 ZIP 두 개와 옛 관측소 CSV는 `rainfall_source_only_sha256`에 해시를 남겼다. 전달 폴더에는 넣지 않으며 원본 보관본까지 검사하려면 `--include-source`를 붙인다.
+
+이 구성은 동결된 균일 30m 모델을 즉시 실행하고 30m/60m 비교 모델을 다시 만들 수 있다. 동결된 균일 30m 모델을 기관 원자료부터 다시 만들려면 전달 폴더에 없는 수치지형도, 건물과 하천 자료, 관측 수위, 시설 원자료가 별도로 필요하다. 실험 모델과 Replay는 별도 경로에 새로 생성한다. [실험 재현 절차](../docs/RUNNING.md#30m60m-비교-실험)
 
 ## 출처와 가공
 
@@ -35,3 +37,5 @@
 ## 전달 범위
 
 소프트웨어 사용 조건은 데이터에 자동으로 적용되지 않는다. 정적 모델에는 원본에서 가공한 건물 도형과 수위, 배수시설 정보도 들어 있다. 개별 자료를 열람할 수 있어도 결합한 모델과 Replay의 재배포 권한까지 확인된 것은 아니다. 공개 공유와 수업 제출 전에 제공 기관에 해당 판본의 가공 및 전달 허용 범위를 확인한다. 직접 취득이 필요한 경우 수신자가 해당 기관에서 이용 승인을 받아야 한다.
+
+공식 목록에서 일반 수치지형도와 서울시 배수펌프장 정보의 현재 이용 조건을 확인했다. 작업에 사용한 연속수치지형도와 펌프 제원 판본에 같은 조건이 적용되는지는 확인하지 못했다. 모델에 들어 있는 한강 수위 시계열과 결합한 파생 모델도 전달 허용을 확인해야 한다. 로컬 데이터 폴더의 해시 검사는 파일이 동결 입력과 같은지 확인하는 절차다. [수치지형도](https://www.data.go.kr/data/3049889/fileData.do), [배수펌프장 정보](https://data.seoul.go.kr/dataList/OA-15794/S/1/datasetView.do)

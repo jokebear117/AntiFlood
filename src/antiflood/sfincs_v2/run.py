@@ -78,7 +78,7 @@ def write_stage_inputs(static_dir, manifest, work, grid, tref, end):
         names = ("mesh2d_face_x", "mesh2d_face_y")
         x, y = (np.asarray(nc[n][:], dtype=np.float64) for n in names)
     rows, cols = grid.cell_of(x, y)
-    _write_initial_levels(Path(work), None, initial[rows, cols])
+    _write_initial_levels(Path(work), None, np.where(rows >= 0, initial[rows, cols], np.nan))
     return {"boundary_points": int(boundary.sum()), "stations": [str(v) for v in z["stations"]],
             "initial_river_cells": int(np.isfinite(initial).sum())}
 
@@ -154,12 +154,12 @@ def boundary_budget(work, manifest, budget_rows, tref_s=0.0):
     return out
 
 
-def sorted_subpixels(model_dir, grid, rows, cols, open_pixels=None):
+def sorted_subpixels(model_dir, grid, rows, cols, open_pixels=None, *, basis_raster=None):
     """(n, 144) ascending detail elevations of each engine cell; excluded pixels (buildings, water) are +inf."""
     import rasterio
 
     s = SUBGRID_PIXELS
-    with rasterio.open(Path(model_dir) / "subgrid/dep_subgrid_lev0.tif") as src:
+    with rasterio.open(basis_raster or Path(model_dir) / "subgrid/dep_subgrid_lev0.tif") as src:
         dep = src.read(1)
         tr = src.transform
     px = grid.dx / s
@@ -345,19 +345,35 @@ def run_event(static_dir, *, run_id=None, window=None, threads=None, out_root=No
     write_json(out / "status.json", status)
 
     gauges = legacy.read_gauge_points(dataset)
+    face_map = None
+    if "coarsening" in manifest:
+        from .coarsened_model import CommonGridMap
+
+        face_map = CommonGridMap(static_dir, grid)
     t_setup = time.perf_counter()
-    event = SfincsEvent(work, grid, mask_south, None, threads=threads, log_path=out / "forcing.ndjson")
+    event = SfincsEvent(work, grid, mask_south, None, threads=threads, log_path=out / "forcing.ndjson", face_map=face_map)
     info = event.worker.info
-    index, weight = idw_weights(info["x"], info["y"], [g[1] for g in gauges], [g[2] for g in gauges])
+    rows, cols = event.cells.rows, event.cells.cols
+    if face_map is None:
+        x, y, zmin = info["x"], info["y"], info["zmin"]
+    else:
+        x = grid.x0 + (cols + 0.5) * grid.dx
+        y = grid.y0 + (rows + 0.5) * grid.dx
+        # The reference XMI exposes Float32 coordinates to the rainfall interpolator.
+        x = x.astype(info["coordinate_dtype"]).astype(np.float64)
+        y = y.astype(info["coordinate_dtype"]).astype(np.float64)
+        zmin = face_map.zmin
+    index, weight = idw_weights(x, y, [g[1] for g in gauges], [g[2] for g in gauges])
     surfaces = load_surfaces(static_dir, manifest, grid, event.cells, gauges)
     event.partitioner = RainfallPartitioner(
-        surfaces or SurfaceTable.uniform(len(info["x"]), grid.dx * grid.dx, "unknown"), index, weight)
-    rows, cols = event.cells.rows, event.cells.cols
+        surfaces or SurfaceTable.uniform(len(rows), grid.dx * grid.dx, "unknown"), index, weight)
     sump_south = load_sumps(static_dir, mask_south.shape)
     land = event.cells.land & ~sump_south[rows, cols]
-    sorted_dep = sorted_subpixels(work, grid, rows, cols, open_pixel_blocks(static_dir, manifest, grid, rows, cols))
+    sorted_dep = sorted_subpixels(
+        work, grid, rows, cols, open_pixel_blocks(static_dir, manifest, grid, rows, cols),
+        basis_raster=static_dir / "analysis_subgrid.tif" if face_map is not None else None,
+    )
     open_count = np.isfinite(sorted_dep).sum(axis=1)
-    zmin = info["zmin"]
     frames = FrameWriter(out / "frames.nc", grid, rows, cols, tref, manifest["quality"])
     analyst = AnalysisWriter(out, RegionKeys(grid, rows, cols, event.cells.msk, sump_south, open_count, gauges)) \
         if analysis else None
@@ -414,7 +430,8 @@ def run_event(static_dir, *, run_id=None, window=None, threads=None, out_root=No
                                 time=interval.end.isoformat(), index=frames.n - 1, spinup=interval.end <= event_start)
                     analysis_s = time.perf_counter() - t_analysis
                 row = {"end_kst": interval.end.isoformat(), "t_s": record.t, **record.budget,
-                       "flooded_area_m2": area, "latency_s": latency, "frame_ready_s": ready}
+                       "flooded_area_m2": area, "latency_s": latency, "engine_s": record.engine_s,
+                       "grid_map_s": record.grid_map_s, "frame_ready_s": ready}
                 row_log.write(json.dumps(row) + "\n")
                 row_log.flush()
                 t_publish = time.perf_counter()
@@ -427,7 +444,8 @@ def run_event(static_dir, *, run_id=None, window=None, threads=None, out_root=No
                         stream_log = (out / "stream.ndjson").open("w", encoding="utf-8")
                     stream_log.write(json.dumps({
                         **timing, "interval_end": interval.end.isoformat(), "compute_started_at": started_at,
-                        "computed_at": computed_at, "physics_s": latency, "frame_s": ready - latency,
+                        "computed_at": computed_at, "physics_s": latency, "engine_s": record.engine_s,
+                        "grid_map_s": record.grid_map_s, "frame_s": ready - latency,
                         "analysis_s": analysis_s, "display_s": publish_s, "published_at": time.time(),
                         "parent_rss_mb": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024}) + "\n")
                     stream_log.flush()
@@ -453,19 +471,24 @@ def run_event(static_dir, *, run_id=None, window=None, threads=None, out_root=No
     native = read_native_map(work)
     import netCDF4
 
-    with netCDF4.Dataset(out / "frames.nc", "a") as reopened:
-        frames.add_native(reopened, native, mask_south)
+    if face_map is None:
+        with netCDF4.Dataset(out / "frames.nc", "a") as reopened:
+            frames.add_native(reopened, native, mask_south)
     native_s = time.perf_counter() - t_native
 
-    land_south = mask_south == MSK_ACTIVE
-    sump_vol = [float(np.nansum(native["subgrid_volume"][k][sump_south])) for k in range(len(native["time_s"]))] \
-        if "subgrid_volume" in native and sump_south.any() else None
-    vol = [float(np.nansum(native["subgrid_volume"][k][land_south])) for k in range(len(native["time_s"]))] \
-        if "subgrid_volume" in native else None
+    volume_mask, volume_sumps = mask_south, sump_south
+    if face_map is not None and "subgrid_volume" in native:
+        volume_mask, volume_sumps = face_map.native_volume_masks(work / "sfincs_map.nc", sump_south)
+
+    def volumes(selection):
+        if "subgrid_volume" not in native:
+            return None
+        return [float(np.nansum(native["subgrid_volume"][k][selection])) for k in range(len(native["time_s"]))]
+
+    sump_vol = volumes(volume_sumps) if volume_sumps.any() else None
+    vol = volumes(volume_mask == MSK_ACTIVE)
     boundary = boundary_budget(work, manifest, budget_rows)
-    msk3_south = mask_south == MSK_OUTFLOW
-    edge_vol = [float(np.nansum(native["subgrid_volume"][k][msk3_south])) for k in range(len(native["time_s"]))] \
-        if "subgrid_volume" in native else None
+    edge_vol = volumes(volume_mask == MSK_OUTFLOW)
     if boundary is not None:
         for k, (row, extra) in enumerate(zip(budget_rows, boundary)):
             row.update(extra)
@@ -515,6 +538,8 @@ def run_event(static_dir, *, run_id=None, window=None, threads=None, out_root=No
         "intervals_completed": frames_n, "stopped": stopped, "threads": int(threads or os.getenv("ANTIFLOOD_SFINCS_THREADS", 8)),
         "flood_threshold_m": FLOOD_THRESHOLD_M,
         "timing_s": {"setup": setup_s, "physics_total": float(lat.sum()), "interval_p95": float(np.percentile(lat, 95)),
+                     "engine_total": sum(row["engine_s"] for row in budget_rows),
+                     "grid_map_total": sum(row["grid_map_s"] for row in budget_rows),
                      "interval_max": float(lat.max()),
                      "frame_ready_p95": float(np.percentile(ready, 95)) if ready else None,
                      "frame_ready_max": float(max(ready)) if ready else None, "native_postprocess": native_s,
@@ -537,6 +562,7 @@ def run_event(static_dir, *, run_id=None, window=None, threads=None, out_root=No
         "stage": stage_note,
         "peak_flooded_area_m2": peak_area,
         "analysis": "analysis.ndjson, events.ndjson (stream_analysis)" if analysis else None,
+        "analysis_cells": len(analyst.analysis.keys.cells) if analyst is not None else None,
         "native_map_variables": sorted(k for k in native if not k.endswith("_units")),
         "created_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
     }
@@ -544,6 +570,8 @@ def run_event(static_dir, *, run_id=None, window=None, threads=None, out_root=No
         avg = float(np.ravel(native["average_dt"])[0])
         run_manifest["engine_steps"] = int(round((frames_n * INTERVAL_S) / avg)) if avg > 0 else None
         run_manifest["engine_average_dt_s"] = avg
+    if face_map is not None:
+        run_manifest["coarsening"] = manifest["coarsening"]
     native.close()
     write_json(out / "run_manifest.json", run_manifest)
     status.update(state="stopped" if stopped else "completed", done=frames_n)
@@ -561,9 +589,10 @@ if __name__ == "__main__":
     parser.add_argument("--window", help="representative period id in EXPERIMENT_WINDOWS.json (default: the "
                                           "event the static model was prepared for)")
     parser.add_argument("--intervals", type=int, help="stop after this many intervals (smoke test)")
+    parser.add_argument("--out-root", type=Path, help="directory under which to create the run")
     args = parser.parse_args()
     out, summary = run_event(args.static_dir, run_id=args.run_id, threads=args.threads, window=args.window,
-                             stop_after=args.intervals)
+                             stop_after=args.intervals, out_root=args.out_root)
     print(out)
     print(json.dumps({k: summary[k] for k in ("intervals_completed", "stopped", "timing_s", "engine_steps",
                                               "peak_rss_mb", "peak_flooded_area_m2")}, indent=1))

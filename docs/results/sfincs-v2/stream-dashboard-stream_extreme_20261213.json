@@ -1,0 +1,92 @@
+{
+ "run": "stream_extreme_20261213",
+ "intervals": 294,
+ "seq": [
+  0,
+  293
+ ],
+ "settings": {
+  "speed": 0.0,
+  "queue_size": 4,
+  "threads": 8,
+  "window": "extreme",
+  "note": "speed 0 sends as fast as backpressure allows; 600 s is the period a real-time 10-minute feed would allow"
+ },
+ "per_interval_s": {
+  "sent_to_published": {
+   "mean": 63.123,
+   "p95": 161.588,
+   "max": 189.014
+  },
+  "received_to_published": {
+   "mean": 26.916,
+   "p95": 70.006,
+   "max": 72.285
+  },
+  "dequeued_to_published": {
+   "mean": 4.58,
+   "p95": 11.714,
+   "max": 12.424
+  },
+  "queue_wait": {
+   "mean": 17.947,
+   "p95": 46.665,
+   "max": 48.568
+  },
+  "physics": {
+   "mean": 4.018,
+   "p95": 10.897,
+   "max": 11.605
+  },
+  "frame": {
+   "mean": 0.311,
+   "p95": 0.383,
+   "max": 0.436
+  },
+  "analysis": {
+   "mean": 0.039,
+   "p95": 0.124,
+   "max": 0.158
+  },
+  "display": {
+   "mean": 0.211,
+   "p95": 0.293,
+   "max": 0.881
+  }
+ },
+ "over_600s_period": 0,
+ "wall_s": {
+  "stream_total": 1347.1
+ },
+ "queue_length_max": 4,
+ "receiver_blocked_s_total": 1290.2,
+ "producer": {
+  "blocked_s": 1206.4,
+  "max_lateness_s": 1171.1
+ },
+ "input_checks": {
+  "duplicates": 0,
+  "gaps": 0,
+  "duplicate_messages": 0,
+  "unmapped_station_readings": 0,
+  "invalid_readings": 0,
+  "conflicting_readings": 0,
+  "malformed_lines": 0,
+  "conflicting_messages": 0
+ },
+ "peak_parent_rss_mb": 2721.75390625,
+ "equal_to_direct_run": {
+  "reference": "final_extreme",
+  "intervals_compared": 294,
+  "max_abs_flooded_area_m2": 0.0,
+  "max_abs_qext_m3": 0.0
+ },
+ "provenance": {
+  "raw_rows": "stream-dashboard-stream_extreme_20261213.ndjson",
+  "raw_sha256": "86bf9c74fec24795ca54e632c49c65c4361ea86a47ab4660f8ab29f7a4227328",
+  "rainfall_sha256": "dd29a864a4248c24213333fd8f08494fbe5d1f1dfcbceec877f61f87cc3e5aa7",
+  "git_commit_at_aggregation": "3d103c4256303c72ad41e3af2a7799b0ad352ece",
+  "aggregate": "python scripts/stream-latency.py stream_extreme_20261213 --reference final_extreme",
+  "definitions": "sent_to_published = published_at - sent_at; received/dequeued likewise; queue_wait = dequeued_at - queued_at; all per interval, Unix seconds"
+ }
+}
