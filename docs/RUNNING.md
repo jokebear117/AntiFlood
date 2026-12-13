@@ -8,28 +8,27 @@ Windows 11의 WSL2 Ubuntu 24.04.5에서 확인했다. 명령은 Ubuntu 터미널
 - WSL 메모리는 8GiB 이상을 권장한다. [측정한 메모리](RESULTS.md)를 고려한 권장치다.
 - 전달 데이터 폴더는 약 4.54GiB다. 전체 사건 한 번에 약 8GB의 출력이 추가될 수 있다. 기본 설치와 짧은 실행에 20GiB 이상을 권장한다. 세 모델의 전체 비교 실험에는 추가 공간이 필요하다.
 
-[필수 데이터와 전달 조건](../Dataset/README.md)을 확인하고 프로젝트 제공자가 지정한 소스 커밋과 `AntiFlood_Dataset/` 폴더를 준비한다. 소스를 복제할 때는 Git과 GitHub 접근이 필요하다. 아래 경로는 새 WSL 폴더에 설치하는 예이며 `release_commit`과 `data_dir`는 실제 값으로 바꾼다. Windows에 받은 폴더는 `/mnt/c/` 아래의 경로를 쓴다.
-
-Git이 없으면 먼저 `sudo apt update`와 `sudo apt install git ca-certificates`를 실행한다.
+[필수 데이터와 전달 조건](../Dataset/README.md)을 확인한다. 프로젝트 제공자가 지정한 소스 커밋을 사용하고, [README의 Google Drive 링크 자리](../README.md#설치-및-실행)에서 안내하는 `AntiFlood_Dataset/` 폴더를 받는다. 아래 경로는 새 WSL 폴더에 설치하는 예다. `release_commit`과 `data_dir`는 실제 값으로 바꾼다. Windows에 받은 폴더는 `/mnt/c/` 아래의 경로를 쓴다.
 
 ```bash
+sudo apt update
+sudo apt install git ca-certificates
 git clone https://github.com/jokebear117/AntiFlood.git ~/AntiFlood
 cd ~/AntiFlood
 release_commit='전달받은-커밋-ID'
 git checkout --detach "$release_commit"
 data_dir="$HOME/Downloads/AntiFlood_Dataset"
-cp -an "$data_dir/." Dataset/
+cp -a --update=none "$data_dir/raw" "$data_dir/processed" Dataset/
 ```
 
-`cp -an`은 Git에 이미 있는 경계와 배수 파일을 유지한다. `Dataset/processed/sfincs_v2/` 바로 아래에 `seoul_final/`과 `spatial_model/`이 있어야 한다. 전달 폴더에는 Replay가 없다. Simulation에서 사건을 끝까지 계산하면 Replay 탭에서 조회할 수 있다. 기존 v1.0.0 ZIP 전달 방식은 해당 태그의 [설치 안내](https://github.com/jokebear117/AntiFlood/blob/v1.0.0/docs/RUNNING.md)를 따른다.
+이 명령은 두 폴더를 합치면서 Git에 있는 경계와 배수 파일을 유지한다. 검증에는 Git의 매니페스트를 사용한다. `Dataset/processed/sfincs_v2/` 바로 아래에 `seoul_final/`과 `spatial_model/`이 있어야 한다. 전달 폴더에는 Replay가 없다. Simulation에서 사건을 끝까지 계산하면 Replay 탭에서 조회할 수 있다.
 
 ## 2. SFINCS와 Python 설치
 
 모든 명령을 저장소 루트에서 실행한다. `apt` 설치는 관리자 권한이 필요하고, 엔진 소스, Python 패키지, MapLibre를 받을 때 인터넷이 필요하다. 빌드 스크립트는 [Deltares 소스](https://github.com/Deltares/SFINCS/tree/9491715c5b384c77350bd5f262f1a9afb7f33040)의 커밋을 검사하고 [패치](../engine/sfincs/README.md)를 적용한다. 엔진과 가상환경을 현재 복제본 안에 설치한다.
 
 ```bash
-sudo apt update
-sudo apt install build-essential git ca-certificates patch python3 python3-venv \
+sudo apt install build-essential patch python3 python3-venv \
   gfortran autoconf automake libtool m4 pkg-config libnetcdf-dev libnetcdff-dev
 export SFINCS_ROOT="$PWD/outputs/engine"
 export SFINCS_LIBRARY="$SFINCS_ROOT/install/lib/libsfincs.so"
@@ -119,13 +118,22 @@ python scripts/stream-latency.py eval-extreme-reference --runs-root "$experiment
 
 ## 5. 문제가 생길 때
 
+- `cp: cannot stat` 또는 `Missing or changed inputs`가 나오면 `data_dir` 아래에 `raw/`와 `processed/`가 바로 있는지 확인한다. 잘못 복사한 파일이 있다면 오류에 표시된 파일을 전달본에서 다시 복사한다.
+- `venv` 생성 중 `ensurepip` 오류가 나면 `python3-venv` 설치를 확인한다. SFINCS 구성 중 Fortran 또는 NetCDF를 찾지 못하면 `gfortran`, `libnetcdf-dev`, `libnetcdff-dev`를 확인한다.
 - Run이 비활성화되면 모델 경로와 `ldd "$SFINCS_LIBRARY"`의 누락 항목을 확인한다. 빌드 오류는 `outputs/engine/` 아래 단계별 로그에 남는다.
 - 지도가 열리지 않으면 브라우저의 WebGL 2 지원과 MapLibre 설치를 확인한다. MapLibre를 처음 설치할 때 인터넷 연결이 필요하다.
 - 작은 합성 지형 검사인 `python scripts/check-sfincs.py 7`에는 정적 모델 제작용 패키지도 필요하다. 기존 검증 환경에서는 별도 가상환경에 프로젝트와 `hydromt_sfincs==2.0.0 pyflwdir ipython matplotlib openpyxl`을 설치했다. 별도 환경이 활성화된 상태에서 실행한다. 일반 재생과 계산에는 필요 없다.
 
-같은 컴퓨터의 분리한 WSL 디렉터리에서 새 빌드와 새 가상환경을 사용했다. 기존 결과 없이 실제 강우 네 구간과 제어 동작을 확인한 뒤 대표 Replay만 추가했다. 전체 사건 성능, 다른 컴퓨터, 원본에서의 정적 모델 재구축은 이번 설치 검증에 포함하지 않았다.
+## 6. 제출본 검증 범위
 
+같은 컴퓨터의 별도 WSL 디렉터리에 Git 소스와 전달용 데이터만 놓고 SFINCS를 새로 빌드했다. 새 Python 가상환경에 의존성을 설치했고, 동결 입력 검사와 API 키 없는 서버 시작을 확인했다. 기존 실행 결과와 Replay는 복사하지 않았다.
 
-## 6. 소프트웨어 이용 조건
+- Edge에서 Extreme rain 준비 10구간을 계산하면서 Run, Pause, Resume, Stop을 확인했다. Light rain 준비 3구간에서는 0보다 큰 관측 강우가 TCP로 들어왔고, 수심과 강우 지도 및 426개 행정동 분석이 갱신됐다.
+- 명령행의 Extreme rain TCP 검사도 준비 3구간을 완료했다.
+- 새 실험 환경에서 공간 병합 후보를 생성해 기존 기록과 같은 BFR 후보 6,071개, 단순 병합 후보 102,103개를 확인했다. 두 비교 모델 생성 명령, 수심 비교와 증분 집계 비교 명령의 진입점도 확인했다.
+
+검증은 같은 컴퓨터의 Ubuntu 24.04.5에서 진행했다. 전체 사건 재측정, 준비 구간 이후의 이벤트 재검증, 비교 모델 전체 재생과 원자료부터의 정적 모델 재구축은 별도 실험 범위다.
+
+## 7. 소프트웨어 이용 조건
 
 SFINCS의 [라이선스와 변경 사항](../engine/sfincs/README.md)은 엔진 디렉터리에 있다. MapLibre의 고지는 설치한 `web/vendor/LICENSE.txt`에 있다. S-Core가 저작권을 가진 에스코어 드림 글꼴은 원본 파일과 [재배포 고지](../web/fonts/LICENSE.png)를 함께 유지한다. AntiFlood 자체의 소프트웨어 라이선스는 지정되지 않았다.

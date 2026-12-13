@@ -14,6 +14,8 @@ __pycache__/
 /.claude/
 /.vscode/
 /.impeccable/
+/.review/
+/.idea/
 /AGENTS.md
 /CLAUDE.md
 /PRODUCT.md

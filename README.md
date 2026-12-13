@@ -27,7 +27,9 @@ AntiFlood는 서울시 관측소 47곳의 2022년 강우를 순서대로 재생�
 
 극한강우 294구간을 노트북 한 대에서 재생했을 때 균일 30m 모델의 큐 인출부터 서버 게시까지 평균 **4.183초**, 송신부터 게시까지 평균 **59.612초**가 걸렸다. 증분 집계는 구간 요약표와 같은 이벤트 1,286건을 감지했고, 프레임 접근은 587회에서 294회로 줄었다. 유지 상태는 715,914바이트로 요약표보다 82.1% 작았다.
 
-BFR 혼합 격자는 극한강우 침수 영역에서 기준 대비 평균 Jaccard 0.967을 기록했다. 같은 실행에서 엔진 시간은 1.1% 길어 기본 모델을 균일 30m로 유지했다. 이 비교는 두 모형의 일치도를 보여 준다. [알고리즘과 정보 손실](docs/ALGORITHMS.md), [측정 조건과 결과](docs/RESULTS.md)
+증분 집계와 구간 요약표의 수심, 침수 면적, Jaccard는 일치했고 윈도우 강우의 최대 절대 차이는 5.69×10⁻¹⁴mm였다.
+
+물리 보호 조건만 적용한 단순 병합은 세 사건에서 엔진 시간을 21.0~23.1% 줄였지만, 수심과 침수 영역이 균일 30m 기준 결과에서 더 크게 벗어났다. BFR 요약 통계량을 적용한 혼합 격자는 극한강우에서 기준 침수 영역과 평균 Jaccard 0.967을 기록했다. 엔진 시간 변화는 극한강우에서 1.1% 증가, 국지성 강우와 무강우에서 각각 1.4%, 0.1% 감소였다. 일관된 속도 이점이 확인되지 않아 기본 모델은 균일 30m로 유지했다. 수심과 침수 영역의 비교 기준은 균일 30m 모의 결과이며 실제 침수 관측의 검증 범위는 결과 문서에 정리했다. [알고리즘과 정보 손실](docs/ALGORITHMS.md), [측정 조건과 결과](docs/RESULTS.md)
 
 ## 시스템 아키텍처
 
@@ -48,20 +50,33 @@ AntiFlood가 30m 격자에서 강우 유출을 계산하고 외부 엔진 SFINCS
 
 ## 설치 및 실행
 
-Windows 11의 WSL2 Ubuntu 24.04에서 확인했다. Python 3.11 이상과 WebGL 2 브라우저가 필요하다. 소스는 Git으로 받고, 동결 모델과 강우 배열은 제공받은 `AntiFlood_Dataset/` 폴더에 들어 있다. [데이터 이용 조건](Dataset/README.md)을 확인한다. 기본 실행에는 API 키와 Replay가 필요 없다.
+지원 환경은 Windows의 WSL2 Ubuntu 24.04다. Windows 11의 WSL2 Ubuntu 24.04.5와 Python 3.12.3으로 확인했다. Python 3.11 이상과 WebGL 2 브라우저가 필요하며, WSL 메모리 8GiB와 여유 디스크 20GiB 이상을 권장한다. 기본 시뮬레이션과 침수 분석에는 API 키가 필요 없다.
+
+Ubuntu 터미널에서 Git을 설치하고 소스를 복제한다. `release_commit`에 제공받은 제출 커밋을 넣는다.
 
 ```bash
+sudo apt update
+sudo apt install git ca-certificates
 git clone https://github.com/jokebear117/AntiFlood.git ~/AntiFlood
 cd ~/AntiFlood
 release_commit='전달받은-커밋-ID'
 git checkout --detach "$release_commit"
-data_dir="$HOME/Downloads/AntiFlood_Dataset"
-cp -an "$data_dir/." Dataset/
 ```
 
-`data_dir`는 받은 폴더의 실제 WSL 경로로 바꾼다. `Dataset/processed/sfincs_v2/` 아래에 `seoul_final/`과 `spatial_model/`이 보여야 한다. [시스템 패키지](docs/RUNNING.md#2-sfincs와-python-설치)를 설치한 뒤 다음 명령을 실행한다.
+**Google Drive 데이터셋 링크** (공유 준비 후 제출자가 이 문구를 링크로 교체)
+
+받은 `AntiFlood_Dataset/`의 `raw/`와 `processed/`를 복제본의 `Dataset/`에 합친다. `data_dir`는 다운로드한 폴더의 실제 WSL 경로로 바꾼다. Windows에 저장했다면 `/mnt/c/` 아래 경로를 사용한다. [데이터 구성과 이용 조건](Dataset/README.md)
 
 ```bash
+data_dir="$HOME/Downloads/AntiFlood_Dataset"
+cp -a --update=none "$data_dir/raw" "$data_dir/processed" Dataset/
+```
+
+`Dataset/processed/sfincs_v2/` 바로 아래에 `seoul_final/`과 `spatial_model/`이 있어야 한다. 같은 터미널에서 시스템 패키지와 SFINCS, Python 의존성을 설치한다.
+
+```bash
+sudo apt install build-essential patch python3 python3-venv \
+  gfortran autoconf automake libtool m4 pkg-config libnetcdf-dev libnetcdff-dev
 export SFINCS_ROOT="$PWD/outputs/engine"
 export SFINCS_LIBRARY="$SFINCS_ROOT/install/lib/libsfincs.so"
 test -f "$SFINCS_LIBRARY" || bash scripts/build-sfincs.sh
@@ -73,4 +88,6 @@ python scripts/check-frozen-inputs.py
 python -m antiflood.api
 ```
 
-[대시보드](http://127.0.0.1:8000/)에서 Simulation의 Run을 누른다. [설치와 실행 안내](docs/RUNNING.md)에 저장 공간, 환경 설정, Replay와 Model 사용법, 실험 재현 명령을 정리했다.
+입력 검사가 `Frozen inputs OK`를 출력하면 [대시보드](http://127.0.0.1:8000/)의 Simulation에서 Extreme rain을 선택하고 Run을 누른다. 첫 구간이 게시되면 지도와 강우 및 침수 요약이 갱신된다. Pause, Resume, Stop은 구간 경계에서 확인할 수 있다.
+
+같은 컴퓨터의 분리된 WSL 복제본에서 새로 빌드한 SFINCS와 전달 데이터로 실행했다. API 키 없이 브라우저의 침수 지도와 실행 제어를 확인했고, 관측 강우가 들어올 때 API의 행정동 분석도 갱신됐다. [검증 범위, 설치 오류 해결과 실험 재현](docs/RUNNING.md)
