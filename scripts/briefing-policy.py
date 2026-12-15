@@ -4,7 +4,7 @@ Policies, all fed the same analysis.ndjson:
 - periodic_all: one request every event interval with every dong that has water or rain;
 - periodic_top3: one request every event interval with the three dongs whose flooded area changed most in 10 min;
 - decaying_window: the briefing monitor (decaying window + change detection), a request only after a detected change,
-  with the diversity-aware choice of up to three detailed dongs and the per-type aggregate of all changes;
+  with up to three ranked dongs, a possible additional example and the aggregate by type;
 - decaying_window_top3: the same monitor and requests with the earlier plain top-3 choice by score.
 Major events are the run's standing query events (events.ndjson: rapid growth, growth after rain decline, new
 flooding), defined before this comparison. An event counts as delivered when its dong is in a request sent within
@@ -15,7 +15,7 @@ are reported separately: a type in the aggregate does not mean any of its dongs 
 
 usage: python scripts/briefing-policy.py <run_id> [--llm]
   --llm  also send the decaying-window requests to Solar and write outputs/runs/<run_id>/briefing.ndjson for Replay.
-  Without it only the policy figures are updated; the briefing.ndjson and Solar figures of the last --llm run stay.
+  Without it the run gets briefing-policy.json with program results only. Solar runs use briefing-policy-solar.json.
 """
 
 from collections import Counter
@@ -91,7 +91,7 @@ def describe(calls, events):
 
 
 def selection(records, districts):
-    """How the detailed dongs of each request spread over change types and districts, and what the aggregate kept."""
+    """Diversity of the ranked slots only. The independent example has no ranked change type."""
     analyses = [r for r in records if r["kind"] == "analysis"]
     regions = {}
     detected_since, type_share, district_counts, type_counts, repeats, previous = [], [], [], {}, 0, set()
@@ -142,7 +142,10 @@ def main(run_id, use_llm):
     event_summaries = [s for s in summaries if not s["spinup"]][1:]
 
     ask = None
+    target = directory / ("briefing-policy-solar.json" if use_llm else "briefing-policy.json")
     if use_llm:
+        if target.exists() or (directory / "briefing.ndjson").exists():
+            raise SystemExit("Solar evidence already exists. Use a fresh run directory.")
         if not briefing.solar_configured():
             raise SystemExit("UPSTAGE_API_KEY is not set.")
         ask = briefing.ask_solar
@@ -159,9 +162,10 @@ def main(run_id, use_llm):
     physics_p95 = manifest["timing_s"]["interval_p95"]
     ordered = sorted(timings)
     result = {
-        "run": run_id, "intervals": len(summaries), "event_intervals": len(event_summaries),
+        "run": run_id, "mode": "solar" if use_llm else "program", "intervals": len(summaries), "event_intervals": len(event_summaries),
         "major_event_definition": "standing queries in events.ndjson (rapid_growth, growth_after_rain_decline, "
-                                  "new_flooding), delivered when the dong is sent within 30 min of the event",
+                                  "new_flooding), covered if the dong is selected within +/-30 min of the event",
+        "payload_definition": "initial JSON only, excluding prompts, tools and subsequent messages",
         "major_events": len(events),
         "config": {**briefing.DetectConfig().__dict__, "fast_alpha": briefing.FAST_ALPHA,
                    "slow_alpha": briefing.SLOW_ALPHA, "reference_s": briefing.REFERENCE_S,
@@ -186,7 +190,8 @@ def main(run_id, use_llm):
         "llm": None,
         "sources": {s: sum(r["source"] == s for r in sent) for s in ("llm", "mixed", "program")},
         "note": "decaying_window and decaying_window_top3 send the same payload format; they differ only in which "
-                "dongs fill the three detailed slots (top3 may also spend a slot on a Seoul-wide rain change)",
+                "dongs fill the three ranked slots (top3 can include a Seoul rain change). Selection describes "
+                "those slots only. Coverage and bytes include the additional example when present.",
     }
     if use_llm:
         analyses = [r for r in sent if r["kind"] == "analysis"]
@@ -201,13 +206,9 @@ def main(run_id, use_llm):
             "tokens": {k: sum(int((r.get("usage") or {}).get(k) or 0) for r in ok)
                        for k in ("prompt_tokens", "completion_tokens")},
         }
-        with (directory / "briefing.ndjson").open("w", encoding="utf-8") as out:
+        with (directory / "briefing.ndjson").open("x", encoding="utf-8") as out:
             for record in records:
                 out.write(json.dumps(record, ensure_ascii=False, separators=(",", ":")) + "\n")
-    target = ROOT / "docs/results/sfincs-v2" / f"briefing-policy-{run_id}.json"
-    if not use_llm and target.is_file():
-        kept = json.loads(target.read_text(encoding="utf-8"))
-        result["llm"], result["sources"] = kept.get("llm"), kept.get("sources")
     target.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({k: result[k] for k in ("policies", "monitor_cost", "llm")}, indent=1))
 

@@ -4,7 +4,7 @@
 
 ## 필요한 파일
 
-아래 경로는 모두 `Dataset/` 기준이다. Git에서 경계 두 개와 배수 자료 두 개를 받고, 전달 폴더에서 나머지 입력을 받는다. 양쪽 매니페스트는 동일하다. `AntiFlood_Dataset/`에서 `raw/`와 `processed/`를 복제본의 `Dataset/`에 합친다. 폴더째 넣으면 `Dataset/AntiFlood_Dataset/`로 중첩된다. 원본 기관의 최신 자료는 동결본과 해시가 다를 수 있다. [복사 명령](../docs/RUNNING.md#1-환경과-입력-준비)
+아래 경로는 모두 `Dataset/` 기준이다. 공개 저장소에는 서울 경계 두 파일과 검증용 매니페스트가 있다. 전체 실행에 필요한 나머지 입력은 별도 최종 제출 패키지에서 권한 범위에 따라 제공할 예정이다. 입력 검사는 저장소에 있는 매니페스트를 기준으로 한다. `AntiFlood_Dataset/`에서 `raw/`와 `processed/`를 복제본의 `Dataset/`에 합친다. 폴더째 넣으면 `Dataset/AntiFlood_Dataset/`로 중첩된다. 원본 기관의 최신 자료는 동결본과 해시가 다를 수 있다. [복사 명령](../docs/RUNNING.md#1-환경과-입력-준비)
 
 | 경로 | 내용과 용도 |
 | --- | --- |
@@ -20,22 +20,36 @@
 
 이 구성은 동결된 균일 30m 모델을 즉시 실행하고 30m/60m 비교 모델을 다시 만들 수 있다. 동결된 균일 30m 모델을 기관 원자료부터 다시 만들려면 전달 폴더에 없는 수치지형도, 건물과 하천 자료, 관측 수위, 시설 원자료가 별도로 필요하다. 실험 모델과 Replay는 별도 경로에 새로 생성한다. [실험 재현 절차](../docs/RUNNING.md#30m60m-비교-실험)
 
+브리핑 기능 검증에는 별도 전달 파일 `AntiFlood_Briefing_Replay.zip`을 사용할 수 있다. 대표 극한강우 실행의 동별 분석 두 파일만 담으며, 압축을 푼 위치를 검증 스크립트에 지정한다. 화면 Replay를 확인할 때는 별도 보관한 `AntiFlood_Replay.zip`을 쓸 수 있다. 대표 실행의 수심 프레임과 동별 기록을 담은 자료이며 동결 입력과 별개다. [최종본 재현 검사](../docs/RUNNING.md#최종본-재현-검사)에서 사용한 파일의 해시를 확인한다. 다른 사건의 비교에는 해당 실행 결과가 필요하다. [오프라인 검증 절차](../docs/RUNNING.md#2-저장된-결과로-오프라인-검증)
+
 ## 출처와 가공
+
+2026년 12월 15일에 확인한 공식 목록과 동결 모델이 기록한 출처를 구분했다. 공개 목록이 가리키는 자료와 모델 제작에 실제로 쓴 판본이 다를 수 있다. 자료별 판단은 [전달 범위](#전달-범위)를 따른다.
 
 | 제공 기관과 확보 경로 | 사용 방법과 이용 조건 |
 | --- | --- |
 | 서울특별시 [강우량 OA-1168](https://data.seoul.go.kr/dataList/OA-1168/S/1/datasetView.do), [과거 강우량 OA-22715](https://data.seoul.go.kr/dataList/OA-22715/F/1/datasetView.do) | 2022년 기록을 10분 단위로 정렬하고 좌표를 확인한 47곳을 사용했다. 두 출처의 관측과 결측 추정값을 품질 코드로 구분한다. 포털은 이용허락범위 제한 없음으로 표시한다. |
-| 통계청 [SGIS](https://sgis.mods.go.kr/view/pss/openDataIntrcn), [vuski 행정동 경계](https://github.com/vuski/admdongkor/tree/7360288277dfd12d74e54b959c59bdd66f852e3a/ver20220701) | 서울 시계와 2022년 7월 행정동을 선별해 셀 중심을 배정했다. SGIS 출처를 표시하고 행정동 가공물의 CC BY 4.0 고지를 유지한다. |
+| 국가데이터처 [SGIS 2025년 경계](https://www.data.go.kr/data/15129688/fileData.do), [vuski 행정동 경계](https://github.com/vuski/admdongkor/tree/7360288277dfd12d74e54b959c59bdd66f852e3a/ver20220701) | 2025년 서울 경계는 SGIS에서 선별했다. 2022년 7월 행정동 경계는 통계청 SGIS(공공누리 제1유형) 원자료를 가공한 vuski/admdongkor에서 추출했다. [출처 표시 조건](https://github.com/vuski/admdongkor/blob/master/LICENSE-DATA)과 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 고지를 유지한다. |
 | Bristol 대학교와 Fathom, Hawker 외의 [FABDEM V1-2](https://doi.org/10.5523/bris.s5hqmjcdj8yo2ibzi9b4ew3sn) | 서울 두 타일을 지도 지형과 재구성 지형의 보완에 사용한다. [제작자 고지](https://data.bris.ac.uk/datasets/s5hqmjcdj8yo2ibzi9b4ew3sn/readme.txt)와 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)에 따라 출처와 변경 사항을 밝히고 비상업 조건, 가공물의 동일조건 공유와 Copernicus 고지를 유지한다. |
-| 국토지리정보원 [수치지형도](https://www.data.go.kr/data/3049889/fileData.do), [브이월드](https://www.vworld.kr/) | 1:5,000 연속수치지형도의 등고선과 표고점으로 5m 지면을 복원하고 도로와 실폭하천을 격자화했다. 일반 수치지형도 목록은 이용 제한 없음으로 표시하지만 실제 내려받은 연속수치지형도 판본과 가공물의 반출 및 재배포 조건은 별도 확인이 필요하다. |
+| 국토지리정보원 [연속수치지형도](https://www.data.go.kr/data/15059721/fileData.do), [브이월드](https://www.vworld.kr/) | 1:5,000 연속수치지형도의 등고선과 표고점으로 5m 지면을 복원하고 도로와 실폭하천을 격자화했다. 연속수치지형도 목록은 공공누리 제1유형이다. [일반 수치지형도](https://www.data.go.kr/data/3049889/fileData.do)의 이용 조건과 구분한다. 동결 모델의 DS16~18과 실제 내려받은 도엽의 판본 및 취득 경로를 대조해야 한다. |
 | 국토교통부 [GIS건물통합정보](https://www.data.go.kr/data/15083092/fileData.do) | 브이월드 AL_D010 건물 윤곽을 격자화하고 지붕 유출 경로를 구성했다. 공공데이터포털은 공공누리 제1유형으로 출처 표시를 요구한다. 2026년 판본을 사용해 2022년 당시와 다를 수 있다. |
-| [ESA WorldCover 2021 v200](https://esa-worldcover.org/en/data-access) | 10m 토지 피복을 최근접 방식으로 변환했다. © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium. CC BY 4.0. |
-| 한강홍수통제소 [수위](https://www.hrfco.go.kr/sumun/waterlevelList.do), [관측소](https://www.data.go.kr/data/15117648/fileData.do), [단면](https://www.data.go.kr/data/15167458/fileData.do), [하천 자료](https://www.data.go.kr/data/15165046/fileData.do) | 하천 경계 수위와 위치를 연결했다. 수위 시계열을 포함하는 모델을 전달하기 전 제공처의 원자료와 가공물 이용 조건을 확인한다. |
-| 서울시 [펌프장 위치](https://data.seoul.go.kr/dataList/OA-21179/S/1/datasetView.do), [배수장 제원](https://data.seoul.go.kr/dataList/OA-15794/S/1/datasetView.do), [김응석과 이승현, 2022, 표 2](https://doi.org/10.9798/KOSHAM.2022.22.5.227) | 시설 위치를 변환하고 제원과 2014년 자치구 통계로 배수능력을 추정했다. 지도용 래스터에는 서울시 하수도정비기본계획의 지선 설계 강우강도를 사용했다. 포털의 현재 표시와 확보 당시 제원 자료의 공공누리 제4유형 기록이 달라 해당 판본의 변경 허용 여부를 확인해야 한다. 논문 원문은 배포하지 않는다. |
-| 서울시 [침수흔적도 OA-15636](https://data.seoul.go.kr/dataList/OA-15636/F/1/datasetView.do) | 2022년 8월 침수흔적을 모의 격자와 비교했다. 제출본에는 집계 수치만 남긴다. |
+| [ESA WorldCover 2021 v200](https://esa-worldcover.org/en/data-access) | [Zanaga 외, 2022](https://doi.org/10.5281/zenodo.7254221)의 10m 토지 피복을 최근접 방식으로 변환했다. © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium. CC BY 4.0. |
+| 한강홍수통제소 [수위](https://www.hrfco.go.kr/sumun/waterlevelList.do), [표준수문DB](https://www.data.go.kr/data/15083252/fileData.do), [관측소](https://www.data.go.kr/data/15117648/fileData.do), [단면](https://www.data.go.kr/data/15167458/fileData.do), [하천 자료](https://www.data.go.kr/data/15165046/fileData.do) | 하천 경계 수위와 위치를 연결했다. 표준수문DB와 관측소·단면·하천 공간정보 목록은 이용 제한 없음으로 표시한다. DS05에 기록된 실제 수위 취득 서비스의 조건과 시계열을 포함한 모델의 전달 범위는 별도로 확인한다. |
+| 서울시 [빗물펌프장 위치 OA-21179](https://data.seoul.go.kr/dataList/OA-21179/S/1/datasetView.do) | 동결 모델의 DS09다. 좌표를 변환해 위치를 연결했다. 서울 열린데이터광장은 이용 제한 없음으로 표시한다. |
+| 서울시 [배수펌프장 제원 OA-15794](https://data.seoul.go.kr/dataList/OA-15794/S/1/datasetView.do), [공공데이터포털의 같은 자료](https://www.data.go.kr/data/15051929/fileData.do) | [시설 연결](../src/antiflood/sfincs_v2/facilities.py)에서 제원을 대조하고 방류량 단위를 추정했다. 서울시 표시는 이용 제한 없음이지만 공공데이터포털에는 제3자 권리와 공공누리 제4유형(출처 표시, 상업적 이용 금지, 변경 금지)이 명시돼 있다. 동결 모델의 DS10에도 제4유형이 기록돼 있다. |
+| [김응석·이승현, 2022, 표 2](https://doi.org/10.9798/KOSHAM.2022.22.5.227) | 2014년 자치구별 통계(DS11)를 CSV로 정리했다. 지도용 배수 래스터에는 이 통계와 펌프 위치, 서울시 하수도정비기본계획의 지선 설계 강우강도를 사용했다. 논문 원문은 포함하지 않았다. |
+| 서울시 [침수흔적도 OA-15636](https://data.seoul.go.kr/dataList/OA-15636/F/1/datasetView.do) | 서울시 목록은 이용 제한 없음으로 표시한다. 2022년 8월 침수흔적을 모의 격자와 비교했고 저장소에는 집계 수치만 남겼다. |
 
 ## 전달 범위
 
-소프트웨어 사용 조건은 데이터에 자동으로 적용되지 않는다. 정적 모델에는 원본에서 가공한 건물 도형과 수위, 배수시설 정보도 들어 있다. 개별 자료를 열람할 수 있어도 결합한 모델과 Replay의 재배포 권한까지 확인된 것은 아니다. 공개 공유와 수업 제출 전에 제공 기관에 해당 판본의 가공 및 전달 허용 범위를 확인한다. 직접 취득이 필요한 경우 수신자가 해당 기관에서 이용 승인을 받아야 한다.
+동결 입력의 SHA-256 일치는 파일의 동일성을 확인한다. 이 검사로 가공이나 공개 재배포 권한을 판단할 수 없다. 소프트웨어와 원자료, 결합한 모델의 이용 조건은 각각 다르다.
 
-공식 목록에서 일반 수치지형도와 서울시 배수펌프장 정보의 현재 이용 조건을 확인했다. 작업에 사용한 연속수치지형도와 펌프 제원 판본에 같은 조건이 적용되는지는 확인하지 못했다. 모델에 들어 있는 한강 수위 시계열과 결합한 파생 모델도 전달 허용을 확인해야 한다. 로컬 데이터 폴더의 해시 검사는 파일이 동결 입력과 같은지 확인하는 절차다. [수치지형도](https://www.data.go.kr/data/3049889/fileData.do), [배수펌프장 정보](https://data.seoul.go.kr/dataList/OA-15794/S/1/datasetView.do)
+| 자료 | 공개 제출 전 확인할 사항 |
+| --- | --- |
+| 서울 경계 두 파일 | 서울 지역을 추출한 가공본이다. 2022년 행정동 경계는 © 통계청 SGIS, 가공 vuski (admdongkor), CC BY 4.0. 2025년 서울 경계는 국가데이터처 SGIS 2025년 행정구역 경계에서 추출했다. |
+| 배수 CSV와 표시용 래스터 | 논문 표의 재사용 범위와 설계 강우강도 출처 확인이 필요해 공개 파일에서 제외했다. 시설 제원을 연결한 계산 모델과 표시용 래스터는 출처가 다르다. |
+| FABDEM 타일, 지형과 지도 파생물 | 제작자 고지 파일을 함께 제공하고 가공 내역을 밝힌다. 비상업·동일조건 공유가 필요한 파생물이 다른 자료의 조건과 함께 배포 가능한지 확인한다. |
+| `seoul_final/`, `spatial_model/`, 실험 모델과 Replay | **공개 배포를 보류한다.** 제원 판본의 변경·재배포 가능 여부, 수위와 지형의 실제 취득 조건, 결합한 결과물에 적용되는 조건이 확인되지 않았다. 제원 원본을 제외해도 모델 안에 가공한 값이 남는다. |
+| 브리핑 검증용 동별 요약 | 원본 지형과 수심 지도가 없는 분석 요약이다. 원자료의 파생물 조건을 확인하고 지정된 두 파일만 사용한다. 계산 폴더 전체나 개인 설정을 포함하지 않는다. |
+
+공개 연구보고서에는 행정동별 지도 대신 집계 표를, 전체 Replay 화면 대신 지도 영역을 제외한 Solar 알림을 실었다. 공개 권한이 불분명한 입력은 제공 기관에 사용 판본과 가공 내용을 제시해 범위를 확인한다. 필요한 경우 이용자가 제공처에서 직접 취득한다. 그동안에는 [저장소에 포함된 측정 기록 검산](../docs/RUNNING.md#저장된-게시-시간-검산)으로 계산 환경 없이 주요 결과를 확인할 수 있다.

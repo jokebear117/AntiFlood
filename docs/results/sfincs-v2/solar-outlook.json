@@ -1,0 +1,1078 @@
+{
+  "protocol": "7571f9deed542d9c77bea149c774212333a2c77e",
+  "runtime": "5602e4e3ff1020d2017eb8498d1ef929973dc090",
+  "inputs_sha256": {
+    "extreme": {
+      "analysis.ndjson": "8ed6d703d3ddbebb1b4ef9f7087375f3ec1cbca52841de16f14670d75cf89980",
+      "analysis-regions.json": "be397aae8000816255a85ee983c6ab99b74e14c74ffd86be244fa2388ef81795"
+    },
+    "localized": {
+      "analysis.ndjson": "b1311bd3f147bfa4837856db485d4c077b6fc9300734f037cb6f97e6f5a771f1",
+      "analysis-regions.json": "be397aae8000816255a85ee983c6ab99b74e14c74ffd86be244fa2388ef81795"
+    }
+  },
+  "forecasts_sha256": "2922e219622b532cb73b23041aad1d9757fe46a36a3887ea5dd9c85277e69bbd",
+  "aggregate": {
+    "persistence": {
+      "n": 17,
+      "issued": 17,
+      "correct": 4,
+      "wrong": 13,
+      "matched": 11,
+      "matched_correct": 3,
+      "watchable": 17,
+      "top3": 3,
+      "rapid": 9,
+      "rapid_hit": 0
+    },
+    "trend": {
+      "n": 17,
+      "issued": 17,
+      "correct": 14,
+      "wrong": 3,
+      "matched": 11,
+      "matched_correct": 11,
+      "watchable": 17,
+      "top3": 5,
+      "rapid": 9,
+      "rapid_hit": 3
+    },
+    "program": {
+      "n": 17,
+      "issued": 9,
+      "correct": 7,
+      "wrong": 2,
+      "matched": 11,
+      "matched_correct": 3,
+      "watchable": 17,
+      "top3": 2,
+      "rapid": 9,
+      "rapid_hit": 2
+    },
+    "solar": {
+      "n": 17,
+      "issued": 16,
+      "correct": 12,
+      "wrong": 4,
+      "matched": 11,
+      "matched_correct": 8,
+      "watchable": 17,
+      "top3": 4,
+      "rapid": 9,
+      "rapid_hit": 6
+    },
+    "audit": {
+      "targets": {
+        "increase": 7,
+        "ease": 6,
+        "hold": 4
+      },
+      "reachable": 11,
+      "city_supported": 17,
+      "watch_supported": 17,
+      "best_guess_correct": 13,
+      "low_confidence": 1,
+      "low_confidence_correct": 1
+    },
+    "processing_ms": {
+      "persistence": 0.222,
+      "trend": 0.464,
+      "program": 31.044,
+      "solar_extra": 1.451
+    },
+    "solar_cost": {
+      "requests": 17,
+      "calls": 17,
+      "seconds": 11.4509,
+      "prompt_tokens": 29694,
+      "completion_tokens": 1717
+    }
+  },
+  "by_window": {
+    "extreme": {
+      "persistence": {
+        "n": 13,
+        "issued": 13,
+        "correct": 2,
+        "wrong": 11,
+        "matched": 7,
+        "matched_correct": 1,
+        "watchable": 13,
+        "top3": 2,
+        "rapid": 9,
+        "rapid_hit": 0
+      },
+      "trend": {
+        "n": 13,
+        "issued": 13,
+        "correct": 10,
+        "wrong": 3,
+        "matched": 7,
+        "matched_correct": 7,
+        "watchable": 13,
+        "top3": 2,
+        "rapid": 9,
+        "rapid_hit": 3
+      },
+      "program": {
+        "n": 13,
+        "issued": 8,
+        "correct": 6,
+        "wrong": 2,
+        "matched": 7,
+        "matched_correct": 2,
+        "watchable": 13,
+        "top3": 2,
+        "rapid": 9,
+        "rapid_hit": 2
+      },
+      "solar": {
+        "n": 13,
+        "issued": 12,
+        "correct": 10,
+        "wrong": 2,
+        "matched": 7,
+        "matched_correct": 6,
+        "watchable": 13,
+        "top3": 2,
+        "rapid": 9,
+        "rapid_hit": 6
+      },
+      "audit": {
+        "targets": {
+          "increase": 6,
+          "ease": 5,
+          "hold": 2
+        },
+        "reachable": 7,
+        "city_supported": 13,
+        "watch_supported": 13,
+        "best_guess_correct": 11,
+        "low_confidence": 1,
+        "low_confidence_correct": 1
+      },
+      "processing_ms": {
+        "persistence": 0.14,
+        "trend": 0.314,
+        "program": 24.224,
+        "solar_extra": 1.016
+      },
+      "solar_cost": {
+        "requests": 13,
+        "calls": 13,
+        "seconds": 9.2446,
+        "prompt_tokens": 23881,
+        "completion_tokens": 1313
+      }
+    },
+    "localized": {
+      "persistence": {
+        "n": 4,
+        "issued": 4,
+        "correct": 2,
+        "wrong": 2,
+        "matched": 4,
+        "matched_correct": 2,
+        "watchable": 4,
+        "top3": 1,
+        "rapid": 0,
+        "rapid_hit": 0
+      },
+      "trend": {
+        "n": 4,
+        "issued": 4,
+        "correct": 4,
+        "wrong": 0,
+        "matched": 4,
+        "matched_correct": 4,
+        "watchable": 4,
+        "top3": 3,
+        "rapid": 0,
+        "rapid_hit": 0
+      },
+      "program": {
+        "n": 4,
+        "issued": 1,
+        "correct": 1,
+        "wrong": 0,
+        "matched": 4,
+        "matched_correct": 1,
+        "watchable": 4,
+        "top3": 0,
+        "rapid": 0,
+        "rapid_hit": 0
+      },
+      "solar": {
+        "n": 4,
+        "issued": 4,
+        "correct": 2,
+        "wrong": 2,
+        "matched": 4,
+        "matched_correct": 2,
+        "watchable": 4,
+        "top3": 2,
+        "rapid": 0,
+        "rapid_hit": 0
+      },
+      "audit": {
+        "targets": {
+          "ease": 1,
+          "increase": 1,
+          "hold": 2
+        },
+        "reachable": 4,
+        "city_supported": 4,
+        "watch_supported": 4,
+        "best_guess_correct": 2,
+        "low_confidence": 0,
+        "low_confidence_correct": 0
+      },
+      "processing_ms": {
+        "persistence": 0.082,
+        "trend": 0.151,
+        "program": 6.819,
+        "solar_extra": 0.435
+      },
+      "solar_cost": {
+        "requests": 4,
+        "calls": 4,
+        "seconds": 2.2063,
+        "prompt_tokens": 5813,
+        "completion_tokens": 404
+      }
+    }
+  },
+  "dong_names": {
+    "1111051500": "종로구 청운효자동",
+    "1111053000": "종로구 사직동",
+    "1117062500": "용산구 한강로동",
+    "1120079000": "성동구 용답동",
+    "1121574000": "광진구 중곡1동",
+    "1121576000": "광진구 중곡3동",
+    "1123053600": "동대문구 용신동",
+    "1123054500": "동대문구 제기동",
+    "1126054000": "중랑구 면목4동",
+    "1126059000": "중랑구 상봉2동",
+    "1126065500": "중랑구 망우본동",
+    "1126069000": "중랑구 신내2동",
+    "1129058000": "성북구 돈암1동",
+    "1129062000": "성북구 정릉1동",
+    "1129077000": "성북구 장위2동",
+    "1129078000": "성북구 장위3동",
+    "1129081000": "성북구 석관동",
+    "1130554500": "강북구 송중동",
+    "1130555500": "강북구 송천동",
+    "1130563500": "강북구 수유3동",
+    "1132051300": "도봉구 창3동",
+    "1132051400": "도봉구 창4동",
+    "1132052100": "도봉구 도봉1동",
+    "1132069000": "도봉구 방학1동",
+    "1135056000": "노원구 월계1동",
+    "1135057000": "노원구 월계2동",
+    "1135058000": "노원구 월계3동",
+    "1135059500": "노원구 공릉1동",
+    "1135060000": "노원구 공릉2동",
+    "1135061100": "노원구 하계1동",
+    "1135061200": "노원구 하계2동",
+    "1135062500": "노원구 중계2·3동",
+    "1135063000": "노원구 상계1동",
+    "1135069500": "노원구 상계6·7동",
+    "1135072000": "노원구 상계10동",
+    "1138058000": "은평구 응암1동",
+    "1138062500": "은평구 역촌동",
+    "1138065000": "은평구 수색동",
+    "1138069000": "은평구 진관동",
+    "1141062000": "서대문구 홍제1동",
+    "1144071000": "마포구 연남동",
+    "1144074000": "마포구 상암동",
+    "1150053500": "강서구 등촌3동",
+    "1150061100": "강서구 발산1동",
+    "1150062000": "강서구 공항동",
+    "1150064000": "강서구 방화2동",
+    "1153052000": "구로구 구로1동",
+    "1153053000": "구로구 구로2동",
+    "1153055000": "구로구 구로4동",
+    "1153056000": "구로구 구로5동",
+    "1153075000": "구로구 개봉2동",
+    "1154551000": "금천구 가산동",
+    "1154567000": "금천구 시흥1동",
+    "1156054000": "영등포구 여의동",
+    "1156055000": "영등포구 당산1동",
+    "1156058500": "영등포구 도림동",
+    "1156060500": "영등포구 문래동",
+    "1159052000": "동작구 노량진2동",
+    "1159060500": "동작구 흑석동",
+    "1162059500": "관악구 청룡동",
+    "1162064500": "관악구 서원동",
+    "1162073500": "관악구 대학동",
+    "1165053100": "서초구 서초4동",
+    "1165054000": "서초구 잠원동",
+    "1165057000": "서초구 반포2동",
+    "1165062100": "서초구 방배4동",
+    "1165065100": "서초구 양재1동",
+    "1165065200": "서초구 양재2동",
+    "1165066000": "서초구 내곡동",
+    "1168060000": "강남구 대치1동",
+    "1168061000": "강남구 대치2동",
+    "1168070000": "강남구 세곡동",
+    "1171051000": "송파구 풍납1동",
+    "1171052000": "송파구 풍납2동",
+    "1171056600": "송파구 오륜동",
+    "1171063100": "송파구 가락1동",
+    "1171064200": "송파구 문정2동",
+    "1171064700": "송파구 위례동",
+    "1171067000": "송파구 잠실2동",
+    "1171071000": "송파구 잠실6동",
+    "1174056000": "강동구 고덕2동"
+  },
+  "evaluations": [
+    {
+      "window": "extreme",
+      "time": "2022-08-08T08:40:00+09:00",
+      "delta_m2": 262356.25,
+      "target": "increase",
+      "assumed": 1.4,
+      "realized": 0.574260573779961,
+      "matched": true,
+      "top": [
+        "1132051300",
+        "1135072000",
+        "1138058000"
+      ],
+      "largest": 16181.25,
+      "city_ok": true,
+      "local_ok": true,
+      "reachable": false,
+      "guess": "increase",
+      "unsure": false,
+      "forecasts": {
+        "persistence": [
+          "hold",
+          "1156054000"
+        ],
+        "trend": [
+          "increase",
+          "1138062500"
+        ],
+        "program": [
+          "increase",
+          "1156054000"
+        ],
+        "solar": [
+          "increase",
+          "1138062500"
+        ]
+      },
+      "watch_gain": {
+        "persistence": 5600.0,
+        "trend": 4493.75,
+        "program": 5600.0,
+        "solar": 4493.75
+      }
+    },
+    {
+      "window": "extreme",
+      "time": "2022-08-08T10:30:00+09:00",
+      "delta_m2": 127843.75,
+      "target": "increase",
+      "assumed": 0.5,
+      "realized": 0.3036014690627287,
+      "matched": true,
+      "top": [
+        "1132069000",
+        "1135072000",
+        "1156054000"
+      ],
+      "largest": 8231.25,
+      "city_ok": true,
+      "local_ok": true,
+      "reachable": true,
+      "guess": "increase",
+      "unsure": false,
+      "forecasts": {
+        "persistence": [
+          "hold",
+          "1135072000"
+        ],
+        "trend": [
+          "increase",
+          "1138069000"
+        ],
+        "program": [
+          "increase",
+          "1138069000"
+        ],
+        "solar": [
+          "increase",
+          "1138069000"
+        ]
+      },
+      "watch_gain": {
+        "persistence": 7581.25,
+        "trend": 3918.75,
+        "program": 3918.75,
+        "solar": 3918.75
+      }
+    },
+    {
+      "window": "extreme",
+      "time": "2022-08-08T11:50:00+09:00",
+      "delta_m2": 2672756.25,
+      "target": "increase",
+      "assumed": 0.0,
+      "realized": 8.449994796814364,
+      "matched": false,
+      "top": [
+        "1150061100",
+        "1150062000",
+        "1150064000"
+      ],
+      "largest": 491862.5,
+      "city_ok": true,
+      "local_ok": true,
+      "reachable": false,
+      "guess": "increase",
+      "unsure": false,
+      "forecasts": {
+        "persistence": [
+          "hold",
+          "1135072000"
+        ],
+        "trend": [
+          "hold",
+          "1135072000"
+        ],
+        "program": [
+          "increase",
+          "1130554500"
+        ],
+        "solar": [
+          "increase",
+          "1135063000"
+        ]
+      },
+      "watch_gain": {
+        "persistence": 12462.5,
+        "trend": 12462.5,
+        "program": 3831.25,
+        "solar": 5781.25
+      }
+    },
+    {
+      "window": "extreme",
+      "time": "2022-08-08T12:50:00+09:00",
+      "delta_m2": 12510862.5,
+      "target": "increase",
+      "assumed": 56.1,
+      "realized": 36.71299951816728,
+      "matched": false,
+      "top": [
+        "1165066000",
+        "1168070000",
+        "1171056600"
+      ],
+      "largest": 415975.0,
+      "city_ok": true,
+      "local_ok": true,
+      "reachable": false,
+      "guess": "increase",
+      "unsure": false,
+      "forecasts": {
+        "persistence": [
+          "hold",
+          "1150062000"
+        ],
+        "trend": [
+          "increase",
+          "1150062000"
+        ],
+        "program": [
+          "increase",
+          "1150062000"
+        ],
+        "solar": [
+          "increase",
+          "1171064700"
+        ]
+      },
+      "watch_gain": {
+        "persistence": -60750.0,
+        "trend": -60750.0,
+        "program": -60750.0,
+        "solar": 154737.5
+      }
+    },
+    {
+      "window": "extreme",
+      "time": "2022-08-08T13:50:00+09:00",
+      "delta_m2": -2804418.75,
+      "target": "ease",
+      "assumed": 2.0,
+      "realized": 1.9788782197379309,
+      "matched": true,
+      "top": [
+        "1123054500",
+        "1153056000",
+        "1165065200"
+      ],
+      "largest": 93200.0,
+      "city_ok": true,
+      "local_ok": true,
+      "reachable": true,
+      "guess": "ease",
+      "unsure": false,
+      "forecasts": {
+        "persistence": [
+          "hold",
+          "1150062000"
+        ],
+        "trend": [
+          "ease",
+          "1123053600"
+        ],
+        "program": [
+          "uncertain",
+          "1165062100"
+        ],
+        "solar": [
+          "ease",
+          "1165065200"
+        ]
+      },
+      "watch_gain": {
+        "persistence": -149162.5,
+        "trend": 1518.75,
+        "program": -10056.25,
+        "solar": 59912.5
+      }
+    },
+    {
+      "window": "extreme",
+      "time": "2022-08-08T14:50:00+09:00",
+      "delta_m2": -857181.25,
+      "target": "ease",
+      "assumed": 1.8,
+      "realized": 2.984612516239478,
+      "matched": true,
+      "top": [
+        "1120079000",
+        "1144071000",
+        "1156060500"
+      ],
+      "largest": 47368.75,
+      "city_ok": true,
+      "local_ok": true,
+      "reachable": true,
+      "guess": "ease",
+      "unsure": false,
+      "forecasts": {
+        "persistence": [
+          "hold",
+          "1150062000"
+        ],
+        "trend": [
+          "ease",
+          "1165065200"
+        ],
+        "program": [
+          "uncertain",
+          "1120079000"
+        ],
+        "solar": [
+          "ease",
+          "1165065200"
+        ]
+      },
+      "watch_gain": {
+        "persistence": 10662.5,
+        "trend": 20956.25,
+        "program": 23768.75,
+        "solar": 20956.25
+      }
+    },
+    {
+      "window": "extreme",
+      "time": "2022-08-08T15:50:00+09:00",
+      "delta_m2": -1253887.5,
+      "target": "ease",
+      "assumed": 7.0,
+      "realized": 1.69375410231571,
+      "matched": false,
+      "top": [
+        "1126059000",
+        "1153052000",
+        "1165053100"
+      ],
+      "largest": 103100.0,
+      "city_ok": true,
+      "local_ok": true,
+      "reachable": true,
+      "guess": "increase",
+      "unsure": false,
+      "forecasts": {
+        "persistence": [
+          "hold",
+          "1150062000"
+        ],
+        "trend": [
+          "increase",
+          "1126065500"
+        ],
+        "program": [
+          "increase",
+          "1153052000"
+        ],
+        "solar": [
+          "increase",
+          "1126065500"
+        ]
+      },
+      "watch_gain": {
+        "persistence": -57312.5,
+        "trend": -50306.25,
+        "program": 103100.0,
+        "solar": -50306.25
+      }
+    },
+    {
+      "window": "extreme",
+      "time": "2022-08-08T16:50:00+09:00",
+      "delta_m2": -1060050.0,
+      "target": "ease",
+      "assumed": 0.4,
+      "realized": 0.8120234971613728,
+      "matched": true,
+      "top": [
+        "1150062000",
+        "1153052000",
+        "1153053000"
+      ],
+      "largest": 20368.75,
+      "city_ok": true,
+      "local_ok": true,
+      "reachable": true,
+      "guess": "ease",
+      "unsure": false,
+      "forecasts": {
+        "persistence": [
+          "hold",
+          "1150062000"
+        ],
+        "trend": [
+          "ease",
+          "1153052000"
+        ],
+        "program": [
+          "uncertain",
+          "1162073500"
+        ],
+        "solar": [
+          "ease",
+          "1153052000"
+        ]
+      },
+      "watch_gain": {
+        "persistence": 11581.25,
+        "trend": 11375.0,
+        "program": -2900.0,
+        "solar": 11375.0
+      }
+    },
+    {
+      "window": "extreme",
+      "time": "2022-08-08T17:50:00+09:00",
+      "delta_m2": 9693793.75,
+      "target": "increase",
+      "assumed": 70.4,
+      "realized": 33.84906884940138,
+      "matched": false,
+      "top": [
+        "1135060000",
+        "1135069500",
+        "1138069000"
+      ],
+      "largest": 461325.0,
+      "city_ok": true,
+      "local_ok": true,
+      "reachable": false,
+      "guess": "increase",
+      "unsure": false,
+      "forecasts": {
+        "persistence": [
+          "hold",
+          "1150062000"
+        ],
+        "trend": [
+          "increase",
+          "1150062000"
+        ],
+        "program": [
+          "increase",
+          "1162073500"
+        ],
+        "solar": [
+          "increase",
+          "1132052100"
+        ]
+      },
+      "watch_gain": {
+        "persistence": -171206.25,
+        "trend": -171206.25,
+        "program": -50062.5,
+        "solar": 236387.5
+      }
+    },
+    {
+      "window": "extreme",
+      "time": "2022-08-08T18:50:00+09:00",
+      "delta_m2": -4239418.75,
+      "target": "ease",
+      "assumed": 1.3,
+      "realized": 0.9165757245790093,
+      "matched": true,
+      "top": [
+        "1129081000",
+        "1135059500",
+        "1144074000"
+      ],
+      "largest": 138300.0,
+      "city_ok": true,
+      "local_ok": true,
+      "reachable": true,
+      "guess": "ease",
+      "unsure": false,
+      "forecasts": {
+        "persistence": [
+          "hold",
+          "1150062000"
+        ],
+        "trend": [
+          "ease",
+          "1135069500"
+        ],
+        "program": [
+          "uncertain",
+          "1141062000"
+        ],
+        "solar": [
+          "ease",
+          "1174056000"
+        ]
+      },
+      "watch_gain": {
+        "persistence": -77850.0,
+        "trend": -141181.25,
+        "program": -11456.25,
+        "solar": -575.0
+      }
+    },
+    {
+      "window": "extreme",
+      "time": "2022-08-08T19:50:00+09:00",
+      "delta_m2": 9627500.0,
+      "target": "increase",
+      "assumed": 22.9,
+      "realized": 35.5218733350528,
+      "matched": false,
+      "top": [
+        "1154551000",
+        "1165065200",
+        "1165066000"
+      ],
+      "largest": 443225.0,
+      "city_ok": true,
+      "local_ok": true,
+      "reachable": false,
+      "guess": "increase",
+      "unsure": false,
+      "forecasts": {
+        "persistence": [
+          "hold",
+          "1150062000"
+        ],
+        "trend": [
+          "increase",
+          "1165065100"
+        ],
+        "program": [
+          "increase",
+          "1126054000"
+        ],
+        "solar": [
+          "increase",
+          "1165065100"
+        ]
+      },
+      "watch_gain": {
+        "persistence": 48500.0,
+        "trend": 217906.25,
+        "program": 1518.75,
+        "solar": 217906.25
+      }
+    },
+    {
+      "window": "extreme",
+      "time": "2022-08-08T20:50:00+09:00",
+      "delta_m2": 1135381.25,
+      "target": "hold",
+      "assumed": 63.6,
+      "realized": 36.14721708213986,
+      "matched": false,
+      "top": [
+        "1165057000",
+        "1171056600",
+        "1171064200"
+      ],
+      "largest": 197450.0,
+      "city_ok": true,
+      "local_ok": true,
+      "reachable": true,
+      "guess": "increase",
+      "unsure": false,
+      "forecasts": {
+        "persistence": [
+          "hold",
+          "1150062000"
+        ],
+        "trend": [
+          "increase",
+          "1171056600"
+        ],
+        "program": [
+          "increase",
+          "1162064500"
+        ],
+        "solar": [
+          "increase",
+          "1171063100"
+        ]
+      },
+      "watch_gain": {
+        "persistence": 13387.5,
+        "trend": 197450.0,
+        "program": -1793.75,
+        "solar": 113475.0
+      }
+    },
+    {
+      "window": "extreme",
+      "time": "2022-08-08T21:50:00+09:00",
+      "delta_m2": 964256.25,
+      "target": "hold",
+      "assumed": 24.1,
+      "realized": 25.491864834309315,
+      "matched": true,
+      "top": [
+        "1126065500",
+        "1165066000",
+        "1168061000"
+      ],
+      "largest": 196593.75,
+      "city_ok": true,
+      "local_ok": true,
+      "reachable": false,
+      "guess": "hold",
+      "unsure": true,
+      "forecasts": {
+        "persistence": [
+          "hold",
+          "1150062000"
+        ],
+        "trend": [
+          "hold",
+          "1168060000"
+        ],
+        "program": [
+          "uncertain",
+          "1165054000"
+        ],
+        "solar": [
+          "uncertain",
+          "1168060000"
+        ]
+      },
+      "watch_gain": {
+        "persistence": 43487.5,
+        "trend": 53500.0,
+        "program": 69775.0,
+        "solar": 53500.0
+      }
+    },
+    {
+      "window": "localized",
+      "time": "2022-08-17T13:30:00+09:00",
+      "delta_m2": -18856.25,
+      "target": "ease",
+      "assumed": 0.0,
+      "realized": 0.0,
+      "matched": true,
+      "top": [
+        "1130555500",
+        "1130563500",
+        "1171052000"
+      ],
+      "largest": 37.5,
+      "city_ok": true,
+      "local_ok": true,
+      "reachable": true,
+      "guess": "ease",
+      "unsure": false,
+      "forecasts": {
+        "persistence": [
+          "hold",
+          "1171067000"
+        ],
+        "trend": [
+          "ease",
+          "1130563500"
+        ],
+        "program": [
+          "uncertain",
+          "1171067000"
+        ],
+        "solar": [
+          "ease",
+          "1130563500"
+        ]
+      },
+      "watch_gain": {
+        "persistence": -4075.0,
+        "trend": 37.5,
+        "program": -4075.0,
+        "solar": 37.5
+      }
+    },
+    {
+      "window": "localized",
+      "time": "2022-08-17T15:10:00+09:00",
+      "delta_m2": 177856.25,
+      "target": "increase",
+      "assumed": 2.1,
+      "realized": 0.23861576941784263,
+      "matched": true,
+      "top": [
+        "1132051300",
+        "1135061100",
+        "1135072000"
+      ],
+      "largest": 30906.25,
+      "city_ok": true,
+      "local_ok": true,
+      "reachable": true,
+      "guess": "increase",
+      "unsure": false,
+      "forecasts": {
+        "persistence": [
+          "hold",
+          "1135069500"
+        ],
+        "trend": [
+          "increase",
+          "1135069500"
+        ],
+        "program": [
+          "increase",
+          "1132051400"
+        ],
+        "solar": [
+          "increase",
+          "1135069500"
+        ]
+      },
+      "watch_gain": {
+        "persistence": 668.75,
+        "trend": 668.75,
+        "program": 481.25,
+        "solar": 668.75
+      }
+    },
+    {
+      "window": "localized",
+      "time": "2022-08-17T16:30:00+09:00",
+      "delta_m2": -19000.0,
+      "target": "hold",
+      "assumed": 0.0,
+      "realized": 0.0,
+      "matched": true,
+      "top": [
+        "1135057000",
+        "1135061200",
+        "1135072000"
+      ],
+      "largest": 1968.75,
+      "city_ok": true,
+      "local_ok": true,
+      "reachable": true,
+      "guess": "ease",
+      "unsure": false,
+      "forecasts": {
+        "persistence": [
+          "hold",
+          "1135072000"
+        ],
+        "trend": [
+          "hold",
+          "1135072000"
+        ],
+        "program": [
+          "uncertain",
+          "1132069000"
+        ],
+        "solar": [
+          "ease",
+          "1132069000"
+        ]
+      },
+      "watch_gain": {
+        "persistence": 1968.75,
+        "trend": 1968.75,
+        "program": 862.5,
+        "solar": 862.5
+      }
+    },
+    {
+      "window": "localized",
+      "time": "2022-08-17T17:40:00+09:00",
+      "delta_m2": 4712.5,
+      "target": "hold",
+      "assumed": 0.0,
+      "realized": 0.0,
+      "matched": true,
+      "top": [
+        "1129078000",
+        "1135056000",
+        "1135058000"
+      ],
+      "largest": 8931.25,
+      "city_ok": true,
+      "local_ok": true,
+      "reachable": true,
+      "guess": "ease",
+      "unsure": false,
+      "forecasts": {
+        "persistence": [
+          "hold",
+          "1135072000"
+        ],
+        "trend": [
+          "hold",
+          "1129078000"
+        ],
+        "program": [
+          "uncertain",
+          "1135061200"
+        ],
+        "solar": [
+          "ease",
+          "1129078000"
+        ]
+      },
+      "watch_gain": {
+        "persistence": 175.0,
+        "trend": 8931.25,
+        "program": 868.75,
+        "solar": 8931.25
+      }
+    }
+  ]
+}

@@ -5,6 +5,7 @@ import logging
 import signal
 import subprocess
 import sys
+from datetime import datetime
 from threading import Lock
 from typing import Literal
 from uuid import uuid4
@@ -15,7 +16,8 @@ from pydantic import BaseModel
 
 from ..data import ROOT
 from ..experiment_windows import load_config
-from .briefing import read_briefing
+from .briefing import BriefingCursor, read_briefing
+from .config import INTERVAL_S
 from .dashboard import BUILTIN, archive_frame, archive_index, frame_grid, read_analysis, read_events, read_json
 from .model_view import ModelView
 from .xmi import library_path
@@ -35,6 +37,7 @@ class LiveSimulation:
         self.runs = output / "runs"
         self.static = dataset / "processed/sfincs_v2/seoul_final"
         self.model = ModelView(dataset)
+        self.briefing_cursor = BriefingCursor()
         self.lock = Lock()
         self.process = self.directory = self.window = None
         completed = (path for path in self.runs.glob("dashboard-*")
@@ -114,7 +117,11 @@ class LiveSimulation:
         for run_id, title in BUILTIN.items():
             directory = self.runs / run_id
             if (directory / "run_manifest.json").is_file() and (directory / "frames.nc").is_file():
-                yield {"id": run_id, "title": title}
+                run = read_json(directory / "run_manifest.json")
+                duration = datetime.fromisoformat(run["end"]) - datetime.fromisoformat(run["tref"])
+                if (not run["stopped"] and run["window"] == "extreme"
+                        and run["intervals_completed"] * INTERVAL_S == duration.total_seconds()):
+                    yield {"id": run_id, "title": title}
         titles = {item["id"]: item["title"] for item in windows()}
         for directory in sorted(self.runs.glob("dashboard-*"), key=lambda p: p.stat().st_mtime, reverse=True):
             manifest = directory / "run_manifest.json"
@@ -132,7 +139,8 @@ def live(request):
 @router.get("/setup")
 def setup(request: Request):
     grid = frame_grid(request.app.state.dataset) if (live(request).static / "manifest.json").is_file() else None
-    return {"windows": windows(), "available": live(request).available, "map": grid.display_metadata() if grid else None}
+    return {"windows": windows(), "available": live(request).available,
+            "map": grid.display_metadata() if grid else None}
 
 
 class StartRequest(BaseModel):
@@ -243,7 +251,19 @@ def events(request: Request, source: Literal["live", "replay"], run_id: str, unt
 def briefing(request: Request, source: Literal["live", "replay"], run_id: str, until: str | None = None):
     """Checked Solar situation items, the latest outlook and recent detected changes up to the shown interval."""
     try:
-        return read_briefing(run_directory(request, run_id, source), until)
+        directory = run_directory(request, run_id, source)
+        if source == "live":
+            current = state(request)
+            if current.get("id") != run_id or not current.get("frame"):
+                raise HTTPException(404, "No published frame yet.")
+            published = current["frame"]["time"]
+            if until is None or datetime.fromisoformat(until) > datetime.fromisoformat(published):
+                until = published
+        data = read_briefing(directory, until, cursor=live(request).briefing_cursor)
+        if "notices" in data:
+            # A prepared alert view already contains the evidence needed for display.
+            return {"notices": data["notices"], "pending": source == "live" and data["pending"]}
+        return data
     except ValueError as exc:
         raise HTTPException(422, "Give the time as an ISO 8601 timestamp.") from exc
 

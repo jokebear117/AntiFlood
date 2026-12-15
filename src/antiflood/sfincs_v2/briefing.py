@@ -1,29 +1,26 @@
 """Autonomous situation briefing on top of the per-interval dong summaries that stream_analysis writes.
 
 The briefing never touches the engine: it reads analysis.ndjson as the run appends it, keeps fixed-size state per dong,
-detects state changes, and asks Solar to interpret only when a change was detected. The program computes every fact
-(rain falling, extent growing, below the event peak, ...) from the simulated values. Solar starts from a summary,
-may look up the detail of candidate dongs with a read-only tool (at most MAX_TOOL_ROUNDS lookups), and then submits
-structured decisions: which insight describes Seoul, which dongs to report with which insight, the outlook direction
-and the evidence ids behind each. Solar writes no text: titles, region names, numbers, units, times, the rain
-scenario and state colours come from the program. A reply that breaks the tool schema is discarded as a whole; a
-decision whose insight lacks its facts or cites evidence outside its scope is replaced by a program decision built
-from the same facts. One briefing makes at most MAX_TOOL_ROUNDS + 1 Solar requests.
+detects state changes, and wakes the online investigator in solar_agent.py. The one-shot submit_briefing path
+below is kept for reproducing the earlier experiment. Live Solar queries a time-bounded in-memory snapshot,
+then decides whether to highlight a result. The program owns all measurements and the fallback.
 
 Decaying window: S = (1 - a) S + a x per stream record (10 minutes). When records are dt seconds apart the weight is
 1 - (1 - a)^(dt / 600), so the half-life stays fixed in simulated time. Fast a = 0.5 (half-life 10 min), slow a = 0.1
 (about 66 min); trend = fast - slow, a summary of the recent direction rather than a rate. Current values, the last
 three intervals, the event onset and peak are kept beside the averages, so smoothing never hides the latest state.
 
-Each briefing sends at most MAX_FOCUS dongs in detail. The first is the highest-scoring change; the remaining slots
+Each briefing starts with at most MAX_FOCUS candidates. The first is the highest-scoring change; remaining slots
 prefer, at similar scores, a different change type, another district, and dongs whose state moved since they were
-last briefed. Every change detected since the previous briefing is also sent as a compact per-type aggregate.
+last briefed. A city comparison can add one more dong, independently of that ranking. Every change detected
+since the previous briefing is also sent as a compact per-type aggregate.
 
 The 30-minute outlook is conditional on one Seoul-wide rain scenario (held or trend extended, never negative, at most
 1.5 times the present rate). No future state is simulated: the outlook is a direction (increase, hold, ease or
 uncertain) chosen from the directions the observed trends allow, valid for 30 simulated minutes.
 """
 
+from collections import deque
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 import json
@@ -47,10 +44,8 @@ HORIZON_MIN = 30
 MAX_FOCUS = 3
 RECENT = 3  # intervals of rain, area and depth kept per dong
 CANDIDATE_TTL_S = 1800.0  # a change left out of a full request waits at most 30 simulated minutes for the next one
-MIN_GAP_S = 20.0  # wall-clock seconds between Solar requests, whatever the replay speed
-TIMEOUT_S = 30.0  # one Solar request
-MAX_TOOL_ROUNDS = 2  # lookups before the submission is forced
-AGENT_BUDGET_S = 60.0  # wall-clock limit for all requests of one briefing
+MIN_GAP_S = 20.0  # wall-clock seconds between investigation starts
+TIMEOUT_S = 30.0  # shared by all calls in one investigation
 ENDPOINT = "https://api.upstage.ai/v1/chat/completions"
 CITY = "seoul"
 NEW_WINDOW_S = 1800.0  # flooding counts as new for 30 simulated minutes after its onset
@@ -58,7 +53,7 @@ PERSIST_S = 3600.0
 SAME_TYPE = 0.6  # score factor for a later slot whose main change type is already in the request
 SAME_DISTRICT = 0.85
 STALE = 0.5  # factor for a dong briefed before whose area and depth have hardly moved since
-CITY_SHIFT_M2 = 100_000.0  # Seoul-wide extent trend that counts as growth or recovery
+CITY_SHIFT_M2 = 100_000.0  # distinguish the observed 10-minute change from the smoothed outlook signal
 WIDESPREAD = 10  # dongs with new flooding since the last briefing
 UNEVEN = 3  # dongs growing or deepening (or receding) now that count as a Seoul-wide pattern
 
@@ -67,7 +62,8 @@ UNEVEN = 3  # dongs growing or deepening (or receding) now that count as a Seoul
 class DetectConfig:
     """Screening thresholds, set before looking at the comparison results; not calibrated warning levels."""
 
-    flooded_m2: float = 20_000.0  # a dong counts as flooded from 2 ha (same size as the new_flooding query)
+    flooded_m2: float = 20_000.0  # a dong counts as flooded from 2 ha
+    new_pixels_m2: float = 20_000.0  # area newly wet in one interval, matching the spatial standing query
     dry_m2: float = 5_000.0  # and as dry again below 0.5 ha
     growth_m2: float = 30_000.0  # fast average of flooded area above the slow one by 3 ha
     after_rain_m2: float = 10_000.0  # smaller growth still counts when rain is falling off
@@ -129,13 +125,13 @@ LABELS = {"regrowth": "재확대", "growth_after_rain_decline": "강우 감소 �
 # Program messages used when a reply item fails its checks or no reply came.
 TEMPLATES = {"regrowth": "축소 이후 침수 다시 확대",
              "growth_after_rain_decline": "강우 약화 뒤에도 침수 확대 지속",
-             "local_worsening": "주변과 달리 국지적으로 악화",
-             "uneven_recovery": "서울 전체 회복이 고르지 않음",
+             "local_worsening": "서울 전체는 줄지만 이 동은 면적 또는 수심 증가",
+             "uneven_recovery": "서울 침수 면적 감소, 일부 동은 악화",
              "mixed_local_changes": "확대와 축소가 동시에 나타남",
-             "scattered_worsening": "서울 면적은 유지, 일부 동은 악화",
+             "scattered_worsening": "서울 면적 변화는 작지만 일부 동은 악화",
              "depth_rising_as_extent_contracts": "면적은 줄고 평균 수심은 상승",
              "widespread_new_flooding": "여러 동에서 신규 침수 발생",
-             "new_flooding": "이 동에서 침수 시작",
+             "new_flooding": "최근 30분 내 침수 기준 도달",
              "extent_and_depth_rising": "침수 면적과 수심 함께 증가",
              "growth_with_rain": "강우 강화와 함께 침수 확대",
              "flood_growth": "침수 면적 계속 확대",
@@ -143,10 +139,10 @@ TEMPLATES = {"regrowth": "축소 이후 침수 다시 확대",
              "recovery_from_peak": "사건 정점 이후 면적 감소",
              "flood_receding": "침수 면적 계속 감소",
              "persistent_flooding": "약한 비에도 침수 지속",
-             "flooding_cleared": "침수 구역이 모두 사라짐",
+             "flooding_cleared": "침수 면적이 해소 기준 아래로 감소",
              "steady": "서울 전체 큰 변화 없음"}
 DIRECTIONS = ("increase", "hold", "ease", "uncertain")
-OUTLOOK_TEMPLATES = {"increase": "침수 확대 위험 지속", "hold": "침수 면적 유지 가능성",
+OUTLOOK_TEMPLATES = {"increase": "침수 면적 증가 가능성", "hold": "침수 면적 유지 가능성",
                      "ease": "강우 약화 시 회복 가능성", "uncertain": "전망 판단 어려움"}
 
 
@@ -277,6 +273,7 @@ class SituationMonitor:
         self.city_recent[:, -1] = (city_rain, city["flooded_m2"])
         self.latest = {"time": summary["time"], "seconds": now_s, "interval": summary["interval"], "rain": rain,
                        "area": area, "depth": depth, "change": np.asarray(r["change_m2"], dtype=np.float64),
+                       "new": np.asarray(r["new_m2"], dtype=np.float64),
                        "max_depth": np.asarray(r["max_depth_m"], dtype=np.float64), "city": city}
         if self.since_time is None:
             self.since_time = summary["time"]
@@ -361,7 +358,9 @@ class SituationMonitor:
 
     def worsening(self):
         c, now = self.config, self.latest
-        return (self.area.trend >= c.growth_m2) | ((self.depth.trend >= c.depth_m) & (now["area"] >= c.flooded_m2))
+        growing = (self.area.trend >= c.growth_m2) & (now["change"] > 0)
+        deeper = (self.depth.trend >= c.depth_m) & (now["depth"] > self.recent[2, -2])
+        return growing | (deeper & (now["area"] >= c.flooded_m2))
 
     def city_facts(self, aggregate):
         c, now = self.config, self.latest
@@ -374,9 +373,9 @@ class SituationMonitor:
         self.rain_facts(put, rain, slow, trend, self.city_rain.fast[0], self.city_recent[0, -2])
         area, before = now["city"]["flooded_m2"], self.city_recent[1, -2]
         change = area - before if not math.isnan(before) else 0.0
-        if self.city_area.trend[0] >= CITY_SHIFT_M2 and change > 0:
+        if change >= CITY_SHIFT_M2:
             put("flood_area_expanding", area, before, "m2", "now vs 10 min earlier")
-        if self.city_area.trend[0] <= -CITY_SHIFT_M2 and change < 0:
+        if change <= -CITY_SHIFT_M2:
             put("flood_area_contracting", area, before, "m2", "now vs 10 min earlier")
         if self.city_peak >= 1e6:
             if area >= 0.98 * self.city_peak:
@@ -389,7 +388,7 @@ class SituationMonitor:
         worse = int(self.worsening().sum())
         if worse >= UNEVEN:
             put("dongs_worsening", worse, UNEVEN, "dongs", "dongs growing or deepening now")
-        receding = int(self.episodes["receding"].active.sum())
+        receding = int((self.episodes["receding"].active & (now["change"] < 0)).sum())
         if receding >= UNEVEN:
             put("dongs_receding", receding, UNEVEN, "dongs", "dongs receding now")
         return facts
@@ -399,10 +398,10 @@ class SituationMonitor:
         c = self.config
         before = rain if math.isnan(before) else before
         if slow >= c.rain_min_mm_h and trend <= -c.rain_drop * slow and rain <= before and rain < slow:
-            put("rainfall_declining", rain, slow, "mm/h", "now vs last hour average")
+            put("rainfall_declining", rain, slow, "mm/h", "now vs slow exponential average")
         if fast >= c.rain_min_mm_h and trend >= max(c.rain_min_mm_h, c.rain_drop * slow) and rain >= before \
                 and rain > slow:
-            put("rainfall_rising", rain, slow, "mm/h", "now vs last hour average")
+            put("rainfall_rising", rain, slow, "mm/h", "now vs slow exponential average")
         if rain >= c.heavy_mm_h:
             put("heavy_rain", rain, c.heavy_mm_h, "mm/h", "now vs threshold")
         if rain < c.rain_min_mm_h:
@@ -441,12 +440,15 @@ class SituationMonitor:
             put("new_flooding", area, 0.0, "m2", "since onset")
         if age >= PERSIST_S and area >= c.flooded_m2 and "flood_area_contracting" not in facts:
             put("persistent_flooding", age / 60, PERSIST_S / 60, "min", "since onset")
-        if "regrowth" in types:
+        if "regrowth" in types and change > 0:
             put("regrowth", area, area - change, "m2", "growth after a recession in this event")
-        if "cleared" in types:
+        if "cleared" in types and area < c.dry_m2:
             put("flooding_cleared", area, c.dry_m2, "m2", "below the dry threshold for three intervals")
-        if ("flood_area_expanding" in facts or "mean_depth_rising" in facts) and "flood_area_contracting" in city:
-            put("local_worsening", area, area - change, "m2", "dong worsens while Seoul's extent contracts")
+        if "flood_area_contracting" in city:
+            if "flood_area_expanding" in facts:
+                put("local_worsening", area, area - change, "m2", "dong grows while Seoul's extent contracts")
+            elif "mean_depth_rising" in facts:
+                put("local_worsening", depth, before, "m", "dong mean depth rises while Seoul's extent contracts")
         return facts
 
     def aggregate(self):
@@ -495,9 +497,9 @@ class SituationMonitor:
         kind = "rise" if projected > now else "ease"
         verb = "강화" if kind == "rise" else "약화"
         return {"id": "S1", "kind": kind, "rain_mm_h": rounded(projected, 1),
-                "text": f"지난 1시간 추세대로 강우 {projected:.0f} mm/h까지 {verb}"}
+                "text": f"현재 추세대로 강우 {projected:.0f} mm/h까지 {verb}"}
 
-    def directions(self, city, scenario):
+    def directions(self, scenario):
         """Outlook directions the observed Seoul-wide trends allow under the scenario, most supported first.
 
         A direction is put first only when Seoul's extent already moves that way (or rain rises onto growing
@@ -505,7 +507,10 @@ class SituationMonitor:
         """
         if self.event_intervals < 3:
             return ["uncertain"]
-        up, down = "flood_area_expanding" in city, "flood_area_contracting" in city
+        # Keep the original trend test for the outlook, even at a turning point in the overview.
+        delta = self.city_recent[1, -1] - self.city_recent[1, -2]
+        up = self.city_area.trend[0] >= CITY_SHIFT_M2 and delta > 0
+        down = self.city_area.trend[0] <= -CITY_SHIFT_M2 and delta < 0
         kind = scenario["kind"]
         if kind == "rise" or (kind == "hold" and scenario["rain_mm_h"] >= self.config.rain_shift_mm_h):
             return ["increase", "uncertain", "hold"] if up else ["uncertain", "hold", "increase"] if down \
@@ -578,6 +583,21 @@ class SituationMonitor:
         self.since, self.since_time = {}, self.latest["time"]
         return context
 
+    def example(self):
+        """One current observation from all dongs, independent of candidate ranking or a model reply."""
+        now = self.latest
+        fresh = np.flatnonzero(self.onset == now["seconds"])
+        if len(fresh) >= WIDESPREAD:
+            i = fresh[np.argmax(now["change"][fresh])]
+            kind = "largest_gain_among_onsets"
+        else:
+            i = int(np.argmax(now["new"]))
+            if now["new"][i] < self.config.new_pixels_m2:
+                return None
+            kind = "largest_new_area"
+        return {"kind": kind, "region_id": self.items[i]["code"], "change_m2": float(now["change"][i]),
+                "new_m2": float(now["new"][i])}
+
     def context(self, focus):
         now, evidence = self.latest, {}
         now_s = now["seconds"]
@@ -597,11 +617,18 @@ class SituationMonitor:
         city = now["city"]
         city_facts = self.city_facts(aggregate)
         city_ids = [add("c", "rain_mm_h", city["rain_mm"] * 6, 1),
-                    add("c", "rain_hour_mm_h", self.city_rain.slow[0], 1),
+                    add("c", "rain_slow_mm_h", self.city_rain.slow[0], 1),
                     add("c", "area_m2", city["flooded_m2"], 0),
                     add("c", "change_m2", change(self.city_recent[1]), 0),
+                    add("c", "new_m2", city["new_m2"], 0), add("c", "receded_m2", city["receded_m2"], 0),
                     add("c", "peak_m2", self.city_peak, 0)]
         facts = {"c": city_facts}
+        example = self.example()
+        extra = None
+        if example and all(code != example["region_id"] for code, _, _ in focus):
+            # The comparison does not consume a slot or advance the ranking history.
+            extra = example["region_id"]
+            focus = [*focus, (extra, {"region": self.items[self.index[extra]]}, [])]
         regions = []
         for n, (code, item, types) in enumerate(focus, 1):
             if code == CITY:
@@ -610,9 +637,10 @@ class SituationMonitor:
                 continue
             i, p = self.index[code], f"r{n}"
             ids = [add(p, "area_m2", now["area"][i], 0), add(p, "change_m2", now["change"][i], 0),
-                   add(p, "peak_m2", self.peak[i], 0), add(p, "depth_m", now["depth"][i], 2),
+                   add(p, "new_m2", now["new"][i], 0), add(p, "peak_m2", self.peak[i], 0),
+                   add(p, "depth_m", now["depth"][i], 2),
                    add(p, "depth_change_m", change(self.recent[2, :, i]), 2),
-                   add(p, "rain_mm_h", now["rain"][i], 1), add(p, "rain_hour_mm_h", self.rain.slow[i], 1)]
+                   add(p, "rain_mm_h", now["rain"][i], 1), add(p, "rain_slow_mm_h", self.rain.slow[i], 1)]
             facts[p] = self.region_facts(i, types, city_facts)
             last = None
             if not math.isnan(self.sent_at[i]):
@@ -633,7 +661,10 @@ class SituationMonitor:
                                        "depth_m": series(self.recent[2, :, i], 2)},
                             "last_briefed": last}})
         scenario = self.scenario()
-        directions = self.directions(city_facts, scenario)
+        directions = self.directions(scenario)
+        details = {r["region_id"]: r["payload"] for r in regions if r["region_id"] != CITY}
+        if extra:
+            details[extra].pop("detected")  # this example was selected independently of the detection queue
         payload = {
             "time_kst": now["time"][:16].replace("T", " "),
             "city": {"values": {k: evidence[k] for k in city_ids}, "facts": [f"c.{name}" for name in city_facts],
@@ -641,22 +672,21 @@ class SituationMonitor:
                      "peak_min_ago": minutes_since(now_s, self.city_peak_at),
                      "recent": {"rain_mm_h": series(self.city_recent[0], 1),
                                 "area_m2": series(self.city_recent[1], 0)}},
-            "aggregate": {"since_kst": self.since_time[11:16], "dongs_with_changes": affected,
+            "aggregate": {"since_kst": self.since_time[11:16], "dongs_with_changes": affected, "example": example,
                           "by_type": [{k: t[k] for k in ("type", "new", "ongoing", "active", "districts",
                                                          "area_change_m2")} for t in aggregate]},
-            "candidates": [{"region_id": r["region_id"], "district": r["region"]["district"],
-                            "detected": r["detected"], "flooded_m2": r["values"]["flooded_m2"],
-                            "change_m2": r["values"]["change_m2"]} for r in regions if r["region_id"] != CITY],
+            "candidates": [{**r["payload"], "district": r["region"]["district"]}
+                           for r in regions if r["region_id"] != CITY],
             "rain_scenario": {"id": scenario["id"], "text": scenario["text"]},
             "outlook_directions": directions,
             "previous": self.previous,
         }
-        # The detail of each candidate is a snapshot of this interval; the lookup tool serves it from here.
-        details = {r["region_id"]: r["payload"] for r in regions if r["region_id"] != CITY}
         return {"time": now["time"], "interval": now["interval"], "payload": payload, "details": details,
+                "extra_region": extra,
                 "evidence": evidence,
                 "facts": facts, "regions": {r["region_id"]: r for r in regions}, "city_ids": city_ids,
                 "scenario": scenario, "directions": directions, "aggregate": aggregate, "affected": affected,
+                "example_region": self.items[self.index[example["region_id"]]] if example else None,
                 "since": self.since_time}
 
     def remember(self, briefing):
@@ -666,48 +696,32 @@ class SituationMonitor:
                          "outlook": briefing["outlook"]["direction"]}
 
 
-INSIGHT_TABLE = "\n".join(f"  {name}: {' + '.join(needs) or 'no other change'}"
-                          + (", Seoul's extent neither expanding nor contracting" if name in FLAT else "")
-                          + (" (overview only)" if name in CITY_ONLY else " (developments only)"
-                             if name in REGION_ONLY else "") for name, needs in INSIGHTS.items())
+# Frozen prompt shared by the two comparison arms. In production the example is always included,
+# so the outside-candidate condition is false and only submit_briefing is available.
+SYSTEM = f"""Select what to highlight in a Seoul flood simulation updated every 10 minutes.
+The program computes facts, writes all text and numbers, and already displays the city change and aggregate.example.
+Use submit_briefing to make three decisions. No causal, safety or real-world risk claims.
 
-SYSTEM = f"""You decide what the analysis panel of a flood control display for Seoul reports. A hydraulic simulation
-reports every 10 minutes and the program has already computed every value and fact. You choose; the program writes
-every title, place name and number on the display.
+- overview: choose from city.insights. Describe simultaneous onsets, opposing changes, or the relation between
+  rainfall and flooding when supported. Never generalise one dong to Seoul.
+- developments: the panel shows ONE local finding. Choose one candidate's region_id and one of its insights
+  that adds to the overview and the fixed example. Prefer a countertrend, a depth/area contrast, or continuing
+  growth as rain falls. Do not repeat the overview type or the same dong/type from previous. Use [] if none adds.
+- outlook: choose a Seoul direction from outlook_directions (most supported first), conditional on rain_scenario
+  for {HORIZON_MIN} minutes. If signals conflict, use uncertain. This is not a forecast.
 
-Input JSON, a summary of this interval:
-- city: Seoul-wide values (id -> value), the facts that hold, the insights those facts support, minutes since the
-  event peak and the last three intervals (oldest first). A value id ends in its unit (m2, m, mm_h); change = the
-  last 10 minutes, hour = last hour average, peak = largest this event.
-- aggregate: every change the program detected since the previous briefing, by type. new = dongs where it was detected
-  in this window, ongoing = of those, still holding now, active = dongs where it holds now.
-- candidates: up to {MAX_FOCUS} dongs with detected changes: region_id, district, detected types, flooded area (m2)
-  and its change over the last 10 minutes.
-- rain_scenario: one Seoul-wide rain assumption for the next {HORIZON_MIN} minutes, not a forecast for any dong.
-- outlook_directions: the outlook directions the data allows, most supported first.
-- previous: your previous briefing.
+city and candidates list the facts and values you can cite. Use only exact evidence_ids from the same scope
+(c.* for Seoul, the candidate's rN.* for a local finding). Cite the decisive facts, not every value.
+change_m2 = net change since the last interval. new_m2 = previously dry area now flooded, even in an already
+flooded dong. new_flooding means a recent crossing of the area threshold. rain_slow = slow exponential mean.
+aggregate.by_type counts detections since the last briefing. Its example can be outside the candidate list.
 
-Tools:
-- inspect_regions(region_ids): returns, for candidate dongs, their facts, value ids, the insights their facts support,
-  recent intervals, minutes since flood onset and since the event peak, and their values when last briefed. Only an
-  inspected dong may get a development. Inspect the candidates you may report; one lookup is normally enough and you
-  get at most {MAX_TOOL_ROUNDS}.
-- submit_briefing: your decisions.
-
-Decide:
-- overview: the insight from city.insights that best describes Seoul now: areas moving differently, a pattern shared
-  by many dongs, rain and flooding moving apart, a turn from growth to recovery. Never generalise one dong to Seoul.
-  Use "steady" only when nothing changed citywide.
-- developments: 0 to {MAX_FOCUS} inspected dongs, most important first, each with an insight from that dong's insights
-  that says something the overview and the previous briefing did not. Never give two items the same insight_type: a
-  pattern several dongs share belongs in the overview. Leave a dong out when it adds nothing new.
-- outlook: a direction from outlook_directions for Seoul as a whole if the rain scenario happens. Use "uncertain" when
-  evidence is thin or signals conflict. Falling rain does not mean flooding eases at once.
-- evidence_ids: the fact and value ids the decision rests on, from its own scope: "c.*" for the overview and the
-  outlook, "c.*" or that dong's ids for a development.
-Insight requirements (facts that must all hold in the item's scope):
-{INSIGHT_TABLE}
+The candidates already include recent history (oldest first), rainfall, mean depth, onset and peak.
+If aggregate.example is outside the candidates, inspect_regions can reveal its history and supported insights.
+Look it up only if that history could change the finding. You may report that extra dong only after a lookup.
+Otherwise submit directly. You have one lookup at most, on the same snapshot.
 """
+
 
 ITEM = {"insight_type": {"type": "string", "enum": list(INSIGHTS)},
         "evidence_ids": {"type": "array", "items": {"type": "string"}}}
@@ -715,18 +729,13 @@ SUBMIT = {"type": "function", "function": {
     "name": "submit_briefing", "description": "Submit the decisions for this interval.",
     "parameters": {"type": "object", "properties": {
         "overview": {"type": "object", "properties": ITEM, "required": list(ITEM)},
-        "developments": {"type": "array", "maxItems": MAX_FOCUS, "items": {
+        "developments": {"type": "array", "maxItems": 1, "items": {
             "type": "object", "properties": {"region_id": {"type": "string"}, **ITEM},
             "required": ["region_id", *ITEM]}},
         "outlook": {"type": "object", "properties": {
             "direction": {"type": "string", "enum": list(DIRECTIONS)}, "evidence_ids": ITEM["evidence_ids"]},
             "required": ["direction", "evidence_ids"]}},
         "required": ["overview", "developments", "outlook"]}}}
-INSPECT = {"type": "function", "function": {
-    "name": "inspect_regions", "description": "Read the detail of candidate dongs at this briefing's time.",
-    "parameters": {"type": "object", "properties": {
-        "region_ids": {"type": "array", "items": {"type": "string"}, "minItems": 1, "maxItems": MAX_FOCUS}},
-        "required": ["region_ids"]}}}
 
 # The wording checks below score stored free-text replies of earlier versions (scripts/briefing-quality.py).
 # Live replies carry no text since Solar returns structured decisions only.
@@ -795,13 +804,13 @@ def wording(text):
 def cited(item, allowed, prefixes):
     """The item's evidence ids when each is a known id of its own scope, else None."""
     ids = item.get("evidence_ids")
-    if not isinstance(ids, list) or not all(
+    if not isinstance(ids, list) or not ids or not all(
             isinstance(i, str) and i in allowed and i.split(".", 1)[0] in prefixes for i in ids):
         return None
     return ids
 
 
-OVERVIEW_TITLES = {"flood_growth": "서울 전역 침수 면적 확대", "flood_receding": "서울 전역 침수 면적 감소",
+OVERVIEW_TITLES = {"flood_growth": "서울 전체 침수 면적 증가", "flood_receding": "서울 전체 침수 면적 감소",
                    "deepening": "서울 전역 평균 수심 상승", "recovery_from_peak": "사건 정점 이후 서울 면적 감소"}
 
 
@@ -823,9 +832,9 @@ def check_insight(item, scope, facts, prefix, allowed):
         return None, f"{insight} lacks {missing[0]}"
     if insight in FLAT and ({"flood_area_expanding", "flood_area_contracting"} & set(facts)):
         return None, f"{insight} while Seoul's extent moves"
-    ids = cited(item, allowed, {prefix, "c"})
+    ids = cited(item, allowed, {prefix})
     if ids is None:
-        return None, "evidence id unknown or outside the item's scope"
+        return None, "missing, hidden or out-of-scope evidence"
     needed = [f"{prefix}.{need}" for need in INSIGHTS[insight]]
     return {"insight_type": insight, "title": title_for(insight, scope), "detail": "",
             "evidence_ids": list(dict.fromkeys(needed + ids))}, None
@@ -884,12 +893,8 @@ def program_outlook(context):
             "evidence_ids": [f"c.{name}" for name in context["facts"]["c"]][:4], "source": "program"}
 
 
-def compose(reply, context, inspected=None):
-    """Checked briefing from Solar's decisions (None: no reply). Failing decisions are rebuilt by the program.
-
-    inspected: the dongs whose detail Solar looked up; a development for any other dong is rejected. None skips the
-    rule (decisions not made through the lookup tool, as in tests).
-    """
+def compose(reply, context):
+    """Validate Solar's decisions or build the program briefing from the same facts."""
     dropped = []
     reply = reply if isinstance(reply, dict) else {}
     allowed = set(context["evidence"]) | {f"{p}.{name}" for p, facts in context["facts"].items() for name in facts}
@@ -907,16 +912,11 @@ def compose(reply, context, inspected=None):
         "developments", [])}
     failed = []
     items = reply.get("developments") if isinstance(reply.get("developments"), list) else []
-    seen = set()
-    for raw in items[:MAX_FOCUS]:
+    for raw in items[:1]:
         region = raw.get("region_id") if isinstance(raw, dict) else None
         info = context["regions"].get(region) if isinstance(region, str) else None
-        if info is None or region == CITY or region in seen:
-            dropped.append("development: unknown or repeated region")
-            continue
-        seen.add(region)
-        if inspected is not None and region not in inspected:
-            dropped.append("development: region not inspected")
+        if info is None or region == CITY:
+            dropped.append("development: unknown region")
             continue
         item, reason = check_insight(raw, region, context["facts"][info["prefix"]], info["prefix"], allowed)
         if reason is None and item["insight_type"] in used:
@@ -932,9 +932,9 @@ def compose(reply, context, inspected=None):
         developments.append({"region_id": region, **item})
         used.add(item["insight_type"])
     if not reply:
-        failed = [code for code in context["regions"] if code != CITY]
+        failed = [r["region_id"] for r in context["payload"]["candidates"]]
     for region in failed:
-        if len(developments) >= MAX_FOCUS:
+        if developments:
             break
         info = context["regions"][region]
         insight = choose_insight(context["facts"][info["prefix"]], region, avoid=used)
@@ -956,10 +956,24 @@ def compose(reply, context, inspected=None):
 
 def display(briefing, context):
     """Attach program-owned names, values, the scenario and the outlook's validity to a checked briefing."""
+    # The city comparison is independent of the selected finding. It survives omissions and API failures.
+    example = context["payload"]["aggregate"]["example"]
+    overview = briefing["overview"]
+    overview["change_m2"] = context["evidence"]["c.change_m2"]
+    if example:
+        overview["example"] = {**example, "region": context["example_region"]}
     for item in briefing["developments"]:
         info = context["regions"][item["region_id"]]
         item["region"] = info["region"]
         item["values"] = info["values"]
+        recent = info["payload"]["recent"]
+        rain, depth = recent["rain_mm_h"][-2:], recent["depth_m"][-2:]
+        if None not in rain + depth:
+            item["detail"] = (f"10분간 강우 강도 {rain[0]:g} → {rain[1]:g} mm/h, "
+                              f"평균 수심 {depth[0]:g} → {depth[1]:g} m")
+        if item["insight_type"] == "local_worsening":
+            local = context["facts"][info["prefix"]]["local_worsening"]
+            item["title"] = "서울 전체와 달리 침수 면적 증가" if local["unit"] == "m2" else "서울 면적 감소 중 평균 수심 상승"
     when = datetime.fromisoformat(context["time"])
     briefing["outlook"].update({"assumption": context["scenario"]["text"], "scenario": context["scenario"]["kind"],
                                 "rain_mm_h": context["scenario"]["rain_mm_h"], "horizon_min": HORIZON_MIN,
@@ -992,7 +1006,7 @@ def reply_problem(reply):
     overview, developments, outlook = reply.get("overview"), reply.get("developments"), reply.get("outlook")
     if not isinstance(overview, dict) or not isinstance(developments, list) or not isinstance(outlook, dict):
         return "overview, developments or outlook missing or of the wrong type"
-    if len(developments) > MAX_FOCUS:
+    if len(developments) > 1:
         return "too many developments"
 
     def ids_ok(item):
@@ -1009,26 +1023,6 @@ def reply_problem(reply):
     return None
 
 
-class Inspector:
-    """The read-only lookup tool: serves candidate details from the context snapshot taken for this briefing."""
-
-    def __init__(self, context):
-        self.details = context["details"]
-        self.seen = []
-
-    def __call__(self, region_ids):
-        regions, repeated, unknown = {}, [], []
-        for code in dict.fromkeys(region_ids):
-            if code in self.seen:
-                repeated.append(code)
-            elif code in self.details and len(self.seen) < MAX_FOCUS:
-                self.seen.append(code)
-                regions[code] = self.details[code]
-            else:
-                unknown.append(code)
-        return {"regions": regions, "already_returned": repeated, "not_candidates": unknown}
-
-
 def post(messages, tools, choice, timeout):
     body = {"model": os.getenv("UPSTAGE_MODEL", "solar-mini4"), "temperature": 0.1, "max_tokens": 1000,
             "messages": messages, "tools": tools, "tool_choice": choice}
@@ -1043,72 +1037,26 @@ def post(messages, tools, choice, timeout):
         raise SolarError(type(exc).__name__) from exc
 
 
-def tool_calls(data, tools):
-    """(call, name, arguments) for each tool call of a response; ReplyError unless all are permitted and well formed."""
-    try:
-        message = data["choices"][0]["message"]
-        calls = message.get("tool_calls")
-    except (KeyError, IndexError, TypeError, AttributeError) as exc:
-        raise ReplyError("no message") from exc
-    if not isinstance(calls, list) or not calls:
-        raise ReplyError("no tool call")
-    permitted = {tool["function"]["name"] for tool in tools}
-    out = []
-    for call in calls:
-        function = call.get("function") if isinstance(call, dict) else None
-        name = function.get("name") if isinstance(function, dict) else None
-        if name not in permitted:
-            raise ReplyError(f"tool not permitted: {name!r}")
-        try:
-            arguments = json.loads(function.get("arguments") or "{}")
-        except (TypeError, ValueError) as exc:
-            raise ReplyError("arguments not JSON") from exc
-        if not isinstance(arguments, dict):
-            raise ReplyError("arguments not an object")
-        out.append((call, name, arguments))
-    return message, out
-
-
-def ask_solar(payload, inspect=None, timeout=TIMEOUT_S, budget_s=AGENT_BUDGET_S):
-    """Bounded tool-use loop; returns (submit_briefing arguments, meta). Raises SolarError or ReplyError.
-
-    Solar sees the summary and may call inspect_regions; each lookup's observation goes back to it as a tool message.
-    After MAX_TOOL_ROUNDS lookups, or when no inspect callable is given, only submit_briefing is offered and forced.
-    """
-    deadline = time.monotonic() + budget_s
+def ask_solar(payload, timeout=TIMEOUT_S):
+    """All candidate observations arrive together. Accept exactly one structured action."""
     messages = [{"role": "system", "content": SYSTEM},
                 {"role": "user", "content": json.dumps(payload, ensure_ascii=False, separators=(",", ":"))}]
-    usage, steps = {}, []
-    for step in range(MAX_TOOL_ROUNDS + 1):
-        final = inspect is None or step == MAX_TOOL_ROUNDS
-        tools = [SUBMIT] if final else [INSPECT, SUBMIT]
-        choice = {"type": "function", "function": {"name": "submit_briefing"}} if final else "required"
-        left = deadline - time.monotonic()
-        if left < 1.0:
-            raise SolarError("time budget spent")
-        data = post(messages, tools, choice, min(timeout, left))
-        for key, value in (data.get("usage") or {}).items() if isinstance(data, dict) else ():
-            if isinstance(value, int):
-                usage[key] = usage.get(key, 0) + value
-        message, calls = tool_calls(data, tools)
-        submitted = next((arguments for _, name, arguments in calls if name == "submit_briefing"), None)
-        if submitted is not None:
-            problem = reply_problem(submitted)
-            if problem:
-                raise ReplyError(problem)
-            return submitted, {"usage": usage, "requests": step + 1, "steps": steps}
-        messages.append({"role": "assistant", "content": message.get("content") or "",
-                         "tool_calls": [call for call, _, _ in calls]})
-        for call, _, arguments in calls:
-            ids = arguments.get("region_ids")
-            if not isinstance(ids, list) or not all(isinstance(i, str) for i in ids):
-                raise ReplyError("region_ids not a list of strings")
-            observation = inspect(ids)
-            steps.append({"tool": "inspect_regions", "region_ids": ids, "returned": list(observation["regions"]),
-                          "observation_bytes": payload_bytes(observation)})
-            messages.append({"role": "tool", "tool_call_id": call.get("id"),
-                             "content": json.dumps(observation, ensure_ascii=False, separators=(",", ":"))})
-    raise ReplyError("no submission")
+    choice = {"type": "function", "function": {"name": "submit_briefing"}}
+    data = post(messages, [SUBMIT], choice, timeout)
+    try:
+        calls = data["choices"][0]["message"]["tool_calls"]
+        if not isinstance(calls, list) or len(calls) != 1:
+            raise ReplyError("expected one submission")
+        function = calls[0]["function"]
+        if function["name"] != "submit_briefing":
+            raise ReplyError("unexpected tool")
+        reply = json.loads(function["arguments"])
+    except (KeyError, IndexError, TypeError, ValueError) as exc:
+        raise ReplyError("invalid submission") from exc
+    problem = reply_problem(reply)
+    if problem:
+        raise ReplyError(problem)
+    return reply, {"usage": data.get("usage") or {}, "requests": 1}
 
 
 def payload_bytes(payload):
@@ -1123,23 +1071,22 @@ def analyse(monitor, context, ask=ask_solar):
     """
     began = time.perf_counter()
     record = {"kind": "analysis", "time": context["time"], "interval": context["interval"],
-              "regions_sent": [code for code in context["regions"] if code != CITY],
-              "detected": {code: info["detected"] for code, info in context["regions"].items()},
+              "regions_sent": [r["region_id"] for r in context["payload"]["candidates"]],
+              "extra_region": context["extra_region"],
+              "detected": {code: info["detected"] for code, info in context["regions"].items()
+                           if code != context["extra_region"]},
               "request_bytes": payload_bytes(context["payload"]),
               "created_utc": datetime.now(timezone.utc).isoformat(timespec="seconds")}
-    reply, inspected, extra = None, None, {"status": "program"}
+    reply, extra = None, {"status": "program"}
     if ask is not None:
-        inspector = Inspector(context)
         try:
-            reply, meta = ask(context["payload"], inspector)
-            inspected = set(inspector.seen)
-            extra = {"status": "ok", "usage": meta.get("usage") or {}, "requests": meta.get("requests"),
-                     "steps": meta.get("steps") or [], "reply": reply}
+            reply, meta = ask(context["payload"])
+            extra = {"status": "ok", "usage": meta["usage"], "requests": meta["requests"], "reply": reply}
         except ReplyError as exc:
             extra = {"status": "invalid", "error": str(exc)}
         except SolarError as exc:
             extra = {"status": "failed", "error": str(exc)}
-    briefing, dropped = compose(reply, context, inspected)
+    briefing, dropped = compose(reply, context)
     monitor.remember(briefing)
     parts = [briefing["overview"], briefing["outlook"], *briefing["developments"]]
     sources = {part["source"] for part in parts}
@@ -1170,10 +1117,11 @@ class LiveBriefing:
     def __init__(self, directory, config=DetectConfig()):
         self.directory = directory
         self.config = config
-        self.lock = threading.Lock()
+        self.lock = threading.RLock()
         self.wake = threading.Event()
         self.finished = threading.Event()
         self.monitor = None
+        self.agent = None
         self.output = None
         self.threads = []
 
@@ -1190,6 +1138,8 @@ class LiveBriefing:
             self.output.flush()
 
     def follow(self):
+        from .solar_agent import OnlineAgent
+
         source = self.directory / "analysis.ndjson"
         try:
             while not (source.is_file() and (self.directory / "analysis-regions.json").is_file()):
@@ -1198,6 +1148,7 @@ class LiveBriefing:
                 time.sleep(0.5)
             monitor = SituationMonitor(read_regions(self.directory), self.config)
             self.output = (self.directory / "briefing.ndjson").open("a", encoding="utf-8")
+            self.agent = OnlineAgent(monitor.items)
             self.monitor = monitor
             buffer = ""
             with source.open(encoding="utf-8") as stream:
@@ -1210,8 +1161,12 @@ class LiveBriefing:
                         summary, buffer = json.loads(buffer), ""
                         with self.lock:
                             detections = self.monitor.add(summary)
+                            self.agent.observe(summary, self.monitor, detections)
+                            if self.agent.view is not None:
+                                self.write(self.agent.view)
+                            if detections:
+                                self.write(detection_record(summary, detections))
                         if detections:
-                            self.write(detection_record(summary, detections))
                             self.wake.set()
                     elif self.done():
                         break
@@ -1222,8 +1177,10 @@ class LiveBriefing:
             self.wake.set()
 
     def respond(self):
-        ask = ask_solar if solar_configured() else None
-        gap_s = MIN_GAP_S if ask else 0.0
+        from .solar_agent import decide
+
+        enabled = solar_configured()
+        gap_s = MIN_GAP_S if enabled else 0.0
         last = -gap_s
         while True:
             self.wake.wait()
@@ -1237,14 +1194,21 @@ class LiveBriefing:
                 continue
             with self.lock:
                 context = self.monitor.take() if self.monitor.dirty else None
+                snapshot = self.agent.snapshot
             if context is not None:
                 last = time.monotonic()
                 # The marker tells the dashboard a Solar request is in flight; it only exists while one runs.
                 marker = self.directory / PENDING
-                if ask is not None:
-                    marker.touch()
+                if enabled:
+                    marker.write_text(context["time"], encoding="utf-8")
                 try:
-                    record = analyse(self.monitor, context, ask)
+                    record = analyse(self.monitor, context, None)
+                    if enabled:
+                        decision = decide(snapshot)
+                        record["agent"] = decision
+                        with self.lock:
+                            self.agent.commit(decision)
+                            self.write(self.agent.view)
                 except Exception as exc:  # an internal fault must not stop later briefings; it is logged and recorded
                     log.exception("briefing for %s failed", context["time"])
                     record = {"kind": "error", "time": context["time"], "interval": context["interval"],
@@ -1259,7 +1223,7 @@ class LiveBriefing:
                     return
                 self.wake.set()
 
-    def close(self, timeout=AGENT_BUDGET_S + 5):
+    def close(self, timeout=TIMEOUT_S + 5):
         for thread in self.threads:
             thread.join(timeout)
         if self.output is not None:
@@ -1302,31 +1266,76 @@ PENDING = "briefing-pending"
 DERIVED = "briefing-structured.ndjson"
 
 
-def read_briefing(directory, until=None, shown=6):
-    """Latest briefing, the latest attempt and recent detected changes up to a time."""
+class BriefingCursor:
+    """Keep only the complete, displayable prefix of a live append-only briefing log."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.prefix = None
+
+    def read(self, path, limit, shown):
+        with self.lock, path.open("rb") as source:
+            stat = os.fstat(source.fileno())
+            key = (path, stat.st_dev, stat.st_ino, shown)
+            # One detection record per interval, with at least one distinct (time, type) group.
+            batches = deque(maxlen=shown * 2)
+            latest, count, notices = None, 0, None
+            if self.prefix:
+                previous, through, offset, recent, last, total, view = self.prefix
+                if (previous == key and offset <= stat.st_size
+                        and (limit is None or (through is not None and through <= limit))):
+                    source.seek(offset)
+                    batches.extend(recent)
+                    latest, count, notices = last, total, view
+            checkpoint = None
+            while True:
+                offset = source.tell()
+                line = source.readline()
+                if not line or not line.endswith(b"\n"):
+                    break
+                if not line.strip():
+                    continue
+                record = json.loads(line)
+                if limit is not None and datetime.fromisoformat(record["time"]) > limit:
+                    # A slower Solar reply for an earlier frame may follow this record.
+                    # Include it in this response but re-read from here when the map advances.
+                    if checkpoint is None:
+                        checkpoint = (key, limit, offset, tuple(batches), latest, count, notices)
+                    continue
+                if record["kind"] == "notices":
+                    if notices is None or record["time"] >= notices["time"]:
+                        notices = record
+                elif record["kind"] == "detections" and record["detections"]:
+                    batches.append(record["detections"])
+                    count += len(record["detections"])
+                elif record["kind"] == "analysis" and "overview" in record:
+                    if latest is None or record["time"] >= latest["time"]:
+                        latest = record
+            self.prefix = checkpoint or (key, limit, offset, tuple(batches), latest, count, notices)
+            return latest, [event for batch in batches for event in batch], count, notices
+
+
+def read_briefing(directory, until=None, shown=6, *, cursor=None):
+    """Latest briefing and recent detected changes up to the shown interval."""
     path = directory / DERIVED
     if not path.is_file():
         path = directory / "briefing.ndjson"
+    limit = datetime.fromisoformat(until) if until else None
     marker = directory / PENDING
-    # A marker older than one request timeout is left from a stopped run.
-    pending = until is None and marker.is_file() and time.time() - marker.stat().st_mtime < AGENT_BUDGET_S + 5
+    pending = False
+    if cursor is not None or limit is None:
+        try:
+            started = marker.read_text(encoding="utf-8")
+            pending = (time.time() - marker.stat().st_mtime < TIMEOUT_S + 5
+                       and (limit is None or bool(started) and datetime.fromisoformat(started) <= limit))
+        except FileNotFoundError:
+            pass
     result = {"configured": solar_configured(), "pending": pending, "briefing": None, "attempt": None, "events": []}
     if not path.is_file():
         return result
-    limit = datetime.fromisoformat(until) if until else None
-    events, latest = [], None
-    with path.open(encoding="utf-8") as source:
-        for line in source:
-            if not line.strip():
-                continue
-            record = json.loads(line)
-            if limit is not None and datetime.fromisoformat(record["time"]) > limit:
-                continue
-            if record["kind"] == "detections":
-                events.extend(record["detections"])
-            elif record["kind"] == "analysis" and "overview" in record:
-                if latest is None or record["time"] >= latest["time"]:
-                    latest = record
+    latest, events, count, notices = (cursor or BriefingCursor()).read(path, limit, shown)
+    if notices is not None:
+        result["notices"] = notices
     if latest is not None:
         result["attempt"] = {k: latest.get(k) for k in ("time", "status", "source", "created_utc")}
         outlook = dict(latest["outlook"])
@@ -1340,5 +1349,5 @@ def read_briefing(directory, until=None, shown=6):
     groups = list(dict.fromkeys((e["time"], e["type"]) for e in events))[-shown * 2:]
     keep = set(groups)
     result["events"] = [e for e in events if (e["time"], e["type"]) in keep]
-    result["event_count"] = len(events)
+    result["event_count"] = count
     return result

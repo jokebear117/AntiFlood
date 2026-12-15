@@ -5,7 +5,7 @@
 @font-face { font-family: "AF Helvetica Extended"; font-weight: 400; font-display: swap; src: local("HelveticaNeueLTStd-Ex"), url("./fonts/local/HelveticaNeueLTStd-Ex.otf") format("opentype"); }
 @font-face { font-family: "AF Helvetica Extended"; font-weight: 500; font-display: swap; src: local("HelveticaNeueLTStd-MdEx"), url("./fonts/local/HelveticaNeueLTStd-MdEx.otf") format("opentype"); }
 @font-face { font-family: "AF Helvetica Extended"; font-weight: 700; font-display: swap; src: local("HelveticaNeueLTStd-BdEx"), url("./fonts/local/HelveticaNeueLTStd-BdEx.otf") format("opentype"); }
-/* Hangul only appears when a question or stored record is in Korean. */
+/* Korean labels and stored records. */
 @font-face { font-family: "S-Core Dream"; font-weight: 400; font-display: swap; unicode-range: U+1100-11FF, U+3130-318F, U+AC00-D7A3; src: url("./fonts/SCDream4.otf") format("opentype"); }
 @font-face { font-family: "S-Core Dream"; font-weight: 500; font-display: swap; unicode-range: U+1100-11FF, U+3130-318F, U+AC00-D7A3; src: url("./fonts/SCDream5.otf") format("opentype"); }
 @font-face { font-family: "S-Core Dream"; font-weight: 700; font-display: swap; unicode-range: U+1100-11FF, U+3130-318F, U+AC00-D7A3; src: url("./fonts/SCDream6.otf") format("opentype"); }
@@ -157,37 +157,141 @@ progress:indeterminate { opacity: .45; }
 #model-values dt { color: var(--text-secondary); }
 #model-values dd { text-align: right; overflow-wrap: anywhere; }
 
-.dock { position: absolute; bottom: var(--inset); left: var(--inset); right: calc(var(--panel) + 2 * var(--inset)); display: grid; justify-items: center; pointer-events: none; }
-.dock details { --ring: linear-gradient(90deg, #7FA6E3, #A99BD6, #E2A1AB, #E6C07E, #93C7A3, #7FA6E3);
-  pointer-events: auto; width: min(420px, 100%); border: 1px solid transparent; border-radius: 24px;
-  background: linear-gradient(var(--canvas), var(--canvas)) padding-box, var(--ring) 0 0 / 200% 100% border-box;
-  box-shadow: -8px 0 16px -10px rgba(127, 166, 227, .45), 8px 0 16px -10px rgba(226, 161, 171, .45), 0 4px 14px -8px rgba(230, 192, 126, .4);
-  interpolate-size: allow-keywords; transition: width .28s cubic-bezier(.3, .9, .3, 1), border-radius .28s ease-out; }
-.dock details[open] { width: min(560px, 100%); border-radius: 20px; }
-.dock details::details-content { height: 0; overflow: clip; transition: height .28s cubic-bezier(.3, .9, .3, 1), content-visibility .28s allow-discrete; }
-.dock details[open]::details-content { height: auto; }
-/* The ring moves only while a Solar request is in flight. */
-.dock details[data-pending] { animation: solar-request 2.4s linear infinite; }
-@keyframes solar-request { to { background-position: 0 0, -200% 0; } }
-.dock summary { display: flex; gap: 12px; align-items: center; padding: 8px 14px 8px 18px; min-height: 46px; border-radius: inherit; }
-.brand { display: inline-flex; gap: 6px; align-items: center; flex: none; }
-.brand strong { font-weight: 500; }
-.dock summary > span:not(.brand) { flex: 1; min-width: 0; color: var(--text-secondary); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.dock details[open]:not([data-pending]) #analysis-status { visibility: hidden; }
-.dock details[open] .icon { transform: rotate(180deg); }
-.dock-log { display: grid; gap: 6px; max-height: min(44dvh, 420px); overflow: auto; overscroll-behavior: contain; padding: 0 8px 8px; font-size: 14px; line-height: 20px; }
-.dock-log section { padding: 12px 14px; border-radius: 12px; background: var(--surface); }
-.dock-log h3 { margin-bottom: 4px; color: var(--text-secondary); font-size: 13px; line-height: 18px; }
-.dock-log ol { padding: 0; list-style: none; }
-.dock-log li { padding: 6px 0; }
-.dock-log li:first-child { padding-top: 2px; }
-.dock-log li:last-child { padding-bottom: 0; }
-.dock-log .lead { font-size: 20px; line-height: 28px; font-weight: 500; word-break: keep-all; overflow-wrap: anywhere; }
-.dock-log .secondary { margin-top: 2px; }
-.item-head { display: flex; gap: 8px; align-items: baseline; color: var(--text-secondary); }
-.item-head strong { font-weight: 500; color: var(--ink); white-space: nowrap; }
-.item-head time { margin-left: auto; white-space: nowrap; }
+.dock {
+  --bar: 48px;
+  position: absolute; bottom: var(--inset); left: var(--inset); right: calc(var(--panel) + 2 * var(--inset));
+  display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; pointer-events: none;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", var(--font-ui);
+  letter-spacing: -.02em; font-size: 15px; line-height: 21px;
+}
 
+/* The list keeps its reading width throughout the transition. Only the shell and the
+   bottom control stretch, so the text never has to wrap at an intermediate width. */
+.dock details {
+  --side: max(6px, (100% - 394px) / 2);
+  --radius: 24px;
+  --spread: 270ms cubic-bezier(.42, 0, .2, 1) 38ms;
+  --light: linear-gradient(112deg, #9763ff 3%, #7751ff 16%, #5697ff 29%, #6ad9ff 40%, #945bff 55%, #cc77ff 67%, #ff82b4 81%, #9873ff 97%);
+  width: min(456px, 100%); min-width: 0; position: relative; isolation: isolate;
+  display: flex; flex-direction: column-reverse; interpolate-size: allow-keywords;
+  transform-origin: bottom center; transition: transform .32s cubic-bezier(.2, 1.4, .3, 1);
+}
+.dock details[open] {
+  --side: 0px;
+  --radius: 34px;
+  --spread: 430ms cubic-bezier(.18, 1.16, .3, 1);
+}
+.dock details.presenting:not([open]) {
+  --side: 0px;
+  --radius: 28px;
+  --spread: 390ms cubic-bezier(.17, 1.06, .3, 1);
+}
+.dock details:not([open], [aria-busy="true"]):has(#analysis-time:empty) {
+  --side: max(6px, (100% - 272px) / 2);
+}
+.dock details:has(summary:active) { transform: scale(.982); transition-duration: 85ms; }
+.dock details::before, .dock details::after {
+  content: ""; position: absolute; inset: 0 var(--side); pointer-events: none;
+  border-radius: var(--radius); transition: inset-inline var(--spread), border-radius var(--spread), opacity .3s;
+}
+.dock details::before {
+  z-index: -2; inset: -4px calc(var(--side) - 4px); border-radius: calc(var(--radius) + 4px);
+  background: var(--light) 45% center / 142% 100%; filter: blur(8px); opacity: .83;
+}
+.dock details::after {
+  z-index: -1; background: white; box-shadow: 0 4px 16px rgb(45 32 91 / 12%);
+}
+.dock details[aria-busy="true"]::before {
+  opacity: 1; animation: solar-light 2.8s ease-in-out infinite alternate;
+}
+@keyframes solar-light {
+  from { background-position: left; filter: blur(7px); }
+  to { background-position: right; filter: blur(11px) saturate(1.35); }
+}
+
+.dock details::details-content {
+  /* Override the flex item's intrinsic minimum so the list can fold all the way to zero. */
+  height: 0; min-height: 0; overflow: clip; border-radius: 33px 33px 0 0;
+  transition: height 265ms cubic-bezier(.4, 0, .22, 1), content-visibility 265ms allow-discrete;
+}
+.dock details[open]::details-content {
+  height: auto;
+  transition: height 470ms cubic-bezier(.21, .91, .26, 1.14) 22ms, content-visibility 492ms allow-discrete;
+}
+.dock summary {
+  pointer-events: auto; user-select: none; -webkit-tap-highlight-color: transparent;
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: var(--bar) auto;
+  align-items: center; column-gap: 12px;
+  min-height: var(--bar); margin-inline: var(--side); padding: 0 22px; border-radius: var(--radius);
+  transition: margin-inline var(--spread), border-radius var(--spread);
+}
+.dock details[open] summary { border-radius: 0 0 var(--radius) var(--radius); }
+.dock summary img { width: 76px; height: auto; grid-area: 1 / 1 / 3 / 2; }
+.dock summary span, .dock summary time {
+  grid-row: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  transition: opacity .16s .08s, transform .24s .06s, visibility 0s .08s;
+}
+#analysis-status, #analysis-source { grid-column: 2; }
+#analysis-status { font-weight: 500; }
+#analysis-source { color: #606068; font-size: 14px; }
+/* The compact control briefly carries just the leading notice, without opening the list. */
+#analysis-preview {
+  grid-area: 2 / 2 / 3 / -1; height: 0; min-height: 0; opacity: 0; transform: translateY(-13px);
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3;
+  font-size: 14px; line-height: 20px; color: #343439; white-space: normal; word-break: keep-all;
+  transition: height .26s cubic-bezier(.4, 0, .22, 1), opacity .12s, transform .2s, margin .25s;
+}
+.dock details.presenting:not([open]) #analysis-preview {
+  height: auto; margin-bottom: 6px; opacity: 1; transform: translateY(-8px);
+  transition: height .4s cubic-bezier(.21, .96, .27, 1.14) .035s, opacity .2s .13s, transform .27s .11s, margin .3s;
+}
+.dock time { color: #686871; font-size: 13px; font-weight: 400; letter-spacing: 0; }
+.dock summary time, .dock .fold { grid-column: 3; justify-self: end; }
+.dock details:not([open]) summary:has(time:empty) { grid-template-columns: auto minmax(0, 1fr); }
+.dock details:not([open]) summary:has(time:empty) :is(time, .fold) { display: none; }
+.dock .fold { font-size: 14px; font-weight: 500; }
+.dock details:not([open]) :is(.fold, #analysis-source),
+.dock details[open] :is(#analysis-status, #analysis-time) {
+  visibility: hidden; opacity: 0; transform: translateY(-4px);
+  transition: opacity .09s, transform .12s, visibility 0s .09s;
+}
+/* Keyboard focus follows the same contour as the light, including the bottom corners. */
+.dock details:has(:focus-visible)::after { outline: 2px solid #7254db; outline-offset: 2px; }
+.dock details:has(:focus-visible) :focus-visible { outline: none; }
+
+.dock-log {
+  pointer-events: auto; position: relative; max-height: min(44dvh, 380px); overflow-y: auto; overscroll-behavior: contain;
+  /* Follow the reading position, not the identity of a card moving down the stack. */
+  margin: 9px 3px 0 9px; padding-right: 6px; overflow-anchor: none; border-radius: 24px;
+  scrollbar-width: auto; scrollbar-color: auto;
+  opacity: 0; transform: translateY(10px) scale(.97); transform-origin: bottom;
+  transition: opacity .14s ease-in, transform .22s;
+}
+.dock-log::-webkit-scrollbar { width: 3px; }
+.dock-log::-webkit-scrollbar-track { margin-block: 24px; }
+.dock-log::-webkit-scrollbar-thumb { border-radius: 4px; background: #d3d3da; }
+.dock details[open] .dock-log {
+  opacity: 1; transform: none; transition: opacity .21s ease-out .045s, transform .34s cubic-bezier(.2, .8, .25, 1) .035s;
+}
+.dock-log:not(:has(.notice)) { height: 0; margin-top: 0; visibility: hidden; }
+#notifications { isolation: isolate; list-style: none; padding: 0; }
+.notice + .notice { margin-top: 6px; }
+.notice {
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 2px 12px;
+  background: #f1f2f6; border-radius: 24px; padding: 12px 15px 13px;
+  word-break: keep-all; overflow-wrap: anywhere;
+}
+.notice h3 { font-size: 16px; line-height: 21px; font-weight: 600; letter-spacing: -.025em; }
+.notice p { grid-column: 1 / -1; color: #343439; white-space: pre-line; text-wrap: pretty; }
+
+@media (max-width: 920px) {
+  .dock summary { padding-inline: 15px; column-gap: 10px; font-size: 14px; }
+  .dock summary img { width: 66px; }
+  .dock summary time { font-size: 12px; }
+  .notice { padding: 10px 13px 11px; line-height: 20px; }
+  .notice h3 { line-height: 20px; }
+  .notice p { white-space: normal; }
+}
 @media (max-width: 1439px) {
   .workspace { --panel: 380px; --inset: 16px; }
   .readouts dd, .clock strong { font-size: 26px; }
@@ -206,13 +310,16 @@ progress:indeterminate { opacity: .45; }
   .workspace { --inset: 8px; }
   .panel { inset: auto var(--inset) var(--inset); width: auto; height: 43%; }
   .dock { bottom: calc(43% + 2 * var(--inset)); left: 12px; right: 12px; }
-  .dock-log { max-height: 24dvh; }
+  .dock-log { max-height: max(106px, calc(57dvh - 245px)); }
   .map-controls { right: var(--inset); }
+  .workspace:has(.dock details[open]) .map-controls { grid-template-columns: 40px 40px; }
   .legend { padding: 5px 8px; }
   .maplibregl-ctrl-bottom-left { bottom: calc(43% + 62px); }
   .maplibregl-ctrl-top-left { bottom: calc(43% + 88px); }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; }
-  .dock details[data-pending] { animation: none; }
+  .dock details::details-content { transition: none; }
+  .dock details:has(summary:active) { transform: none; }
+  .dock details[aria-busy="true"]::before { animation: none; }
 }

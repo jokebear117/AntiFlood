@@ -9,8 +9,9 @@ requires-python = ">=3.11"
 dependencies = [
   "fastapi>=0.115,<1",
   "netCDF4>=1.7,<2",
-  "numpy>=1.26,<3",
+  "numpy>=2.0,<3",
   "pillow>=10,<14",
+  "pydantic>=2,<3",
   "pyshp>=2.3,<4",
   "python-dotenv>=1,<2",
   "rasterio>=1.4,<2",

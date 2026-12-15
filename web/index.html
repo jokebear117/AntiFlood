@@ -6,8 +6,8 @@
   <title>AntiFlood</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/assets/vendor/maplibre-gl.css">
-  <link rel="stylesheet" href="/assets/style.css?v=briefing8">
-  <script type="module" src="/assets/app.js?v=briefing8"></script>
+  <link rel="stylesheet" href="/assets/style.css?v=arrivals2">
+  <script type="module" src="/assets/app.js?v=arrivals2"></script>
 </head>
 <body>
   <header class="appbar">
@@ -107,32 +107,18 @@
       </section>
     </aside>
 
-    <section class="dock" aria-label="Solar 분석">
-      <details id="analysis" lang="ko">
+    <section class="dock" lang="ko" aria-label="Solar 알림">
+      <details id="analysis">
         <summary>
-          <span class="brand"><strong>Solar</strong></span><span id="analysis-status">주요 변화를 기다리는 중</span>
-          <svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="m5 12 5-5 5 5"/></svg>
+          <img src="/assets/upstage.png" width="500" height="162" alt="Upstage">
+          <span id="analysis-status">알림 대기 중</span>
+          <time id="analysis-time"></time>
+          <span id="analysis-source"></span>
+          <span class="fold" aria-label="알림 접기">접기</span>
+          <span id="analysis-preview" aria-hidden="true"></span>
         </summary>
-        <div class="dock-log">
-          <section aria-labelledby="overview-heading">
-            <h3 id="overview-heading">현재 상황</h3>
-            <p id="overview-title" class="lead">아직 분석 결과가 없습니다.</p>
-            <p id="overview-note" class="secondary"></p>
-          </section>
-          <section id="developments-section" aria-labelledby="developments-heading" hidden>
-            <h3 id="developments-heading">주목할 지역</h3>
-            <p id="development-title" class="lead"></p>
-          </section>
-          <section id="outlook" aria-labelledby="outlook-heading" hidden>
-            <h3 id="outlook-heading">향후 30분 전망</h3>
-            <p id="outlook-title" class="lead"></p>
-            <p id="outlook-note" class="secondary"></p>
-          </section>
-          <section aria-labelledby="changes-heading">
-            <h3 id="changes-heading">최근 변화</h3>
-            <p id="changes-empty" class="secondary">아직 감지한 변화가 없습니다.</p>
-            <ol id="analysis-history" aria-label="최근 변화"></ol>
-          </section>
+        <div class="dock-log" tabindex="0" aria-label="침수 알림">
+          <ol id="notifications"></ol>
         </div>
       </details>
     </section>

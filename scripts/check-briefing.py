@@ -1,24 +1,27 @@
-"""Offline regression checks for the Solar briefing: reply validation, fact checks, the lookup loop and the live worker.
+"""Offline regression checks for the Solar briefing: structured decisions, evidence and the live worker.
 
 Solar is replaced at the HTTP layer (briefing.post), so ask_solar, analyse and LiveBriefing run unchanged. Contexts come
 from the representative Replay (outputs/runs/final_extreme). Prints one line per check and exits 1 on any failure.
 
-  python scripts/check-briefing.py
+  python scripts/check-briefing.py [--run-dir PATH]
 """
 
+import argparse
 import json
 import os
 from pathlib import Path
 import shutil
 import sys
 import tempfile
+import threading
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 from antiflood.sfincs_v2 import briefing as b  # noqa: E402
 
-RUN = Path(os.getenv("ANTIFLOOD_OUTPUT", ROOT / "outputs")).resolve() / "runs" / "final_extreme"
+DEFAULT_RUN = Path(os.getenv("ANTIFLOOD_OUTPUT", ROOT / "outputs")).resolve() / "runs" / "final_extreme"
+REQUIRED_FILES = ("analysis.ndjson", "analysis-regions.json")
 failures = []
 
 
@@ -28,10 +31,10 @@ def check(name, ok, detail=""):
         failures.append(name)
 
 
-def contexts():
-    monitor = b.SituationMonitor(b.read_regions(RUN))
+def contexts(run_dir):
+    monitor = b.SituationMonitor(b.read_regions(run_dir))
     out = []
-    with (RUN / "analysis.ndjson").open(encoding="utf-8") as source:
+    with (run_dir / "analysis.ndjson").open(encoding="utf-8") as source:
         for line in source:
             if line.strip():
                 monitor.add(json.loads(line))
@@ -77,16 +80,16 @@ def good_reply(context, region):
     outlook = context["directions"][0]
     return {"overview": {"insight_type": city["insights"][0], "evidence_ids": city["facts"][:1]},
             "developments": [{"region_id": region, "insight_type": insight, "evidence_ids": info["facts"][:1]}],
-            "outlook": {"direction": outlook, "evidence_ids": []}}
+            "outlook": {"direction": outlook, "evidence_ids": ["c.area_m2"]}}
 
 
-def main():
+def main(run_dir):
     original_post, original_configured, original_gap = b.post, b.solar_configured, b.MIN_GAP_S
-    every = contexts()
-    # A context whose first candidate has a supported insight and whose city extent is expanding (P1-C cases).
-    context = next(c for c in every if c["details"] and "flood_area_expanding" in c["facts"]["c"]
-                   and next(iter(c["details"].values()))["insights"])
-    region = next(iter(context["details"]))
+    every = contexts(run_dir)
+    # A comparison dong outside the ranked three, now present from the start.
+    context = next(c for c in every if c["extra_region"] and "flood_area_expanding" in c["facts"]["c"]
+                   and c["details"][c["extra_region"]]["insights"])
+    region = context["extra_region"]
 
     # P1-A: well-formed JSON with wrong field types never raises and falls back to the program.
     malformed = {
@@ -131,42 +134,37 @@ def main():
     check("P1-B all decisions rejected: status rejected, not ok", record["status"] == "rejected"
           and record["source"] == "program", f"{record['status']} {record['source']}")
 
-    # Bounded tool use: lookup, observation returned, decision on the inspected dong.
-    script = Script(response(("inspect_regions", {"region_ids": [region]})),
-                    response(("submit_briefing", good_reply(context, region))))
+    reply = good_reply(context, region)
+    script = Script(response(("submit_briefing", reply)))
     record = run(context, script)
-    tool_messages = [m for m in script.requests[1]["messages"] if m["role"] == "tool"]
-    observed = json.loads(tool_messages[0]["content"]) if tool_messages else {}
-    check("agent: two requests, lookup then submission", len(script.requests) == 2 and record["requests"] == 2
-          and script.requests[0]["choice"] == "required" and record["steps"][0]["returned"] == [region],
-          json.dumps(record.get("steps")))
-    check("agent: observation carries the snapshot detail", observed.get("regions", {}).get(region)
-          == json.loads(json.dumps(context["details"][region])))
-    check("agent: decision on the inspected dong shown", record["status"] == "ok"
-          and any(d["region_id"] == region and d["source"] == "llm" for d in record["developments"]),
-          json.dumps(record["dropped"], ensure_ascii=False))
-    check("agent: usage summed over requests", record["usage"].get("prompt_tokens") == 20, json.dumps(record["usage"]))
-    record = run(context, Script(response(("submit_briefing", good_reply(context, region)))))
-    check("agent: development without a lookup is rejected", "development: region not inspected"
-          in record["dropped"] and not any(d["source"] == "llm" for d in record["developments"]))
-    loop = Script(response(("inspect_regions", {"region_ids": [region]})),
-                  response(("inspect_regions", {"region_ids": [region]})),
-                  response(("submit_briefing", good_reply(context, region))))
-    record = run(context, loop)
-    check("agent: lookups capped, submission forced", len(loop.requests) == b.MAX_TOOL_ROUNDS + 1
-          and loop.requests[-1]["tools"] == ["submit_briefing"]
-          and loop.requests[-1]["choice"]["function"]["name"] == "submit_briefing"
-          and loop.requests[0]["tools"] == ["inspect_regions", "submit_briefing"]
-          and record["steps"][1]["returned"] == [], json.dumps(record.get("steps")))
-    record = run(context, Script(response(("inspect_regions", {"region_ids": "x"}))))
-    check("agent: malformed lookup arguments are invalid", record["status"] == "invalid", record["status"])
+    request = script.requests[0]
+    candidates = json.loads(request["messages"][1]["content"])["candidates"]
+    check("agent: one request containing the comparison dong", len(script.requests) == record["requests"] == 1
+          and request["tools"] == ["submit_briefing"] and request["choice"]["function"]["name"] == "submit_briefing"
+          and candidates[-1]["region_id"] == region and candidates[-1]["recent"] == context["details"][region]["recent"])
+    check("agent: report on comparison dong accepted", record["status"] == "ok"
+          and any(d["region_id"] == region and d["source"] == "llm" for d in record["developments"]))
+    check("agent: unrequested lookup rejected", run(context, Script(
+          response(("inspect_regions", {"region_ids": [region]}))))["status"] == "invalid")
+    check("agent: multiple submissions rejected", run(context, Script(
+          response(("submit_briefing", reply), ("submit_briefing", reply))))["status"] == "invalid")
+    reply["outlook"]["evidence_ids"] = ["r1.area_m2"]
+    record = run(context, Script(response(("submit_briefing", reply))))
+    check("agent: regional evidence cannot support city outlook", record["source"] == "mixed"
+          and record["outlook"]["source"] == "program" and record["overview"]["source"] == "llm")
+    check("snapshot: at most three ranked dongs and one independent comparison",
+          all(len(c["details"]) <= b.MAX_FOCUS + 1 and
+              (not c["payload"]["aggregate"]["example"] or
+               c["payload"]["aggregate"]["example"]["region_id"] in c["details"]) for c in every))
+    check("snapshot: a large observed change cannot be labelled flat",
+          all(not set(c["payload"]["city"]["insights"]) & b.FLAT for c in every
+              if abs(c["evidence"]["c.change_m2"]) >= b.CITY_SHIFT_M2))
 
     # P1-C: Solar writes no text, and a decision against the facts or outside its scope is rejected.
     reply = good_reply(context, region)
     reply["overview"]["title"] = "침수 면적 확대 멈춤"
     reply["developments"][0]["title"] = "강남구 침수 확대"
-    record = run(context, Script(response(("inspect_regions", {"region_ids": [region]})),
-                                 response(("submit_briefing", reply))))
+    record = run(context, Script(response(("submit_briefing", reply))))
     titles = [record["overview"]["title"], record["outlook"]["title"], *(d["title"] for d in record["developments"])]
     check("P1-C free text from Solar never reaches the display", not any(
         word in t for t in titles for word in ("멈춤", "강남구", "없음")), json.dumps(titles, ensure_ascii=False))
@@ -185,39 +183,60 @@ def main():
     # Live worker: a malformed reply and an internal fault leave the next briefing working.
     directory = Path(tempfile.mkdtemp(prefix="antiflood-briefing-"))
     try:
-        shutil.copy(RUN / "analysis-regions.json", directory)
-        lines = [line for line in (RUN / "analysis.ndjson").read_text(encoding="utf-8").splitlines() if line.strip()]
+        shutil.copy(run_dir / "analysis-regions.json", directory)
+        lines = [line for line in (run_dir / "analysis.ndjson").read_text(encoding="utf-8").splitlines() if line.strip()]
         b.solar_configured, b.MIN_GAP_S = (lambda: True), 0.0
         state = {"n": 0}
+        waiting, release = threading.Event(), threading.Event()
         original_compose = b.compose
 
-        def flaky_compose(reply, ctx, inspected=None):
+        def flaky_compose(reply, ctx):
             state["n"] += 1
             if state["n"] == 2:
                 raise RuntimeError("injected internal fault")
-            return original_compose(reply, ctx, inspected)
+            return original_compose(reply, ctx)
 
         def live_post(messages, tools, choice, timeout):
-            if state["n"] == 0:
-                return response(("submit_briefing", {"overview": {"insight_type": ["x"]}}))
-            return response(("submit_briefing", {"overview": {"insight_type": "steady", "evidence_ids": []},
-                                                 "developments": [], "outlook": {"direction": "uncertain",
-                                                                                 "evidence_ids": []}}))
+            if state["n"] == 1:
+                waiting.set()
+                release.wait(10)
+                return response(("query_flood", {"action": "invalid"}))
+            return response(("query_flood", {"action": "quiet"}))
 
         b.post, b.compose = live_post, flaky_compose
         done = {"flag": False}
         live = b.LiveBriefing(directory)
         live.start(lambda: done["flag"])
         with (directory / "analysis.ndjson").open("w", encoding="utf-8") as out:
+            first, second = every[:2]
             for line in lines:
                 out.write(line + "\n")
                 out.flush()
+                if first["time"] in line:
+                    check("worker: first HTTP response held", waiting.wait(5))
+                if second["time"] in line:
+                    deadline = time.monotonic() + 5
+                    while time.monotonic() < deadline:
+                        latest = b.read_briefing(directory)
+                        if any(e["time"] == second["time"] for e in latest["events"]):
+                            break
+                        time.sleep(0.02)
+                    cursor = b.BriefingCursor()
+                    earlier = b.read_briefing(directory, first["time"], cursor=cursor)
+                    check("worker: new detections while Solar waits", latest["pending"] and
+                          latest["event_count"] > earlier["event_count"] > 0 and
+                          latest["notices"]["time"] == second["time"] and
+                          earlier["notices"]["time"] == first["time"])
+                    check("map: hides future events and pending marker on rewind",
+                          earlier["pending"] and all(e["time"] <= first["time"] for e in earlier["events"])
+                          and not b.read_briefing(directory, json.loads(lines[0])["time"], cursor=cursor)["pending"])
+                    release.set()
                 time.sleep(0.002)
         deadline = time.time() + 60
         while time.time() < deadline:
-            kinds = [json.loads(r).get("status") or json.loads(r)["kind"]
+            kinds = [json.loads(r).get("agent", {}).get("status") or json.loads(r)["kind"]
                      for r in (directory / "briefing.ndjson").read_text(encoding="utf-8").splitlines()
-                     if '"kind":"detections"' not in r] if (directory / "briefing.ndjson").is_file() else []
+                     if '"kind":"analysis"' in r or '"kind":"error"' in r] if (directory / "briefing.ndjson").is_file() else []
             if len(kinds) >= 4:
                 break
             time.sleep(0.5)
@@ -226,14 +245,16 @@ def main():
         b.compose = original_compose
         alive = [t.name for t in live.threads if t.is_alive()]
         check("worker: invalid reply, then internal fault, then later briefings", kinds[:2] == ["invalid", "error"]
-              and len(kinds) >= 4 and all(k in ("ok", "rejected", "invalid", "error") for k in kinds)
-              and bool({"ok", "rejected"} & set(kinds[2:])), f"{kinds[:6]}")
+              and len(kinds) >= 4 and all(k == "quiet" for k in kinds[2:]), f"{kinds[:6]}")
         check("worker: threads ended cleanly", not alive, f"alive {alive}")
         records = [json.loads(r) for r in (directory / "briefing.ndjson").read_text(encoding="utf-8").splitlines()]
         analyses = [r for r in records if r["kind"] == "analysis"]
         newest = max(analyses, key=lambda r: r["time"])
         with (directory / "briefing.ndjson").open("a", encoding="utf-8") as out:  # an older briefing arriving late
             out.write(json.dumps(analyses[0], ensure_ascii=False) + "\n")
+        past = b.read_briefing(directory, analyses[0]["time"], cursor=cursor)
+        check("map: hides newer analyses, includes a delayed reply", past["briefing"]["time"] == analyses[0]["time"]
+              and all(e["time"] <= analyses[0]["time"] for e in past["events"]))
         shown = b.read_briefing(directory)["briefing"]
         check("latest: a late older briefing does not replace the newest", shown["time"] == newest["time"],
               f"{shown['time']} vs {newest['time']}")
@@ -241,7 +262,7 @@ def main():
         b.post, b.solar_configured, b.MIN_GAP_S = original_post, original_configured, original_gap
         shutil.rmtree(directory, ignore_errors=True)
 
-    # Program path unchanged in shape: every context composes without Solar.
+    # Every context must also work with no key.
     try:
         for ctx in every:
             b.compose(None, ctx)
@@ -253,4 +274,22 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--run-dir", type=Path, default=DEFAULT_RUN, help="completed extreme-rain analysis directory")
+    args = parser.parse_args()
+    missing = [args.run_dir / name for name in REQUIRED_FILES if not (args.run_dir / name).is_file()]
+    if missing:
+        paths = "\n".join(f"  {path}" for path in missing)
+        parser.exit(1, f"""Missing briefing inputs:
+{paths}
+
+Extract AntiFlood_Briefing_Replay.zip and pass its extracted directory with --run-dir.
+To generate both files, follow docs/RUNNING.md to install the frozen inputs and SFINCS,
+then run these commands from the repository root in the activated WSL environment:
+
+  repro_root=$(mktemp -d)
+  python -m antiflood.sfincs_v2.run Dataset/processed/sfincs_v2/seoul_final \\
+    --window extreme --threads 8 --run-id final_extreme --out-root "$repro_root"
+  python scripts/check-briefing.py --run-dir "$repro_root/final_extreme"
+""")
+    sys.exit(main(args.run_dir))

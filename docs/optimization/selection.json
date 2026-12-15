@@ -1,0 +1,43 @@
+{
+  "eligible": 102103,
+  "sink_or_unknown_excluded": 1142,
+  "threshold": 32.572921544290935,
+  "parents": 71472,
+  "expected_faces": 769193,
+  "protected": {
+    "missing_feature": 0,
+    "observed_stage_or_river": 16582,
+    "low_ground": 56771,
+    "dem_collection_path": 33891,
+    "barrier_or_connectivity": 78119,
+    "cross_section": 2252,
+    "pump_or_sump": 160,
+    "drainage_zone": 50763
+  },
+  "sse_quantiles": {
+    "0.1": {
+      "original": 0.761413968274366,
+      "weighted_after_protection": 1.7127624130551755
+    },
+    "0.25": {
+      "original": 2.669907829805874,
+      "weighted_after_protection": 7.289110497128556
+    },
+    "0.5": {
+      "original": 5.858539771075898,
+      "weighted_after_protection": 18.362916393297972
+    },
+    "0.7": {
+      "original": 9.348292175267181,
+      "weighted_after_protection": 31.876599312648032
+    },
+    "0.9": {
+      "original": 16.362168982700542,
+      "weighted_after_protection": 61.2569288891385
+    },
+    "1": {
+      "original": 1046.2748918560474,
+      "weighted_after_protection": 4183.703410138265
+    }
+  }
+}

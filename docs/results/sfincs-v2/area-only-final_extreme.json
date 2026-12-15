@@ -1,0 +1,27 @@
+{
+  "window": "extreme",
+  "event_intervals": 150,
+  "regions": 426,
+  "threshold_m2": 20000.0,
+  "rearm_intervals": 3,
+  "sum_new_m2": 124310262.5,
+  "sum_hidden_m2": 14743900.0,
+  "threshold_hits": 1656,
+  "missed_hits": 116,
+  "alarms": {
+    "pixel": 623,
+    "net": 626,
+    "both": 611,
+    "pixel_only": 12,
+    "net_only": 15
+  },
+  "largest_missed_hit": {
+    "time": "2022-08-08T18:00:00+09:00",
+    "code": "1150062000",
+    "name": "공항동",
+    "new_m2": 192237.5,
+    "change_m2": 18043.75,
+    "hidden_m2": 174193.75
+  },
+  "checked_against_events": false
+}

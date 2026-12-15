@@ -1,0 +1,28 @@
+{
+  "raw": {
+    "jaccard": 0.42819330613252654,
+    "area_mae_m2": 556161.71875,
+    "extra": 2926289,
+    "missing": 78741,
+    "mae_m": 0.018285362350445578,
+    "rmse_m": 0.10185280550117935,
+    "wet_rmse_m": 0.4533860344838694,
+    "wet_cell_intervals": 1028270
+  },
+  "filtered": {
+    "jaccard": 0.8412664253686728,
+    "area_mae_m2": 61830.6640625,
+    "extra": 395318,
+    "missing": 78745,
+    "mae_m": 0.001883425167536793,
+    "rmse_m": 0.030128690412781937,
+    "wet_rmse_m": 0.2963728223382294,
+    "wet_cell_intervals": 210278
+  },
+  "sha256": {
+    "runs/reference/frames.nc": "e3e385d7c6eec8f1e414566664b63e2c4870c4019613977e9785a35174346df4",
+    "runs/h1/frames.nc": "7c3765f7e445854ab67701e7ef5a9a5e74fb7aed639c5a337b5be69b0baf740b",
+    "h1/face_mapping.npz": "019327420e286b9c1a76bc8742fcd4e0d47fb414edfa4b13fff4fc8a3b0edf84",
+    "h1/model/sfincs_subgrid.nc": "3f66b6068b3c0f7b3f1d4cca4fc1a9e7155da7e89b0e2dd00161a65687c0ab58"
+  }
+}

@@ -27,12 +27,15 @@ __pycache__/
 !/Dataset/processed/
 /Dataset/processed/*
 !/Dataset/processed/seoul_boundary_2025.geojson
-!/Dataset/processed/seoul_pump_capacity_by_district.csv
-!/Dataset/processed/seoul_drainage_capacity_30m.tif
 !/Dataset/processed/seoul_admin_regions_20220701.geojson
 
 /outputs/
 /web/vendor/
 /.ralph/
+/STATE.md
+/docs/optimization/STATE.md
+/docs/optimization/COURSE_CONTEXT.md
+/docs/optimization/OPTIMIZATION_TASK.md
+/.venv-model/
 /web/fonts/local/
 /AntiFlood_*.zip

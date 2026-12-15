@@ -5,3 +5,6 @@ Dataset/processed/seoul_pump_capacity_by_district.csv -text
 engine/sfincs/LICENSE -text
 engine/sfincs/patches/*.patch text eol=lf
 Dataset/processed/seoul_admin_regions_20220701.geojson -text
+# Preserve the published SHA-256 of WSL measurement logs on Windows checkouts.
+docs/results/sfincs-v2/*.ndjson text eol=lf
+docs/results/sfincs-v2/briefing-lookup.txt text eol=lf

@@ -123,7 +123,15 @@ class RegionKeys:
 
 def wet_pixels(sorted_dep, zs, threshold=FLOOD_THRESHOLD_M):
     """Flooded open pixels per cell, equal to run.flooded_fraction x open pixels."""
-    return (sorted_dep <= (zs[:, None] - threshold)).sum(axis=1)
+    # The first pixel is the lowest. Only cells reaching it need the other 143 comparisons.
+    level = zs - threshold
+    candidates = np.flatnonzero(sorted_dep[:, 0] <= level)
+    wet = np.zeros(len(zs), dtype=np.intp)
+    # Bound the temporary copy even at peak flooding.
+    for start in range(0, len(candidates), 20_000):
+        cells = candidates[start:start + 20_000]
+        wet[cells] = (sorted_dep[cells] <= level[cells, None]).sum(axis=1)
+    return wet
 
 
 def wet_volume(sorted_dep, zs, wet, cells, chunk=20_000):

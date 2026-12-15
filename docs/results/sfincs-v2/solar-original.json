@@ -1,0 +1,1341 @@
+{
+  "model": "solar-mini4",
+  "temperature": 0.1,
+  "inputs": {
+    "analysis.ndjson": "8ed6d703d3ddbebb1b4ef9f7087375f3ec1cbca52841de16f14670d75cf89980",
+    "analysis-regions.json": "be397aae8000816255a85ee983c6ab99b74e14c74ffd86be244fa2388ef81795"
+  },
+  "cases": {
+    "2022-08-08T12:30:00+09:00": {
+      "interval": 229,
+      "candidates": [
+        "1153075000",
+        "1153053000",
+        "1150051000"
+      ],
+      "program": {
+        "http": [],
+        "inspected": [],
+        "accepted": {
+          "status": "program",
+          "source": "program",
+          "overview": {
+            "insight_type": "widespread_new_flooding",
+            "title": "여러 동에서 신규 침수 발생",
+            "detail": "",
+            "source": "program",
+            "evidence_ids": [
+              "c.widespread_new_flooding"
+            ]
+          },
+          "developments": [
+            {
+              "region_id": "1153053000",
+              "insight_type": "new_flooding",
+              "title": "이 동에서 침수 시작",
+              "detail": "",
+              "source": "program",
+              "evidence_ids": [
+                "r2.new_flooding"
+              ],
+              "region": {
+                "code": "1153053000",
+                "name": "구로2동",
+                "district": "구로구"
+              },
+              "values": {
+                "flooded_m2": 26006.0,
+                "change_m2": 11119.0,
+                "mean_depth_m": 0.395,
+                "rain_mm_h": 32.8,
+                "peak_m2": 26006.0
+              }
+            },
+            {
+              "region_id": "1150051000",
+              "insight_type": "extent_and_depth_rising",
+              "title": "침수 면적과 수심 함께 증가",
+              "detail": "",
+              "source": "program",
+              "evidence_ids": [
+                "r3.flood_area_expanding",
+                "r3.mean_depth_rising"
+              ],
+              "region": {
+                "code": "1150051000",
+                "name": "염창동",
+                "district": "강서구"
+              },
+              "values": {
+                "flooded_m2": 35562.0,
+                "change_m2": 12919.0,
+                "mean_depth_m": 0.272,
+                "rain_mm_h": 38.9,
+                "peak_m2": 35562.0
+              }
+            }
+          ],
+          "outlook": {
+            "direction": "increase",
+            "title": "침수 확대 위험 지속",
+            "detail": "",
+            "evidence_ids": [
+              "c.rainfall_rising",
+              "c.flood_area_expanding",
+              "c.at_event_peak",
+              "c.widespread_new_flooding"
+            ],
+            "source": "program",
+            "assumption": "지난 1시간 추세대로 강우 40 mm/h까지 강화",
+            "scenario": "rise",
+            "rain_mm_h": 39.5,
+            "horizon_min": 30,
+            "basis": "trend",
+            "directions": [
+              "increase",
+              "uncertain",
+              "hold"
+            ],
+            "valid_until": "2022-08-08T13:00:00+09:00"
+          },
+          "dropped": []
+        },
+        "elapsed_ms": 0.074
+      },
+      "direct": {
+        "http": [
+          {
+            "input_sha256": "b56a0a6738d4b042c85dc1587f3b937f924edcd1ae62de7ff3ccf21ed54b51fe",
+            "usage": {
+              "prompt_tokens": 3051,
+              "completion_tokens": 471,
+              "total_tokens": 3522,
+              "prompt_tokens_details": {
+                "cached_tokens": 0,
+                "audio_tokens": 0
+              },
+              "completion_tokens_details": {
+                "reasoning_tokens": 0,
+                "audio_tokens": 0,
+                "accepted_prediction_tokens": 0,
+                "rejected_prediction_tokens": 0
+              }
+            },
+            "calls": [
+              {
+                "name": "submit_briefing",
+                "arguments": "{\"developments\": [{\"region_id\": \"1153075000\", \"insight_type\": \"extent_and_depth_rising\", \"evidence_ids\": [\"r1.area_m2\", \"r1.change_m2\", \"r1.depth_m\", \"r1.depth_change_m\", \"r1.rain_mm_h\", \"r1.flood_area_expanding\", \"r1.mean_depth_rising\", \"r1.at_event_peak\"]}, {\"region_id\": \"1153053000\", \"insight_type\": \"new_flooding\", \"evidence_ids\": [\"r2.area_m2\", \"r2.change_m2\", \"r2.depth_m\", \"r2.depth_change_m\", \"r2.rain_mm_h\", \"r2.new_flooding\", \"r2.flood_area_expanding\", \"r2.mean_depth_rising\"]}, {\"region_id\": \"1150051000\", \"insight_type\": \"deepening\", \"evidence_ids\": [\"r3.area_m2\", \"r3.change_m2\", \"r3.depth_m\", \"r3.depth_change_m\", \"r3.rain_mm_h\", \"r3.deepening\", \"r3.flood_area_expanding\", \"r3.mean_depth_rising\"]}], \"outlook\": {\"direction\": \"increase\", \"evidence_ids\": [\"c.rain_mm_h\", \"c.rain_hour_mm_h\", \"c.area_m2\", \"c.change_m2\", \"c.peak_m2\", \"c.flood_area_expanding\", \"c.widespread_new_flooding\", \"c.dongs_worsening\"]}, \"overview\": {\"evidence_ids\": [\"c.rain_mm_h\", \"c.rain_hour_mm_h\", \"c.area_m2\", \"c.change_m2\", \"c.peak_m2\", \"c.flood_area_expanding\", \"c.at_event_peak\", \"c.widespread_new_flooding\", \"c.dongs_worsening\"], \"insight_type\": \"widespread_new_flooding\"}}"
+              }
+            ]
+          }
+        ],
+        "inspected": [],
+        "accepted": {
+          "status": "ok",
+          "source": "mixed",
+          "overview": {
+            "insight_type": "widespread_new_flooding",
+            "title": "여러 동에서 신규 침수 발생",
+            "detail": "",
+            "evidence_ids": [
+              "c.widespread_new_flooding",
+              "c.rain_mm_h",
+              "c.rain_hour_mm_h",
+              "c.area_m2",
+              "c.change_m2",
+              "c.peak_m2",
+              "c.flood_area_expanding",
+              "c.at_event_peak",
+              "c.dongs_worsening"
+            ],
+            "source": "llm"
+          },
+          "developments": [
+            {
+              "region_id": "1153075000",
+              "insight_type": "extent_and_depth_rising",
+              "title": "침수 면적과 수심 함께 증가",
+              "detail": "",
+              "evidence_ids": [
+                "r1.flood_area_expanding",
+                "r1.mean_depth_rising",
+                "r1.area_m2",
+                "r1.change_m2",
+                "r1.depth_m",
+                "r1.depth_change_m",
+                "r1.rain_mm_h",
+                "r1.at_event_peak"
+              ],
+              "source": "llm",
+              "region": {
+                "code": "1153075000",
+                "name": "개봉2동",
+                "district": "구로구"
+              },
+              "values": {
+                "flooded_m2": 72781.0,
+                "change_m2": 26062.0,
+                "mean_depth_m": 1.499,
+                "rain_mm_h": 33.4,
+                "peak_m2": 72781.0
+              }
+            },
+            {
+              "region_id": "1153053000",
+              "insight_type": "new_flooding",
+              "title": "이 동에서 침수 시작",
+              "detail": "",
+              "evidence_ids": [
+                "r2.new_flooding",
+                "r2.area_m2",
+                "r2.change_m2",
+                "r2.depth_m",
+                "r2.depth_change_m",
+                "r2.rain_mm_h",
+                "r2.flood_area_expanding",
+                "r2.mean_depth_rising"
+              ],
+              "source": "llm",
+              "region": {
+                "code": "1153053000",
+                "name": "구로2동",
+                "district": "구로구"
+              },
+              "values": {
+                "flooded_m2": 26006.0,
+                "change_m2": 11119.0,
+                "mean_depth_m": 0.395,
+                "rain_mm_h": 32.8,
+                "peak_m2": 26006.0
+              }
+            },
+            {
+              "region_id": "1150051000",
+              "insight_type": "flood_growth",
+              "title": "침수 면적 계속 확대",
+              "detail": "",
+              "source": "program",
+              "evidence_ids": [
+                "r3.flood_area_expanding"
+              ],
+              "region": {
+                "code": "1150051000",
+                "name": "염창동",
+                "district": "강서구"
+              },
+              "values": {
+                "flooded_m2": 35562.0,
+                "change_m2": 12919.0,
+                "mean_depth_m": 0.272,
+                "rain_mm_h": 38.9,
+                "peak_m2": 35562.0
+              }
+            }
+          ],
+          "outlook": {
+            "direction": "increase",
+            "title": "침수 확대 위험 지속",
+            "detail": "",
+            "evidence_ids": [
+              "c.rain_mm_h",
+              "c.rain_hour_mm_h",
+              "c.area_m2",
+              "c.change_m2",
+              "c.peak_m2",
+              "c.flood_area_expanding",
+              "c.widespread_new_flooding",
+              "c.dongs_worsening"
+            ],
+            "source": "llm",
+            "assumption": "지난 1시간 추세대로 강우 40 mm/h까지 강화",
+            "scenario": "rise",
+            "rain_mm_h": 39.5,
+            "horizon_min": 30,
+            "basis": "trend",
+            "directions": [
+              "increase",
+              "uncertain",
+              "hold"
+            ],
+            "valid_until": "2022-08-08T13:00:00+09:00"
+          },
+          "dropped": [
+            "development: evidence id unknown or outside the item's scope"
+          ]
+        },
+        "elapsed_ms": 1103.569
+      },
+      "agent": {
+        "http": [
+          {
+            "input_sha256": "4145010fe0eb54f45d0fd1bafaaacacef9314e82d0ea139d67eb5623d6ea1ce5",
+            "usage": {
+              "prompt_tokens": 2329,
+              "completion_tokens": 58,
+              "total_tokens": 2387,
+              "prompt_tokens_details": {
+                "cached_tokens": 0,
+                "audio_tokens": 0
+              },
+              "completion_tokens_details": {
+                "reasoning_tokens": 0,
+                "audio_tokens": 0,
+                "accepted_prediction_tokens": 0,
+                "rejected_prediction_tokens": 0
+              }
+            },
+            "calls": [
+              {
+                "name": "inspect_regions",
+                "arguments": "{\"region_ids\": [\"1153075000\", \"1153053000\", \"1150051000\"]}"
+              }
+            ]
+          },
+          {
+            "input_sha256": "4b2ea05ab20cb0cc17f2f5a90e27986e598c2908122fb8643da5ee4cc54b9fbc",
+            "usage": {
+              "prompt_tokens": 3263,
+              "completion_tokens": 517,
+              "total_tokens": 3780,
+              "prompt_tokens_details": {
+                "cached_tokens": 2304,
+                "audio_tokens": 0
+              },
+              "completion_tokens_details": {
+                "reasoning_tokens": 0,
+                "audio_tokens": 0,
+                "accepted_prediction_tokens": 0,
+                "rejected_prediction_tokens": 0
+              }
+            },
+            "calls": [
+              {
+                "name": "submit_briefing",
+                "arguments": "{\"developments\": [{\"evidence_ids\": [\"r1.area_m2\", \"r1.change_m2\", \"r1.depth_m\", \"r1.depth_change_m\", \"r1.rain_mm_h\", \"r1.heavy_rain\", \"r1.flood_area_expanding\", \"r1.mean_depth_rising\", \"r1.at_event_peak\"], \"insight_type\": \"extent_and_depth_rising\", \"region_id\": \"1153075000\"}, {\"evidence_ids\": [\"r2.area_m2\", \"r2.change_m2\", \"r2.depth_m\", \"r2.depth_change_m\", \"r2.rain_mm_h\", \"r2.heavy_rain\", \"r2.flood_area_expanding\", \"r2.mean_depth_rising\", \"r2.new_flooding\"], \"insight_type\": \"new_flooding\", \"region_id\": \"1153053000\"}, {\"evidence_ids\": [\"r3.area_m2\", \"r3.change_m2\", \"r3.depth_m\", \"r3.depth_change_m\", \"r3.rain_mm_h\", \"r3.heavy_rain\", \"r3.flood_area_expanding\", \"r3.mean_depth_rising\", \"r3.new_flooding\"], \"insight_type\": \"deepening\", \"region_id\": \"1150051000\"}], \"outlook\": {\"direction\": \"increase\", \"evidence_ids\": [\"c.rain_mm_h\", \"c.rain_hour_mm_h\", \"c.area_m2\", \"c.change_m2\", \"c.peak_m2\", \"c.rainfall_rising\", \"c.flood_area_expanding\", \"c.at_event_peak\", \"c.widespread_new_flooding\", \"c.dongs_worsening\"]}, \"overview\": {\"evidence_ids\": [\"c.rain_mm_h\", \"c.rain_hour_mm_h\", \"c.area_m2\", \"c.change_m2\", \"c.peak_m2\", \"c.rainfall_rising\", \"c.flood_area_expanding\", \"c.at_event_peak\", \"c.widespread_new_flooding\", \"c.dongs_worsening\"], \"insight_type\": \"widespread_new_flooding\"}}"
+              }
+            ]
+          }
+        ],
+        "inspected": [
+          "1153075000",
+          "1153053000",
+          "1150051000"
+        ],
+        "accepted": {
+          "status": "ok",
+          "source": "llm",
+          "overview": {
+            "insight_type": "widespread_new_flooding",
+            "title": "여러 동에서 신규 침수 발생",
+            "detail": "",
+            "evidence_ids": [
+              "c.widespread_new_flooding",
+              "c.rain_mm_h",
+              "c.rain_hour_mm_h",
+              "c.area_m2",
+              "c.change_m2",
+              "c.peak_m2",
+              "c.rainfall_rising",
+              "c.flood_area_expanding",
+              "c.at_event_peak",
+              "c.dongs_worsening"
+            ],
+            "source": "llm"
+          },
+          "developments": [
+            {
+              "region_id": "1153075000",
+              "insight_type": "extent_and_depth_rising",
+              "title": "침수 면적과 수심 함께 증가",
+              "detail": "",
+              "evidence_ids": [
+                "r1.flood_area_expanding",
+                "r1.mean_depth_rising",
+                "r1.area_m2",
+                "r1.change_m2",
+                "r1.depth_m",
+                "r1.depth_change_m",
+                "r1.rain_mm_h",
+                "r1.heavy_rain",
+                "r1.at_event_peak"
+              ],
+              "source": "llm",
+              "region": {
+                "code": "1153075000",
+                "name": "개봉2동",
+                "district": "구로구"
+              },
+              "values": {
+                "flooded_m2": 72781.0,
+                "change_m2": 26062.0,
+                "mean_depth_m": 1.499,
+                "rain_mm_h": 33.4,
+                "peak_m2": 72781.0
+              }
+            },
+            {
+              "region_id": "1153053000",
+              "insight_type": "new_flooding",
+              "title": "이 동에서 침수 시작",
+              "detail": "",
+              "evidence_ids": [
+                "r2.new_flooding",
+                "r2.area_m2",
+                "r2.change_m2",
+                "r2.depth_m",
+                "r2.depth_change_m",
+                "r2.rain_mm_h",
+                "r2.heavy_rain",
+                "r2.flood_area_expanding",
+                "r2.mean_depth_rising"
+              ],
+              "source": "llm",
+              "region": {
+                "code": "1153053000",
+                "name": "구로2동",
+                "district": "구로구"
+              },
+              "values": {
+                "flooded_m2": 26006.0,
+                "change_m2": 11119.0,
+                "mean_depth_m": 0.395,
+                "rain_mm_h": 32.8,
+                "peak_m2": 26006.0
+              }
+            },
+            {
+              "region_id": "1150051000",
+              "insight_type": "deepening",
+              "title": "평균 수심 계속 상승",
+              "detail": "",
+              "evidence_ids": [
+                "r3.mean_depth_rising",
+                "r3.area_m2",
+                "r3.change_m2",
+                "r3.depth_m",
+                "r3.depth_change_m",
+                "r3.rain_mm_h",
+                "r3.heavy_rain",
+                "r3.flood_area_expanding",
+                "r3.new_flooding"
+              ],
+              "source": "llm",
+              "region": {
+                "code": "1150051000",
+                "name": "염창동",
+                "district": "강서구"
+              },
+              "values": {
+                "flooded_m2": 35562.0,
+                "change_m2": 12919.0,
+                "mean_depth_m": 0.272,
+                "rain_mm_h": 38.9,
+                "peak_m2": 35562.0
+              }
+            }
+          ],
+          "outlook": {
+            "direction": "increase",
+            "title": "침수 확대 위험 지속",
+            "detail": "",
+            "evidence_ids": [
+              "c.rain_mm_h",
+              "c.rain_hour_mm_h",
+              "c.area_m2",
+              "c.change_m2",
+              "c.peak_m2",
+              "c.rainfall_rising",
+              "c.flood_area_expanding",
+              "c.at_event_peak",
+              "c.widespread_new_flooding",
+              "c.dongs_worsening"
+            ],
+            "source": "llm",
+            "assumption": "지난 1시간 추세대로 강우 40 mm/h까지 강화",
+            "scenario": "rise",
+            "rain_mm_h": 39.5,
+            "horizon_min": 30,
+            "basis": "trend",
+            "directions": [
+              "increase",
+              "uncertain",
+              "hold"
+            ],
+            "valid_until": "2022-08-08T13:00:00+09:00"
+          },
+          "dropped": []
+        },
+        "elapsed_ms": 1945.245
+      }
+    },
+    "2022-08-08T15:20:00+09:00": {
+      "interval": 246,
+      "candidates": [
+        "1168060000",
+        "1156060500",
+        "1171064700"
+      ],
+      "program": {
+        "http": [],
+        "inspected": [],
+        "accepted": {
+          "status": "program",
+          "source": "program",
+          "overview": {
+            "insight_type": "flood_growth",
+            "title": "서울 전역 침수 면적 확대",
+            "detail": "",
+            "source": "program",
+            "evidence_ids": [
+              "c.flood_area_expanding"
+            ]
+          },
+          "developments": [
+            {
+              "region_id": "1168060000",
+              "insight_type": "deepening",
+              "title": "평균 수심 계속 상승",
+              "detail": "",
+              "source": "program",
+              "evidence_ids": [
+                "r1.mean_depth_rising"
+              ],
+              "region": {
+                "code": "1168060000",
+                "name": "대치1동",
+                "district": "강남구"
+              },
+              "values": {
+                "flooded_m2": 35656.0,
+                "change_m2": -1519.0,
+                "mean_depth_m": 0.692,
+                "rain_mm_h": 0.4,
+                "peak_m2": 66481.0
+              }
+            },
+            {
+              "region_id": "1156060500",
+              "insight_type": "growth_with_rain",
+              "title": "강우 강화와 함께 침수 확대",
+              "detail": "",
+              "source": "program",
+              "evidence_ids": [
+                "r2.rainfall_rising",
+                "r2.flood_area_expanding"
+              ],
+              "region": {
+                "code": "1156060500",
+                "name": "문래동",
+                "district": "영등포구"
+              },
+              "values": {
+                "flooded_m2": 229175.0,
+                "change_m2": 29206.0,
+                "mean_depth_m": 0.471,
+                "rain_mm_h": 31.4,
+                "peak_m2": 229175.0
+              }
+            }
+          ],
+          "outlook": {
+            "direction": "increase",
+            "title": "침수 확대 위험 지속",
+            "detail": "",
+            "evidence_ids": [
+              "c.flood_area_expanding",
+              "c.below_event_peak",
+              "c.dongs_worsening",
+              "c.dongs_receding"
+            ],
+            "source": "program",
+            "assumption": "지난 1시간 추세대로 강우 4 mm/h까지 약화",
+            "scenario": "ease",
+            "rain_mm_h": 4.3,
+            "horizon_min": 30,
+            "basis": "trend",
+            "directions": [
+              "increase",
+              "uncertain",
+              "hold"
+            ],
+            "valid_until": "2022-08-08T15:50:00+09:00"
+          },
+          "dropped": []
+        },
+        "elapsed_ms": 0.127
+      },
+      "agent": {
+        "http": [
+          {
+            "input_sha256": "6b21ab15d6ce900f82391e2f21d4735c1e7674bb3f148988658196389ba5e421",
+            "usage": {
+              "prompt_tokens": 2396,
+              "completion_tokens": 58,
+              "total_tokens": 2454,
+              "prompt_tokens_details": {
+                "cached_tokens": 0,
+                "audio_tokens": 0
+              },
+              "completion_tokens_details": {
+                "reasoning_tokens": 0,
+                "audio_tokens": 0,
+                "accepted_prediction_tokens": 0,
+                "rejected_prediction_tokens": 0
+              }
+            },
+            "calls": [
+              {
+                "name": "inspect_regions",
+                "arguments": "{\"region_ids\": [\"1168060000\", \"1156060500\", \"1171064700\"]}"
+              }
+            ]
+          },
+          {
+            "input_sha256": "99ff4fca5b264063ea5b32552ef3c1345223134146cec16ba566fe1cde936a1b",
+            "usage": {
+              "prompt_tokens": 3264,
+              "completion_tokens": 473,
+              "total_tokens": 3737,
+              "prompt_tokens_details": {
+                "cached_tokens": 1536,
+                "audio_tokens": 0
+              },
+              "completion_tokens_details": {
+                "reasoning_tokens": 0,
+                "audio_tokens": 0,
+                "accepted_prediction_tokens": 0,
+                "rejected_prediction_tokens": 0
+              }
+            },
+            "calls": [
+              {
+                "name": "submit_briefing",
+                "arguments": "{\"developments\": [{\"evidence_ids\": [\"r2.rain_mm_h\", \"r2.area_m2\", \"r2.change_m2\", \"r2.depth_m\", \"r2.peak_m2\", \"r2.rainfall_rising\", \"r2.heavy_rain\", \"r2.flood_area_expanding\", \"r2.at_event_peak\"], \"insight_type\": \"growth_with_rain\", \"region_id\": \"1156060500\"}, {\"evidence_ids\": [\"r1.area_m2\", \"r1.change_m2\", \"r1.depth_m\", \"r1.depth_change_m\", \"r1.rain_mm_h\", \"r1.rainfall_declining\", \"r1.mean_depth_rising\", \"r1.persistent_flooding\"], \"insight_type\": \"deepening\", \"region_id\": \"1168060000\"}, {\"evidence_ids\": [\"r3.area_m2\", \"r3.change_m2\", \"r3.depth_m\", \"r3.depth_change_m\", \"r3.rain_mm_h\", \"r3.mean_depth_rising\", \"r3.persistent_flooding\"], \"insight_type\": \"deepening\", \"region_id\": \"1171064700\"}], \"outlook\": {\"direction\": \"uncertain\", \"evidence_ids\": [\"c.rain_mm_h\", \"c.rain_hour_mm_h\", \"c.area_m2\", \"c.change_m2\", \"c.peak_m2\", \"c.flood_area_expanding\", \"c.below_event_peak\", \"c.dongs_worsening\", \"c.dongs_receding\"]}, \"overview\": {\"evidence_ids\": [\"c.rain_mm_h\", \"c.rain_hour_mm_h\", \"c.area_m2\", \"c.change_m2\", \"c.peak_m2\", \"c.flood_area_expanding\", \"c.below_event_peak\", \"c.dongs_worsening\", \"c.dongs_receding\"], \"insight_type\": \"mixed_local_changes\"}}"
+              }
+            ]
+          }
+        ],
+        "inspected": [
+          "1168060000",
+          "1156060500",
+          "1171064700"
+        ],
+        "accepted": {
+          "status": "ok",
+          "source": "mixed",
+          "overview": {
+            "insight_type": "flood_growth",
+            "title": "서울 전역 침수 면적 확대",
+            "detail": "",
+            "source": "program",
+            "evidence_ids": [
+              "c.flood_area_expanding"
+            ]
+          },
+          "developments": [
+            {
+              "region_id": "1156060500",
+              "insight_type": "growth_with_rain",
+              "title": "강우 강화와 함께 침수 확대",
+              "detail": "",
+              "evidence_ids": [
+                "r2.rainfall_rising",
+                "r2.flood_area_expanding",
+                "r2.rain_mm_h",
+                "r2.area_m2",
+                "r2.change_m2",
+                "r2.depth_m",
+                "r2.peak_m2",
+                "r2.heavy_rain",
+                "r2.at_event_peak"
+              ],
+              "source": "llm",
+              "region": {
+                "code": "1156060500",
+                "name": "문래동",
+                "district": "영등포구"
+              },
+              "values": {
+                "flooded_m2": 229175.0,
+                "change_m2": 29206.0,
+                "mean_depth_m": 0.471,
+                "rain_mm_h": 31.4,
+                "peak_m2": 229175.0
+              }
+            },
+            {
+              "region_id": "1168060000",
+              "insight_type": "deepening",
+              "title": "평균 수심 계속 상승",
+              "detail": "",
+              "evidence_ids": [
+                "r1.mean_depth_rising",
+                "r1.area_m2",
+                "r1.change_m2",
+                "r1.depth_m",
+                "r1.depth_change_m",
+                "r1.rain_mm_h",
+                "r1.rainfall_declining",
+                "r1.persistent_flooding"
+              ],
+              "source": "llm",
+              "region": {
+                "code": "1168060000",
+                "name": "대치1동",
+                "district": "강남구"
+              },
+              "values": {
+                "flooded_m2": 35656.0,
+                "change_m2": -1519.0,
+                "mean_depth_m": 0.692,
+                "rain_mm_h": 0.4,
+                "peak_m2": 66481.0
+              }
+            }
+          ],
+          "outlook": {
+            "direction": "uncertain",
+            "title": "전망 판단 어려움",
+            "detail": "",
+            "evidence_ids": [
+              "c.rain_mm_h",
+              "c.rain_hour_mm_h",
+              "c.area_m2",
+              "c.change_m2",
+              "c.peak_m2",
+              "c.flood_area_expanding",
+              "c.below_event_peak",
+              "c.dongs_worsening",
+              "c.dongs_receding"
+            ],
+            "source": "llm",
+            "assumption": "지난 1시간 추세대로 강우 4 mm/h까지 약화",
+            "scenario": "ease",
+            "rain_mm_h": 4.3,
+            "horizon_min": 30,
+            "basis": "trend",
+            "directions": [
+              "increase",
+              "uncertain",
+              "hold"
+            ],
+            "valid_until": "2022-08-08T15:50:00+09:00"
+          },
+          "dropped": [
+            "overview: mixed_local_changes while Seoul's extent moves",
+            "development: same insight as another item"
+          ]
+        },
+        "elapsed_ms": 1474.158
+      },
+      "direct": {
+        "http": [
+          {
+            "input_sha256": "5b361263c2c2b6c03463258ffbcb2e556955613285f87789ac834b56a1363307",
+            "usage": {
+              "prompt_tokens": 3052,
+              "completion_tokens": 468,
+              "total_tokens": 3520,
+              "prompt_tokens_details": {
+                "cached_tokens": 0,
+                "audio_tokens": 0
+              },
+              "completion_tokens_details": {
+                "reasoning_tokens": 0,
+                "audio_tokens": 0,
+                "accepted_prediction_tokens": 0,
+                "rejected_prediction_tokens": 0
+              }
+            },
+            "calls": [
+              {
+                "name": "submit_briefing",
+                "arguments": "{\"developments\": [{\"region_id\": \"1156060500\", \"insight_type\": \"growth_with_rain\", \"evidence_ids\": [\"r2.rainfall_rising\", \"r2.heavy_rain\", \"r2.flood_area_expanding\", \"r2.at_event_peak\", \"r2.area_m2\", \"r2.change_m2\", \"r2.peak_m2\", \"r2.rain_mm_h\"]}, {\"region_id\": \"1168060000\", \"insight_type\": \"deepening\", \"evidence_ids\": [\"r1.mean_depth_rising\", \"r1.rainfall_declining\", \"r1.rain_light\", \"r1.persistent_flooding\", \"r1.depth_m\", \"r1.depth_change_m\", \"r1.area_m2\", \"r1.change_m2\"]}, {\"region_id\": \"1171064700\", \"insight_type\": \"deepening\", \"evidence_ids\": [\"r3.mean_depth_rising\", \"r3.below_event_peak\", \"r3.persistent_flooding\", \"r3.depth_m\", \"r3.depth_change_m\", \"r3.area_m2\", \"r3.change_m2\"]}], \"outlook\": {\"direction\": \"increase\", \"evidence_ids\": [\"c.rain_mm_h\", \"c.rain_hour_mm_h\", \"c.area_m2\", \"c.change_m2\", \"c.peak_m2\", \"c.flood_area_expanding\", \"c.below_event_peak\", \"c.dongs_worsening\", \"c.dongs_receding\"]}, \"overview\": {\"evidence_ids\": [\"c.rain_mm_h\", \"c.rain_hour_mm_h\", \"c.area_m2\", \"c.change_m2\", \"c.peak_m2\", \"c.flood_area_expanding\", \"c.below_event_peak\", \"c.dongs_worsening\", \"c.dongs_receding\"], \"insight_type\": \"mixed_local_changes\"}}"
+              }
+            ]
+          }
+        ],
+        "inspected": [],
+        "accepted": {
+          "status": "ok",
+          "source": "mixed",
+          "overview": {
+            "insight_type": "flood_growth",
+            "title": "서울 전역 침수 면적 확대",
+            "detail": "",
+            "source": "program",
+            "evidence_ids": [
+              "c.flood_area_expanding"
+            ]
+          },
+          "developments": [
+            {
+              "region_id": "1156060500",
+              "insight_type": "growth_with_rain",
+              "title": "강우 강화와 함께 침수 확대",
+              "detail": "",
+              "evidence_ids": [
+                "r2.rainfall_rising",
+                "r2.flood_area_expanding",
+                "r2.heavy_rain",
+                "r2.at_event_peak",
+                "r2.area_m2",
+                "r2.change_m2",
+                "r2.peak_m2",
+                "r2.rain_mm_h"
+              ],
+              "source": "llm",
+              "region": {
+                "code": "1156060500",
+                "name": "문래동",
+                "district": "영등포구"
+              },
+              "values": {
+                "flooded_m2": 229175.0,
+                "change_m2": 29206.0,
+                "mean_depth_m": 0.471,
+                "rain_mm_h": 31.4,
+                "peak_m2": 229175.0
+              }
+            },
+            {
+              "region_id": "1168060000",
+              "insight_type": "deepening",
+              "title": "평균 수심 계속 상승",
+              "detail": "",
+              "evidence_ids": [
+                "r1.mean_depth_rising",
+                "r1.rainfall_declining",
+                "r1.rain_light",
+                "r1.persistent_flooding",
+                "r1.depth_m",
+                "r1.depth_change_m",
+                "r1.area_m2",
+                "r1.change_m2"
+              ],
+              "source": "llm",
+              "region": {
+                "code": "1168060000",
+                "name": "대치1동",
+                "district": "강남구"
+              },
+              "values": {
+                "flooded_m2": 35656.0,
+                "change_m2": -1519.0,
+                "mean_depth_m": 0.692,
+                "rain_mm_h": 0.4,
+                "peak_m2": 66481.0
+              }
+            }
+          ],
+          "outlook": {
+            "direction": "increase",
+            "title": "침수 확대 위험 지속",
+            "detail": "",
+            "evidence_ids": [
+              "c.rain_mm_h",
+              "c.rain_hour_mm_h",
+              "c.area_m2",
+              "c.change_m2",
+              "c.peak_m2",
+              "c.flood_area_expanding",
+              "c.below_event_peak",
+              "c.dongs_worsening",
+              "c.dongs_receding"
+            ],
+            "source": "llm",
+            "assumption": "지난 1시간 추세대로 강우 4 mm/h까지 약화",
+            "scenario": "ease",
+            "rain_mm_h": 4.3,
+            "horizon_min": 30,
+            "basis": "trend",
+            "directions": [
+              "increase",
+              "uncertain",
+              "hold"
+            ],
+            "valid_until": "2022-08-08T15:50:00+09:00"
+          },
+          "dropped": [
+            "overview: mixed_local_changes while Seoul's extent moves",
+            "development: same insight as another item"
+          ]
+        },
+        "elapsed_ms": 613.923
+      }
+    },
+    "2022-08-08T19:00:00+09:00": {
+      "interval": 268,
+      "candidates": [
+        "1135057000",
+        "1129078000",
+        "1135058000"
+      ],
+      "program": {
+        "http": [],
+        "inspected": [],
+        "accepted": {
+          "status": "program",
+          "source": "program",
+          "overview": {
+            "insight_type": "scattered_worsening",
+            "title": "서울 면적은 유지, 일부 동은 악화",
+            "detail": "",
+            "source": "program",
+            "evidence_ids": [
+              "c.dongs_worsening"
+            ]
+          },
+          "developments": [
+            {
+              "region_id": "1135057000",
+              "insight_type": "deepening",
+              "title": "평균 수심 계속 상승",
+              "detail": "",
+              "source": "program",
+              "evidence_ids": [
+                "r1.mean_depth_rising"
+              ],
+              "region": {
+                "code": "1135057000",
+                "name": "월계2동",
+                "district": "노원구"
+              },
+              "values": {
+                "flooded_m2": 149269.0,
+                "change_m2": -17450.0,
+                "mean_depth_m": 1.329,
+                "rain_mm_h": 1.4,
+                "peak_m2": 168044.0
+              }
+            },
+            {
+              "region_id": "1129078000",
+              "insight_type": "growth_after_rain_decline",
+              "title": "강우 약화 뒤에도 침수 확대 지속",
+              "detail": "",
+              "source": "program",
+              "evidence_ids": [
+                "r2.rainfall_declining",
+                "r2.flood_area_expanding"
+              ],
+              "region": {
+                "code": "1129078000",
+                "name": "장위3동",
+                "district": "성북구"
+              },
+              "values": {
+                "flooded_m2": 378269.0,
+                "change_m2": 2306.0,
+                "mean_depth_m": 1.689,
+                "rain_mm_h": 0.3,
+                "peak_m2": 378269.0
+              }
+            },
+            {
+              "region_id": "1135058000",
+              "insight_type": "persistent_flooding",
+              "title": "약한 비에도 침수 지속",
+              "detail": "",
+              "source": "program",
+              "evidence_ids": [
+                "r3.persistent_flooding",
+                "r3.rain_light"
+              ],
+              "region": {
+                "code": "1135058000",
+                "name": "월계3동",
+                "district": "노원구"
+              },
+              "values": {
+                "flooded_m2": 138269.0,
+                "change_m2": -6475.0,
+                "mean_depth_m": 1.085,
+                "rain_mm_h": 1.4,
+                "peak_m2": 160588.0
+              }
+            }
+          ],
+          "outlook": {
+            "direction": "uncertain",
+            "title": "전망 판단 어려움",
+            "detail": "",
+            "evidence_ids": [
+              "c.rainfall_declining",
+              "c.dongs_worsening"
+            ],
+            "source": "program",
+            "assumption": "지난 1시간 추세대로 강우 0 mm/h까지 약화",
+            "scenario": "ease",
+            "rain_mm_h": 0.0,
+            "horizon_min": 30,
+            "basis": "trend",
+            "directions": [
+              "uncertain",
+              "hold",
+              "ease"
+            ],
+            "valid_until": "2022-08-08T19:30:00+09:00"
+          },
+          "dropped": []
+        },
+        "elapsed_ms": 0.285
+      },
+      "direct": {
+        "http": [
+          {
+            "input_sha256": "0da82a2808c6f2f0d1b6a12a920d2eedc1db54925d82ee1dada2f043ee0493dd",
+            "usage": {
+              "prompt_tokens": 3099,
+              "completion_tokens": 457,
+              "total_tokens": 3556,
+              "prompt_tokens_details": {
+                "cached_tokens": 0,
+                "audio_tokens": 0
+              },
+              "completion_tokens_details": {
+                "reasoning_tokens": 0,
+                "audio_tokens": 0,
+                "accepted_prediction_tokens": 0,
+                "rejected_prediction_tokens": 0
+              }
+            },
+            "calls": [
+              {
+                "name": "submit_briefing",
+                "arguments": "{\"developments\": [{\"region_id\": \"1129078000\", \"insight_type\": \"extent_and_depth_rising\", \"evidence_ids\": [\"r2.area_m2\", \"r2.change_m2\", \"r2.depth_m\", \"r2.depth_change_m\", \"r2.rain_mm_h\", \"r2.rain_hour_mm_h\", \"r2.flood_area_expanding\", \"r2.mean_depth_rising\", \"r2.at_event_peak\"]}, {\"region_id\": \"1135057000\", \"insight_type\": \"deepening\", \"evidence_ids\": [\"r1.area_m2\", \"r1.change_m2\", \"r1.depth_m\", \"r1.depth_change_m\", \"r1.rain_mm_h\", \"r1.rain_hour_mm_h\", \"r1.mean_depth_rising\", \"r1.persistent_flooding\"]}, {\"region_id\": \"1135058000\", \"insight_type\": \"deepening\", \"evidence_ids\": [\"r3.area_m2\", \"r3.change_m2\", \"r3.depth_m\", \"r3.depth_change_m\", \"r3.rain_mm_h\", \"r3.rain_hour_mm_h\", \"r3.mean_depth_rising\", \"r3.persistent_flooding\"]}], \"outlook\": {\"direction\": \"uncertain\", \"evidence_ids\": [\"c.rain_mm_h\", \"c.rain_hour_mm_h\", \"c.area_m2\", \"c.change_m2\", \"c.peak_m2\", \"c.rainfall_declining\", \"c.dongs_worsening\"]}, \"overview\": {\"evidence_ids\": [\"c.rain_mm_h\", \"c.rain_hour_mm_h\", \"c.area_m2\", \"c.change_m2\", \"c.peak_m2\", \"c.rainfall_declining\", \"c.dongs_worsening\"], \"insight_type\": \"scattered_worsening\"}}"
+              }
+            ]
+          }
+        ],
+        "inspected": [],
+        "accepted": {
+          "status": "ok",
+          "source": "llm",
+          "overview": {
+            "insight_type": "scattered_worsening",
+            "title": "서울 면적은 유지, 일부 동은 악화",
+            "detail": "",
+            "evidence_ids": [
+              "c.dongs_worsening",
+              "c.rain_mm_h",
+              "c.rain_hour_mm_h",
+              "c.area_m2",
+              "c.change_m2",
+              "c.peak_m2",
+              "c.rainfall_declining"
+            ],
+            "source": "llm"
+          },
+          "developments": [
+            {
+              "region_id": "1129078000",
+              "insight_type": "extent_and_depth_rising",
+              "title": "침수 면적과 수심 함께 증가",
+              "detail": "",
+              "evidence_ids": [
+                "r2.flood_area_expanding",
+                "r2.mean_depth_rising",
+                "r2.area_m2",
+                "r2.change_m2",
+                "r2.depth_m",
+                "r2.depth_change_m",
+                "r2.rain_mm_h",
+                "r2.rain_hour_mm_h",
+                "r2.at_event_peak"
+              ],
+              "source": "llm",
+              "region": {
+                "code": "1129078000",
+                "name": "장위3동",
+                "district": "성북구"
+              },
+              "values": {
+                "flooded_m2": 378269.0,
+                "change_m2": 2306.0,
+                "mean_depth_m": 1.689,
+                "rain_mm_h": 0.3,
+                "peak_m2": 378269.0
+              }
+            },
+            {
+              "region_id": "1135057000",
+              "insight_type": "deepening",
+              "title": "평균 수심 계속 상승",
+              "detail": "",
+              "evidence_ids": [
+                "r1.mean_depth_rising",
+                "r1.area_m2",
+                "r1.change_m2",
+                "r1.depth_m",
+                "r1.depth_change_m",
+                "r1.rain_mm_h",
+                "r1.rain_hour_mm_h",
+                "r1.persistent_flooding"
+              ],
+              "source": "llm",
+              "region": {
+                "code": "1135057000",
+                "name": "월계2동",
+                "district": "노원구"
+              },
+              "values": {
+                "flooded_m2": 149269.0,
+                "change_m2": -17450.0,
+                "mean_depth_m": 1.329,
+                "rain_mm_h": 1.4,
+                "peak_m2": 168044.0
+              }
+            }
+          ],
+          "outlook": {
+            "direction": "uncertain",
+            "title": "전망 판단 어려움",
+            "detail": "",
+            "evidence_ids": [
+              "c.rain_mm_h",
+              "c.rain_hour_mm_h",
+              "c.area_m2",
+              "c.change_m2",
+              "c.peak_m2",
+              "c.rainfall_declining",
+              "c.dongs_worsening"
+            ],
+            "source": "llm",
+            "assumption": "지난 1시간 추세대로 강우 0 mm/h까지 약화",
+            "scenario": "ease",
+            "rain_mm_h": 0.0,
+            "horizon_min": 30,
+            "basis": "trend",
+            "directions": [
+              "uncertain",
+              "hold",
+              "ease"
+            ],
+            "valid_until": "2022-08-08T19:30:00+09:00"
+          },
+          "dropped": [
+            "development: same insight as another item"
+          ]
+        },
+        "elapsed_ms": 795.871
+      },
+      "agent": {
+        "http": [
+          {
+            "input_sha256": "f6d5918c8a9828efd1d3abe698d96cf7f9f48063cd879b215978120cd6f531ac",
+            "usage": {
+              "prompt_tokens": 2359,
+              "completion_tokens": 46,
+              "total_tokens": 2405,
+              "prompt_tokens_details": {
+                "cached_tokens": 1536,
+                "audio_tokens": 0
+              },
+              "completion_tokens_details": {
+                "reasoning_tokens": 0,
+                "audio_tokens": 0,
+                "accepted_prediction_tokens": 0,
+                "rejected_prediction_tokens": 0
+              }
+            },
+            "calls": [
+              {
+                "name": "inspect_regions",
+                "arguments": "{\"region_ids\": [\"1135057000\", \"1129078000\"]}"
+              }
+            ]
+          },
+          {
+            "input_sha256": "a72e0d88881c9d4cf1314663f70b908767e18e2c884850f22b90b3163d5bb8b0",
+            "usage": {
+              "prompt_tokens": 3029,
+              "completion_tokens": 34,
+              "total_tokens": 3063,
+              "prompt_tokens_details": {
+                "cached_tokens": 2304,
+                "audio_tokens": 0
+              },
+              "completion_tokens_details": {
+                "reasoning_tokens": 0,
+                "audio_tokens": 0,
+                "accepted_prediction_tokens": 0,
+                "rejected_prediction_tokens": 0
+              }
+            },
+            "calls": [
+              {
+                "name": "inspect_regions",
+                "arguments": "{\"region_ids\": [\"1135058000\"]}"
+              }
+            ]
+          },
+          {
+            "input_sha256": "4996c74cb785c81164d95b0c82c4e1dbcec4c15b9b380a5c88cf7c0d7e98e8b2",
+            "usage": {
+              "prompt_tokens": 3280,
+              "completion_tokens": 393,
+              "total_tokens": 3673,
+              "prompt_tokens_details": {
+                "cached_tokens": 0,
+                "audio_tokens": 0
+              },
+              "completion_tokens_details": {
+                "reasoning_tokens": 0,
+                "audio_tokens": 0,
+                "accepted_prediction_tokens": 0,
+                "rejected_prediction_tokens": 0
+              }
+            },
+            "calls": [
+              {
+                "name": "submit_briefing",
+                "arguments": "{\"developments\": [{\"region_id\": \"1129078000\", \"insight_type\": \"extent_and_depth_rising\", \"evidence_ids\": [\"r2.area_m2\", \"r2.change_m2\", \"r2.depth_m\", \"r2.depth_change_m\", \"r2.rain_mm_h\", \"r2.rain_hour_mm_h\", \"r2.peak_m2\"]}, {\"region_id\": \"1135057000\", \"insight_type\": \"persistent_flooding\", \"evidence_ids\": [\"r1.area_m2\", \"r1.change_m2\", \"r1.depth_m\", \"r1.depth_change_m\", \"r1.rain_mm_h\", \"r1.rain_hour_mm_h\", \"r1.peak_m2\"]}, {\"region_id\": \"1135058000\", \"insight_type\": \"deepening\", \"evidence_ids\": [\"r3.area_m2\", \"r3.change_m2\", \"r3.depth_m\", \"r3.depth_change_m\", \"r3.rain_mm_h\", \"r3.rain_hour_mm_h\", \"r3.peak_m2\"]}], \"outlook\": {\"direction\": \"uncertain\", \"evidence_ids\": [\"c.rain_mm_h\", \"c.rain_hour_mm_h\", \"c.area_m2\", \"c.change_m2\", \"c.peak_m2\"]}, \"overview\": {\"evidence_ids\": [\"c.rain_mm_h\", \"c.rain_hour_mm_h\", \"c.area_m2\", \"c.change_m2\", \"c.peak_m2\"], \"insight_type\": \"scattered_worsening\"}}"
+              }
+            ]
+          }
+        ],
+        "inspected": [
+          "1135057000",
+          "1129078000",
+          "1135058000"
+        ],
+        "accepted": {
+          "status": "ok",
+          "source": "llm",
+          "overview": {
+            "insight_type": "scattered_worsening",
+            "title": "서울 면적은 유지, 일부 동은 악화",
+            "detail": "",
+            "evidence_ids": [
+              "c.dongs_worsening",
+              "c.rain_mm_h",
+              "c.rain_hour_mm_h",
+              "c.area_m2",
+              "c.change_m2",
+              "c.peak_m2"
+            ],
+            "source": "llm"
+          },
+          "developments": [
+            {
+              "region_id": "1129078000",
+              "insight_type": "extent_and_depth_rising",
+              "title": "침수 면적과 수심 함께 증가",
+              "detail": "",
+              "evidence_ids": [
+                "r2.flood_area_expanding",
+                "r2.mean_depth_rising",
+                "r2.area_m2",
+                "r2.change_m2",
+                "r2.depth_m",
+                "r2.depth_change_m",
+                "r2.rain_mm_h",
+                "r2.rain_hour_mm_h",
+                "r2.peak_m2"
+              ],
+              "source": "llm",
+              "region": {
+                "code": "1129078000",
+                "name": "장위3동",
+                "district": "성북구"
+              },
+              "values": {
+                "flooded_m2": 378269.0,
+                "change_m2": 2306.0,
+                "mean_depth_m": 1.689,
+                "rain_mm_h": 0.3,
+                "peak_m2": 378269.0
+              }
+            },
+            {
+              "region_id": "1135057000",
+              "insight_type": "persistent_flooding",
+              "title": "약한 비에도 침수 지속",
+              "detail": "",
+              "evidence_ids": [
+                "r1.persistent_flooding",
+                "r1.rain_light",
+                "r1.area_m2",
+                "r1.change_m2",
+                "r1.depth_m",
+                "r1.depth_change_m",
+                "r1.rain_mm_h",
+                "r1.rain_hour_mm_h",
+                "r1.peak_m2"
+              ],
+              "source": "llm",
+              "region": {
+                "code": "1135057000",
+                "name": "월계2동",
+                "district": "노원구"
+              },
+              "values": {
+                "flooded_m2": 149269.0,
+                "change_m2": -17450.0,
+                "mean_depth_m": 1.329,
+                "rain_mm_h": 1.4,
+                "peak_m2": 168044.0
+              }
+            },
+            {
+              "region_id": "1135058000",
+              "insight_type": "deepening",
+              "title": "평균 수심 계속 상승",
+              "detail": "",
+              "evidence_ids": [
+                "r3.mean_depth_rising",
+                "r3.area_m2",
+                "r3.change_m2",
+                "r3.depth_m",
+                "r3.depth_change_m",
+                "r3.rain_mm_h",
+                "r3.rain_hour_mm_h",
+                "r3.peak_m2"
+              ],
+              "source": "llm",
+              "region": {
+                "code": "1135058000",
+                "name": "월계3동",
+                "district": "노원구"
+              },
+              "values": {
+                "flooded_m2": 138269.0,
+                "change_m2": -6475.0,
+                "mean_depth_m": 1.085,
+                "rain_mm_h": 1.4,
+                "peak_m2": 160588.0
+              }
+            }
+          ],
+          "outlook": {
+            "direction": "uncertain",
+            "title": "전망 판단 어려움",
+            "detail": "",
+            "evidence_ids": [
+              "c.rain_mm_h",
+              "c.rain_hour_mm_h",
+              "c.area_m2",
+              "c.change_m2",
+              "c.peak_m2"
+            ],
+            "source": "llm",
+            "assumption": "지난 1시간 추세대로 강우 0 mm/h까지 약화",
+            "scenario": "ease",
+            "rain_mm_h": 0.0,
+            "horizon_min": 30,
+            "basis": "trend",
+            "directions": [
+              "uncertain",
+              "hold",
+              "ease"
+            ],
+            "valid_until": "2022-08-08T19:30:00+09:00"
+          },
+          "dropped": []
+        },
+        "elapsed_ms": 2074.505
+      }
+    }
+  }
+}

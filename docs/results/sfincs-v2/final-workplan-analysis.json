@@ -1,5 +1,5 @@
 {
- "run": "/root/sfincs/final-plan-evaluation/eval-extreme-reference",
+ "run": "final-plan-evaluation/eval-extreme-reference",
  "intervals": 294,
  "event_intervals": 150,
  "regions": 426,

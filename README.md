@@ -10,32 +10,43 @@
 
 AntiFlood는 서울시 관측소 47곳의 2022년 강우를 순서대로 재생한다. SFINCS가 한 구간을 계산할 때마다 새 프레임과 직전 상태를 이용해 426개 행정동의 침수 변화를 갱신한다.
 
-600초 안에 결과를 게시하는지 측정했다. 수심 계산에서는 30m와 60m를 섞어 엔진 시간을 줄일 수 있는지 살폈고, 스트림 분석에서는 같은 프레임을 처리할 때 지연, 프레임 접근 횟수, 유지 상태와 결과가 어떻게 달라지는지 비교했다.
+10분치 강우를 보내기 직전부터 서버가 지도와 동별 분석을 게시할 때까지 600초를 넘기는 구간이 있는지 확인했다. 수심 계산에서는 30m와 60m를 섞어 엔진 시간을 줄일 수 있는지 살폈고, 스트림 분석에서는 같은 프레임을 처리할 때 지연, 프레임 접근 횟수, 유지 상태와 결과가 어떻게 달라지는지 비교했다.
 
 ## 빅데이터 알고리즘의 적용
 
 | 개념 | 강의와 교재 | 적용과 효과 | 한계 |
 | --- | --- | --- | --- |
-| 공간 제약 계층적 병합 | 7주차, BFR 요약 통계량 | 비슷한 30m 형제 셀을 보호 조건에 따라 60m로 한 번 병합한 실험이다. | 병합 구역 내부의 수면 경사와 유량을 복원할 수 없다. |
+| 공간 제약 계층적 병합 | 7주차, MMDS §7.2 및 §7.3.4의 응용 | 비슷한 30m 형제 셀을 보호 조건에 따라 60m로 한 번 병합한 실험이다. | 병합 구역 내부의 수면 경사와 유량을 복원할 수 없다. |
 | 데이터 스트림 | 4주차, MMDS §4.1.1 | TCP 수신 큐에 최대 네 구간만 보관한다. | 계산이 늦으면 송신도 기다린다. |
 | 키 기반 공간 집계 | 2주차, MMDS §2.2.2, §2.3.8 | 셀 637,101개를 행정동별로 묶어 면적과 수심을 구한다. | 동 안의 위치 차이는 요약에서 사라진다. |
 | 슬라이딩 윈도우 | 4주차, MMDS §4.1.3~§4.1.4 | 최근 30분과 60분 강우를 갱신한다. | 한 시간보다 오래된 값은 별도로 읽어야 한다. |
 | 증분 집계 | 4주차 스트림 요약의 응용 | 새 프레임 한 개로 누적 강우와 최대 수심을 갱신한다. | 누적값에서 과거 순서를 복원할 수 없다. |
 | Jaccard 유사도 | 3주차, MMDS §3.1.1 | 연속한 두 침수 분포가 얼마나 겹치는지 비교한다. | 수심 변화의 크기는 알 수 없다. |
 | 상시 질의 | 4주차, MMDS §4.1.3 | 침수 급증 등 조건을 만족하면 이벤트를 기록한다. | 임계값보다 작은 변화는 빠진다. |
-| 감쇠 윈도우와 LLM 도구 조회 | 4주차 MMDS §4.7, 2주차 에이전트 | 변화가 있을 때만 요약을 Solar에 보내고, Solar가 후보 동의 상세 정보를 도구로 조회한 뒤 분석 유형을 고른다. | 문장은 프로그램이 만들며 Solar의 선택이 가장 중요한 변화인지는 검증하지 못한다. |
+| 감쇠 윈도우와 Solar 에이전트 | 4주차 MMDS §4.7, 2주차 에이전트 | 변화가 감지되면 Solar가 조회할 지역 범위와 지표, 기간을 고른다. 프로그램이 수신한 요약에서 수치를 계산하고 선택된 알림을 갱신한다. | [이전 브리핑 비교](docs/RESULTS.md#solar-최종-비교)에서 규칙보다 일관된 우위는 확인하지 못했다. 현재 에이전트의 [검증 범위](docs/RUNNING.md#온라인-에이전트-확인)는 입력 제한과 동작이다. |
 
-극한강우 294구간을 노트북 한 대에서 재생했을 때 균일 30m 모델의 큐 인출부터 서버 게시까지 평균 **4.183초**, 송신부터 게시까지 평균 **59.612초**가 걸렸다. 증분 집계는 구간 요약표와 같은 이벤트 1,286건을 감지했고, 프레임 접근은 587회에서 294회로 줄었다. 유지 상태는 715,914바이트로 요약표보다 82.1% 작았다.
+**균일 30m SFINCS 모델**로 노트북 한 대에서 2022년 극한강우를 최대 속도로 재생했다. 송신 직전부터 서버 게시까지 600초를 넘긴 구간은 294개 중 0개였다. 큐에서 꺼낸 뒤 게시까지는 준비 144구간을 포함해 평균 4.183초, 사건 150구간만 보면 평균 6.108초였다. 외부 관측망과 브라우저의 지연은 측정하지 않았다.
 
-증분 집계와 구간 요약표의 수심, 침수 면적, Jaccard는 일치했고 윈도우 강우의 최대 절대 차이는 5.69×10⁻¹⁴mm였다.
+| 실험 | 확인한 결과 |
+| --- | --- |
+| [1. 공간 격자 병합](docs/RESULTS.md#실험-1-공간-격자-병합과-정보-손실) | 단순 병합은 엔진 시간을 21.0~23.1% 줄였으나 침수 영역이 크게 달라졌다. BFR 혼합 격자는 속도 이점이 일관되지 않았고 H1도 침수 영역을 충분히 보존하지 못했다. |
+| [2. 증분 집계](docs/RESULTS.md#실험-2-증분-집계와-필요한-공간-정보의-보존) | 같은 294프레임에서 구간 요약표보다 분석 유지 상태가 82.1%, 프레임 접근이 49.9% 줄었다. 동별 면적만 남기면 신규 침수 기준을 넘은 1,656건 중 116건을 놓쳤다. |
+| [3. 중복 계산 제거](docs/RESULTS.md#실험-3-후보-필터링과-중복-계산-제거) | **준비 구간 12개**를 버전별로 두 번 재생했다. 큐 인출부터 지도 게시까지 평균 2.100초에서 1.815초로 13.6% 단축됐다. 12개 중 10개는 무강우였다. |
+| [4. 입력 빈도와 대기열](docs/RESULTS.md#실험-4-입력-빈도-증가에-따른-처리-한계) | 기존 두 실행의 처리 시간을 6초 도착 주기에 적용한 모의 실험에서 각각 294구간 중 66개가 다음 입력까지 게시되지 못했다. |
 
-물리 보호 조건만 적용한 단순 병합은 세 사건에서 엔진 시간을 21.0~23.1% 줄였지만, 수심과 침수 영역이 균일 30m 기준 결과에서 더 크게 벗어났다. BFR 요약 통계량을 적용한 혼합 격자는 극한강우에서 기준 침수 영역과 평균 Jaccard 0.967을 기록했다. 엔진 시간 변화는 극한강우에서 1.1% 증가, 국지성 강우와 무강우에서 각각 1.4%, 0.1% 감소였다. 일관된 속도 이점이 확인되지 않아 기본 모델은 균일 30m로 유지했다. 수심과 침수 영역의 비교 기준은 균일 30m 모의 결과이며 실제 침수 관측의 검증 범위는 결과 문서에 정리했다. [알고리즘과 정보 손실](docs/ALGORITHMS.md), [측정 조건과 결과](docs/RESULTS.md)
+전체 사건의 시간은 기존 균일 모델의 실측값이다. 준비 구간에서 얻은 단축률을 적용하지 않았다. 격자 비교는 기준 모델과의 일치도를 측정했다. [알고리즘과 정보 손실](docs/ALGORITHMS.md), [실험 조건과 한계](docs/RESULTS.md)
+
+침수 후보를 먼저 거르면 극한강우 사건의 픽셀 판정 시간이 평균 125.69ms에서 20.98ms로 83.3% 줄었다. 전체 게시 시간의 단축률과는 측정 범위가 다르다. [최종 연구보고서](docs/REPORT.html)는 파일을 내려받아 브라우저에서 열면 인터넷 연결 없이 그림과 실험 결과를 읽을 수 있다.
 
 ## 시스템 아키텍처
 
 ![AntiFlood 강우 처리, 물리 계산, 증분 분석과 대시보드](docs/figures/architecture.png)
 
 AntiFlood가 30m 격자에서 강우 유출을 계산하고 외부 엔진 SFINCS가 지표수 흐름을 푼다. 혼합 격자 실험에서는 유출을 엔진 셀별로 합치고, 수면을 공통 30m 격자로 돌려놓은 뒤 기존 지도와 행정동 분석에 전달한다. 배수능력은 시설 자료로 추정했고 실제 하수관망은 모의하지 않았다. [시스템 구조와 데이터 흐름](docs/ARCHITECTURE.md)
+
+![8월 8일 13시 10분 극한강우 Replay의 내곡동 Solar 알림 발췌](docs/figures/dashboard.jpg)
+
+변화를 감지하면 Solar가 조사할 범위와 연산을 고른다. 프로그램은 해당 시각까지의 요약에서 수치를 계산한다. 이미지는 실제 API로 다시 분석한 Replay에서 내곡동 알림을 발췌한 화면이다. 내곡동에서 10분간 131,168.75m²가 새로 잠겼고 6,550m²에서 물이 빠졌다. [세 시점의 선택과 근거](docs/RESULTS.md#solar-자율-분석-실측)
 
 ## 리포지토리 구조
 
@@ -52,42 +63,24 @@ AntiFlood가 30m 격자에서 강우 유출을 계산하고 외부 엔진 SFINCS
 
 지원 환경은 Windows의 WSL2 Ubuntu 24.04다. Windows 11의 WSL2 Ubuntu 24.04.5와 Python 3.12.3으로 확인했다. Python 3.11 이상과 WebGL 2 브라우저가 필요하며, WSL 메모리 8GiB와 여유 디스크 20GiB 이상을 권장한다. 기본 시뮬레이션과 침수 분석에는 API 키가 필요 없다.
 
-Ubuntu 터미널에서 Git을 설치하고 소스를 복제한다. `release_commit`에 제공받은 제출 커밋을 넣는다.
+전체 실행에 필요한 동결 데이터셋은 별도의 최종 제출 패키지로 제공할 예정이다. 자료를 받기 전에도 저장소의 측정 기록으로 주요 결과를 검산할 수 있다. [필요한 파일과 이용 조건](Dataset/README.md), [오프라인 검증](docs/RUNNING.md#2-저장된-결과로-오프라인-검증)
+
+제출 패키지에 포함된 데이터의 `raw/`와 `processed/`를 복제본의 `Dataset/`에 합친다. [설치 안내](docs/RUNNING.md#1-환경과-입력-준비)에 따라 폴더를 복사하고 [SFINCS와 Python을 설치](docs/RUNNING.md#3-sfincs와-python-설치)한다. 입력 검사에서 `Frozen inputs OK`가 출력되면 저장소 루트에서 서버를 시작한다.
 
 ```bash
-sudo apt update
-sudo apt install git ca-certificates
-git clone https://github.com/jokebear117/AntiFlood.git ~/AntiFlood
-cd ~/AntiFlood
-release_commit='전달받은-커밋-ID'
-git checkout --detach "$release_commit"
-```
-
-**Google Drive 데이터셋 링크** (공유 준비 후 제출자가 이 문구를 링크로 교체)
-
-받은 `AntiFlood_Dataset/`의 `raw/`와 `processed/`를 복제본의 `Dataset/`에 합친다. `data_dir`는 다운로드한 폴더의 실제 WSL 경로로 바꾼다. Windows에 저장했다면 `/mnt/c/` 아래 경로를 사용한다. [데이터 구성과 이용 조건](Dataset/README.md)
-
-```bash
-data_dir="$HOME/Downloads/AntiFlood_Dataset"
-cp -a --update=none "$data_dir/raw" "$data_dir/processed" Dataset/
-```
-
-`Dataset/processed/sfincs_v2/` 바로 아래에 `seoul_final/`과 `spatial_model/`이 있어야 한다. 같은 터미널에서 시스템 패키지와 SFINCS, Python 의존성을 설치한다.
-
-```bash
-sudo apt install build-essential patch python3 python3-venv \
-  gfortran autoconf automake libtool m4 pkg-config libnetcdf-dev libnetcdff-dev
-export SFINCS_ROOT="$PWD/outputs/engine"
-export SFINCS_LIBRARY="$SFINCS_ROOT/install/lib/libsfincs.so"
-test -f "$SFINCS_LIBRARY" || bash scripts/build-sfincs.sh
-python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install -e .
-python -c "from antiflood.prepare import prepare_maplibre; prepare_maplibre()"
-python scripts/check-frozen-inputs.py
+export SFINCS_LIBRARY="$PWD/outputs/engine/install/lib/libsfincs.so"
 python -m antiflood.api
 ```
 
-입력 검사가 `Frozen inputs OK`를 출력하면 [대시보드](http://127.0.0.1:8000/)의 Simulation에서 Extreme rain을 선택하고 Run을 누른다. 첫 구간이 게시되면 지도와 강우 및 침수 요약이 갱신된다. Pause, Resume, Stop은 구간 경계에서 확인할 수 있다.
+[대시보드](http://127.0.0.1:8000/)의 Simulation에서 Extreme rain을 선택하고 Run을 누른다. 첫 구간이 게시되면 지도와 강우 및 침수 요약이 갱신된다.
 
-같은 컴퓨터의 분리된 WSL 복제본에서 새로 빌드한 SFINCS와 전달 데이터로 실행했다. API 키 없이 브라우저의 침수 지도와 실행 제어를 확인했고, 관측 강우가 들어올 때 API의 행정동 분석도 갱신됐다. [검증 범위, 설치 오류 해결과 실험 재현](docs/RUNNING.md)
+### 실험 재현과 기능 확인
+
+- **게시 시간만 재검산**하려면 Python과 NumPy가 있는 저장소 루트에서 `python scripts/stream-latency.py eval-extreme-reference --archive --periods 600 6`을 실행한다. 동결 입력이나 엔진 없이 [구간별 원본](docs/results/sfincs-v2/stream-dashboard-eval-extreme-reference.ndjson)의 해시와 게시 지연을 검증한다. 입력 주기를 바꾼 결과는 기록을 이용한 모의 계산이다.
+
+- **실험 재현**은 [저장된 기록으로 검산](docs/RUNNING.md#2-저장된-결과로-오프라인-검증)하거나 [동결 입력에서 계산](docs/RUNNING.md#5-동결-입력에서-실험-재현)하는 두 경로가 있다. 전체 계산은 준비 구간부터 시작한다.
+
+- **브리핑만 확인**하려면 별도 ZIP을 풀어 기존 극한강우의 `analysis.ndjson`과 `analysis-regions.json`을 `scripts/check-briefing.py --run-dir`에 지정한다. Python 의존성이 설치되어 있으면 SFINCS, 동결 입력 폴더, Solar API 키 없이 저장된 응답과 근거를 검증할 수 있다. [오프라인 검증 명령](docs/RUNNING.md#2-저장된-결과로-오프라인-검증)
+
+같은 컴퓨터의 별도 WSL 복제본에서 새 가상환경과 새로 빌드한 SFINCS로 TCP 3구간을 확인했다. Solar는 저장한 요약을 시간순으로 읽어 검증했다. [설치와 재현 범위](docs/RUNNING.md#최종본-재현-검사)

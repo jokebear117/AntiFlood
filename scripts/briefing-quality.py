@@ -11,7 +11,7 @@ rain that actually fell, read from analysis.ndjson. Those later values are read 
 
 usage: python scripts/briefing-quality.py <run_id> [--llm]
   --llm  send only the representative intervals to Solar (no other request) and score those replies, with each
-         request's lookups (docs/results/sfincs-v2/briefing-quality-sample-<run>.json);
+         request's lookups (outputs/runs/<run>/briefing-quality-sample.json);
          without it the current briefing.ndjson of the run is scored.
 """
 
@@ -238,7 +238,7 @@ def main(run_id, use_llm):
                                 "program": outlook_check(program, summaries),
                                 "current": outlook_check(current, summaries)}}
     name = "briefing-quality-sample" if use_llm else "briefing-quality"
-    target = ROOT / "docs/results/sfincs-v2" / f"{name}-{run_id}.json"
+    target = directory / f"{name}.json"
     target.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(result["totals"], indent=1))
     print(json.dumps({k: v["all"] for k, v in result["outlook_check"].items() if isinstance(v, dict)}, indent=1))

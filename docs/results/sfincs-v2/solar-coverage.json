@@ -1,0 +1,149 @@
+{
+  "run": "final_extreme",
+  "mode": "program",
+  "intervals": 294,
+  "event_intervals": 149,
+  "major_event_definition": "standing queries in events.ndjson (rapid_growth, growth_after_rain_decline, new_flooding), covered if the dong is selected within +/-30 min of the event",
+  "payload_definition": "initial JSON only, excluding prompts, tools and subsequent messages",
+  "major_events": 1284,
+  "config": {
+    "flooded_m2": 20000.0,
+    "new_pixels_m2": 20000.0,
+    "dry_m2": 5000.0,
+    "growth_m2": 30000.0,
+    "after_rain_m2": 10000.0,
+    "recede_m2": 20000.0,
+    "recede_share": 0.8,
+    "depth_m": 0.05,
+    "rain_drop": 0.3,
+    "rain_min_mm_h": 2.0,
+    "rain_shift_mm_h": 10.0,
+    "escalate": 2.0,
+    "rearm": 3,
+    "depth_fact_m": 0.02,
+    "heavy_mm_h": 30.0,
+    "shallow_m": 0.15,
+    "fast_alpha": 0.5,
+    "slow_alpha": 0.1,
+    "reference_s": 600.0,
+    "max_focus": 3,
+    "candidate_ttl_s": 1800.0,
+    "min_gap_s": 20.0
+  },
+  "policies": {
+    "periodic_all": {
+      "requests": 149,
+      "payload_bytes_total": 5931689,
+      "payload_bytes_mean": 39810,
+      "payload_bytes_max": 55782,
+      "major_events": {
+        "delivered": 1284,
+        "share": 1.0,
+        "delivered_by_event_time": 1284,
+        "event_intervals": 62,
+        "event_intervals_reached": 62
+      }
+    },
+    "periodic_top3": {
+      "requests": 149,
+      "payload_bytes_total": 94070,
+      "payload_bytes_mean": 631,
+      "payload_bytes_max": 657,
+      "major_events": {
+        "delivered": 143,
+        "share": 0.1114,
+        "delivered_by_event_time": 95,
+        "event_intervals": 62,
+        "event_intervals_reached": 62
+      }
+    },
+    "decaying_window": {
+      "requests": 77,
+      "payload_bytes_total": 276161,
+      "payload_bytes_mean": 3587,
+      "payload_bytes_max": 4412,
+      "major_events": {
+        "delivered": 170,
+        "share": 0.1324,
+        "delivered_by_event_time": 117,
+        "event_intervals": 62,
+        "event_intervals_reached": 62
+      },
+      "major_events_detected": {
+        "delivered": 1135,
+        "share": 0.884,
+        "delivered_by_event_time": 872,
+        "event_intervals": 62,
+        "event_intervals_reached": 62
+      },
+      "detections": 3330,
+      "detections_escalated": 872,
+      "selection": {
+        "requests": 77,
+        "detailed_dongs": 216,
+        "distinct_dongs": 123,
+        "main_type_of_detailed_dongs": {
+          "growth_after_rain_decline": 67,
+          "deepening": 61,
+          "flood_growth": 50,
+          "new_flooding": 36,
+          "regrowth": 2
+        },
+        "mean_distinct_main_types_per_request": 2.208,
+        "mean_districts_per_request": 2.649,
+        "dongs_repeated_from_previous_request": 12,
+        "change_types_since_previous_request_mean": 3.61,
+        "type_share_in_detail_mean": 0.6994,
+        "type_share_in_aggregate_mean": 1.0
+      }
+    },
+    "decaying_window_top3": {
+      "requests": 77,
+      "payload_bytes_total": 276064,
+      "payload_bytes_mean": 3585,
+      "payload_bytes_max": 4433,
+      "major_events": {
+        "delivered": 177,
+        "share": 0.1379,
+        "delivered_by_event_time": 109,
+        "event_intervals": 62,
+        "event_intervals_reached": 62
+      },
+      "selection": {
+        "requests": 77,
+        "detailed_dongs": 214,
+        "distinct_dongs": 111,
+        "main_type_of_detailed_dongs": {
+          "growth_after_rain_decline": 90,
+          "deepening": 53,
+          "flood_growth": 39,
+          "new_flooding": 31,
+          "regrowth": 1
+        },
+        "mean_distinct_main_types_per_request": 1.597,
+        "mean_districts_per_request": 2.416,
+        "dongs_repeated_from_previous_request": 12,
+        "change_types_since_previous_request_mean": 3.61,
+        "type_share_in_detail_mean": 0.5868,
+        "type_share_in_aggregate_mean": 1.0
+      }
+    }
+  },
+  "monitor_cost": {
+    "intervals": 294,
+    "mean_ms": 0.465,
+    "p95_ms": 2.055,
+    "max_ms": 5.96,
+    "state_bytes": 95526,
+    "physics_interval_p95_s": 10.478729322999856,
+    "p95_share_of_physics_p95": 0.000196,
+    "note": "monitor update and request selection per interval on this machine, measured in this offline replay; Solar requests run in a separate thread"
+  },
+  "llm": null,
+  "sources": {
+    "llm": 0,
+    "mixed": 0,
+    "program": 77
+  },
+  "note": "decaying_window and decaying_window_top3 send the same payload format; they differ only in which dongs fill the three ranked slots (top3 can include a Seoul rain change). Selection describes those slots only. Coverage and bytes include the additional example when present."
+}

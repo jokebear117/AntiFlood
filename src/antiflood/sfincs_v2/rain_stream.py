@@ -33,6 +33,8 @@ class RainStream:
     """Callable input source for run.run_event: source(start, end) yields (RainInterval or None, timestamps)."""
 
     def __init__(self, out, *, speed=0.0, queue_size=4, host="127.0.0.1"):
+        if queue_size < 1:
+            raise ValueError("--queue must be positive to bound buffered intervals")
         self.out, self.speed, self.queue_size, self.host = out, speed, queue_size, host
         self.counts = {"duplicates": 0, "gaps": 0}
 
@@ -139,7 +141,6 @@ def main(argv=None):
     if args.display:
         from .dashboard import LiveFrames
 
-        (out / "dashboard").mkdir(parents=True, exist_ok=True)
         on_frame = LiveFrames(out / "dashboard").append
     directory, manifest = run_event(args.static_dir, run_id=run_id, window=args.window, threads=args.threads,
                                     stop_after=args.intervals, source=stream, on_frame=on_frame, out_root=args.out_root)

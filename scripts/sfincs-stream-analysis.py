@@ -34,7 +34,7 @@ sys.path.insert(0, str(ROOT / "src"))
 from antiflood import data as legacy  # noqa: E402
 from antiflood.sfincs_v2.run import load_static, load_sumps, open_pixel_blocks, sorted_subpixels  # noqa: E402
 from antiflood.sfincs_v2.stream_analysis import (PIXEL_M2, RAIN_EPS_MM, SHORT, WINDOW, FloodAnalysis, RegionKeys, Trigger,  # noqa: E402
-                                                 QueryConfig, overlap, regional_stats, rounded)
+                                                 QueryConfig, overlap, regional_stats, rounded, wet_pixels)
 
 FIELDS = ("flooded_m2", "change_m2", "new_m2", "receded_m2", "jaccard", "mean_depth_m", "max_depth_m", "rain_mm",
           "rain_30min_mm", "rain_60min_mm", "event_rain_mm", "event_max_depth_m")
@@ -80,11 +80,18 @@ def setup(run_dir):
     open_count = np.isfinite(sorted_dep).sum(axis=1)
     keys = RegionKeys(grid, rows, cols, mask[rows, cols], load_sumps(static_dir, mask.shape), open_count,
                       legacy.read_gauge_points(legacy.dataset_dir()))
-    with (run_dir / "forcing.ndjson").open() as source:
-        gauges = [np.asarray(json.loads(line)["gauge_mm"]) for line in source]
     tref = datetime.fromisoformat(manifest["tref"])
     event_start = datetime.fromisoformat(manifest["event_start"])
-    times = [tref + timedelta(seconds=600 * (k + 1)) for k in range(len(gauges))]
+    gauges, times = [], []
+    with (run_dir / "forcing.ndjson").open() as source:
+        for i, row in enumerate(map(json.loads, source)):
+            if (row["start_s"] != i * 600 or row["end_s"] != (i + 1) * 600
+                    or datetime.fromisoformat(row["label"]) != tref + timedelta(seconds=row["start_s"])):
+                raise ValueError(f"Rainfall timestamp mismatch at interval {i}")
+            gauges.append(np.asarray(row["gauge_mm"]))
+            times.append(tref + timedelta(seconds=row["end_s"]))
+    if len(times) != manifest["intervals_completed"]:
+        raise ValueError("Rainfall count differs from the run manifest")
     return keys, sorted_dep, open_count, rows, cols, gauges, times, event_start
 
 
@@ -178,13 +185,41 @@ def events_from(values, i, spinup, triggers, config):
     return out
 
 
+def verify_saved(run_dir, frames, keys, sorted_dep, times, spin):
+    """Check the online footprint against stored fractions and a second thresholding of rounded levels."""
+    cells = keys.cells
+    ground = sorted_dep[cells]
+    previous = np.zeros(len(cells), dtype=np.int64)
+    changed = pixel_diff = 0
+    with (run_dir / "analysis.ndjson").open(encoding="utf-8") as source:
+        for i, (line, when) in enumerate(zip(source, times, strict=True)):
+            row = json.loads(line)
+            if row["interval"] != i or datetime.fromisoformat(row["time"]) != when or row["spinup"] != spin[i]:
+                raise ValueError(f"Analysis timestamp mismatch at interval {i}")
+            zs, wet = frames.read(i)
+            counts = wet[cells]
+            for field, values in (("flooded_m2", counts), ("new_m2", np.maximum(counts - previous, 0))):
+                area = np.bincount(keys.key, weights=values, minlength=keys.size) * PIXEL_M2
+                if not np.array_equal(area, row["regions"][field]):
+                    raise ValueError(f"Stored fractions disagree with {field} at interval {i}")
+            if not spin[i]:
+                diff = int(np.abs(wet_pixels(ground, zs[cells]) - counts).sum())
+                changed += int(diff > 0)
+                pixel_diff += diff
+            previous = counts
+    return {"verified_intervals": len(times), "regions": keys.size, "event_intervals": spin.count(False),
+            "rethresholded_event_frames_changed": changed, "rethresholded_event_pixel_differences": pixel_diff}
+
+
 def compare(ref, other, errors):
     for field in FIELDS:
         a, b = ref[field], other[field]
         if a is None or b is None:
             if (a is None) != (b is None):
-                errors[field] = float("inf")
+                raise ValueError(f"Inconsistent window availability for {field}")
             continue
+        if np.shape(a) != np.shape(b) or not np.isfinite(a).all() or not np.isfinite(b).all():
+            raise ValueError(f"Invalid comparison values for {field}")
         errors[field] = max(errors.get(field, 0.0), float(np.max(np.abs(np.asarray(a, float) - np.asarray(b, float)))))
 
 
@@ -197,9 +232,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("run")
     parser.add_argument("--sample", type=int, default=7, help="intervals measured with Baseline A")
-    parser.add_argument("--write-run", action="store_true", help="write analysis.ndjson and events.ndjson to the run")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--verify-saved", action="store_true", help="check online areas against frames without benchmarking")
+    mode.add_argument("--write-run", action="store_true", help="create missing analysis files in a fresh run")
     args = parser.parse_args()
     run_dir = ROOT / "outputs/runs" / args.run
+    if args.write_run and any((run_dir / f).exists() for f in ("analysis.ndjson", "events.ndjson", "analysis-regions.json")):
+        parser.error("Analysis files already exist. Use --verify-saved to check them without overwriting.")
     t0 = time.perf_counter()
     keys, sorted_dep, open_count, rows, cols, gauges, times, event_start = setup(run_dir)
     setup_s = time.perf_counter() - t0
@@ -207,7 +246,13 @@ def main():
     count = len(frames)
     config = QueryConfig()
     spin = [t <= event_start for t in times]
-    sample = sorted(set(np.linspace(1, count - 1, args.sample).astype(int)))
+    if not count or count != len(times) or not np.array_equal(frames.nc["time"][:], np.arange(1, count + 1) * 600):
+        raise ValueError("Frame times do not match the rainfall intervals")
+    if args.verify_saved:
+        print(json.dumps(verify_saved(run_dir, frames, keys, sorted_dep, times, spin), indent=1))
+        frames.nc.close()
+        return
+    sample = sorted(set(np.linspace(1, count - 1, args.sample).astype(int))) if count > 1 else [0]
 
     for i in range(count):  # warm the file cache equally for all methods
         frames.read(i)

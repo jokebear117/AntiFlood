@@ -53,6 +53,7 @@ class FrameGrid:
         self.rain_domain = city_cells & (land | roofs)
         self.gauges = data.read_gauge_points(dataset)
         self._rain_weights = None
+        self._dry_rain_png = None
 
     def display_metadata(self):
         return {
@@ -77,8 +78,11 @@ class FrameGrid:
         return self._rain_weights
 
     def rain_png(self, gauge_mm, engine=None):
+        raining = any(gauge_mm)
+        if not raining and self._dry_rain_png is not None:
+            return self._dry_rain_png
         rain = np.zeros(self.rain_domain.shape, dtype=np.float32)
-        if any(gauge_mm):
+        if raining:
             index, weight = self.rain_weights()
             gauge = np.asarray(gauge_mm)
             factor = 3600 / INTERVAL_S
@@ -86,7 +90,10 @@ class FrameGrid:
             if engine is not None:
                 rows, cols, index, weight = engine
                 rain[self.grid.ny - 1 - rows, cols] = (gauge[index] * weight).sum(axis=1) * factor
-        return array_png(rain, self.rain_domain, self.affine, "rain")
+        image = array_png(rain, self.rain_domain, self.affine, "rain")
+        if not raining:
+            self._dry_rain_png = image
+        return image
 
 
 @lru_cache(maxsize=2)
@@ -109,6 +116,7 @@ class LiveFrames:
 
     def append(self, interval, event_start, tref, end, rows, cols, water_level, area, forcing, index, weight):
         if self.grid is None:
+            self.directory.mkdir(exist_ok=True)
             self.grid = frame_grid(data.dataset_dir())
         number = len(self.frames)
         levels = np.full(self.grid.valid.shape, np.nan, dtype=np.float32)
@@ -170,7 +178,6 @@ def run_live(static_dir, directory, window):
     from .run import run_event
 
     display = directory / "dashboard"
-    display.mkdir()
     publisher = LiveFrames(display)
     # The briefing follows analysis.ndjson in its own threads; the SFINCS loop never waits for it or for Solar.
     finished = Event()
@@ -178,7 +185,7 @@ def run_live(static_dir, directory, window):
     briefing.start(finished.is_set)
     try:
         # Speed 0: the replayed archive is sent as fast as the bounded queue accepts it, so SFINCS sets the pace.
-        run_event(static_dir, run_id=directory.name, window=window, out_root=directory.parent,
+        run_event(static_dir, run_id=directory.name, window=window, out_root=directory.parent, reserved=True,
                   on_frame=publisher.append, should_stop=(directory / "stop-requested").exists,
                   should_pause=(directory / "pause-requested").exists,
                   source=RainStream(directory, speed=0, queue_size=4))

@@ -64,6 +64,7 @@ class RainfallPartitioner:
         self.capacity = np.array([classes[name][2] for name in SURFACE_ORDER]) / 1000  # m
         self.storage = np.zeros_like(surfaces.class_area)  # micro-storage depth s_k (m), starts at 0
         self.n = surfaces.class_area.shape[0]
+        self._dry_fixed = True  # starting storage is empty
 
     def cell_depth(self, gauge_mm):
         gauge_m = np.asarray(gauge_mm, dtype=np.float64) / 1000
@@ -71,6 +72,10 @@ class RainfallPartitioner:
 
     def step(self, gauge_mm):
         """Return (qext m³/s per cell, budget dict in m³) for one interval of gauge rainfall (mm per 10 min)."""
+        dry = not np.any(gauge_mm)
+        if dry and self._dry_fixed:
+            return np.zeros(self.n), {"gross_land_m3": 0.0, "gross_roof_m3": 0.0, "infiltration_m3": 0.0,
+                                      "micro_storage_change_m3": 0.0, "net_runoff_m3": 0.0}
         p = self.cell_depth(gauge_mm)[:, None]
         area = self.surfaces.class_area
         before = (self.storage * area).sum()
@@ -79,6 +84,9 @@ class RainfallPartitioner:
         stored = np.minimum(self.capacity[None, :], a - loss)
         runoff = a - loss - stored
         self.storage = stored
+        # A dry step can still drain storage. Once loss is zero everywhere, another
+        # dry step leaves every class unchanged, including water on impervious ground.
+        self._dry_fixed = dry and not np.any(loss)
         q = (area * runoff).sum(axis=1) / self.dt
         if self.surfaces.roof_gauge_index is not None:
             gauge_m = np.asarray(gauge_mm, dtype=np.float64) / 1000

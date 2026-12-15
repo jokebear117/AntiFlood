@@ -86,11 +86,11 @@
  },
  "peak_parent_rss_mb": 2778.46875,
  "provenance": {
-  "raw_rows": "/root/sfincs/final-plan-evaluation/eval-extreme-mixed/stream.ndjson",
+  "raw_rows": "final-plan-evaluation/eval-extreme-mixed/stream.ndjson",
   "raw_sha256": "39dd9c3ee1a21fe53d4039e6246a3ec109033b1129204f288aa00ec7b7d34531",
   "rainfall_sha256": "dd29a864a4248c24213333fd8f08494fbe5d1f1dfcbceec877f61f87cc3e5aa7",
   "git_commit_at_aggregation": "0af938189c9b1fb7ab5896bd79435f778eb11357",
-  "aggregate": "python scripts/stream-latency.py eval-extreme-mixed --runs-root /root/sfincs/final-plan-evaluation --summary-only",
+  "aggregate": "python scripts/stream-latency.py eval-extreme-mixed --runs-root final-plan-evaluation --summary-only",
   "definitions": "sent_to_published = published_at - sent_at; received/dequeued likewise; queue_wait = dequeued_at - queued_at; all per interval, Unix seconds"
  }
 }

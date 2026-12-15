@@ -1,0 +1,144 @@
+{
+  "flat": {
+    "fine": [
+      {
+        "input_mm": 0,
+        "wet_m2": 0.0,
+        "filtered_m2": 0.0,
+        "displayed_max_m": 0.0,
+        "max_above_bed_m": 0.0,
+        "max_bed_offset_m": 0.0,
+        "storage_m3": 0.00017777777975425124,
+        "expected_m3": 0
+      },
+      {
+        "input_mm": 10,
+        "wet_m2": 0.0,
+        "filtered_m2": 0.0,
+        "displayed_max_m": 0.010000949816291183,
+        "max_above_bed_m": 0.010000949816291183,
+        "max_bed_offset_m": 0.0,
+        "storage_m3": 576.0001831054688,
+        "expected_m3": 576
+      },
+      {
+        "input_mm": 60,
+        "wet_m2": 57600.0,
+        "filtered_m2": 57600.0,
+        "displayed_max_m": 0.07000094981629168,
+        "max_above_bed_m": 0.07000094981629168,
+        "max_bed_offset_m": 0.0,
+        "storage_m3": 4032.000244140625,
+        "expected_m3": 4032
+      }
+    ],
+    "mixed": [
+      {
+        "input_mm": 0,
+        "wet_m2": 0.0,
+        "filtered_m2": 0.0,
+        "displayed_max_m": 0.0,
+        "max_above_bed_m": 0.0,
+        "max_bed_offset_m": 0.0,
+        "storage_m3": 0.00017777777975425124,
+        "expected_m3": 0
+      },
+      {
+        "input_mm": 10,
+        "wet_m2": 0.0,
+        "filtered_m2": 0.0,
+        "displayed_max_m": 0.010000949816291183,
+        "max_above_bed_m": 0.010000949816291183,
+        "max_bed_offset_m": 0.0,
+        "storage_m3": 576.0001831054688,
+        "expected_m3": 576
+      },
+      {
+        "input_mm": 60,
+        "wet_m2": 57600.0,
+        "filtered_m2": 57600.0,
+        "displayed_max_m": 0.07000094981629168,
+        "max_above_bed_m": 0.07000094981629168,
+        "max_bed_offset_m": 0.0,
+        "storage_m3": 4032.000244140625,
+        "expected_m3": 4032
+      }
+    ],
+    "max_block_storage_difference_m3": [
+      0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "pits": {
+    "fine": [
+      {
+        "input_mm": 0,
+        "wet_m2": 0.0,
+        "filtered_m2": 0.0,
+        "displayed_max_m": 0.0,
+        "max_above_bed_m": 0.0,
+        "max_bed_offset_m": 0.0,
+        "storage_m3": 0.00013333333481568843,
+        "expected_m3": 0
+      },
+      {
+        "input_mm": 10,
+        "wet_m2": 100.0,
+        "filtered_m2": 100.0,
+        "displayed_max_m": 0.407222783300611,
+        "max_above_bed_m": 0.407222783300611,
+        "max_bed_offset_m": 0.0,
+        "storage_m3": 576.0001373291016,
+        "expected_m3": 576
+      },
+      {
+        "input_mm": 60,
+        "wet_m2": 57600.0,
+        "filtered_m2": 57600.0,
+        "displayed_max_m": 0.4695392757323056,
+        "max_above_bed_m": 0.4695392757323056,
+        "max_bed_offset_m": 0.0,
+        "storage_m3": 4032.0001220703125,
+        "expected_m3": 4032
+      }
+    ],
+    "mixed": [
+      {
+        "input_mm": 0,
+        "wet_m2": 75.0,
+        "filtered_m2": 0.0,
+        "displayed_max_m": 0.2999992370605469,
+        "max_above_bed_m": 0.0,
+        "max_bed_offset_m": 0.2999992370605469,
+        "storage_m3": 3.333333370392211e-05,
+        "expected_m3": 0
+      },
+      {
+        "input_mm": 10,
+        "wet_m2": 100.0,
+        "filtered_m2": 100.0,
+        "displayed_max_m": 0.40930611120329985,
+        "max_above_bed_m": 0.407222783300611,
+        "max_bed_offset_m": 0.2999992370605469,
+        "storage_m3": 576.0000343322754,
+        "expected_m3": 576
+      },
+      {
+        "input_mm": 60,
+        "wet_m2": 57600.0,
+        "filtered_m2": 57600.0,
+        "displayed_max_m": 0.4694276016453909,
+        "max_above_bed_m": 0.46936561786466235,
+        "max_bed_offset_m": 0.2999992370605469,
+        "storage_m3": 4032.000030517578,
+        "expected_m3": 4032
+      }
+    ],
+    "max_block_storage_difference_m3": [
+      8.333333425980527e-06,
+      8.58306884765625e-06,
+      0.3121910095214844
+    ]
+  }
+}

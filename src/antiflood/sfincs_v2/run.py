@@ -296,12 +296,19 @@ def rain_source(dataset, codes):
 
 
 def run_event(static_dir, *, run_id=None, window=None, threads=None, out_root=None, stop_after=None,
-              on_frame=None, should_stop=None, should_pause=None, source=None, analysis=True):
+              on_frame=None, should_stop=None, should_pause=None, source=None, analysis=True, reserved=False):
     """source(start, end) yields (RainInterval or None for an unresolved interval, stream timestamps or None)."""
     import resource
 
     from .stream_analysis import AnalysisWriter, RegionKeys, regional_stats, wet_pixels
 
+    if stop_after is not None and stop_after < 1:
+        raise ValueError("--intervals must be positive")
+    run_id = run_id or f"sfincs-{datetime.now(KST):%Y%m%d-%H%M%S}"
+    out = Path(out_root or repo_root() / "outputs/runs") / run_id
+    # The dashboard reserves its UUID directory before launching the worker.
+    if not reserved:
+        out.mkdir(parents=True)
     manifest, grid, mask_south = load_static(static_dir)
     static_dir = Path(static_dir)
     dataset = legacy.dataset_dir()
@@ -329,16 +336,10 @@ def run_event(static_dir, *, run_id=None, window=None, threads=None, out_root=No
         spinup_note = note if spinup_note is None else spinup_note + "; " + note
         tref = stage_from
     start = tref
-    run_id = run_id or f"sfincs-{datetime.now(KST):%Y%m%d-%H%M%S}"
-    out = Path(out_root or repo_root() / "outputs/runs") / run_id
-    out.mkdir(parents=True, exist_ok=True)
     work = out / "model"
-    if work.exists():
-        shutil.rmtree(work)
     shutil.copytree(static_dir / "model", work, ignore=shutil.ignore_patterns("sfincs_map.nc", "sfincs_his.nc", "*.log"))
     set_model_times(work, tref, end, (end - event_start).total_seconds())
     stage_note = write_stage_inputs(static_dir, manifest, work, grid, tref, end)
-    (out / "forcing.ndjson").unlink(missing_ok=True)
 
     status = {"run_id": run_id, "state": "starting", "model_version": MODEL_VERSION}
     write_json = lambda path, obj: Path(path).write_text(json.dumps(obj, ensure_ascii=False, indent=2, default=str))  # noqa: E731
@@ -401,8 +402,6 @@ def run_event(static_dir, *, run_id=None, window=None, threads=None, out_root=No
                 if should_stop is not None and should_stop():
                     stopped = "Stopped by the operator."
                     break
-                if stop_after is not None and done >= stop_after:
-                    break
                 if interval is None:
                     stopped = "unresolved rainfall (quality code missing) in an interval"
                     break
@@ -451,6 +450,9 @@ def run_event(static_dir, *, run_id=None, window=None, threads=None, out_root=No
                     stream_log.flush()
                 status.update(state="running", done=done, current=interval.end.isoformat())
                 write_json(out / "status.json", status)
+                if stop_after is not None and done >= stop_after and interval.end < end:
+                    stopped = "Interval limit reached."
+                    break
         worker_peak_kb = vm_hwm_kb(event.worker._process.pid)
     finally:
         try:
@@ -535,7 +537,8 @@ def run_event(static_dir, *, run_id=None, window=None, threads=None, out_root=No
         "time_zone": "KST", "tref": str(tref), "start": str(start), "event_start": str(event_start), "end": str(end),
         "window": window or "manifest_event",
         "spinup_s": spin_s, "spinup_note": spinup_note, "spinup_budget": spinup_budget,
-        "intervals_completed": frames_n, "stopped": stopped, "threads": int(threads or os.getenv("ANTIFLOOD_SFINCS_THREADS", 8)),
+        "display": on_frame is not None, "intervals_completed": frames_n, "stopped": stopped,
+        "threads": int(threads or os.getenv("ANTIFLOOD_SFINCS_THREADS", 8)),
         "flood_threshold_m": FLOOD_THRESHOLD_M,
         "timing_s": {"setup": setup_s, "physics_total": float(lat.sum()), "interval_p95": float(np.percentile(lat, 95)),
                      "engine_total": sum(row["engine_s"] for row in budget_rows),
@@ -543,7 +546,8 @@ def run_event(static_dir, *, run_id=None, window=None, threads=None, out_root=No
                      "interval_max": float(lat.max()),
                      "frame_ready_p95": float(np.percentile(ready, 95)) if ready else None,
                      "frame_ready_max": float(max(ready)) if ready else None, "native_postprocess": native_s,
-                     "definition": "interval = XMI update_until of one 10-minute input; frame_ready adds the live "
+                     "definition": "interval = event.step including runoff and XMI; engine = update_until only; "
+                                   "frame_ready adds the live "
                                    "frame (flooded fraction, NetCDF write)"},
         "engine_steps": None, "peak_rss_mb": {
             "worker": worker_peak_kb / 1024 if worker_peak_kb else None,

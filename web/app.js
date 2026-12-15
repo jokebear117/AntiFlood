@@ -1,4 +1,5 @@
 import {SeoulMap, makeMiniMap} from "./map.js";
+import {notifications} from "./notifications.js?v=agent1";
 
 const el = id => document.getElementById(id);
 const root = "/api/sfincs";
@@ -68,7 +69,7 @@ function clearFrame() {
 async function showFrame(source, id, index, info) {
   if (!setup?.map || !map || mode !== (source === "live" ? "simulation" : "replay")) return;
   const key = [source, id, index].join("/");
-  if (activeFrame === key || pendingFrame === key) return;
+  if (activeFrame?.key === key || pendingFrame === key) return;
   frameRequest?.abort();
   const controller = frameRequest = new AbortController();
   pendingFrame = key;
@@ -93,7 +94,7 @@ async function showFrame(source, id, index, info) {
     }
     await map.ready;
     if (controller.signal.aborted) return;
-    activeFrame = key;
+    activeFrame = {key, source, id, index, until: metadata.time, spinup: metadata.spinup};
     if (source === "replay") replayIndex = index;
     renderFrame(metadata, depth, rain);
     if (source === "replay") {
@@ -393,156 +394,203 @@ el("next").onclick = () => {
   seekReplay(replayIndex + 1);
 };
 
-let briefing = null, briefingKey = "", briefingRequest;
+let briefingFrame, briefingKey = "", briefingRequest;
+const dock = el("analysis");
+const noticeList = document.querySelector(".dock-log");
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+const arrival = {id: "notice", duration: 430, easing: "cubic-bezier(.21,.96,.27,1.14)"};
+const refresh = {id: "notice", duration: 190, easing: "ease-out"};
+const fade = {opacity: [.65, 1]};
 
-function area(m2) {
-  return m2 >= 1e6 ? number.format(m2 / 1e6) + " km²" : number.format(Math.round(m2)) + " m²";
-}
-
-function depthText(m) {
-  return m >= 1 ? number.format(m) + " m" : number.format(Math.round(m * 100)) + " cm";
-}
-
-// Labels for the recent changes log.
-const CHANGES = {
-  new_flooding: "신규 침수", flood_growth: "침수 확대", deepening: "수심 증가",
-  growth_after_rain_decline: "강우 감소 후 확대", regrowth: "재확대",
-  receding: "침수 축소", cleared: "침수 해소", rain_rising: "강우 강화", rain_easing: "강우 약화",
-};
-function regionName(region) {
-  return region ? region.district + " " + region.name : "서울";
-}
-
-function node(tag, className, text) {
+function node(tag, className) {
   const item = document.createElement(tag);
   if (className) item.className = className;
-  if (text != null) item.textContent = text;
   return item;
 }
 
-function itemHead(label, region, time) {
-  const head = node("p", "item-head");
-  head.append(node("strong", "", label), node("span", "", region));
-  if (time) head.append(node("time", "", time));
-  return head;
-}
-
-function changeDetail(change) {
-  const v = change.values;
-  const rain = "강우 " + number.format(Math.round(v.rain_mm_h)) + " mm/h";
-  const text = change.region ? "침수 " + area(v.flooded_m2) + ", 평균 수심 " + depthText(v.mean_depth_m) + ", " + rain
-    : "서울 침수 " + area(v.flooded_m2) + ", " + rain;
-  return text + (change.escalated ? " (직전 보고보다 확대)" : "");
-}
-
-const SHOWN_CHANGES = 5;
-
-// A burst of the same change in one interval is one entry; the same change in back-to-back entries merges into one.
-function changeGroups(changes) {
-  const groups = new Map();
-  for (const change of changes) {
-    const key = change.time + "|" + change.type;
-    if (!groups.has(key)) groups.set(key, []);
-    groups.get(key).push(change);
+function updateNotice(item, {title, time, body}, updating) {
+  if (!item.firstChild) item.append(node("h3"), node("time"), node("p"));
+  const [heading, stamp, message] = item.children;
+  // Bind each area to its unit even when the browser wraps East Asian symbols.
+  const text = body.replace(/(\d)([㎡㎜])/g, "$1\u2060$2");
+  for (const [part, value] of [[heading, title], [message, text]]) {
+    if (part.textContent === value) continue;
+    part.textContent = value;
+    if (updating) part.animate(fade, refresh);
   }
-  const merged = [];
-  for (const list of groups.values()) {
-    const last = merged.at(-1);
-    if (last && last.type === list[0].type) {
-      last.list.push(...list);
-      last.end = list[0].time;
-    } else {
-      merged.push({type: list[0].type, start: list[0].time, end: list[0].time, list: [...list]});
+  if (stamp.dateTime !== time) {
+    stamp.dateTime = time;
+    stamp.textContent = clock.format(new Date(time));
+  }
+}
+
+function renderNotices(cards, animate) {
+  const list = el("notifications");
+  const first = list.firstElementChild;
+  const existing = new Map([...list.children].map(item => [item.dataset.key, item]));
+  const moving = animate && dock.open;
+  const positions = new Map();
+  const height = moving && noticeList.offsetHeight;
+  const atEnd = moving && noticeList.scrollTop > 0 &&
+    noticeList.scrollTop + noticeList.clientHeight >= noticeList.scrollHeight - 1;
+  if (moving) {
+    for (const item of existing.values()) positions.set(item, item.offsetTop - noticeList.scrollTop);
+  }
+  cards.forEach((card, i) => {
+    const item = existing.get(card.key) ?? node("li", "notice");
+    existing.delete(card.key);
+    item.dataset.key = card.key;
+    updateNotice(item, card, moving && positions.has(item));
+    if (list.children[i] !== item) list.insertBefore(item, list.children[i] ?? null);
+  });
+  for (const item of existing.values()) item.remove();
+  if (!moving) return;
+
+  // Lay out the final stack once. Surviving cards slide from their former positions
+  // while incoming ones settle into the space above them. Never retain outgoing text.
+  fitNotices();
+  const nextHeight = noticeList.offsetHeight;
+  if (atEnd) noticeList.scrollTop = noticeList.scrollHeight;
+  for (const item of list.children) {
+    const top = item.offsetTop - noticeList.scrollTop;
+    const from = positions.get(item);
+    // If two cards trade places, bring the promoted one in over the top edge.
+    const promoted = item === list.firstElementChild && first !== item && first?.isConnected;
+    if (from == null || promoted) {
+      if (top >= nextHeight || top + item.offsetHeight <= 0) continue;
+      const start = top <= 0 ? "translateY(-100%) scale(.97)" : "translateY(-24px) scale(.955)";
+      item.animate({transform: [start, "none"], opacity: [0, 1], zIndex: [-1, -1]},
+        {...arrival, delay: Math.min(45, Math.max(0, top * .2)), fill: "backwards"});
+    } else if (Math.abs(from - top) > 1) {
+      item.animate({transform: ["translateY(" + (from - top) + "px)", "none"]}, arrival);
     }
   }
-  return merged.map(group => {
-    const time = clock.format(new Date(group.start)) + (group.end !== group.start ? "~" + clock.format(new Date(group.end)) : "");
-    const unique = [...new Map(group.list.map(item => [item.region?.code ?? "seoul", item])).values()];
-    if (unique.length === 1) return {time, end: group.end, type: group.type, where: regionName(unique[0].region), detail: changeDetail(unique[0])};
-    if (group.type === "cleared") return {time, end: group.end, type: group.type, where: unique.length + "개 동",
-      detail: unique.slice(0, 4).map(item => regionName(item.region)).join(", ") + (unique.length > 4 ? " 외" : "")};
-    const largest = [...unique].sort((a, b) => b.values.flooded_m2 - a.values.flooded_m2).slice(0, 3);
-    return {time, end: group.end, type: group.type, where: unique.length + "개 동",
-      detail: "면적 상위: " + largest.map(item => regionName(item.region) + " (" + area(item.values.flooded_m2) + ")").join(", ")};
-  });
+  if (height !== nextHeight) {
+    noticeList.animate({height: [height + "px", nextHeight + "px"],
+      marginTop: [height ? "9px" : "0", nextHeight ? "9px" : "0"]}, arrival);
+  }
 }
 
-function eventSource() {
-  if (mode === "simulation") {
-    const selected = visibleSimulation();
-    return selected?.id && selected.done ? {source: "live", id: selected.id, key: selected.done} : null;
+// Fit whole cards at the top of the stack.
+function fitNotices() {
+  if (!dock.open) return;
+  const style = getComputedStyle(noticeList);
+  const limit = parseFloat(style.maxHeight);
+  const inset = parseFloat(style.paddingBottom);
+  let bottom = 0;
+  for (const card of noticeList.querySelectorAll(".notice")) {
+    const next = card.offsetTop + card.offsetHeight + inset;
+    if (next > limit) break;
+    bottom = next;
   }
-  const frame = mode === "replay" ? replayFrames[replayIndex] : null;
-  return frame && replayId && activeFrame ? {source: "replay", id: replayId, until: frame.time} : null;
+  noticeList.style.height = bottom ? bottom + "px" : "";
 }
+const sizes = new ResizeObserver(fitNotices);
+sizes.observe(el("notifications"));
+window.addEventListener("resize", fitNotices);
+
+let previewTimer;
+function dismissPreview() {
+  clearTimeout(previewTimer);
+  dock.classList.remove("presenting");
+}
+
+dock.ontoggle = event => {
+  if (event.target.open) {
+    dismissPreview();
+    fitNotices();
+    noticeList.scrollTop = 0;
+  }
+};
 
 async function readBriefing() {
-  const target = eventSource();
+  const target = activeFrame;
   // A live analysis arrives after its interval, so the live key also turns over every few seconds.
-  const key = target ? [target.source, target.id, target.until ?? target.key,
-    target.source === "live" ? Math.floor(Date.now() / 5000) : ""].join("|") : mode;
+  const key = target ? [target.source, target.id, target.until,
+    target.source === "live" ? Math.floor(Date.now() / 1600) : ""].join("|") : mode;
   if (key === briefingKey) return;
   briefingKey = key;
   briefingRequest?.abort();
-  if (!target) {
-    briefing = null;
+  // Don't empty and recreate the stack between consecutive frames. Rewinds, seeks
+  // and run changes must discard prior content immediately, even before the fetch.
+  const follows = target && briefingFrame && target.id === briefingFrame.id &&
+    target.source === briefingFrame.source && Date.parse(target.until) >= Date.parse(briefingFrame.until) &&
+    target.index >= briefingFrame.index &&
+    (target.source === "live" || target.index === briefingFrame.index + 1);
+  if (!follows) {
+    briefingFrame = null;
     renderDock();
-    return;
+    noticeList.scrollTop = 0;
+    if (!target) return;
   }
   const request = briefingRequest = new AbortController();
-  const query = target.until ? "?until=" + encodeURIComponent(target.until) : "";
+  const query = "?until=" + encodeURIComponent(target.until);
+  let result;
   try {
-    const result = await api(root + "/" + target.source + "/" + target.id + "/briefing" + query, {signal: request.signal});
-    if (briefingKey === key) briefing = result;
+    result = await api(root + "/" + target.source + "/" + target.id + "/briefing" + query, {signal: request.signal});
   } catch {
     if (request.signal.aborted) return;
-    if (briefingKey === key) briefing = null;
   }
-  renderDock();
+  if (request.signal.aborted || briefingKey !== key) return;
+  briefingFrame = target;
+  renderDock(result, follows && !reducedMotion.matches && !el("timeline").matches(":active"));
 }
 
-function renderDock() {
-  const shownTime = eventSource()?.until ?? activeFrame?.time;
-  const shown = shownTime ? new Date(shownTime) : null;
-  const current = briefing?.briefing;
-  const overview = current?.overview;
-  const at = current ? new Date(current.time) : null;
-  const newDongs = current?.aggregate?.by_type?.find(item => item.type === "new_flooding")?.new;
-  el("overview-title").textContent = overview?.title ?? "아직 분석 결과가 없습니다.";
-  el("overview-note").textContent = shown && at && at < shown ? clock.format(at) + " 기준"
-    : newDongs > 0 ? "신규 침수 " + number.format(newDongs) + "개 동" : "";
-
-  const focus = current?.developments?.[0];
-  el("developments-section").hidden = !focus;
-  if (focus) {
-    const title = focus.title.replace(/^이 동(?:에서|의|은|이)?\s+/, "");
-    el("development-title").textContent = regionName(focus.region) + " " + title;
+function renderDock(briefing, animate = false) {
+  for (const effect of dock.getAnimations({subtree: true})) {
+    if (effect.id === "notice") effect.cancel();
   }
-
-  const outlook = current?.outlook;
-  el("outlook").hidden = !outlook;
-  if (outlook) {
-    const expired = outlook.expired || (shown && shown > new Date(outlook.valid_until));
-    el("outlook-title").textContent = expired ? "전망이 만료됐습니다." : outlook.title;
-    el("outlook-note").textContent = !expired && outlook.direction !== "uncertain" && outlook.assumption
-      ? "가정 · " + outlook.assumption.replace(/^향후 30분 /, "") : "";
+  const cards = notifications(briefing, activeFrame?.until);
+  const primary = cards[0];
+  const priorKey = el("notifications").firstElementChild?.dataset.key;
+  const leadChanged = primary && primary.key !== priorKey;
+  renderNotices(cards, animate);
+  const replay = activeFrame?.source === "replay";
+  const view = briefing?.notices;
+  const pending = !replay && Boolean(briefing?.pending);
+  const recorded = view?.sample === "reanalysis" && view.source === "solar";
+  const source = replay
+    ? recorded ? "Solar 재분석 기록" : view?.source === "program" ? "규칙 분석 기록" : "저장된 분석"
+    : pending ? "Solar 분석 중" : view?.source === "solar" ? "Solar 실시간 분석" : "규칙 분석";
+  const status = pending ? "새로운 변화를 분석하고 있습니다" : "현재 알림이 없습니다";
+  el("analysis-source").textContent = primary || pending ? source : status;
+  const label = el("analysis-status");
+  const title = primary?.title ?? status;
+  const preview = el("analysis-preview");
+  if (!animate || !primary || dock.open) dismissPreview();
+  const presenting = dock.classList.contains("presenting");
+  const text = el("notifications").querySelector("p")?.textContent ?? "";
+  if (preview.textContent !== text) {
+    // A second arrival can change the line count while the banner is still visible.
+    const height = presenting && preview.offsetHeight;
+    preview.textContent = text;
+    if (presenting) {
+      preview.animate({
+        height: [height + "px", preview.offsetHeight + "px"],
+        opacity: leadChanged ? [0, 1] : fade.opacity,
+      }, leadChanged ? arrival : refresh);
+    }
   }
-
-  const changes = changeGroups(briefing?.events ?? []).slice(-SHOWN_CHANGES).reverse();
-  el("analysis-history").replaceChildren(...changes.map(group => {
-    const entry = node("li");
-    entry.append(itemHead(CHANGES[group.type] ?? "변화", group.where, group.time), node("p", "secondary", group.detail));
-    return entry;
-  }));
-  el("changes-empty").hidden = changes.length > 0;
-
-  const pending = Boolean(briefing?.pending);
-  el("analysis").toggleAttribute("data-pending", pending);
-  const newest = changes[0];
-  el("analysis-status").textContent = pending ? "최근 변화를 분석하는 중"
-    : overview ? clock.format(new Date(current.time)) + "  " + overview.title
-      : newest ? newest.time + "  " + newest.where + " " + (CHANGES[newest.type] ?? "변화")
-        : "주요 변화를 기다리는 중";
+  if (animate && !dock.open && primary && (leadChanged || label.textContent !== title)) {
+    const roll = {opacity: [0, 1], transform: ["translateY(-12px)", "none"]};
+    const timing = leadChanged ? {...arrival, delay: priorKey ? 0 : 138, fill: "backwards"} : refresh;
+    label.animate(leadChanged ? roll : fade, timing);
+    if (leadChanged) {
+      el("analysis-time").animate(roll, timing);
+      if (!presenting) {
+        dock.animate({translate: ["0 0", "0 -5px", "0 0"], scale: [1, 1.018, 1], offset: [0, .32, 1]},
+          {id: "notice", duration: 460, easing: "ease-out"});
+      }
+      dock.classList.add("presenting");
+      clearTimeout(previewTimer);
+      previewTimer = setTimeout(dismissPreview, 3000);
+    }
+  }
+  label.textContent = title;
+  const stamp = el("analysis-time");
+  stamp.textContent = primary ? (replay ? "기록 " : "") + clock.format(new Date(primary.time)) : "";
+  stamp.dateTime = primary?.time ?? "";
+  dock.setAttribute("aria-busy", pending);
 }
 
 async function init() {
