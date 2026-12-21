@@ -17,7 +17,7 @@ Windows 11의 WSL2 Ubuntu 24.04.5에서 확인했다. 명령은 Ubuntu 터미널
 - WSL 메모리는 8GiB 이상을 권장한다. [측정한 메모리](RESULTS.md)를 고려한 권장치다.
 - 전달 데이터 폴더는 약 4.54GiB다. 전체 사건 한 번에 약 8GB의 출력이 추가될 수 있다. 기본 설치와 짧은 실행에 20GiB 이상을 권장한다. 세 모델의 전체 비교 실험에는 추가 공간이 필요하다.
 
-[필수 데이터와 전달 조건](../Dataset/README.md)을 확인한다. 최종 제출본 `AntiFlood.zip`을 풀어 프로젝트 폴더에서 직접 실행할 경우, `Dataset/raw/`와 `Dataset/processed/`가 준비돼 있으면 아래 복제와 복사 과정을 생략하고 [3절](#3-sfincs와-python-설치)에서 설치와 입력 검사를 진행한다. 입력 없이 기록을 검산하려면 저장소를 복제한 뒤 [2절](#2-저장된-결과로-오프라인-검증)부터 진행한다.
+제출본 `AntiFlood.zip`으로 실행하면 압축을 푼 `AntiFlood/`에서 그 안의 `README.md`를 따른다. 제출본은 SFINCS 소스와 대표 Replay를 포함한다. 아래 명령은 GitHub 복제본 기준이다. 공개 기록으로 게시 시간만 검산하려면 복제 후 [2절](#2-저장된-결과로-오프라인-검증)로 이동한다. [필수 데이터와 전달 조건](../Dataset/README.md)
 
 GitHub에서 새 작업 폴더를 만들 경우에만 다음 명령을 실행한다.
 
@@ -33,7 +33,7 @@ data_dir="$HOME/Downloads/AntiFlood/Dataset"  # 실제 압축 해제 경로로 �
 cp -a --update=none "$data_dir/raw" "$data_dir/processed" Dataset/
 ```
 
-이 명령은 두 폴더를 합치면서 Git에 있는 경계 파일을 유지한다. 검증에는 Git의 매니페스트를 사용한다. 입력을 복사한 뒤 `Dataset/processed/sfincs_v2/` 아래에 `seoul_final/`과 `spatial_model/`가 있어야 한다. Replay는 Simulation에서 사건을 끝까지 계산한 뒤 열 수 있다.
+이 명령은 두 폴더를 합치면서 Git에 있는 경계 파일을 유지한다. 검증에는 Git의 매니페스트를 사용한다. 입력을 복사한 뒤 `Dataset/processed/sfincs_v2/` 아래에 `seoul_final/`과 `spatial_model/`가 있어야 한다. 대표 Replay를 함께 쓰려면 아래 [최종본 재현 검사](#최종본-재현-검사)의 복사 명령을 따른다.
 
 ## 2. 저장된 결과로 오프라인 검증
 
@@ -94,18 +94,16 @@ PY
 
 ### 동별 요약과 브리핑
 
-별도로 받은 `AntiFlood_Briefing_Replay.zip`의 실제 경로를 `archive`에 지정한다. ZIP에는 대표 SFINCS 실행 `final_extreme`의 294구간 동별 요약 `analysis.ndjson`과 동 코드 및 분석 설정 `analysis-regions.json`이 원본 그대로 들어 있다.
+제출본의 대표 Replay 폴더를 지정한다. GitHub 복제본에서 명령을 실행해도 분석 자료는 원래 위치에서 읽는다. 아래 첫 줄은 실제 압축 해제 위치에 맞춘다.
 
 ```bash
-archive="$HOME/Downloads/AntiFlood_Briefing_Replay.zip"
-printf '%s  %s\n' 39c2aebc339623d64fff3645c9f0868bfc02c452d98cfd1da0178f1ffb01573c "$archive" | sha256sum -c -
-briefing_run=$(mktemp -d)
-python -m zipfile -e "$archive" "$briefing_run"
+submission_dir="$HOME/Downloads/AntiFlood"
+briefing_run="$submission_dir/outputs/runs/final_extreme"
 python scripts/compare-area-only.py "$briefing_run"
 python scripts/check-briefing.py --run-dir "$briefing_run"
 ```
 
-`compare-area-only.py`는 동별 순증가로 바꿨을 때 [놓치는 신규 침수](RESULTS.md#동별-면적만-남기면-무엇을-놓치는가)를 계산한다. 이 ZIP에는 이벤트 원본이 없으므로 `checked_against_events`는 거짓이다. 전체 실행 폴더를 지정하면 저장된 알림도 대조한다.
+`compare-area-only.py`는 동별 순증가만 사용하면 [놓치는 신규 침수](RESULTS.md#동별-면적만-남기면-무엇을-놓치는가)를 계산하고, 같은 폴더의 `events.ndjson`에 기록된 알림과 대조한다.
 
 마지막 줄에 `All briefing checks passed`가 나오면 통과다. 검사는 실제 침수 분석을 읽고 Solar HTTP 응답을 테스트 응답으로 대체해 응답 형식, 근거 범위, 단일 제출, 실패 시 기본 분석, 응답 대기 중 후속 감지와 지도 시각 제한을 확인한다. 로그의 `injected internal fault`는 브리핑 작업이 오류 뒤에도 계속되는지 확인하기 위해 발생시킨다. 검사에는 엔진, 모델, 수심 프레임, API 키가 필요 없다. ZIP 없이 분석을 새로 만들려면 [5절의 극한강우 실행](#극한강우-실행과-분석-비교)을 사용한다.
 
@@ -123,7 +121,7 @@ PYTHONPATH="$PWD/src" python scripts/check-solar-agent.py "$briefing_run"
 
 아래 세 사례와 자연어 질의 다섯 건은 이전 구현의 실험 기록이다. 현재 자동 분석에서는 질문을 입력하지 않는다.
 
-위에서 압축을 푼 `briefing_run`을 사용한다. [비교 스크립트](../scripts/compare-solar.py)는 이 두 입력 파일의 SHA-256을 확인하고 294구간을 시간순으로 읽는다. 77개 시점의 후보와 원본을 대조하고 세 시점의 요청을 복원한다. 저장된 응답으로 검증과 표시 결정을 재현한다. 출력의 시간과 사용량은 당시 기록이다. 기본 명령은 API 키와 인터넷이 필요 없다.
+위에서 지정한 `briefing_run`을 사용한다. [비교 스크립트](../scripts/compare-solar.py)는 이 두 입력 파일의 SHA-256을 확인하고 294구간을 시간순으로 읽는다. 77개 시점의 후보와 원본을 대조하고 세 시점의 요청을 복원한다. 저장된 응답으로 검증과 표시 결정을 재현한다. 출력의 시간과 사용량은 당시 기록이다. 기본 명령은 API 키와 인터넷이 필요 없다.
 
 ```bash
 PYTHONPATH="$PWD/src" python scripts/compare-solar.py "$briefing_run"
@@ -299,11 +297,11 @@ PYTHONPATH="$comparison:$project/src" python scripts/compare-briefing-lookup.py 
 
 최종 세 사례는 [Solar 세 사례 재현](#solar-세-사례-재현)에서 확인한다. 아래 절차는 과거 문장 응답과 비교하는 별도 실험이다.
 
-오프라인으로 과거 Solar 응답을 채점하려면 같은 사건의 `briefing-before.ndjson`과 평가에 사용한 `briefing.ndjson`을 해당 실행 폴더에 준비한다. 이 기록은 입력 데이터와 브리핑 검증용 ZIP에 들어 있지 않다. 기존 영어 응답 표의 코드 버전과 기록은 [LLM 응답 품질](RESULTS.md#llm-응답-품질)에 설명되어 있다. 현재 채점 명령 `python scripts/briefing-quality.py final_extreme`은 실행 폴더에 `briefing-quality.json`을 쓴다. 새 Solar 응답을 얻는 실험에는 인터넷과 UPSTAGE API 키가 필요하며 비용이 발생할 수 있다.
+오프라인으로 과거 Solar 응답을 채점하려면 같은 사건의 `briefing-before.ndjson`과 평가에 사용한 `briefing.ndjson`을 해당 실행 폴더에 준비한다. 이 기록은 최종 제출 ZIP에 들어 있지 않다. 기존 영어 응답 표의 코드 버전과 기록은 [LLM 응답 품질](RESULTS.md#llm-응답-품질)에 설명되어 있다. 현재 채점 명령 `python scripts/briefing-quality.py final_extreme`은 실행 폴더에 `briefing-quality.json`을 쓴다. 새 Solar 응답을 얻는 실험에는 인터넷과 UPSTAGE API 키가 필요하며 비용이 발생할 수 있다.
 
 ### 30분 전망 재채점
 
-[30분 전망 실험](RESULTS.md#30분-뒤의-변화와-우선-관찰-지역)은 극한강우 `final_extreme`과 국지성 강우 `eval-localized-reference`의 기존 `analysis.ndjson`, `analysis-regions.json`을 읽는다. 브리핑용 ZIP에는 극한강우만 들어 있다. 두 번째 경로에는 [기존 격자 비교](#30m60m-비교-실험)에서 보관한 균일 모델의 국지성 강우 실행 폴더를 지정한다. 두 폴더가 없으면 [시점별 채점표](results/sfincs-v2/solar-outlook.json)의 `evaluations`에서 답과 원본 면적 차이를 확인할 수 있다.
+[30분 전망 실험](RESULTS.md#30분-뒤의-변화와-우선-관찰-지역)은 극한강우 `final_extreme`과 국지성 강우 `eval-localized-reference`의 기존 `analysis.ndjson`, `analysis-regions.json`을 읽는다. 제출본에는 극한강우 Replay만 들어 있다. 두 번째 경로에는 [기존 격자 비교](#30m60m-비교-실험)에서 보관한 균일 모델의 국지성 강우 실행 폴더를 지정한다. 두 폴더가 없으면 [시점별 채점표](results/sfincs-v2/solar-outlook.json)의 `evaluations`에서 답과 원본 면적 차이를 확인할 수 있다.
 
 ```bash
 PYTHONPATH="$PWD/src" python scripts/solar-outlook.py score "$briefing_run" \
@@ -393,11 +391,11 @@ study=$(mktemp -d)
 
 ## 최종본 재현 검사
 
-실행 코드는 `7ff0730`을 사용한다. 같은 컴퓨터의 WSL2 Ubuntu에서 소스를 별도로 복제하고 새 가상환경과 엔진을 만들었다. 시스템 패키지와 운영체제는 공유했다. 8000번 포트가 이미 사용 중이면 서버 시작 전에 `export ANTIFLOOD_PORT=18157`을 실행하고 [별도 포트](http://127.0.0.1:18157/)로 접속한다.
+아래 설치 검증 당시 실행 코드의 버전은 `7ff0730`이었다. 같은 컴퓨터의 WSL2 Ubuntu에서 소스를 별도로 복제하고 새 가상환경과 엔진을 만들었다. 시스템 패키지와 운영체제는 공유했다. 8000번 포트가 이미 사용 중이면 서버 시작 전에 `export ANTIFLOOD_PORT=18157`을 실행하고 [별도 포트](http://127.0.0.1:18157/)로 접속한다.
 
 **Level 1.** 1절과 3절에 따라 권한이 있는 입력을 복사하고 설치한다. 새 엔진 빌드, Python 패키지와 MapLibre 설치, 동결 해시, 서버와 브라우저 접속을 확인했다.
 
-**Level 2.** 2절의 지연 검산과 두 파일 압축 해제를 마친 셸에서 실행한다. 그림 1은 셀과 픽셀의 관계를 나타낸 본문 도식이다. 그림 2와 6은 저장소의 구조도와 실제 Replay 알림 발췌를 다시 삽입한다. 아래 명령은 그림 3의 교집합과 합집합, 그림 4의 기준별 행정동 수, 그림 5의 게시 시각으로 그래프와 표를 다시 만든다. 원본 보고서와 비교할 때 줄바꿈은 LF로 맞춘다.
+**Level 2.** 2절에서 제출본의 Replay 경로(`briefing_run`)를 지정한 셸에서 실행한다. 그림 1은 셀과 픽셀의 관계를 나타낸 본문 도식이다. 그림 2와 6은 저장소의 구조도와 실제 Replay 알림 발췌를 다시 삽입한다. 아래 명령은 그림 3의 교집합과 합집합, 그림 4의 기준별 행정동 수, 그림 5의 게시 시각으로 그래프와 표를 다시 만든다. 원본 보고서와 비교할 때 줄바꿈은 LF로 맞춘다.
 
 ```bash
 python scripts/report-figures.py "$briefing_run" /tmp/antiflood-report.html
@@ -408,16 +406,12 @@ diff --strip-trailing-cr docs/REPORT.html /tmp/antiflood-report.html
 
 **Level 3.** 5절의 짧은 TCP 명령에 `--display`를 붙인다. 처음 세 구간의 입력 순서와 강우, 동별 침수 면적은 정확히 일치하고 동별 수심의 최대 절대 차이는 0.0001m 이하여야 한다. 실제로 세 구간 모두 동별 수치가 일치했고 서울 평균 강우 한 값만 약 2×10⁻¹⁷mm 달랐다. 누락과 중복은 없었고 지도 PNG 여섯 장을 생성했다. 준비 구간에서는 Solar를 호출하지 않는다. 실제 분석은 2절의 온라인 에이전트 명령에 `--solar`를 붙여 대표 요약을 시간순으로 공급했다. 미래 자료 변경, 지연 응답과 비동기 처리는 대체 응답 검사로 확인했다. 전 구간을 하나의 라이브 실행으로 재측정하지 않았다.
 
-그림 6을 확인하려면 동결 입력을 설치한 새 복제본에 권한이 있는 대표 Replay를 아래와 같이 추가한다. 기존 실행이 있으면 이 블록을 실행하지 않는다. 서버에서 Replay의 Extreme rain을 선택하고 8월 8일 13시 10분으로 이동한 뒤 하단 알림을 펼친다. API를 다시 호출하지 않는다.
+그림 6은 제출본의 대시보드에서 Replay → Extreme rain을 열고 8월 8일 13시 10분의 내곡동 알림을 펼치면 확인할 수 있다. 새 GitHub 복제본에 같은 Replay를 설치하려면 2절에서 지정한 경로를 사용한다. 이 명령은 기존 실행 폴더가 있으면 복사를 건너뛴다.
 
 ```bash
-(
-  set -e
-  archive="$HOME/Downloads/AntiFlood_Replay.zip"
-  test ! -e outputs/runs/final_extreme
-  printf '%s  %s\n' 38de2fd2b1809fdab057d75e18b57aca3367812fbb484bdfbb332f776bdf30ca "$archive" | sha256sum -c -
-  python -m zipfile -e "$archive" .
-  cp --no-clobber docs/results/sfincs-v2/solar-live.ndjson outputs/runs/final_extreme/briefing-structured.ndjson
+test -f "$briefing_run/frames.nc" && test ! -e outputs/runs/final_extreme && (
+  mkdir -p outputs/runs &&
+  cp -a "$briefing_run" outputs/runs/final_extreme
 )
 ```
 

@@ -1,6 +1,6 @@
 # Local environment and Python-generated files
-/.env
-/.env.*
+.env
+.env.*
 !/.env.example
 .venv/
 __pycache__/
@@ -38,5 +38,8 @@ __pycache__/
 /docs/optimization/OPTIMIZATION_TASK.md
 /.venv-model/
 /web/fonts/local/
-/AntiFlood_*.zip
-/AntiFlood.zip
+AntiFlood_*.zip
+AntiFlood.zip
+/AntiFlood/
+/AntiFlood_제출/
+/docs/README_RULES.md

@@ -63,7 +63,7 @@ AntiFlood가 30m 격자에서 강우 유출을 계산하고 외부 엔진 SFINCS
 
 지원 환경은 Windows의 WSL2 Ubuntu 24.04다. Windows 11의 WSL2 Ubuntu 24.04.5와 Python 3.12.3으로 확인했다. Python 3.11 이상과 WebGL 2 브라우저가 필요하며, WSL 메모리 8GiB와 여유 디스크 20GiB 이상을 권장한다. 기본 시뮬레이션과 침수 분석에는 API 키가 필요 없다.
 
-최종 제출본 `AntiFlood.zip`을 받았다면 압축을 풀고 `README.md`와 `Dataset/`이 있는 폴더에서 시작한다. `Dataset/raw/`와 `Dataset/processed/`에 입력이 이미 준비돼 있으면 복제와 복사를 건너뛰고 [설치 및 입력 검사](docs/RUNNING.md#3-sfincs와-python-설치)로 이동한다. 공개 저장소만으로도 게시 시간을 검산할 수 있다. [필요한 파일과 이용 조건](Dataset/README.md), [오프라인 검증](docs/RUNNING.md#2-저장된-결과로-오프라인-검증)
+최종 제출본 `AntiFlood.zip`을 풀면 `AntiFlood/`에 연구보고서(`REPORT.html`), 발표 자료, 영상과 실행 파일이 있다. 보고서는 브라우저에서 바로 열린다. 대시보드는 같은 폴더의 `README.md`에 따라 처음 한 번 설치한 뒤 실행한다. 동결 입력과 대표 Replay가 함께 들어 있다. [필요한 파일과 이용 조건](Dataset/README.md)
 
 GitHub 복제본에서 실행할 때는 제출본의 `raw/`와 `processed/`를 복제본의 `Dataset/`에 합친다. [설치 안내](docs/RUNNING.md#1-환경과-입력-준비)에 따라 입력을 복사하고 [SFINCS와 Python을 설치](docs/RUNNING.md#3-sfincs와-python-설치)한다. 입력 검사에서 `Frozen inputs OK`가 출력되면 저장소 루트에서 서버를 시작한다.
 
@@ -81,6 +81,6 @@ python -m antiflood.api
 
 - **실험 재현**은 [저장된 기록으로 검산](docs/RUNNING.md#2-저장된-결과로-오프라인-검증)하거나 [동결 입력에서 계산](docs/RUNNING.md#5-동결-입력에서-실험-재현)하는 두 경로가 있다. 전체 계산은 준비 구간부터 시작한다.
 
-- **브리핑만 확인**하려면 별도 ZIP을 풀어 기존 극한강우의 `analysis.ndjson`과 `analysis-regions.json`을 `scripts/check-briefing.py --run-dir`에 지정한다. Python 의존성이 설치되어 있으면 SFINCS, 동결 입력 폴더, Solar API 키 없이 저장된 응답과 근거를 검증할 수 있다. [오프라인 검증 명령](docs/RUNNING.md#2-저장된-결과로-오프라인-검증)
+- **브리핑만 확인**하려면 제출본의 `outputs/runs/final_extreme/`을 `scripts/check-briefing.py --run-dir`에 지정한다. Python 의존성을 설치하면 저장된 동별 분석과 응답 형식을 오프라인에서 검증할 수 있다. [실행 명령](docs/RUNNING.md#2-저장된-결과로-오프라인-검증)
 
 같은 컴퓨터의 별도 WSL 복제본에서 새 가상환경과 새로 빌드한 SFINCS로 TCP 3구간을 확인했다. Solar는 저장한 요약을 시간순으로 읽어 검증했다. [설치와 재현 범위](docs/RUNNING.md#최종본-재현-검사)
