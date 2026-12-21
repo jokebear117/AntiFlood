@@ -17,17 +17,19 @@ Windows 11의 WSL2 Ubuntu 24.04.5에서 확인했다. 명령은 Ubuntu 터미널
 - WSL 메모리는 8GiB 이상을 권장한다. [측정한 메모리](RESULTS.md)를 고려한 권장치다.
 - 전달 데이터 폴더는 약 4.54GiB다. 전체 사건 한 번에 약 8GB의 출력이 추가될 수 있다. 기본 설치와 짧은 실행에 20GiB 이상을 권장한다. 세 모델의 전체 비교 실험에는 추가 공간이 필요하다.
 
-[필수 데이터와 전달 조건](../Dataset/README.md)을 확인한다. 전체 실행에 필요한 동결 데이터셋은 별도의 최종 제출 패키지로 제공할 예정이다. 입력 없이 기록을 검산하려면 저장소를 복제한 뒤 [2절](#2-저장된-결과로-오프라인-검증)부터 진행한다.
+[필수 데이터와 전달 조건](../Dataset/README.md)을 확인한다. 최종 제출본 `AntiFlood.zip`을 풀어 프로젝트 폴더에서 직접 실행할 경우, `Dataset/raw/`와 `Dataset/processed/`가 준비돼 있으면 아래 복제와 복사 과정을 생략하고 [3절](#3-sfincs와-python-설치)에서 설치와 입력 검사를 진행한다. 입력 없이 기록을 검산하려면 저장소를 복제한 뒤 [2절](#2-저장된-결과로-오프라인-검증)부터 진행한다.
+
+GitHub에서 새 작업 폴더를 만들 경우에만 다음 명령을 실행한다.
 
 ```bash
 git clone --branch main https://github.com/jokebear117/AntiFlood.git
 cd AntiFlood
 ```
 
-접근 권한이 있는 제출 패키지를 받으면 `data_dir`에 `Dataset/`의 실제 경로를 지정한다. 해당 폴더 아래에 `raw/`와 `processed/`가 바로 있어야 한다.
+새 복제본으로 입력을 옮길 때는 `data_dir`에 `Dataset/`의 실제 경로를 지정한다. 해당 폴더 아래에 `raw/`와 `processed/`가 바로 있어야 한다.
 
 ```bash
-data_dir="$HOME/Downloads/AntiFlood_Final/Dataset"
+data_dir="$HOME/Downloads/AntiFlood/Dataset"  # 실제 압축 해제 경로로 변경
 cp -a --update=none "$data_dir/raw" "$data_dir/processed" Dataset/
 ```
 

@@ -63,9 +63,9 @@ AntiFlood가 30m 격자에서 강우 유출을 계산하고 외부 엔진 SFINCS
 
 지원 환경은 Windows의 WSL2 Ubuntu 24.04다. Windows 11의 WSL2 Ubuntu 24.04.5와 Python 3.12.3으로 확인했다. Python 3.11 이상과 WebGL 2 브라우저가 필요하며, WSL 메모리 8GiB와 여유 디스크 20GiB 이상을 권장한다. 기본 시뮬레이션과 침수 분석에는 API 키가 필요 없다.
 
-전체 실행에 필요한 동결 데이터셋은 별도의 최종 제출 패키지로 제공할 예정이다. 자료를 받기 전에도 저장소의 측정 기록으로 주요 결과를 검산할 수 있다. [필요한 파일과 이용 조건](Dataset/README.md), [오프라인 검증](docs/RUNNING.md#2-저장된-결과로-오프라인-검증)
+최종 제출본 `AntiFlood.zip`을 받았다면 압축을 풀고 `README.md`와 `Dataset/`이 있는 폴더에서 시작한다. `Dataset/raw/`와 `Dataset/processed/`에 입력이 이미 준비돼 있으면 복제와 복사를 건너뛰고 [설치 및 입력 검사](docs/RUNNING.md#3-sfincs와-python-설치)로 이동한다. 공개 저장소만으로도 게시 시간을 검산할 수 있다. [필요한 파일과 이용 조건](Dataset/README.md), [오프라인 검증](docs/RUNNING.md#2-저장된-결과로-오프라인-검증)
 
-제출 패키지에 포함된 데이터의 `raw/`와 `processed/`를 복제본의 `Dataset/`에 합친다. [설치 안내](docs/RUNNING.md#1-환경과-입력-준비)에 따라 폴더를 복사하고 [SFINCS와 Python을 설치](docs/RUNNING.md#3-sfincs와-python-설치)한다. 입력 검사에서 `Frozen inputs OK`가 출력되면 저장소 루트에서 서버를 시작한다.
+GitHub 복제본에서 실행할 때는 제출본의 `raw/`와 `processed/`를 복제본의 `Dataset/`에 합친다. [설치 안내](docs/RUNNING.md#1-환경과-입력-준비)에 따라 입력을 복사하고 [SFINCS와 Python을 설치](docs/RUNNING.md#3-sfincs와-python-설치)한다. 입력 검사에서 `Frozen inputs OK`가 출력되면 저장소 루트에서 서버를 시작한다.
 
 ```bash
 source .venv/bin/activate
