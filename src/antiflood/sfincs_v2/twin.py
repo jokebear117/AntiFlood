@@ -73,6 +73,7 @@ class StaticLayers:
         self.buildings_path = self.dir / "buildings.mbtiles"
         self._terrain = None
         self._db = None
+        self._db_lock = threading.Lock()
 
     @property
     def available(self):
@@ -92,11 +93,14 @@ class StaticLayers:
         return terrarium(out)
 
     def building_tile(self, z, x, y):
-        if self._db is None:
-            self._db = sqlite3.connect(f"file:{self.buildings_path}?mode=ro&immutable=1", uri=True,
-                                       check_same_thread=False)
-        row = self._db.execute("SELECT tile_data FROM tiles WHERE zoom_level=? AND tile_column=? AND tile_row=?",
-                               (z, x, 2 ** z - 1 - y)).fetchone()
+        # FastAPI workers share this connection. Keep statement binding and fetch
+        # together so a concurrent request cannot return another tile's bytes.
+        with self._db_lock:
+            if self._db is None:
+                self._db = sqlite3.connect(f"file:{self.buildings_path}?mode=ro&immutable=1", uri=True,
+                                           check_same_thread=False)
+            row = self._db.execute("SELECT tile_data FROM tiles WHERE zoom_level=? AND tile_column=? AND tile_row=?",
+                                   (z, x, 2 ** z - 1 - y)).fetchone()
         return row[0] if row else None
 
 

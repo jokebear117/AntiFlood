@@ -1,0 +1,104 @@
+{
+  "feature_scales": {
+    "ground_mean_m": 5.0,
+    "mean_minus_open_min_m": 2.0,
+    "manning_n": 0.025,
+    "building_fraction": 0.25,
+    "impervious_fraction": 0.25
+  },
+  "feature_weights": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0
+  ],
+  "threshold": 0.25,
+  "low_ground_m": 15.0,
+  "channel_upstream_cells": 100,
+  "active_reference": 983609,
+  "protected_parent_counts_nonexclusive": {
+    "missing_feature": 0,
+    "observed_stage_or_river": 16582,
+    "low_ground": 56771,
+    "dem_collection_path": 33891,
+    "barrier_or_connectivity": 78119,
+    "cross_section": 2252,
+    "pump_or_sump": 160,
+    "drainage_zone": 50763
+  },
+  "parents_touching_active": 247415,
+  "parents_all_interior_active": 242212,
+  "eligible": 102103,
+  "sensitivity": {
+    "0.1": 3933,
+    "0.25": 6071,
+    "0.5": 8309
+  },
+  "models": {
+    "mixed": {
+      "merged_parents": 6071,
+      "30m_cells": 959325,
+      "60m_cells": 6071,
+      "30m_area_m2": 863392500.0,
+      "60m_area_m2": 21855600.0
+    },
+    "simple": {
+      "merged_parents": 102103,
+      "30m_cells": 575197,
+      "60m_cells": 102103,
+      "30m_area_m2": 517677300.0,
+      "60m_area_m2": 367570800.0
+    },
+    "elevation": {
+      "merged_parents": 6071,
+      "30m_cells": 959325,
+      "60m_cells": 6071,
+      "30m_area_m2": 863392500.0,
+      "60m_area_m2": 21855600.0
+    },
+    "balanced": {
+      "merged_parents": 6071,
+      "30m_cells": 959325,
+      "60m_cells": 6071,
+      "30m_area_m2": 863392500.0,
+      "60m_area_m2": 21855600.0
+    }
+  },
+  "elevation_control": {
+    "criterion": "smallest range of four mean ground elevations, row-major ties from southwest",
+    "max_range_m": 0.6444759368896484,
+    "also_selected_by_mixed": 2358,
+    "balanced_also_selected_by_mixed": 2623,
+    "parents_by_0_to_4_children_in_seoul": {
+      "mixed": [
+        4826,
+        4,
+        6,
+        0,
+        1235
+      ],
+      "simple": [
+        55002,
+        249,
+        402,
+        263,
+        46187
+      ],
+      "elevation": [
+        3724,
+        6,
+        9,
+        6,
+        2326
+      ],
+      "balanced": [
+        4826,
+        4,
+        6,
+        0,
+        1235
+      ]
+    }
+  }
+}

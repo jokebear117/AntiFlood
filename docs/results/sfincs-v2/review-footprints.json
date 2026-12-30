@@ -1,0 +1,172 @@
+{
+  "event_intervals": 150,
+  "recorded": {
+    "original_dates": {
+      "features": 15742,
+      "hour_only_start": 8197,
+      "cells": 953984,
+      "observed": 9653,
+      "equivalent_5cm": {
+        "modeled": 180619,
+        "overlap": 4726
+      },
+      "any_open_5cm": {
+        "modeled": 646217,
+        "overlap": 8260
+      }
+    },
+    "city_dates": {
+      "features": 15742,
+      "hour_only_start": 8197,
+      "cells": 632664,
+      "observed": 9631,
+      "lowest_ground": {
+        "modeled": 135376,
+        "overlap": 2831
+      },
+      "lowest_given_dong_counts": {
+        "modeled": 135376,
+        "overlap": 4485
+      },
+      "relative_330m": {
+        "modeled": 135376,
+        "overlap": 1905
+      },
+      "relative_630m": {
+        "modeled": 135376,
+        "overlap": 2146
+      },
+      "relative_1230m": {
+        "modeled": 135376,
+        "overlap": 2588
+      },
+      "equivalent_5cm": {
+        "modeled": 135376,
+        "overlap": 4724
+      },
+      "any_open_5cm": {
+        "modeled": 400148,
+        "overlap": 8244
+      }
+    },
+    "by_end": {
+      "features": 14382,
+      "hour_only_start": 8008,
+      "cells": 632664,
+      "observed": 9256,
+      "lowest_ground": {
+        "modeled": 135376,
+        "overlap": 2706
+      },
+      "lowest_given_dong_counts": {
+        "modeled": 135376,
+        "overlap": 4345
+      },
+      "relative_330m": {
+        "modeled": 135376,
+        "overlap": 1804
+      },
+      "relative_630m": {
+        "modeled": 135376,
+        "overlap": 2036
+      },
+      "relative_1230m": {
+        "modeled": 135376,
+        "overlap": 2485
+      },
+      "equivalent_5cm": {
+        "modeled": 135376,
+        "overlap": 4564
+      },
+      "any_open_5cm": {
+        "modeled": 400148,
+        "overlap": 7942
+      }
+    },
+    "road": {
+      "features": 1482,
+      "hour_only_start": 1482,
+      "cells": 632664,
+      "observed": 1240,
+      "lowest_ground": {
+        "modeled": 135376,
+        "overlap": 725
+      },
+      "lowest_given_dong_counts": {
+        "modeled": 135376,
+        "overlap": 805
+      },
+      "relative_330m": {
+        "modeled": 135376,
+        "overlap": 93
+      },
+      "relative_630m": {
+        "modeled": 135376,
+        "overlap": 97
+      },
+      "relative_1230m": {
+        "modeled": 135376,
+        "overlap": 175
+      },
+      "equivalent_5cm": {
+        "modeled": 135376,
+        "overlap": 891
+      },
+      "any_open_5cm": {
+        "modeled": 400148,
+        "overlap": 1099
+      }
+    },
+    "house": {
+      "features": 9329,
+      "hour_only_start": 2979,
+      "cells": 632664,
+      "observed": 3919,
+      "lowest_ground": {
+        "modeled": 135376,
+        "overlap": 524
+      },
+      "lowest_given_dong_counts": {
+        "modeled": 135376,
+        "overlap": 813
+      },
+      "relative_330m": {
+        "modeled": 135376,
+        "overlap": 1329
+      },
+      "relative_630m": {
+        "modeled": 135376,
+        "overlap": 1334
+      },
+      "relative_1230m": {
+        "modeled": 135376,
+        "overlap": 1364
+      },
+      "equivalent_5cm": {
+        "modeled": 135376,
+        "overlap": 1001
+      },
+      "any_open_5cm": {
+        "modeled": 400148,
+        "overlap": 3268
+      }
+    }
+  },
+  "budget_m3": {
+    "gross_land_m3": 152429714.75331467,
+    "gross_roof_m3": 20502413.762807995,
+    "infiltration_m3": 25613391.671316236,
+    "micro_storage_change_m3": 776574.9899047351,
+    "net_runoff_m3": 145428917.5827605,
+    "runoff_on_boundary_cells_m3": 1113244.2721411628,
+    "qext_m3": 145428917.5827605,
+    "river_exchange_m3": -106374064.26194549,
+    "edge_inflow_m3": 139037236.45986176,
+    "pumped_m3": 37991562.476494305,
+    "zone_drained_m3": 37940332.6982487,
+    "edge_outflow_m3": 139037236.45986176,
+    "land_volume_change_m3": 112783990.27487159,
+    "unresolved_residual_m3": -18244.890027346763
+  },
+  "partition_error_m3": 2.9802322387695312e-08
+}

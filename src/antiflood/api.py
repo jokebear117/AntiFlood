@@ -87,7 +87,15 @@ def health():
 
 @app.get("/api/map")
 def map_metadata():
-    return {"bounds": DEFAULT_BOUNDS}
+    metadata = {"bounds": DEFAULT_BOUNDS}
+    if regions.PROCESSED_PATH.is_file():
+        # Use the same names and label points as the administrative area catalog.
+        metadata["labels"] = {
+            level: [(item["name"], item["center"]) for item in items]
+            for level, items in regions.catalog().items.items()
+        }
+        metadata["attribution"] = regions.SOURCE["attribution"]
+    return metadata
 
 
 @app.get("/api/map/seoul")

@@ -1,6 +1,9 @@
 """Compare incremental regional analysis with two recomputing baselines on a saved SFINCS run, and record events.
 
     python scripts/sfincs-stream-analysis.py final_extreme [--sample 7] [--write-run]
+    python scripts/sfincs-stream-analysis.py final_extreme --controls  # read only, JSON to stdout
+    python scripts/sfincs-stream-analysis.py final_extreme --crossed  # file access, history and spatial reduction
+    python scripts/sfincs-stream-analysis.py final_extreme --detail-cost  # lossy net-area control
 
 All three methods answer the same questions for each interval i (definitions: antiflood.sfincs_v2.stream_analysis):
 regional flooded area, 10-minute change, new and receded pixels, Jaccard, mean and max depth, 10/30/60-minute and
@@ -34,7 +37,7 @@ sys.path.insert(0, str(ROOT / "src"))
 from antiflood import data as legacy  # noqa: E402
 from antiflood.sfincs_v2.run import load_static, load_sumps, open_pixel_blocks, sorted_subpixels  # noqa: E402
 from antiflood.sfincs_v2.stream_analysis import (PIXEL_M2, RAIN_EPS_MM, SHORT, WINDOW, FloodAnalysis, RegionKeys, Trigger,  # noqa: E402
-                                                 QueryConfig, overlap, regional_stats, rounded, wet_pixels)
+                                                 QueryConfig, regional_stats, rounded, wet_pixels)
 
 FIELDS = ("flooded_m2", "change_m2", "new_m2", "receded_m2", "jaccard", "mean_depth_m", "max_depth_m", "rain_mm",
           "rain_30min_mm", "rain_60min_mm", "event_rain_mm", "event_max_depth_m")
@@ -104,6 +107,17 @@ def max_only(frames, keys, sorted_dep, i):
     zs, wet = frames.read(i)
     cells = keys.cells
     return keys.region_max(np.where(wet[cells] > 0, zs[cells] - sorted_dep[cells, 0], 0.0))
+
+
+def overlap(keys, previous, current):
+    """Four independent reductions as in the submission, also used by the historical baselines."""
+    inter_cell = np.minimum(previous, current).astype(np.float64)
+    union_cell = np.maximum(previous, current).astype(np.float64)
+    inter = np.bincount(keys.key, weights=inter_cell, minlength=keys.size)
+    union = np.bincount(keys.key, weights=union_cell, minlength=keys.size)
+    new = np.bincount(keys.key, weights=current - inter_cell, minlength=keys.size)
+    receded = np.bincount(keys.key, weights=previous - inter_cell, minlength=keys.size)
+    return inter, union, new, receded
 
 
 def assemble(keys, now, before, back, rain_rows, event_rain, event_max, i):
@@ -228,6 +242,160 @@ def summary(values):
     return {"count": int(v.size), "mean": float(v.mean()), "p95": float(np.quantile(v, 0.95)), "max": float(v.max())}
 
 
+class FourReductions(FloodAnalysis):
+    def _overlap(self, current, previous_area, area):
+        return overlap(self.keys, self.previous_wet, current)
+
+
+class Submitted(FourReductions):
+    def __init__(self, keys):
+        super().__init__(keys)
+        self.depth_ring = np.zeros_like(self.area_ring)
+
+    def _advance(self, stats):
+        super()._advance(stats)
+        self.depth_ring[self.head] = stats["mean_depth_m"]
+
+    def state_bytes(self):
+        return super().state_bytes() + self.depth_ring.nbytes
+
+
+class CachedTable(FourReductions):
+    """Favour the table: known length, contiguous NumPy arrays, no unused columns or frame rereads."""
+    def __init__(self, keys, count):
+        super().__init__(keys)
+        self.rain_ring = np.empty((count, keys.size))
+        self.area_ring = np.empty_like(self.rain_ring)
+        self.maxima = np.empty_like(self.rain_ring)
+
+    def _advance(self, stats):
+        self.head += 1
+        n = self.head + 1
+        self.filled = min(n, WINDOW)
+        self.rain_ring[self.head] = stats["rain_mm"]
+        self.area_ring[self.head] = stats["flooded_m2"]
+        self.maxima[self.head] = stats["max_depth_m"]
+        self.rain_short = self.rain_ring[max(0, n - SHORT):n].sum(axis=0)
+        self.rain_long = self.rain_ring[max(0, n - WINDOW):n].sum(axis=0)
+        self.event_rain = self.rain_ring[:n].sum(axis=0)
+        self.event_max_depth = self.maxima[:n].max(axis=0)
+
+    def slot(self, back):
+        return self.head - back
+
+    def state_bytes(self):
+        return super().state_bytes() + self.maxima.nbytes
+
+
+class TableWithIntersection(CachedTable):
+    """Apply the same spatial shortcut to a full history as to an incremental summary."""
+    _overlap = FloodAnalysis._overlap
+
+
+class AreaOnly(FloodAnalysis):
+    """Give the estimate its best possible overlap within each dong, discarding all prior locations."""
+    def _overlap(self, current, previous_area, area):
+        before, now = previous_area / PIXEL_M2, area / PIXEL_M2
+        inter = np.minimum(before, now)
+        return inter, np.maximum(before, now), now - inter, before - inter
+
+
+def controls(run_dir, frames, keys, sorted_dep, gauges, times, spin, detail_cost=False, trial=None):
+    """Share current input and regional reductions. Rotate update order, verify after timing."""
+    if not trial:  # Warm once before the first pass.
+        for i in range(len(times)):
+            frames.read(i)
+    empty = np.empty(0, dtype=np.uint8)
+    if detail_cost:
+        arms = {"area_only": AreaOnly(keys), "single": FloodAnalysis(keys)}
+        proxy = {"hits": 0, "missed_hits": 0, "alarms": 0}
+    elif trial is not None:
+        # A single change within each pair. Even the non-caching arm uses the same contiguous table.
+        arms = {"reread_table": CachedTable(keys, len(times)), "cached_table": CachedTable(keys, len(times)),
+                "four": FourReductions(keys), "table_single": TableWithIntersection(keys, len(times)),
+                "single": FloodAnalysis(keys)}
+    else:
+        arms = {"cached_table": CachedTable(keys, len(times)), "submitted": Submitted(keys),
+                "four": FourReductions(keys), "single": FloodAnalysis(keys)}
+    samples = {name: [] for name in ("read_current", "stats", *arms)}
+    if not detail_cost:
+        samples["reread_previous"] = []
+    errors = {name: {} for name in arms if name != "area_only"}
+    fired = []
+    clock = time.perf_counter_ns
+    with (run_dir / "analysis.ndjson").open(encoding="utf-8") as source:
+        for i, (when, line) in enumerate(zip(times, source, strict=True)):
+            t = clock()
+            zs, wet = frames.read(i)
+            t1 = clock()
+            stats = regional_stats(keys, zs, wet, sorted_dep, gauges[i])
+            t2 = clock()
+            samples["read_current"].append((t1 - t) / 1e6)
+            samples["stats"].append((t2 - t1) / 1e6)
+            # Time restoration separately so that the matched comparisons share the same current input.
+            if detail_cost:
+                totals = {**stats, "wet": empty}
+            elif i:
+                t = clock()
+                prev = frames.read(i - 1)[1][keys.cells].astype(np.uint8)
+                samples["reread_previous"].append((clock() - t) / 1e6)
+                if not np.array_equal(prev, arms["cached_table"].previous_wet):
+                    raise ValueError(f"Bad previous-frame cache at {i}")
+                if trial is not None:
+                    arms["reread_table"].previous_wet = prev
+            else:
+                samples["reread_previous"].append(0.0)
+            order = list(arms)
+            shift = (i + (trial or 0)) % len(order)
+            results = {}
+            label = when.isoformat()
+            for name in order[shift:] + order[:shift]:
+                inputs = totals if name == "area_only" else stats
+                t = clock()
+                results[name] = arms[name].add(inputs, time=label, index=i, spinup=spin[i])
+                if name == "reread_table":
+                    arms[name].previous_wet = empty  # No previous cell counts carried to the next step.
+                samples[name].append((clock() - t) / 1e6)
+            ref, events = results["single"]
+            saved = json.loads(line)
+            if saved["time"] != label or saved["interval"] != i or saved["spinup"] != spin[i]:
+                raise ValueError(f"Bad online sequence at {i}")
+            for field in ("flooded_m2", "change_m2", "new_m2", "receded_m2", "jaccard"):
+                if saved["regions"][field] != ref["regions"][field]:
+                    raise ValueError(f"Online mismatch for {field} at {i}")
+            for name, (result, decisions) in results.items():
+                if name == "area_only":
+                    estimate = np.asarray(result["regions"]["new_m2"])
+                    exact = np.asarray(ref["regions"]["new_m2"])
+                    if (not np.array_equal(estimate, np.maximum(ref["regions"]["change_m2"], 0))
+                            or np.any(estimate > exact)):
+                        raise ValueError(f"Invalid net area estimate at {i}")
+                    if not spin[i]:
+                        threshold = arms[name].config.new_flood_m2
+                        proxy["hits"] += int(np.sum(estimate >= threshold))
+                        proxy["missed_hits"] += int(np.sum((estimate < threshold) & (exact >= threshold)))
+                        proxy["alarms"] += sum(e["query"] == "new_flooding" for e in decisions)
+                    continue
+                compare(arms["single"].last, arms[name].last, errors[name])
+                if (ref["city"] != result["city"] or decisions != events
+                        or max(errors[name].values()) > 1e-6):
+                    raise ValueError(f"Different results in {name} at {i}")
+            fired.extend((i, e["time"], e["query"], e["region"]["code"] if e["region"] else None) for e in events)
+    with (run_dir / "events.ndjson").open(encoding="utf-8") as source:
+        logged = [(e["interval"], e["time"], e["query"], e["region"]["code"] if e["region"] else None)
+                  for e in map(json.loads, source)]
+    if sorted(fired) != sorted(logged):
+        raise ValueError("Standing-query events differ from the online run")
+    event = ~np.array(spin)
+    return {"run": run_dir.name, "intervals": len(times), "event_intervals": int(event.sum()),
+            "cells": len(keys.cells), "regions": keys.size,
+            **({"area_only": proxy} if detail_cost else {"fields_compared": list(FIELDS)}),
+            "max_abs_difference": {name: max(v.values()) for name, v in errors.items()},
+            "verified_events": len(fired), "state_bytes": {k: a.state_bytes() for k, a in arms.items()},
+            "event_ms": {k: summary(np.asarray(v)[event]) for k, v in samples.items()},
+            "interval_ms": samples}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("run")
@@ -235,6 +403,10 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--verify-saved", action="store_true", help="check online areas against frames without benchmarking")
     mode.add_argument("--write-run", action="store_true", help="create missing analysis files in a fresh run")
+    mode.add_argument("--controls", action="store_true", help="compare cached history and overlap methods, read only")
+    mode.add_argument("--crossed", action="store_true",
+                      help="repeat the comparison with and without caching, crossing two histories and two reductions")
+    mode.add_argument("--detail-cost", action="store_true", help="measure the cost of retaining the previous wet counts")
     args = parser.parse_args()
     run_dir = ROOT / "outputs/runs" / args.run
     if args.write_run and any((run_dir / f).exists() for f in ("analysis.ndjson", "events.ndjson", "analysis-regions.json")):
@@ -248,6 +420,31 @@ def main():
     spin = [t <= event_start for t in times]
     if not count or count != len(times) or not np.array_equal(frames.nc["time"][:], np.arange(1, count + 1) * 600):
         raise ValueError("Frame times do not match the rainfall intervals")
+    if args.controls or args.detail_cost or args.crossed:
+        try:
+            if args.crossed:
+                import hashlib
+                import netCDF4
+                import os
+                import platform
+
+                digests = {}
+                for file in ("frames.nc", "forcing.ndjson", "analysis.ndjson", "events.ndjson"):
+                    with (run_dir / file).open("rb") as source:
+                        digests[file] = hashlib.file_digest(source, "sha256").hexdigest()
+                if any(spin[spin.count(True):]):
+                    parser.error("Warm-up must precede all event frames.")
+                result = {"python": platform.python_version(), "numpy": np.__version__,
+                          "netCDF4": netCDF4.__version__, "system": platform.system(),
+                          "openblas_threads": os.getenv("OPENBLAS_NUM_THREADS"), "input_sha256": digests,
+                          "trials": [controls(run_dir, frames, keys, sorted_dep, gauges, times, spin, trial=k)
+                                     for k in range(3)]}
+            else:
+                result = controls(run_dir, frames, keys, sorted_dep, gauges, times, spin, args.detail_cost)
+            print(json.dumps(result, indent=1, allow_nan=False))
+        finally:
+            frames.nc.close()
+        return
     if args.verify_saved:
         print(json.dumps(verify_saved(run_dir, frames, keys, sorted_dep, times, spin), indent=1))
         frames.nc.close()

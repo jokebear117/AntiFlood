@@ -1,7 +1,9 @@
 // Presentation only. All readings come from the time-bounded briefing response.
+import {areaParts} from "./flood-change.js?v=atlas2";
+
 const format = new Intl.NumberFormat("ko-KR", {maximumFractionDigits: 2});
-const area = value => format.format(Math.round(Math.abs(value))) + "㎡";
-const depth = value => format.format(Math.round(value * 100)) + "cm";
+const area = value => areaParts(value).join("\u00a0");
+const depth = value => format.format(Math.round(value * 1000) / 10) + "\u00a0cm";
 const rain = value => "시간당 " + format.format(value) + "mm";
 const regionName = region => [region.district, region.name].filter(Boolean).join(" ").replaceAll("·", ",");
 const movement = delta => delta === 0 ? "변하지 않았습니다" : area(delta) + (delta > 0 ? " 늘었습니다" : " 줄었습니다");
@@ -20,7 +22,7 @@ function localNotice(record, previous) {
 
   let title = "침수 지속";
   if (cleared) title = "침수 면적 감소";
-  else if (onset) title = "침수 감지";
+  else if (onset) title = "총 침수 면적 기준 도달";
   else if (delta > 0) title = types.has("regrowth") || insight === "regrowth" ? "침수 재확대" : "침수 확대";
   else if (rising) title = hasDepth ? "평균 수심 상승" : "평균 수심 상승 추세";
   else if (delta < 0 && insight !== "persistent_flooding") title = "침수 면적 감소";
@@ -43,7 +45,7 @@ function localNotice(record, previous) {
 }
 
 const groupTitles = {
-  new_flooding: "신규 침수 감지", flood_growth: "침수 확대 추세", deepening: "평균 수심 상승 추세",
+  new_flooding: "총 침수 면적 기준 도달", flood_growth: "침수 확대 추세", deepening: "평균 수심 상승 추세",
   growth_after_rain_decline: "강우 약화 후 침수 확대", regrowth: "침수 재확대",
   receding: "침수 감소 추세", cleared: "침수 해소 기준 도달",
 };
@@ -57,7 +59,7 @@ function cityNotice(current) {
   if (change != null) {
     const title = overview.title.replace("서울 면적", "서울 침수 면적");
     let body = "지난 10분간 서울의 침수 면적은 " + movement(change) + ".";
-    if (onsets?.new) body += " " + onsets.new + "개 동이 새로 침수 기준에 도달했습니다.";
+    if (onsets?.new) body += " " + onsets.new + "개 동이 총 침수 면적 기준에 도달했습니다.";
     return {...city, title, body};
   }
   // Older Replays lack a verified city delta. Keep the aggregate's geographic scope explicit.
@@ -72,7 +74,8 @@ function cityNotice(current) {
       body: where + "에서 침수가 늘던 " + group.new + "개 동의 침수 면적이 최근 10분간 총 " + movement(group.area_change_m2) + "."};
   }
   const title = group.new + "개 동에서 " + groupTitles[group.type];
-  const body = where + "에 있는 이들 동의 침수 면적은 10분간 총 " + movement(group.area_change_m2) + ".";
+  let body = where + "에 있는 이들 동의 침수 면적은 10분간 총 " + movement(group.area_change_m2) + ".";
+  if (group.type === "new_flooding") body = "동별 총 침수 면적이 2만㎡ 이상이 된 곳입니다. " + body;
   return {...city, title, body};
 }
 
@@ -88,17 +91,44 @@ function outlookNotice(outlook, until) {
   const body = effect && condition
     ? condition + " 서울의 침수 면적이 " + effect + " 수 있습니다."
     : "현재 강우와 침수 추세로는 서울의 침수 면적이 늘어날지 줄어들지 판단하기 어렵습니다.";
-  return {key: "outlook", title: minutes + "분 침수 전망", time: outlook.time, body};
+  return {key: "outlook", title: minutes + "분 뒤 조건부 추세", time: outlook.time, body};
 }
 
-function finding({row, plan, intent}, time) {
+function finding({row, plan, intent, basis}, time) {
   const delta = row.change_m2;
   const period = plan.minutes + "분";
   const deeper = row.start_depth_m > 0 && depth(row.depth_m) !== depth(row.start_depth_m);
   const rainDown = row.previous_mm > row.rain_mm && format.format(row.rain_mm) !== format.format(row.previous_mm);
-  let what = delta > 0 ? "침수 확대" : "침수 면적 감소";
+  let what = delta > 0 ? "침수 확대" : delta < 0 ? "침수 면적 감소" : "침수 면적 유지";
   let body = period + "간 침수 면적이 " + movement(delta) + ".";
-  if (plan.metric === "persistent") {
+  let minutes = plan.minutes;
+  if (basis?.kind === "turn") {
+    minutes = basis.minutes;
+    what = "기간별 침수 추세";
+    body = minutes + "분간 침수 면적은 " + movement(basis.long_m2)
+      + ".\n최근 10분만 보면 " + movement(basis.change_m2) + ".";
+  } else if (basis?.kind === "local") {
+    minutes = 10;
+    what = "침수 확대";
+    body = "10분간 서울의 침수 면적은 " + movement(basis.city_m2)
+      + ".\n이 동에서는 " + movement(basis.change_m2) + ".";
+  } else if (basis?.kind === "easing") {
+    minutes = 10;
+    what = "강우 약화 중 침수 확대";
+    body = "10분 강우량은 " + format.format(basis.previous_mm) + "mm에서 " + format.format(basis.rain_mm)
+      + "mm로 줄었습니다.\n같은 시간 침수 면적은 " + movement(basis.change_m2) + ".";
+  } else if (basis?.kind === "deeper") {
+    minutes = 10;
+    what = "평균 수심 상승";
+    body = "10분간 침수 면적은 " + movement(basis.change_m2) + ".\n평균 수심은 "
+      + depth(basis.start_depth_m) + "에서 " + depth(basis.depth_m) + "로 올랐습니다.";
+  } else if (basis?.kind === "offset" || (plan.metric === "new" && delta <= 0)) {
+    minutes = 10;
+    what = "신규 침수";
+    const local = basis?.kind === "offset" ? basis : row;
+    body = "10분간 " + area(local.new_m2) + "가 새로 잠기고 " + area(local.receded_m2)
+      + "에서 물이 빠졌습니다.\n이 동의 침수 면적은 " + movement(local.change_m2) + ".";
+  } else if (plan.metric === "persistent") {
     what = "침수 지속";
     body = "최근 " + period + " 동안 10분마다 확인한 침수 면적은 최소 " + area(row.minimum_m2)
       + "입니다. 지금도 " + area(row.area_m2) + "가 잠겨 있습니다.";
@@ -106,16 +136,12 @@ function finding({row, plan, intent}, time) {
     what = "침수 면적 급증";
     body = period + "간 침수 면적이 " + area(row.start_m2) + "에서 " + area(row.area_m2)
       + "로 " + format.format(Math.round(row.growth_pct)) + "% 늘었습니다.";
-  } else if (row.new_m2 > 0 && delta <= 0) {
-    what = "새로 잠긴 구역 발생";
-    body = "10분간 침수 면적은 " + movement(delta) + ".\n"
-      + "같은 시간 " + area(row.new_m2) + "가 새로 잠겼습니다.";
-  } else if (plan.metric === "depth" || (deeper && row.depth_m > row.start_depth_m && rainDown)) {
+  } else if (plan.metric === "depth" || (plan.metric === "change" && deeper && row.depth_m > row.start_depth_m && rainDown)) {
     if (delta <= 0) what = "평균 수심 상승";
     body = (rainDown ? "비가 약해졌지만 평균 수심은 " : "평균 수심이 ") + depth(row.start_depth_m)
       + "에서 " + depth(row.depth_m) + "로 올랐습니다.\n" + period + "간 침수 면적"
       + (delta > 0 ? "도 " : "은 ") + movement(delta) + ".";
-  } else if (plan.rain !== "any" && row.previous_mm != null) {
+  } else if (plan.metric !== "new" && plan.rain !== "any" && row.previous_mm != null) {
     body = "직전 " + period + "과 비교해 강우량은 " + format.format(row.previous_mm) + "mm에서 "
       + format.format(row.rain_mm) + "mm로 " + (row.rain_mm < row.previous_mm ? "줄었습니다." : "늘었습니다.")
       + "\n최근 " + period + "간 침수 면적은 " + movement(delta) + ".";
@@ -127,26 +153,47 @@ function finding({row, plan, intent}, time) {
     body += " 현재 평균 수심은 " + depth(row.depth_m) + "입니다.";
   }
   const title = row.name.replaceAll("·", ",") + " " + what + (intent === "watch" ? " 주시" : "");
-  return {key: row.key, title, body, time};
+  return {key: row.key, title, body, time, minutes};
 }
 
 function activeNotices(view, until) {
   const {time, anchor, city, selection} = view;
   if (Date.parse(time) !== until) return [];
   const cards = [];
-  if (selection && Date.parse(selection.since) <= until) cards.push(finding(selection, time));
+  if (selection && Date.parse(selection.since) <= until) {
+    const item = finding(selection, time);
+    if (view.source === "solar") {
+      item.solar = true;
+      // Name the selected evidence, even if the calculated body also mentions a different signal.
+      const reason = selection.basis?.kind ?? selection.plan.metric;
+      const caption = item.minutes > 10 ? item.body.replace("\n", " ") + " 지도는 최근 10분 변화입니다."
+        : ({local: "서울 전체는 감소, 이 동은 증가", easing: "강우량 감소와 침수 면적 증가",
+            deeper: "면적이 늘지 않아도 평균 수심은 상승", offset: "순증가에 가려진 신규 침수",
+            new: "10분간 새로 잠긴 면적", change: "10분간 침수 면적의 순변화",
+            depth: "10분간 평균 수심 상승", relative: "10분간 침수 면적 증가율"})[reason];
+      if (caption) item.caption = "Solar 선택 · " + caption;
+      item.title = "Solar 선택 · " + item.title;
+      if (Date.parse(selection.since) < until) {
+        const since = new Date(selection.since).toLocaleTimeString("en-GB", {
+          hour: "2-digit", minute: "2-digit", timeZone: "Asia/Seoul",
+        });
+        item.since = since;
+      }
+    }
+    cards.push(item);
+  }
   if (anchor && anchor.region.code !== selection?.key) {
     const row = {...anchor, key: anchor.region.code, name: regionName(anchor.region)};
     const metric = row.change_m2 <= 0 ? "new" : "change";
     cards.push(finding({row, plan: {metric, minutes: 10, rain: "any"}}, time));
   }
-  if (city) {
+  if (city && (city.widespread || selection?.basis?.kind !== "local" || selection.basis.city_m2 !== city.change_m2)) {
     const widespread = city.widespread;
-    const title = widespread ? city.onsets + "개 동에서 신규 침수 감지"
-      : city.change_m2 > 0 ? "서울 침수 면적 증가" : "서울 침수 면적 감소";
-    let body = "최근 10분간 서울의 침수 면적은 " + movement(city.change_m2) + ".";
-    if (widespread) body += "\n이들 동의 침수 면적은 각각 " + area(city.threshold_m2) + " 이상입니다.";
-    cards.splice(widespread ? 0 : 1, 0, {key: "city", time, title, body});
+    const threshold = city.threshold_m2 === 20000 ? "2만\u00a0m²" : area(city.threshold_m2);
+    const title = widespread ? city.onsets + "개 동이 침수 면적 " + threshold + "에 도달"
+      : city.change_m2 > 0 ? "서울 침수 면적 증가" : city.change_m2 < 0 ? "서울 침수 면적 감소" : "서울 침수 면적 유지";
+    const body = "10분간 서울의 침수 면적은 " + movement(city.change_m2) + ".";
+    cards.splice(widespread && !selection ? 0 : 1, 0, {key: "city", time, title, body});
   }
   const outlook = outlookNotice(view.outlook, until);
   if (outlook) cards.push(outlook);
@@ -159,7 +206,7 @@ export function notifications(data, shownTime) {
   const until = Date.parse(shownTime);
   if (data.notices) return activeNotices(data.notices, until);
   // Older saved runs contain one-shot briefings, without active alert snapshots.
-  const current = Date.parse(data.briefing?.time) <= until ? data.briefing : null;
+  const current = Date.parse(data.briefing?.time) === until ? data.briefing : null;
   const readings = new Map(), latest = new Map();
   let rainfall;
 
@@ -179,9 +226,9 @@ export function notifications(data, shownTime) {
   }
 
   for (const event of data.events) {
-    if (Date.parse(event.time) > until || until - Date.parse(event.time) >= 3 * tenMinutes) continue;
+    if (Date.parse(event.time) !== until && Date.parse(event.time) !== until - tenMinutes) continue;
     if (!event.region) {
-      rainfall = event;
+      if (Date.parse(event.time) === until) rainfall = event;
       continue;
     }
     const type = event.escalated && event.type === "new_flooding" ? "flood_growth" : event.type;
@@ -202,6 +249,7 @@ export function notifications(data, shownTime) {
     (b.values.change_10min_m2 ?? b.values.change_m2) - (a.values.change_10min_m2 ?? a.values.change_m2));
   const cards = [], seen = new Set();
   for (const record of regions) {
+    if (record.at !== until) continue;
     const picked = record.example || record.insight_type;
     if (!picked && [...record.types].every(type => seen.has(type))) continue;
     for (const type of record.types) seen.add(type);

@@ -217,7 +217,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("reference", type=Path)
     parser.add_argument("parents", type=Path)
-    parser.add_argument("kind", choices=("mixed", "simple"))
+    parser.add_argument("kind", choices=("mixed", "simple", "elevation", "balanced"))
     parser.add_argument("output", type=Path)
     args = parser.parse_args()
     print(json.dumps(build(args.reference.resolve(), args.parents, args.kind, args.output), indent=2), flush=True)

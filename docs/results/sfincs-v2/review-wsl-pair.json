@@ -1,0 +1,14 @@
+{
+  "settings": {
+    "window": "extreme",
+    "threads": 8,
+    "intervals_completed": 294,
+    "tref": "2022-08-06 22:10:00+09:00",
+    "end": "2022-08-08 23:10:00+09:00",
+    "speed": 0.0,
+    "queue_size": 4
+  },
+  "identical_input_budget_physics_analysis_and_rain_map": true,
+  "seoul_frames": 294,
+  "change_maps": 293
+}

@@ -15,17 +15,17 @@ from .data import SEOUL_CRS, read_elevation
 MERCATOR = "EPSG:3857"
 WORLD_EDGE = 20037508.342789244
 TILE_PIXELS = 256
-DEPTH_BINS = (0.001, 0.05, 0.15, 0.30)
+DEPTH_BINS = (0.05, 0.15, 0.30)
 RAIN_BINS = (0.0001, 2, 10, 30, 60)
 RAIN_COLORS = ((0, 0, 0, 0), (183, 224, 140, 220), (52, 153, 84, 225),
                (233, 199, 53, 235), (238, 138, 37, 240), (196, 55, 44, 245))
 DEPTH_COLORS = (
     (0, 0, 0, 0),
-    (88, 199, 237, 205),
     (30, 137, 210, 225),
     (40, 78, 180, 240),
     (115, 47, 152, 245),
 )
+CHANGE_COLORS = ((0, 0, 0, 0), (207, 75, 12, 242), (30, 111, 153, 238))
 FABDEM = "FABDEM V1-2 © University of Bristol and Fathom (CC BY-NC-SA 4.0)"
 
 
@@ -66,6 +66,9 @@ def array_png(values, valid, affine, layer="depth"):
     if layer == "rain":
         colors = RAIN_COLORS
         indices = np.digitize(warped, RAIN_BINS)
+    elif layer == "change":
+        colors = CHANGE_COLORS
+        indices = np.where(warped > 0, 1, np.where(warped == -1, 2, 0))
     else:
         colors = DEPTH_COLORS
         indices = np.digitize(warped, DEPTH_BINS)

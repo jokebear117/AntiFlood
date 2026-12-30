@@ -3,6 +3,7 @@
 from collections import deque
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
+import hashlib
 import json
 import time
 
@@ -91,60 +92,114 @@ class Snapshot:
         return examined, query.ranked(found, key, len(found), order)
 
 
-SYSTEM = """You monitor a Seoul flood SIMULATION. Decide what is worth investigating now.
-Only the latest situation, recent summary windows and your previous selection exist. No prediction,
-causality, safety advice or free text. The general city change and anchor are already covered.
-Look for a consequential contrast or a sustained change that the aggregate or anchor conceals.
-Choose your own metric, net area filter, rain filter, duration and scope. Use query_flood to inspect.
-scope all = every dong in Seoul, districts = district totals, or a district name = dongs inside it.
+    def shortlist(self, plan):
+        examined, matches = self.search(plan)
+        anchor = self.overview.get("anchor")
+        covered = anchor["region"]["code"] if anchor and plan["minutes"] == 10 else None
+        alternatives = [r for r in matches if r["key"] != covered]
+        rows = alternatives[:TOP]
+        # The maximum alone can hide newly wet pixels where the total shrank.
+        if plan["metric"] == "new" and plan["net"] == "any":
+            other = next((r for r in alternatives if r["change_m2"] <= 0), None)
+            if other and other not in rows:
+                rows.append(other)
+        return examined, len(matches), rows
+
+    def comparisons(self, plan, row):
+        """Facts about one place, recalculated on each arrival. No row from another dong or time."""
+        facts = {plan["metric"]: {}}
+        if plan["scope"] == "districts":
+            return facts
+        i = next(j for j, region in enumerate(self.regions) if region["code"] == row["key"])
+        now, prior = (f["regions"] for f in self.frames[:2])
+        limit = b.DetectConfig()
+        extent = now["flooded_m2"][i]
+        delta = extent - prior["flooded_m2"][i]
+        fresh, out = now["new_m2"][i], now["receded_m2"][i]
+        if fresh >= limit.new_pixels_m2 and delta <= 0:
+            facts["offset"] = dict(new_m2=fresh, receded_m2=out, change_m2=delta)
+        city = self.overview["city_10min"]["change_m2"]
+        if delta >= limit.after_rain_m2:
+            if city <= -b.CITY_SHIFT_M2:
+                facts["local"] = dict(city_m2=city, change_m2=delta)
+            rain, before = now["rain_mm"][i], prior["rain_mm"][i]
+            if before * 6 >= limit.rain_min_mm_h and rain <= before * (1 - limit.rain_drop):
+                facts["easing"] = dict(previous_mm=before, rain_mm=rain, change_m2=delta)
+        if delta <= 0 and extent >= limit.flooded_m2:
+            depth, before = now["mean_depth_m"][i], prior["mean_depth_m"][i]
+            if depth - before >= limit.depth_m:
+                facts["deeper"] = dict(start_depth_m=before, depth_m=depth, change_m2=delta)
+        # Prefer the requested duration. Otherwise use the longest available, never sum new pixels.
+        for minutes in ([plan["minutes"]] if plan["minutes"] > 10 else [60, 30]):
+            n = minutes // 10
+            if len(self.frames) > n:
+                long = extent - self.frames[n]["regions"]["flooded_m2"][i]
+                if delta * long < 0 and min(abs(delta), abs(long)) >= limit.after_rain_m2:
+                    facts["turn"] = dict(minutes=minutes, long_m2=long, change_m2=delta)
+                    break
+        return facts
+
+
+SYSTEM = """You monitor a Seoul flood SIMULATION. The dashboard already gives city change, an anchor
+and a map with all 10-minute gains and losses. Find one useful additional observation. No prediction,
+causality, risk rating, advice or free text. Use only received data. Areas in m2, depths in m, rain in mm.
+Choose a search for a meaningful difference or sustained trend, or stay quiet if already covered.
+scope all = dongs, districts = district totals, a district name = dongs inside it.
 change ranks area gains (net down ranks losses). relative ranks growth % from at least 5000 m2.
-new ranks newly inundated pixels, 10 min only, independent of net area change.
-depth ranks rising mean depth, dongs only. persistent ranks minimum area still near peak, 30/60 min.
-A rain filter compares this window with the preceding equal one, dongs only, 10/30 min,
-requires twice the duration in available_minutes. Areas in m2, depth in m, rainfall in mm.
-After seeing evidence, decide if another distinct query would materially resolve ambiguity.
-Pick ONE returned row by its id: report = important current fact, watch = specific change to
-follow next, quiet = nothing new, clear = withdraw the active selection. Avoid repeating the anchor
-or an active finding. Use quiet if already covered. Keep only demonstrable changes."""
+new ranks newly wet pixels, 10 min only. depth ranks rising mean depth, dongs only.
+persistent ranks minimum area still near peak, 30/60 min. rain compares consecutive equal windows,
+dongs only, 10/30 min and needs twice that history. A single query returns linked comparisons.
+When results arrive compare the places, not their order. Select the place AND the most informative
+verified basis. A metric alone repeats the query. If available, offset = new flooding despite no net gain,
+turn = opposite short and longer net changes, local = local growth as Seoul shrinks, easing = growth
+with less rain, deeper = rising mean depth without area growth. These facts compare the latest 10 min
+unless marked otherwise. Choose what the aggregate or anchor would conceal, not simply the largest.
+report = current observation, watch = follow a change, quiet = keep current view, clear = withdraw it."""
 
 
-def tool(snapshot, rows, can_query):
+def tool(snapshot, choices=None):
     actions = ["quiet"]
     if snapshot.overview.get("active"):
         actions.append("clear")
-    actions += [f"{action}:{i}" for i in range(1, len(rows) + 1) for action in ("watch", "report")]
     options = {"action": actions}
-    if can_query:
+    if choices is None:
         actions.append("inspect")
         options.update(metric=METRICS, minutes=[m for m in (10, 30, 60) if m <= snapshot.overview["available_minutes"]],
                        scope=["all", "districts", *sorted({r["district"] for r in snapshot.regions})],
                        net=["any", "up", "down"], rain=["any", "up", "down"])
+    else:
+        actions.extend(("report", "watch"))
+        # Keep the enum identical when a comparison run reverses only the evidence table.
+        options["choice"] = sorted(choices)
     props = {k: {"type": "integer" if k == "minutes" else "string", "enum": v} for k, v in options.items()}
-    # Make the first investigation explicit. Follow-ups may omit filters, and a delivery
-    # decision never needs to invent parameters for an unused tool.
-    required = list(props) if can_query and not rows else ["action"]
     return {"type": "function", "function": {
-        "name": "query_flood" if can_query else "select_notice",
-        "description": "inspect requires metric and minutes. scope defaults to all, net and rain to any. Otherwise supply only action.",
-        "parameters": {"type": "object", "properties": props, "required": required, "additionalProperties": False}}}
+        "name": "query_flood" if choices is None else "select_notice",
+        "description": ("For inspect give metric, minutes, scope, net and rain. Otherwise only action."
+                        if choices is None else "For report/watch give one exact choice (basis:place). Otherwise only action."),
+        "parameters": {"type": "object", "properties": props, "required": ["action"], "additionalProperties": False}}}
 
 
-def decide(snapshot, *, post=None):
-    """One investigation, one optional follow-up and a single deadline for the whole exchange."""
+def decide(snapshot, *, post=None, reverse=False):
+    """One query and one grounded selection share a deadline. Never expose future rows or free text."""
     started = time.monotonic()
-    requests, evidence, results = [], [], []
-    audit = {"time": snapshot.time, "requests": requests, "status": "quiet"}
-    for step in range(3):
-        schema = tool(snapshot, evidence, step < 2)
+    requests = []
+    audit = {"time": snapshot.time, "protocol": "linked-v1", "requests": requests, "status": "quiet"}
+    if len(snapshot.frames) < 2:
+        return audit
+    payload = {"now": snapshot.overview}
+    choices = None
+    for _ in range(2):
+        schema = tool(snapshot, choices)
         name = schema["function"]["name"]
         messages = [{"role": "system", "content": SYSTEM},
-                    {"role": "user", "content": json.dumps(
-                        {"now": snapshot.overview, "results": results}, ensure_ascii=False, separators=(",", ":"))}]
+                    {"role": "user", "content": json.dumps(payload, ensure_ascii=False, separators=(",", ":"))}]
         left = b.TIMEOUT_S - (time.monotonic() - started)
         if left <= 0:
             audit["status"] = "timeout"
             break
-        call = {}
+        # A digest lets a saved decision verify its exact evidence and allowed choices offline.
+        raw = json.dumps([messages, schema], ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+        call = {"input_sha256": hashlib.sha256(raw.encode()).hexdigest()}
         requests.append(call)
         begin = time.monotonic()
         try:
@@ -164,41 +219,28 @@ def decide(snapshot, *, post=None):
                 audit["status"] = action
                 break
             if action != "inspect":
-                intent, idx = action.split(":")
-                plan, row = evidence[int(idx) - 1]
-                audit.update(status=intent, plan=plan, row=row)
+                call["choice"] = args["choice"]
+                row, basis = choices[args["choice"]]
+                audit.update(status=action, plan=plan, row=row, basis=basis)
                 break
-            args = {"scope": "all", "net": "any", "rain": "any", **args}
-            call["query"] = args
-            if len(args) != 5:
+            plan = {"scope": "all", "net": "any", "rain": "any", **args}
+            call["query"] = plan
+            if len(plan) != 5:
                 raise ValueError("Incomplete query")
-            if any(item["query"] == args for item in results):
-                # A repeated tool call consumes the follow-up, never another scan.
-                call["reused"] = True
-                if not evidence:
-                    break
-                continue
-            examined, matches = snapshot.search(args)
-            # Don't spend a choice on a 10-minute comparison already visible on the dock.
-            anchor = snapshot.overview.get("anchor")
-            covered = anchor["region"]["code"] if anchor and args["minutes"] == 10 else None
-            alternatives = [r for r in matches if r["key"] != covered]
-            shortlist = alternatives[:TOP]
-            # A pure top-k can hide newly wet pixels in dongs whose *total* area shrank.
-            if args["metric"] == "new" and args["net"] == "any":
-                contrast = next((r for r in alternatives if r["change_m2"] <= 0), None)
-                if contrast and contrast not in shortlist:
-                    shortlist.append(contrast)
-            rows = []
-            for row in shortlist:
-                evidence.append((args, row))
-                rows.append({"id": len(evidence), **{k: round(v, 4) if isinstance(v, float) else v
-                                                 for k, v in row.items() if k != "key"}})
-            result = {"query": args, "examined": examined, "matched": len(matches), "rows": rows}
-            results.append(result)
-            call.update(examined=examined, matched=len(matches), returned=[r["name"] for r in rows])
-            if step == 1 and not evidence:
+            examined, matched, rows = snapshot.shortlist(plan)
+            rows.sort(key=lambda r: r["name"], reverse=reverse)
+            call.update(examined=examined, matched=matched, returned=[r["name"] for r in rows])
+            if not rows:
                 break
+            choices = {}
+            offered = []
+            for row in rows:
+                facts = snapshot.comparisons(plan, row)
+                for kind, values in facts.items():
+                    choices[kind + ":" + row["name"]] = (row, {"kind": kind, **values})
+                offered.append({**{k: v for k, v in row.items() if k != "key"}, "bases": facts})
+            payload.update(query=plan, examined=examined, matched=matched, places=offered)
+            call["bases"] = [list(r["bases"]) for r in offered]
         except b.SolarError:
             audit["status"] = "failed"
             break
@@ -209,6 +251,7 @@ def decide(snapshot, *, post=None):
             call["seconds"] = round(time.monotonic() - begin, 3)
     audit["elapsed_s"] = round(time.monotonic() - started, 3)
     return audit
+
 
 class OnlineAgent:
     """One per run. Ingest and commit under the monitor lock, do network work outside it."""
@@ -237,7 +280,8 @@ class OnlineAgent:
             if example or now["change"][i] >= c.growth_m2:
                 before = self.history[1]["regions"]
                 focus = {"region": self.regions[i], "change_m2": float(now["change"][i]),
-                         "new_m2": r["new_m2"][i], "depth_m": r["mean_depth_m"][i],
+                         "new_m2": r["new_m2"][i], "receded_m2": r["receded_m2"][i],
+                         "depth_m": r["mean_depth_m"][i],
                          "start_depth_m": before["mean_depth_m"][i], "rain_mm": r["rain_mm"][i],
                          "previous_mm": before["rain_mm"][i]}
         major = abs(change) >= b.CITY_SHIFT_M2 or onsets >= b.WIDESPREAD
@@ -289,6 +333,10 @@ class OnlineAgent:
         if status in ("report", "watch"):
             self.active = {"since": decision["time"], "intent": status, "plan": decision["plan"],
                            "key": decision["row"]["key"]}
+            if decision.get("basis"):
+                self.active["basis_kind"] = decision["basis"]["kind"]
+                if decision["basis"]["kind"] == "turn":
+                    self.active["basis_minutes"] = decision["basis"]["minutes"]
         elif status == "clear":
             self.active = None
         self.previous = {"time": decision["time"], "decision": status, "region": decision.get("row", {}).get("name")}
@@ -301,11 +349,14 @@ class OnlineAgent:
             overview["active"] = self.view["selection"]
         self.snapshot = replace(self.snapshot, overview=overview)
         if self.snapshot.time == decision["time"]:
-            self.view["source"] = "fallback" if status in ("failed", "invalid", "timeout") else "solar"
+            self.view["attempt"] = status
+            if status in ("failed", "invalid", "timeout") and not self.active:
+                self.view["source"] = "fallback"
 
     def refresh(self):
         current = self.snapshot
         self.view.pop("selection", None)
+        self.view.pop("attempt", None)
         self.view["source"] = "program"
         if self.active:
             age = datetime.fromisoformat(current.time) - datetime.fromisoformat(self.active["since"])
@@ -313,6 +364,13 @@ class OnlineAgent:
                 _, rows = current.search(self.active["plan"])
                 row = next((r for r in rows if r["key"] == self.active["key"]), None)
                 if row is not None:
-                    self.view.update(selection={**self.active, "row": row}, source="solar")
+                    selected = {**self.active, "row": row}
+                    if kind := self.active.get("basis_kind"):
+                        facts = current.comparisons(self.active["plan"], row)
+                        if kind not in facts or facts[kind].get("minutes") != self.active.get("basis_minutes"):
+                            self.active = None
+                            return
+                        selected["basis"] = {"kind": kind, **facts[kind]}
+                    self.view.update(selection=selected, source="solar")
                     return
             self.active = None

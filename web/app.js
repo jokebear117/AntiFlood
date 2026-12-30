@@ -1,19 +1,24 @@
-import {SeoulMap, makeMiniMap} from "./map.js";
-import {notifications} from "./notifications.js?v=agent1";
+import {SeoulMap, makeMiniMap} from "./map.js?v=atlas3";
+import {changeColors, rainColors, displayPalette} from "./map-palette.js";
+import {notifications} from "./notifications.js?v=atlas2";
+import {floodChange, domainChange} from "./flood-change.js?v=atlas3";
 
 const el = id => document.getElementById(id);
 const root = "/api/sfincs";
+const numberRain = new Intl.NumberFormat("en", {maximumFractionDigits: 2});
 const svgNS = "http://www.w3.org/2000/svg";
 const clock = new Intl.DateTimeFormat("en-GB", {timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit", hourCycle: "h23"});
 const date = new Intl.DateTimeFormat("en-US", {timeZone: "Asia/Seoul", month: "short", day: "numeric", year: "numeric"});
-const number = new Intl.NumberFormat("en-US", {maximumFractionDigits: 2});
 
 let mode = "simulation";
-let setup, map, miniMap, liveState;
+let setup, map, miniMap, changePalette, liveState, hasSaved = false;
 let activeFrame, pendingFrame, frameRequest, viewVersion = 0;
 let liveRequest, commandPending = false;
 let replayId, replayFrames = [], replayIndex = 0, replayLoad = 0, playTimer = null, playVersion = 0;
+const pollError = "Could not check the simulation. Retrying.";
 let liveError = "", replayError = "";
+const layersByMode = {simulation: "depth", replay: "depth"};
+let showChange;
 
 async function api(path, options) {
   const response = await fetch(path, options);
@@ -28,29 +33,38 @@ const post = (path, body) => api(path, {
   method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body),
 });
 
-function setMetric(id, value, unit) {
-  const target = el(id);
-  target.textContent = value == null ? "-" : number.format(value);
-  if (value == null) return;
-  const suffix = document.createElement("span");
-  suffix.textContent = " " + unit;
-  target.append(suffix);
+function waterLegend(frame, layer) {
+  if (!setup?.map) return;
+  const change = layer === "change";
+  for (const button of document.querySelectorAll(".layer-choice button")) {
+    button.setAttribute("aria-pressed", String(button.dataset.layer === layer));
+    button.disabled = button.dataset.layer === "change" && !(frame?.interval && frame.scope);
+  }
+  const legacy = frame && !frame.scope;
+  const units = el("map-unit");
+  units.textContent = change ? "" : legacy ? "Model depth (cm)" : "Max depth (cm)";
+  el("depth-scale").title = legacy ? "Full model area" : change
+    ? "Change in flooded area per 30 m cell over 10 minutes" : "Maximum water depth in each 30 m cell";
+  const bins = legacy ? [[0.001, [88, 199, 237]], ...setup.map.depth_legend] : setup.map.depth_legend;
+  renderScale("depth-scale", change ? changePalette.legend : bins, (v, i, n) =>
+    change ? ["Newly flooded", "Receded"][i] : v < 0.05 ? "<5" : v * 100 + (i === n - 1 ? "+" : "–" + bins[i + 1][0] * 100));
 }
 
-function renderFrame(frame, depth, rain) {
-  map?.setDepth(depth);
+function renderFrame(frame, depth, rain, focusCode, analysis) {
+  map?.setDepth(depth, activeFrame?.layer === "change" ? changePalette : null);
   miniMap?.(rain);
+  document.querySelector(".rain-figure").hidden = !frame;
+  document.querySelector(".clock").hidden = !frame && mode !== "replay";
   el("frame-time").textContent = frame ? clock.format(new Date(frame.time)) : "--:--";
-  el("frame-date").textContent = frame ? date.format(new Date(frame.time)) + " KST"
-    : mode === "simulation" ? "No interval calculated" : "No interval selected";
-  el("rain-note").textContent = frame ? frame.rain_mm > 0 ? "" : "No rain in this interval"
-    : mode === "simulation" ? "Waiting for a completed interval" : "Select a saved simulation";
-  el("rain-map").setAttribute("aria-label", frame ? "Rainfall across Seoul at " + clock.format(new Date(frame.time)) + " KST"
-    : "Seoul boundary. Rainfall data is unavailable.");
-  const area = frame?.flooded_area_m2;
-  setMetric("flooded-area", area >= 1e6 ? area / 1e6 : area, area >= 1e6 ? "km²" : "m²");
-  const maxDepth = frame?.max_depth_m;
-  setMetric("max-depth", maxDepth == null || maxDepth >= 1 ? maxDepth : maxDepth * 100, maxDepth >= 1 ? "m" : "cm");
+  el("frame-date").textContent = frame ? date.format(new Date(frame.time)) + " KST" : "";
+  el("rain-note").textContent = frame?.rain_mm ? "mm/h" : "No rain";
+  document.querySelector(".rain-key").hidden = !frame?.rain_mm;
+  el("rain-map").setAttribute("aria-label", frame ? "Modeled rainfall intensity in Seoul, " + clock.format(new Date(frame.time)) + " KST"
+    : "No rainfall data");
+  el("depth-key").hidden = !frame;
+  el("gauge-value").textContent = frame ? numberRain.format(frame.rain_mm) + " mm / 10 min" : "";
+  waterLegend(frame, activeFrame?.layer ?? "depth");
+  showChange?.(frame, activeFrame, focusCode, analysis);
   readBriefing();
 }
 
@@ -63,28 +77,50 @@ async function image(url, signal) {
 function clearFrame() {
   frameRequest?.abort();
   activeFrame = pendingFrame = null;
-  if (map && mode !== "model") renderFrame(null);
+  if (map) renderFrame(null);
 }
 
-async function showFrame(source, id, index, info) {
+async function showFrame(source, id, index, info, focusCode) {
   if (!setup?.map || !map || mode !== (source === "live" ? "simulation" : "replay")) return;
-  const key = [source, id, index].join("/");
-  if (activeFrame?.key === key || pendingFrame === key) return;
+  const path = [source, id, index].join("/");
+  const metadata = info ?? replayFrames[index];
+  const layer = metadata?.interval && metadata.scope ? layersByMode[mode] : "depth";
+  const key = path + "/" + layer;
+  if (!focusCode && pendingFrame === key) return;
+  const pending = Boolean(pendingFrame);
   frameRequest?.abort();
+  pendingFrame = null;
+  if (activeFrame?.key === key) {
+    if (focusCode) showChange.focus(focusCode);
+    if (source === "replay" && (pending || replayError)) {
+      replayError = "";
+      renderTransport();
+      renderStatus();
+    }
+    return;
+  }
   const controller = frameRequest = new AbortController();
   pendingFrame = key;
-  const url = root + "/" + key;
+  if (!activeFrame && source === "replay") {
+    el("frame-date").textContent = "Loading saved maps…";
+  }
+  const url = root + "/" + path;
+  // Switch the map and the region values together, including when scrubbing a pinned area.
   const assets = await Promise.allSettled([
-    info ?? api(url + "/frame", {signal: controller.signal}),
-    image(url + "/depth.png", controller.signal),
-    image(url + "/rain.png", controller.signal),
+    image(url + "/" + layer + ".png?v=seoul4", controller.signal),
+    image(url + "/rain.png?v=seoul4", controller.signal),
+    metadata?.city && metadata.interval ? api(root + "/" + source + "/" + id + "/analysis?interval=" + metadata.interval,
+      {signal: controller.signal}) : null,
   ]);
-  const [metadata, depth, rain] = assets.map(item => item.value);
+  const [depth, rain, analysis] = assets.map(item => item.value);
   try {
     if (controller.signal.aborted) return;
     if (!metadata || !depth || !rain) {
+      if (activeFrame) layersByMode[mode] = activeFrame.layer;
       if (source === "replay") {
         stopPlayback();
+        renderTransport();
+        if (!activeFrame) el("frame-date").textContent = "No interval loaded";
         replayError = "Could not read this interval. Select another interval to continue.";
       } else {
         liveError = "Could not read the latest interval. Retrying.";
@@ -94,9 +130,12 @@ async function showFrame(source, id, index, info) {
     }
     await map.ready;
     if (controller.signal.aborted) return;
-    activeFrame = {key, source, id, index, until: metadata.time, spinup: metadata.spinup};
-    if (source === "replay") replayIndex = index;
-    renderFrame(metadata, depth, rain);
+    // A replay seek may jump across hours. Compare the adjacent records, never two arbitrary views.
+    const sameRun = activeFrame?.source === source && activeFrame.id === id;
+    const previous = source === "replay" ? replayFrames[index - 1] : sameRun ? activeFrame.info : null;
+    const domainNet = sameRun && activeFrame.index === index ? activeFrame.domainNet : domainChange(metadata, previous);
+    activeFrame = {key, source, id, index, layer, until: metadata.time, spinup: metadata.spinup, info: metadata, domainNet};
+    renderFrame(metadata, depth, rain, focusCode, analysis);
     if (source === "replay") {
       replayError = "";
       replayIndex = index;
@@ -130,39 +169,61 @@ function activeLive(status) {
 function renderStatus() {
   const text = el("panel-message");
   const running = activeLive(liveState?.status);
-  if (mode === "simulation") {
-    const selected = visibleSimulation();
-    const done = selected?.done ?? 0;
-    const total = selected?.total;
-    const saving = running && total && done >= total;
-    const progress = el("progress");
-    if (running && total == null) progress.removeAttribute("value");
-    else progress.value = total ? done / total : 0;
-    el("progress-label").textContent = total ? Math.floor(done / total * 100) + "%" : running ? "" : "0%";
-    const labels = {stopped: selected?.frame?.spinup ? "Stopped during model warm-up." : "Simulation stopped.", completed: "Saved to Replay.",
-      interrupted: "Simulation interrupted.",
-      failed: "The simulation failed. Check the SFINCS run log.",
-      stopping: "Stopping at the end of the current interval.",
-      paused: "Paused. The next interval starts on Resume."};
-    const runningMessage = !total ? "Preparing the model." : saving ? "Saving to Replay."
-      : selected?.frame?.spinup ? "Model warm-up" : "";
-    const message = liveError || labels[selected?.status] || (running ? runningMessage : "");
-    text.textContent = message || (setup && !setup.available ? "The SFINCS model or engine is unavailable." : "");
-    text.toggleAttribute("data-error", Boolean(liveError || liveState?.status === "failed"));
-    el("scenario").disabled = !setup?.available || running || commandPending;
-    el("run").hidden = running;
-    el("run").disabled = !setup?.available || commandPending;
-    const paused = liveState?.status === "paused";
-    el("pause").hidden = !running || paused || liveState?.status === "stopping" || Boolean(saving);
-    el("pause").disabled = commandPending;
-    el("resume").hidden = !paused;
-    el("resume").disabled = commandPending;
-    el("stop").hidden = !running;
-    el("stop").disabled = Boolean(saving) || liveState?.status === "stopping" || commandPending;
-  } else {
+  if (mode !== "simulation") {
     text.textContent = replayError;
     text.toggleAttribute("data-error", Boolean(replayError));
+    return;
   }
+  const selected = visibleSimulation();
+  const done = selected?.done ?? 0;
+  const total = selected?.total;
+  const saving = running && total && done >= total;
+  const idle = !running && !selected?.frame;
+  const ready = setup?.available && !commandPending;
+  const scenario = setup?.windows.find(w => w.id === el("scenario").value);
+  el("scenario").disabled = !ready || running;
+  el("scenario").hidden = idle;
+  el("scenario").title = scenario?.title ?? "";
+  el("simulation-controls").classList.toggle("long-name", (scenario?.title.length ?? 0) > 22);
+  el("scenarios").hidden = !idle;
+  el("scenarios").disabled = !ready;
+  for (const option of el("scenarios").elements) option.checked = option.value === el("scenario").value;
+  el("simulation-controls").classList.toggle("choosing", idle);
+  const period = el("scenario-period");
+  period.hidden = !idle || !scenario;
+  if (!period.hidden) {
+    const stamp = value => date.format(new Date(value)) + "  " + clock.format(new Date(value));
+    period.textContent = stamp(scenario.start) + " – " + stamp(scenario.end) + " KST";
+  }
+  el("open-saved").hidden = !idle || !hasSaved;
+  document.querySelector(".time-strip").hidden = idle;
+  el("simulation-progress").hidden = idle;
+  const progress = el("progress");
+  if (running && total == null) progress.removeAttribute("value");
+  else progress.value = total ? done / total : 0;
+  const percent = total ? Math.floor(done / total * 100) : 0;
+  el("progress-label").textContent = total ? (done && percent === 0 ? "<1%" : percent + "%") : "";
+  progress.title = total ? done + " / " + total + " intervals" : "";
+  const labels = {stopped: selected?.frame?.spinup ? "Stopped during warm-up" : "Stopped",
+    completed: "Saved to Replay", interrupted: "Interrupted", failed: "Failed",
+    stopping: "Stopping after this interval", paused: selected?.frame?.spinup ? "Warm-up paused" : "Paused"};
+  const current = !total ? "Preparing model…" : saving ? "Saving to Replay…" :
+    selected?.frame?.spinup ? "Model warm-up" : "Simulating";
+  el("run-status").textContent = labels[selected?.status] || (running ? current : "");
+  text.textContent = liveError || (selected?.status === "failed" ? "Simulation failed. Check the run log."
+    : idle && labels[selected?.status] ? labels[selected.status] :
+      setup && !setup.available ? "Simulation unavailable. Check the model and engine." : "");
+  text.toggleAttribute("data-error", Boolean(liveError || selected?.status === "failed"));
+  el("run").hidden = running;
+  el("run").disabled = !ready;
+  el("run").textContent = idle ? "Run simulation" : "Run again";
+  const paused = liveState?.status === "paused";
+  el("pause").hidden = !running || paused || liveState?.status === "stopping" || Boolean(saving);
+  el("pause").disabled = commandPending;
+  el("resume").hidden = !paused;
+  el("resume").disabled = commandPending;
+  el("stop").hidden = !running;
+  el("stop").disabled = Boolean(saving) || liveState?.status === "stopping" || commandPending;
 }
 
 function visibleSimulation() {
@@ -172,9 +233,10 @@ function visibleSimulation() {
 function applyLive(state) {
   const previous = liveState;
   liveState = state;
+  if (state.status === "completed") hasSaved = true;
   if (state.window && (activeLive(state.status) || state.id !== previous?.id)) el("scenario").value = state.window;
   if (mode !== "simulation") {
-    if (mode === "replay" && previous?.status !== state.status && state.status === "completed") loadReplay(true);
+    if (mode === "replay" && previous && previous.status !== state.status && state.status === "completed") loadReplay(true);
     return;
   }
   if (previous?.id !== state.id) clearFrame();
@@ -187,10 +249,13 @@ async function pollLive() {
   const request = liveRequest = new AbortController();
   try {
     const state = await api(root + "/live", {signal: request.signal});
-    if (!request.signal.aborted) applyLive(state);
+    if (!request.signal.aborted) {
+      if (liveError === pollError) liveError = "";
+      applyLive(state);
+    }
   } catch {
     if (!request.signal.aborted && !commandPending && mode === "simulation") {
-      liveError = "Could not check the simulation. Retrying.";
+      liveError = pollError;
       renderStatus();
     }
   }
@@ -213,34 +278,59 @@ async function command(path, body) {
 
 function renderBars() {
   const svg = el("rain-bars");
+  timeHint.hidden = true;
+  const axis = el("time-axis");
   svg.replaceChildren();
+  axis.replaceChildren();
+  el("cursor").hidden = !replayFrames.length;
   if (!replayFrames.length) return;
-  const high = Math.max(30, Math.ceil(Math.max(...replayFrames.map(frame => frame.rain_mm)) / 10) * 10);
-  el("timeline-max").textContent = high;
-  const width = 320 / replayFrames.length;
+  const high = Math.max(1, Math.ceil(Math.max(...replayFrames.map(frame => frame.rain_mm)) / 5) * 5);
+  const last = replayFrames.length - 1;
+  const width = 900 / replayFrames.length;
+  const step = Math.max(1, Math.ceil(last / 36));
+  // Range thumb and marks share the first and last bin centers, including short recordings.
+  el("timeline").parentElement.style.setProperty("--inset", 50 / replayFrames.length + "%");
   replayFrames.forEach((frame, index) => {
+    const stamp = clock.format(new Date(frame.time));
+    const hour = Number(stamp.slice(0, 2));
+    const position = last ? index / last : .5;
+    if (index === 0 || index === last || (stamp.endsWith(":00") && hour % step === 0 && position > .1 && position < .9)) {
+      const tick = node("span");
+      tick.textContent = stamp;
+      tick.style.left = position * 100 + "%";
+      axis.append(tick);
+    }
     if (!frame.rain_mm) return;
-    const height = frame.rain_mm * 58 / high;
+    const height = frame.rain_mm * 48 / high;
     const bar = document.createElementNS(svgNS, "rect");
-    bar.setAttribute("x", index * width);
-    bar.setAttribute("y", 58 - height);
-    bar.setAttribute("width", Math.max(.8, width - .6));
+    bar.setAttribute("x", (index + .08) * width);
+    bar.setAttribute("y", 48 - height);
+    bar.setAttribute("width", .84 * width);
     bar.setAttribute("height", height);
-    bar.setAttribute("fill", "var(--chart-rain)");
     svg.append(bar);
   });
 }
 
+function setPlaybackButton(playing) {
+  const play = el("play");
+  play.title = playing ? "Pause" : "Play";
+  play.setAttribute("aria-label", play.title);
+  play.classList.toggle("playing", playing);
+}
+
 function renderTransport() {
-  el("timeline").max = Math.max(0, replayFrames.length - 1);
-  el("timeline").value = replayIndex;
-  el("timeline").disabled = replayFrames.length < 2;
+  const slider = el("timeline");
+  slider.max = Math.max(0, replayFrames.length - 1);
+  slider.value = replayIndex;
+  el("jump-time").value = replayIndex;
+  slider.disabled = replayFrames.length < 2;
   const time = replayFrames[replayIndex]?.time;
-  el("timeline").setAttribute("aria-valuetext", time ? date.format(new Date(time)) + " " + clock.format(new Date(time)) + " KST" : "No interval");
+  slider.setAttribute("aria-valuetext", time ? date.format(new Date(time)) + " " + clock.format(new Date(time)) + " KST" : "No interval");
+  el("cursor").style.left = (replayIndex + .5) * 100 / Math.max(1, replayFrames.length) + "%";
   el("previous").disabled = replayIndex <= 0;
   el("next").disabled = replayIndex >= replayFrames.length - 1;
   el("play").disabled = replayFrames.length < 2;
-  el("play").textContent = playTimer === null ? "Play" : "Pause";
+  setPlaybackButton(playTimer !== null);
 }
 
 async function seekReplay(index) {
@@ -249,10 +339,17 @@ async function seekReplay(index) {
 }
 
 function stopPlayback() {
-  if (playTimer !== null) clearTimeout(playTimer);
+  if (playTimer !== null) {
+    clearTimeout(playTimer);
+    // A click during a pending playback request must freeze the visible time.
+    if (pendingFrame && activeFrame?.source === "replay") {
+      frameRequest?.abort();
+      pendingFrame = null;
+    }
+  }
   playTimer = null;
   playVersion++;
-  el("play").textContent = "Play";
+  setPlaybackButton(false);
 }
 
 function togglePlayback() {
@@ -272,13 +369,45 @@ function togglePlayback() {
   renderTransport();
 }
 
-async function openReplay(id) {
+function renderTimePicker() {
+  const select = el("jump-time");
+  select.hidden = mode !== "replay" || replayFrames.length < 2;
+  // Retrospective shortcuts are derived from this recording alone. Never used by Simulation.
+  const peaks = el("peaks");
+  peaks.hidden = true;
+  peaks.replaceChildren(new Option("Peaks", ""));
+  peaks.options[0].disabled = true;
+  if (!select.hidden) {
+    for (const [name, field] of [["Seoul flooded area", "flooded_m2"], ["New flooding in Seoul", "new_m2"],
+                                ["Receded area in Seoul", "receded_m2"], ["Station rainfall", null]]) {
+      const values = replayFrames.map(f => field ? f.city?.[field] : f.rain_mm);
+      if (!values.every(Number.isFinite)) continue;
+      const maximum = Math.max(...values);
+      if (maximum <= 0) continue;
+      const index = values.indexOf(maximum);
+      const at = new Date(replayFrames[index].time);
+      const label = name + " · " + date.format(at) + " " + clock.format(at) + " KST";
+      peaks.add(new Option(label, index));
+    }
+    peaks.selectedIndex = 0;
+    peaks.hidden = peaks.options.length === 1;
+  }
+  select.replaceChildren(...replayFrames.map(({time}, index) => {
+    const at = new Date(time);
+    return new Option(date.format(at) + "  " + clock.format(at) + " KST", index);
+  }));
+  select.value = replayIndex;
+}
+
+async function openReplay(id, view) {
   const load = ++replayLoad;
   stopPlayback();
   clearFrame();
   replayId = id;
   replayIndex = 0;
   replayFrames = [];
+  renderTimePicker();
+  el("solar-sample").checked = Boolean(el("saved-run").selectedOptions[0]?.dataset.sample);
   replayError = "";
   renderTransport();
   renderBars();
@@ -287,8 +416,21 @@ async function openReplay(id) {
     const frames = await api(root + "/replay/" + id);
     if (mode !== "replay" || load !== replayLoad) return;
     replayFrames = frames;
-    if (frames.length) await seekReplay(0);
-    else replayError = "This simulation has no completed intervals.";
+    renderTimePicker();
+    if (!frames.length) replayError = "This simulation has no completed intervals.";
+    else if (view) {
+      // A notebook link identifies an exact stored time in KST, not a frame
+      // offset. Live runs can include a different number of warm-up intervals.
+      const time = Date.parse(view.get("at") + ":00+09:00");
+      const index = frames.findIndex(frame => Date.parse(frame.time) === time);
+      if (index < 0) replayError = "This time is unavailable. Select a time below.";
+      else {
+        layersByMode.replay = view.get("layer") === "change" ? "change" : "depth";
+        const code = view.get("dong");
+        await showFrame("replay", id, index, frames[index], code);
+      }
+    } else await seekReplay(0);
+    if (mode !== "replay" || load !== replayLoad) return;
     renderBars();
     renderTransport();
     renderStatus();
@@ -299,22 +441,44 @@ async function openReplay(id) {
   }
 }
 
-async function loadReplay(keepFrame = false) {
+async function loadReplay(keepFrame = false, view = null) {
   const version = viewVersion;
   try {
     const runs = await api(root + "/replay");
     if (version !== viewVersion) return;
     const select = el("saved-run");
-    select.replaceChildren(...runs.map(run => new Option(
-      run.created ? run.title + " (" + date.format(new Date(run.created)) + ", " + clock.format(new Date(run.created)) + " KST)"
-        : run.title, run.id)));
+    select.replaceChildren(...runs.map(run => {
+      const title = run.created ? run.title + " (" + date.format(new Date(run.created)) + ", "
+        + clock.format(new Date(run.created)) + " KST)" : run.title;
+      const option = new Option(title, run.id);
+      if (run.solar_sample) option.dataset.sample = run.has_briefing ? "optional" : "only";
+      return option;
+    }));
     select.disabled = runs.length === 0;
+    if (view && runs.length) {
+      select.value = view.get("replay");
+      if (!select.value) {
+        replayError = "Saved simulation unavailable. Choose a recording.";
+        renderStatus();
+        return;
+      }
+      await openReplay(select.value, view);
+      return;
+    }
     const selected = runs.find(run => run.id === replayId);
     if (selected) select.value = selected.id;
-    if (keepFrame && selected && replayFrames.length) return;
+    if (selected && replayFrames.length) {
+      if (!keepFrame) {
+        renderTimePicker();
+        renderTransport();
+        await seekReplay(replayIndex);
+      }
+      return;
+    }
     if (runs.length) await openReplay(select.value);
     else {
-      replayError = "No saved simulations yet.";
+      await openReplay("");
+      replayError = "No saved runs. Complete a simulation to replay it here.";
       renderStatus();
     }
   } catch (error) {
@@ -326,8 +490,19 @@ async function loadReplay(keepFrame = false) {
 
 const tabs = [...document.querySelectorAll("[data-mode]")];
 
+for (const button of document.querySelectorAll(".layer-choice button")) {
+  button.onclick = () => {
+    if (!activeFrame || button.dataset.layer === layersByMode[mode]) return;
+    stopPlayback();
+    layersByMode[mode] = button.dataset.layer;
+    if (mode === "replay") seekReplay(replayIndex);
+    else if (liveState?.frame) showFrame("live", liveState.id, liveState.frame.index, liveState.frame);
+  };
+}
+
 function changeMode(next, tab) {
   if (next === mode) return;
+  const outline = next === "model" ? map?.dong : null;
   mode = next;
   viewVersion++;
   stopPlayback();
@@ -343,17 +518,25 @@ function changeMode(next, tab) {
   el("model-panel").hidden = !modelMode;
   el("water-panel").setAttribute("aria-labelledby", tab.id);
   el("simulation-controls").hidden = !simulation;
-  el("simulation-progress").hidden = !simulation;
-  el("replay-select").hidden = simulation;
-  el("replay-controls").hidden = simulation;
-  el("depth-key").hidden = modelMode || !setup?.map;
-  if (map) map.ready.then(() => map.setMode(mode));
+  el("simulation-progress").hidden = true;
+  document.querySelector(".time-strip").hidden = mode !== "replay";
+  el("replay-select").hidden = mode !== "replay";
+  el("replay-controls").hidden = mode !== "replay";
+  el("jump-time").hidden = true;
+  el("peaks").hidden = true;
+  el("analysis").open = false;
+  el("more-stats").open = false;
+  document.querySelector(".panel").scrollTop = 0;
+  replayLoad++;
+  if (map) map.ready.then(() => { if (mode === next) map.setMode(mode, outline); });
   readBriefing();
   if (!setup) return;
   if (simulation) {
+    renderStatus();
     if (liveState) applyLive(liveState);
     else pollLive();
   } else if (!modelMode) {
+    renderStatus();
     loadReplay();
   }
 }
@@ -370,20 +553,54 @@ document.querySelector(".nav").onkeydown = event => {
 };
 
 el("run").onclick = () => command("/live", {window: el("scenario").value});
+el("peaks").onchange = event => {
+  const peaks = event.currentTarget;
+  if (!peaks.value || mode !== "replay") return;
+  const index = Number(peaks.value);
+  peaks.selectedIndex = 0;
+  stopPlayback();
+  seekReplay(index);
+};
+el("open-saved").onclick = () => {
+  el("replay-tab").focus();
+  el("replay-tab").click();
+};
 el("stop").onclick = () => command("/live/stop");
 el("pause").onclick = () => command("/live/pause");
 el("resume").onclick = () => command("/live/resume");
+el("scenarios").onchange = event => {
+  el("scenario").value = event.target.value;
+  el("scenario").onchange();
+};
 el("scenario").onchange = () => {
   liveError = "";
   clearFrame();
   if (liveState) applyLive(liveState);
 };
 el("saved-run").onchange = event => openReplay(event.target.value);
-el("timeline").oninput = event => {
+el("solar-sample").onchange = () => {
+  briefingFrame = null;
+  readBriefing();
+};
+el("jump-time").onchange = el("timeline").oninput = event => {
   const index = Number(event.target.value);
   stopPlayback();
   seekReplay(index);
 };
+const timeHint = el("time-hint");
+el("timeline").onpointermove = event => {
+  if (replayFrames.length < 2) return;
+  const box = event.currentTarget.parentElement.getBoundingClientRect();
+  const x = Math.max(0, Math.min(box.width, event.clientX - box.left));
+  const i = Math.min(replayFrames.length - 1, Math.floor(x / box.width * replayFrames.length));
+  const frame = replayFrames[i];
+  const at = new Date(frame.time);
+  timeHint.textContent = date.format(at) + " " + clock.format(at) + "  ·  " + numberRain.format(frame.rain_mm) + " mm";
+  timeHint.hidden = false;
+  const half = timeHint.offsetWidth / 2;
+  timeHint.style.left = Math.max(half, Math.min(box.width - half, x)) + "px";
+};
+el("timeline").onpointerleave = () => { timeHint.hidden = true; };
 el("play").onclick = togglePlayback;
 el("previous").onclick = () => {
   stopPlayback();
@@ -395,226 +612,196 @@ el("next").onclick = () => {
 };
 
 let briefingFrame, briefingKey = "", briefingRequest;
+let previewBriefing = () => {};
 const dock = el("analysis");
 const noticeList = document.querySelector(".dock-log");
-const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
-const arrival = {id: "notice", duration: 430, easing: "cubic-bezier(.21,.96,.27,1.14)"};
-const refresh = {id: "notice", duration: 190, easing: "ease-out"};
-const fade = {opacity: [.65, 1]};
-
+const dockArea = dock.closest(".dock");
 function node(tag, className) {
   const item = document.createElement(tag);
   if (className) item.className = className;
   return item;
 }
 
-function updateNotice(item, {title, time, body}, updating) {
-  if (!item.firstChild) item.append(node("h3"), node("time"), node("p"));
-  const [heading, stamp, message] = item.children;
-  // Bind each area to its unit even when the browser wraps East Asian symbols.
-  const text = body.replace(/(\d)([㎡㎜])/g, "$1\u2060$2");
-  for (const [part, value] of [[heading, title], [message, text]]) {
-    if (part.textContent === value) continue;
-    part.textContent = value;
-    if (updating) part.animate(fade, refresh);
-  }
-  if (stamp.dateTime !== time) {
-    stamp.dateTime = time;
-    stamp.textContent = clock.format(new Date(time));
-  }
-}
-
-function renderNotices(cards, animate) {
+function renderNotices(cards) {
   const list = el("notifications");
-  const first = list.firstElementChild;
-  const existing = new Map([...list.children].map(item => [item.dataset.key, item]));
-  const moving = animate && dock.open;
-  const positions = new Map();
-  const height = moving && noticeList.offsetHeight;
-  const atEnd = moving && noticeList.scrollTop > 0 &&
-    noticeList.scrollTop + noticeList.clientHeight >= noticeList.scrollHeight - 1;
-  if (moving) {
-    for (const item of existing.values()) positions.set(item, item.offsetTop - noticeList.scrollTop);
-  }
-  cards.forEach((card, i) => {
-    const item = existing.get(card.key) ?? node("li", "notice");
-    existing.delete(card.key);
-    item.dataset.key = card.key;
-    updateNotice(item, card, moving && positions.has(item));
-    if (list.children[i] !== item) list.insertBefore(item, list.children[i] ?? null);
-  });
-  for (const item of existing.values()) item.remove();
-  if (!moving) return;
-
-  // Lay out the final stack once. Surviving cards slide from their former positions
-  // while incoming ones settle into the space above them. Never retain outgoing text.
-  fitNotices();
-  const nextHeight = noticeList.offsetHeight;
-  if (atEnd) noticeList.scrollTop = noticeList.scrollHeight;
-  for (const item of list.children) {
-    const top = item.offsetTop - noticeList.scrollTop;
-    const from = positions.get(item);
-    // If two cards trade places, bring the promoted one in over the top edge.
-    const promoted = item === list.firstElementChild && first !== item && first?.isConnected;
-    if (from == null || promoted) {
-      if (top >= nextHeight || top + item.offsetHeight <= 0) continue;
-      const start = top <= 0 ? "translateY(-100%) scale(.97)" : "translateY(-24px) scale(.955)";
-      item.animate({transform: [start, "none"], opacity: [0, 1], zIndex: [-1, -1]},
-        {...arrival, delay: Math.min(45, Math.max(0, top * .2)), fill: "backwards"});
-    } else if (Math.abs(from - top) > 1) {
-      item.animate({transform: ["translateY(" + (from - top) + "px)", "none"]}, arrival);
+  const target = activeFrame;
+  list.replaceChildren();
+  for (const card of cards) {
+    const {key, title, time, body, minutes, since} = card;
+    const item = node("li", "notice");
+    item.dataset.key = key;
+    const canLocate = target?.info?.city && target.info.interval && /^\d{10}$/.test(key)
+      && Date.parse(time) === Date.parse(target.until);
+    const heading = node(canLocate ? "button" : "h3");
+    heading.textContent = title.replace(/^Solar 선택 · /, "");
+    if (canLocate) {
+      heading.type = "button";
+      heading.title = minutes > 10 ? minutes + "분 추세와 최근 10분 변화 보기" : "이 동의 10분 변화 보기";
+      heading.onclick = () => {
+        if (target.id !== activeFrame?.id || target.until !== activeFrame.until) return;
+        stopPlayback();
+        dock.open = false;
+        dock.querySelector("summary").focus({preventScroll: true});
+        layersByMode[mode] = "change";
+        showFrame(target.source, target.id, target.index, target.info, key);
+      };
     }
-  }
-  if (height !== nextHeight) {
-    noticeList.animate({height: [height + "px", nextHeight + "px"],
-      marginTop: [height ? "9px" : "0", nextHeight ? "9px" : "0"]}, arrival);
+    item.append(heading);
+    if (card.solar) {
+      const note = node("span", "solar-credit");
+      note.textContent = since ? "Solar " + since + " 선택" : "Solar 선택";
+      note.title = el("notice-origin").textContent + " · 지역과 근거 선택";
+      item.append(note);
+    }
+    if (Date.parse(time) !== Date.parse(target.until)) {
+      const stamp = node("time");
+      stamp.dateTime = time;
+      stamp.textContent = clock.format(new Date(time));
+      item.append(stamp);
+    }
+    const message = node("p");
+    message.textContent = body.replace(/(\d)(mm|㎡|㎜)/g, "$1\u00a0$2");
+    item.append(message);
+    list.append(item);
   }
 }
 
-// Fit whole cards at the top of the stack.
-function fitNotices() {
-  if (!dock.open) return;
-  const style = getComputedStyle(noticeList);
-  const limit = parseFloat(style.maxHeight);
-  const inset = parseFloat(style.paddingBottom);
-  let bottom = 0;
-  for (const card of noticeList.querySelectorAll(".notice")) {
-    const next = card.offsetTop + card.offsetHeight + inset;
-    if (next > limit) break;
-    bottom = next;
-  }
-  noticeList.style.height = bottom ? bottom + "px" : "";
-}
-const sizes = new ResizeObserver(fitNotices);
-sizes.observe(el("notifications"));
-window.addEventListener("resize", fitNotices);
+el("more-stats").ontoggle = event => {
+  if (event.target.open) stopPlayback();
+};
 
-let previewTimer;
-function dismissPreview() {
-  clearTimeout(previewTimer);
-  dock.classList.remove("presenting");
-}
-
-dock.ontoggle = event => {
-  if (event.target.open) {
-    dismissPreview();
-    fitNotices();
+dock.ontoggle = () => {
+  if (dock.open) {
     noticeList.scrollTop = 0;
+    stopPlayback();
+    el("more-stats").open = false;
   }
 };
 
 async function readBriefing() {
   const target = activeFrame;
+  const available = target?.source === "replay" && !!el("saved-run").selectedOptions[0]?.dataset.sample;
+  el("sample-control").hidden = !available || el("saved-run").selectedOptions[0].dataset.sample !== "optional";
+  const sample = available && el("solar-sample").checked;
   // A live analysis arrives after its interval, so the live key also turns over every few seconds.
-  const key = target ? [target.source, target.id, target.until,
+  const key = target ? [target.source, target.id, target.until, sample,
     target.source === "live" ? Math.floor(Date.now() / 1600) : ""].join("|") : mode;
   if (key === briefingKey) return;
   briefingKey = key;
   briefingRequest?.abort();
-  // Don't empty and recreate the stack between consecutive frames. Rewinds, seeks
-  // and run changes must discard prior content immediately, even before the fetch.
-  const follows = target && briefingFrame && target.id === briefingFrame.id &&
-    target.source === briefingFrame.source && Date.parse(target.until) >= Date.parse(briefingFrame.until) &&
-    target.index >= briefingFrame.index &&
-    (target.source === "live" || target.index === briefingFrame.index + 1);
-  if (!follows) {
+  // A live refresh can keep its contents only while the displayed interval is unchanged.
+  const sameTime = target && briefingFrame && target.id === briefingFrame.id &&
+    target.source === briefingFrame.source && target.until === briefingFrame.until;
+  if (!sameTime) {
     briefingFrame = null;
-    renderDock();
+    renderDock(null, "loading");
     noticeList.scrollTop = 0;
-    if (!target) return;
+    if (!target || target.spinup) return;
   }
   const request = briefingRequest = new AbortController();
-  const query = "?until=" + encodeURIComponent(target.until);
+  const query = "?until=" + encodeURIComponent(target.until) + (sample ? "&solar_sample=true" : "");
   let result;
   try {
     result = await api(root + "/" + target.source + "/" + target.id + "/briefing" + query, {signal: request.signal});
   } catch {
-    if (request.signal.aborted) return;
+    if (request.signal.aborted || briefingKey !== key) return;
+    renderDock(null, "error");
+    return;
   }
   if (request.signal.aborted || briefingKey !== key) return;
   briefingFrame = target;
-  renderDock(result, follows && !reducedMotion.matches && !el("timeline").matches(":active"));
+  renderDock(result);
 }
 
-function renderDock(briefing, animate = false) {
-  for (const effect of dock.getAnimations({subtree: true})) {
-    if (effect.id === "notice") effect.cancel();
-  }
+function renderDock(briefing, state) {
   const cards = notifications(briefing, activeFrame?.until);
   const primary = cards[0];
-  const priorKey = el("notifications").firstElementChild?.dataset.key;
-  const leadChanged = primary && primary.key !== priorKey;
-  renderNotices(cards, animate);
   const replay = activeFrame?.source === "replay";
-  const view = briefing?.notices;
   const pending = !replay && Boolean(briefing?.pending);
-  const recorded = view?.sample === "reanalysis" && view.source === "solar";
-  const source = replay
-    ? recorded ? "Solar 재분석 기록" : view?.source === "program" ? "규칙 분석 기록" : "저장된 분석"
-    : pending ? "Solar 분석 중" : view?.source === "solar" ? "Solar 실시간 분석" : "규칙 분석";
-  const status = pending ? "새로운 변화를 분석하고 있습니다" : "현재 알림이 없습니다";
-  el("analysis-source").textContent = primary || pending ? source : status;
-  const label = el("analysis-status");
-  const title = primary?.title ?? status;
-  const preview = el("analysis-preview");
-  if (!animate || !primary || dock.open) dismissPreview();
-  const presenting = dock.classList.contains("presenting");
-  const text = el("notifications").querySelector("p")?.textContent ?? "";
-  if (preview.textContent !== text) {
-    // A second arrival can change the line count while the banner is still visible.
-    const height = presenting && preview.offsetHeight;
-    preview.textContent = text;
-    if (presenting) {
-      preview.animate({
-        height: [height + "px", preview.offsetHeight + "px"],
-        opacity: leadChanged ? [0, 1] : fade.opacity,
-      }, leadChanged ? arrival : refresh);
-    }
-  }
-  if (animate && !dock.open && primary && (leadChanged || label.textContent !== title)) {
-    const roll = {opacity: [0, 1], transform: ["translateY(-12px)", "none"]};
-    const timing = leadChanged ? {...arrival, delay: priorKey ? 0 : 138, fill: "backwards"} : refresh;
-    label.animate(leadChanged ? roll : fade, timing);
-    if (leadChanged) {
-      el("analysis-time").animate(roll, timing);
-      if (!presenting) {
-        dock.animate({translate: ["0 0", "0 -5px", "0 0"], scale: [1, 1.018, 1], offset: [0, .32, 1]},
-          {id: "notice", duration: 460, easing: "ease-out"});
-      }
-      dock.classList.add("presenting");
-      clearTimeout(previewTimer);
-      previewTimer = setTimeout(dismissPreview, 3000);
-    }
-  }
-  label.textContent = title;
-  const stamp = el("analysis-time");
-  stamp.textContent = primary ? (replay ? "기록 " : "") + clock.format(new Date(primary.time)) : "";
-  stamp.dateTime = primary?.time ?? "";
-  dock.setAttribute("aria-busy", pending);
+  const failed = ["failed", "timeout", "invalid"].includes(briefing?.notices?.attempt);
+  const recorded = briefing?.solar_sample || briefing?.derived ? "Solar 재분석" : "Solar 기록";
+  dock.classList.toggle("has-notices", Boolean(primary));
+  dock.setAttribute("aria-busy", String(pending || state === "loading"));
+  // Keep the recorded list intact. A notice for a different neighborhood
+  // should never appear to describe the area being inspected.
+  previewBriefing = code => {
+    const local = code && cards.find(card => card.key === code);
+    const preview = code ? local || cards.find(card => card.key === "city") : primary;
+    const picked = preview?.solar;
+    dock.classList.toggle("solar", Boolean(picked));
+    el("notice-origin").title = picked ? "Solar가 이 지역과 근거를 선택했습니다" : "규칙 분석";
+    el("notice-origin").textContent = picked ? (replay ? recorded : "Solar 선택")
+      : code && primary && !local ? "서울 전체 브리핑" : "상황 브리핑";
+    el("analysis-status").textContent = preview?.title.replace(/^Solar 선택 · /, "")
+      ?? (primary ? "" : pending ? "분석 중…" : state === "error" ? "브리핑을 불러올 수 없습니다"
+        : state === "loading" ? "불러오는 중…" : "새 알림 없음");
+  };
+  previewBriefing(map?.dong?.feature.properties.code);
+  el("analysis-source").textContent = pending && primary ? "추가 분석 중" : failed && !replay
+    ? (primary?.solar ? "이전 선택 유지" : "규칙 분석") : "";
+  const empty = !primary && !pending && !state && el("sample-control").hidden;
+  dockArea.hidden = !activeFrame || activeFrame.spinup || empty || (state === "loading" && !dock.open);
+  if (dockArea.hidden && state !== "loading") dock.open = false;
+  renderNotices(cards);
+  showChange?.evidence(primary);
 }
 
 async function init() {
   try {
+    const query = new URLSearchParams(location.search);
+    const view = query.has("replay") && query.has("at") ? query : null;
+    if (view) changeMode("replay", el("replay-tab"));
     const [configuration, base, city] = await Promise.all([api(root + "/setup"), api("/api/map"), api("/api/map/seoul")]);
     setup = configuration;
     const projection = setup.map;
     if (projection) {
-      renderScale("rain-scale", projection.rain_legend, (value, index, length) => index === 0 ? ">0" : value + (index === length - 1 ? "+" : ""));
-      renderScale("depth-scale", projection.depth_legend, (value, index, length) => index === 0 ? "<5" : value * 100 + (index === length - 1 ? "+" : ""));
-      miniMap = makeMiniMap(city, projection.coordinates);
+      changePalette = displayPalette(projection.change_legend, changeColors);
+      ["--new", "--receded"].forEach((key, i) =>
+        document.documentElement.style.setProperty(key, "rgb(" + changeColors[i].join(" ") + ")"));
+      const rain = displayPalette(projection.rain_legend, rainColors);
+      renderScale("rain-scale", rain.legend, (value, index, length) => index === 0 ? ">0" : value + (index === length - 1 ? "+" : ""));
+      waterLegend(null, "depth");
+      miniMap = makeMiniMap(city, projection.coordinates, rain);
       miniMap();
-      el("depth-key").hidden = mode === "model";
+
     }
     const select = el("scenario");
     select.replaceChildren(...setup.windows.map(item => new Option(item.title, item.id)));
-    map = new SeoulMap(city, base.bounds, projection?.coordinates);
+    for (const item of setup.windows) {
+      const label = node("label");
+      const radio = node("input");
+      radio.type = "radio";
+      radio.name = "rainfall";
+      radio.value = item.id;
+      label.append(radio, item.title);
+      el("scenarios").append(label);
+    }
+    map = new SeoulMap(city, base, projection?.coordinates);
+    map.onBoundary = feature => {
+      miniMap?.outline(feature);
+      previewBriefing(feature?.properties.code);
+    };
+    showChange = floodChange(map, api, root, code => {
+      stopPlayback();
+      layersByMode[mode] = "change";
+      const {source, id, index, info} = activeFrame;
+      showFrame(source, id, index, info, code);
+    }, () => {
+      stopPlayback();
+      dock.open = false;
+    });
     api(root + "/model").then(metadata => map.ready.then(() => map.configureModel(metadata))).catch(() => {
       el("model-message").textContent = "Model layers are unavailable.";
     });
     await map.ready;
     map.setMode(mode);
-    if (mode === "replay") loadReplay();
+    if (mode === "replay") loadReplay(false, view);
+    else api(root + "/replay").then(runs => {
+      hasSaved = runs.length > 0;
+      if (mode === "simulation") renderStatus();
+    }).catch(() => {}); // An unavailable archive must not block a new run.
     await pollLive();
+    if (mode === "simulation") renderStatus();
     setInterval(() => {
       if (!commandPending) pollLive();
       readBriefing();

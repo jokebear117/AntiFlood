@@ -53,6 +53,38 @@ def select_merges(mask, features, protected):
     }
 
 
+def match_elevation(eligible, ground, count):
+    """Same spatial exclusions and merge budget. Rank only by the four-cell elevation range."""
+    spread = np.ptp(siblings(ground), axis=2)
+    candidates = np.flatnonzero(eligible)
+    if not 0 < count <= len(candidates) or not np.isfinite(spread.flat[candidates]).all():
+        raise ValueError("Invalid number or elevation of eligible parents")
+    # Stable ties follow the frozen lattice from south to north and west to east within a row.
+    order = np.argsort(spread.flat[candidates], kind="stable")
+    selected = np.zeros_like(eligible)
+    selected.flat[candidates[order[:count]]] = True
+    return selected, float(spread[selected].max())
+
+
+def match_city_exposure(reference, eligible, ground, mixed):
+    """Hold fixed how many children lie inside Seoul, including boundary-straddling parents."""
+    from .. import data, regions
+    from .prepare import north_affine
+    from .run import load_static
+
+    _, grid, mask = load_static(reference)
+    geometry = (tuple(north_affine(grid))[:6], mask.shape, str(data.SEOUL_CRS))
+    inside = regions.city_index(*geometry) & (regions.dong_index(*geometry) >= 0)
+    exposure = siblings(inside[::-1]).sum(axis=2)
+    balanced = np.zeros_like(eligible)
+    for n in range(5):
+        group = exposure == n
+        count = int((group & mixed).sum())
+        if count:
+            balanced |= match_elevation(eligible & group, ground, count)[0]
+    return balanced, exposure
+
+
 def _tek_lines(path):
     with path.open() as source:
         for _name in source:
@@ -130,6 +162,8 @@ def seoul_candidates(reference, spatial):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path, help="new directory for the parent masks and selection record")
+    parser.add_argument("--matched-elevation", action="store_true",
+                        help="select by elevation range at equal count, overall and by number of children in Seoul")
     args = parser.parse_args()
     root = repo_root() / "Dataset/processed/sfincs_v2"
     mask, features, protected = seoul_candidates(root / "seoul_final", root / "spatial_model")
@@ -147,14 +181,27 @@ def main():
         "sensitivity": {str(t): int((simple & (cost <= t)).sum()) for t in (0.1, 0.25, 0.5)},
         "models": {},
     }
-    for name, parents in (("mixed", mixed), ("simple", simple)):
+    masks = {"mixed": mixed, "simple": simple}
+    if args.matched_elevation:
+        ground = features[..., 0] * FEATURE_SCALES["ground_mean_m"]
+        masks["elevation"], limit = match_elevation(simple, ground, int(mixed.sum()))
+        masks["balanced"], exposure = match_city_exposure(root / "seoul_final", simple, ground, mixed)
+        report["elevation_control"] = {
+            "criterion": "smallest range of four mean ground elevations, row-major ties from southwest",
+            "max_range_m": limit, "also_selected_by_mixed": int((mixed & masks["elevation"]).sum()),
+            "balanced_also_selected_by_mixed": int((mixed & masks["balanced"]).sum()),
+            "parents_by_0_to_4_children_in_seoul": {
+                name: np.bincount(exposure[chosen], minlength=5).tolist() for name, chosen in masks.items()
+            },
+        }
+    for name, parents in masks.items():
         count = int(parents.sum())
         report["models"][name] = {
             "merged_parents": count, "30m_cells": active - 4 * count, "60m_cells": count,
             "30m_area_m2": (active - 4 * count) * CELL_M**2, "60m_area_m2": count * (2 * CELL_M)**2,
         }
     args.output.mkdir(parents=True)
-    np.savez_compressed(args.output / "merge-parents.npz", mixed=mixed, simple=simple)
+    np.savez_compressed(args.output / "merge-parents.npz", **masks)
     result = json.dumps(report, indent=2)
     (args.output / "merge-selection.json").write_text(result + "\n", encoding="utf-8")
     print(result)

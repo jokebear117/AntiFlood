@@ -7,13 +7,15 @@ import runpy
 import tempfile
 from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 
 import numpy as np
 
 from antiflood.sfincs_v2 import dashboard_api
+from antiflood.sfincs_v2.dashboard import FrameGrid, dong_history, new_flood_count, read_analysis
 from antiflood.sfincs_v2.briefing import PENDING
 from antiflood.sfincs_v2.rainfall import RainfallPartitioner, SurfaceTable
-from antiflood.sfincs_v2.stream_analysis import wet_pixels
+from antiflood.sfincs_v2.stream_analysis import PIXEL_M2, overlap, wet_pixels
 from antiflood.sfincs_v2.rain_stream import RainStream
 from antiflood.sfincs_v2.run import run_event
 
@@ -71,7 +73,9 @@ class StreamResults(unittest.TestCase):
         event = datetime.fromisoformat(rows[1]["interval_start"])
         end = datetime.fromisoformat(rows[1]["interval_end"])
         measure = latency["measure"]
-        self.assertEqual(measure(rows, start, event, end, [])["phases"]["event"]["count"], 1)
+        phase = measure(rows, start, event, end, [])["phases"]["event"]
+        self.assertEqual(phase["count"], 1)
+        self.assertEqual(phase["components_s"]["display"]["mean"], round(rows[1]["display_s"], 3))
         for bad in (rows[:1], rows[::-1], [rows[0], rows[0]], [rows[0], dict(rows[1], published_at=0)]):
             with self.assertRaises(ValueError):
                 measure(bad, start, event, end, [])
@@ -102,6 +106,80 @@ class OnlineUpdate(unittest.TestCase):
             dense = (dep <= (zs[:, None] - 0.05)).sum(axis=1)
             np.testing.assert_array_equal(wet_pixels(dep, zs), dense)
 
+    def test_city_counts_drive_both_the_map_and_region_totals(self):
+        # Engine order differs from raster order and two active cells are outside Seoul.
+        location = (np.array([1, 0, 1, 0, 1, 0]), np.array([0, 0, 1, 1, 2, 2]))
+        cells = np.array([0, 2, 3, 5])
+        before = np.array([144, 0, 3, 7], dtype=np.uint8)
+        now = np.array([0, 144, 3, 8], dtype=np.uint8)
+        keys = SimpleNamespace(size=2, key=np.array([0, 0, 1, 1]))
+        result = overlap(keys, before, now, np.array([144, 10]) * PIXEL_M2, np.array([144, 11]) * PIXEL_M2)
+        np.testing.assert_array_equal(result, [[0, 10], [288, 11], [144, 1], [144, 0]])
+        grid = SimpleNamespace(valid=np.ones((2, 3), dtype=bool), affine=None)
+        with patch("antiflood.sfincs_v2.dashboard.array_png", side_effect=lambda raster, *_: raster):
+            live = FrameGrid.change_png(grid, before, now, location=location, cells=cells)
+            np.testing.assert_array_equal(live, [[0, 0, 1], [-1, 1, 0]])
+            replay = FrameGrid.change_png(grid, np.array([[0, 3, 7], [144, 0, 0]]) / 144,
+                                         np.array([[0, 3, 8], [0, 144, 0]]) / 144)
+            np.testing.assert_array_equal(live, replay)
+
+    def test_analysis_offsets_follow_complete_rows_and_file_replacement(self):
+        with tempfile.TemporaryDirectory() as root:
+            directory = Path(root)
+            path = directory / "analysis.ndjson"
+            (directory / "analysis-regions.json").write_text('{"regions":[]}')
+            first = '{"interval":0,"name":"공항동"}\r\n'
+            second = '{"interval":1,"name":"내곡동"}\n'
+            path.write_bytes((first + second).encode()[:-4])
+            self.assertIsNone(read_analysis(directory, 1))
+            self.assertEqual(read_analysis(directory)["name"], "공항동")
+            with path.open("ab") as out:
+                out.write(second.encode()[-4:])
+            self.assertEqual(read_analysis(directory)["name"], "내곡동")
+            self.assertEqual(read_analysis(directory, 0)["name"], "공항동")
+            replacement = directory / "new"
+            replacement.write_text('{"interval":0,"name":"replaced record"}\n' + second, encoding="utf-8")
+            replacement.replace(path)
+            self.assertEqual(read_analysis(directory, 0)["name"], "replaced record")
+            path.write_text('{"interval":0}\n')
+            self.assertIsNone(read_analysis(directory, 1))
+            self.assertEqual(read_analysis(directory)["interval"], 0)
+
+    def test_history_is_bounded_by_dong_time_and_phase(self):
+        with tempfile.TemporaryDirectory() as root:
+            directory = Path(root)
+            start = datetime.fromisoformat("2022-08-08T12:00:00+09:00")
+            (directory / "analysis-regions.json").write_text('{"regions":[{"code":"a"},{"code":"b"}]}')
+            rows = [dict(time=(start + i * timedelta(minutes=10)).isoformat(), interval=i, spinup=i < 2,
+                         regions={"flooded_m2": [123, i * 6.25]}) for i in range(12)]
+            path = directory / "analysis.ndjson"
+            path.write_text("".join(json.dumps(r) + "\n" for r in rows) + '{"interval":12')
+            self.assertEqual(len(dong_history(directory, 2, "b")["points"]), 1)
+            self.assertEqual([r["flooded_m2"] for r in dong_history(directory, 10, "b")["points"]],
+                             [i * 6.25 for i in range(4, 11)])
+            self.assertEqual(dong_history(directory, 7, "b")["points"][-1]["time"], rows[7]["time"])
+            self.assertIsNone(dong_history(directory, 12, "a"))
+            self.assertIsNone(dong_history(directory, 11, "c"))
+            rows[5]["time"] = rows[4]["time"]
+            path.write_text("".join(json.dumps(r) + "\n" for r in rows))
+            self.assertIsNone(dong_history(directory, 7, "b"))
+
+    def test_new_flood_events_use_recorded_query_and_matching_frame(self):
+        with tempfile.TemporaryDirectory() as root:
+            directory = Path(root)
+            path = directory / "events.ndjson"
+            when = "2022-08-08T18:00:00+09:00"
+            event = {"interval": 262, "time": "2022-08-08T09:00:00Z", "query": "new_flooding"}
+            self.assertIsNone(new_flood_count(directory, 262, when))
+            path.write_text(json.dumps({**event, "query": "rapid_growth"}) + "\n" + json.dumps(event))
+            self.assertEqual(new_flood_count(directory, 262, when), 0)
+            with path.open("a") as out:
+                out.write("\n" + json.dumps({**event, "interval": 263}) + "\n")
+            self.assertEqual(new_flood_count(directory, 262, when), 1)
+            self.assertEqual(new_flood_count(directory, 262, "2022-08-08T18:10:00+09:00"), 0)
+            path.write_text("")
+            self.assertEqual(new_flood_count(directory, 262, when), 0)
+
     def test_briefing_respects_published_and_visible_time(self):
         with tempfile.TemporaryDirectory() as root:
             directory = Path(root) / "runs/dashboard-test"
@@ -117,6 +195,24 @@ class OnlineUpdate(unittest.TestCase):
             publish(first)
             simulation = dashboard_api.LiveSimulation(Path(root), Path(root))
             request = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(sfincs_live=simulation)))
+            (directory / "analysis-regions.json").write_text('{"regions":[]}')
+            (directory / "analysis.ndjson").write_text('{"interval":0}\n{"interval":1}\n')
+            with (directory / "events.ndjson").open("w") as events:
+                events.write(json.dumps({"time": first}) + "\n" + json.dumps({"time": second}) + "\n{")
+            self.assertEqual(dashboard_api.analysis(request, "live", directory.name)["interval"], 0)
+            with patch.object(dashboard_api, "dong_history") as history:
+                with self.assertRaises(dashboard_api.HTTPException) as unpublished:
+                    dashboard_api.history(request, "live", directory.name, 1, "a")
+                self.assertEqual(unpublished.exception.status_code, 404)
+                history.assert_not_called()
+            with self.assertRaises(dashboard_api.HTTPException) as rejected:
+                dashboard_api.analysis(request, "live", directory.name, 1)
+            self.assertEqual(rejected.exception.status_code, 404)
+            self.assertEqual(dashboard_api.events(request, "live", directory.name, second), [{"time": first}])
+            publish(first, second)
+            self.assertEqual(dashboard_api.analysis(request, "live", directory.name)["interval"], 1)
+            self.assertEqual(len(dashboard_api.events(request, "live", directory.name)), 2)
+            publish(first)
             def read(until=None):
                 return dashboard_api.briefing(request, "live", directory.name, until)
             for t in (first, second):

@@ -2,6 +2,7 @@
 
 python scripts/stream-latency.py stream_extreme --reference final_extreme
 python scripts/stream-latency.py eval-extreme-reference --archive --periods 600 6
+python scripts/stream-latency.py wsl-revised --archive --figure event.svg
 
 Archive mode needs only NumPy and the checked-in rows. It verifies the recorded
 latency aggregates, not the separate input counters or the direct-run budgets.
@@ -97,10 +98,17 @@ def measure(rows, start, event, end, periods):
             continue
         metrics[name] = stats([r[key] for r in rows])
     split = (event - start) // PERIOD
-    phases = {label: {"count": len(values), "dequeued_to_published_s": stats(values),
-                      "sent_to_published_s": stats(times)}
-              for label, values, times in (("spinup", service[:split], sent[:split]),
-                                           ("event", service[split:], sent[split:])) if values}
+    phases = {}
+    for label, part in (("spinup", slice(0, split)), ("event", slice(split, None))):
+        phase = rows[part]
+        if phase:
+            phases[label] = {
+                "count": len(phase), "dequeued_to_published_s": stats(service[part]),
+                "sent_to_published_s": stats(sent[part]),
+                "components_s": {name: stats([r[name + "_s"] for r in phase])
+                                 for name in ("physics", "engine", "grid_map", "frame", "analysis", "display")
+                                 if name in metrics},
+            }
     return {
         "intervals": len(rows), "seq": [rows[0]["seq"], rows[-1]["seq"]], "per_interval_s": metrics,
         "over_600s_period": sum(s > PERIOD.total_seconds() for s in sent),
@@ -113,6 +121,43 @@ def measure(rows, start, event, end, periods):
     }
 
 
+def event_chart(rows):
+    """Plot each completed event interval separately to retain peaks and consecutive delays."""
+    service = np.array([row["published_at"] - row["dequeued_at"] for row in rows])
+    engine = np.array([row["engine_s"] for row in rows])
+    if (engine > service).any():
+        raise ValueError("Engine time exceeds the measured publication span")
+    top = max(10, int(np.ceil(service.max() / 5)) * 5)
+    def y(s):
+        return 232 - 206 * s / top
+
+    width = 760 / len(rows)
+    svg = ['<svg xmlns="http://www.w3.org/2000/svg" role="img" viewBox="0 0 840 290">',
+           '<title>본 사건에서 대기열 인출부터 지도 게시까지 걸린 시간(초)</title>',
+           f'<desc>가장 오래 걸린 구간은 {service.max():.2f}초다. 짙은 부분은 SFINCS 계산 시간이다.</desc>',
+           '<g font-family="Dream,Malgun Gothic,sans-serif" font-size="17" fill="#344e5e">']
+    for tick in range(0, top + 1, 5):
+        svg.append(f'<path d="M60 {y(tick):.2f}h760" stroke="#cfdbdf"/>')
+        svg.append(f'<text x="48" y="{y(tick):.2f}" dy=".34em" text-anchor="end">{tick}</text>')
+    for values, fill in ((service, "#8ec9bf"), (engine, "#126761")):
+        bars = "".join(f"M{60+i*width:.2f} 232V{y(v):.2f}h{width+.02:.2f}V232Z"
+                       for i, v in enumerate(values))
+        svg.append(f'<path fill="{fill}" shape-rendering="crispEdges" d="{bars}"/>')
+    svg.append(f'<path d="M60 {y(10):.2f}h760" stroke="#b03b0b" stroke-width="2" stroke-dasharray="7 5"/>')
+    step = max(1, round(len(rows) / 24))  # About four ticks, on the hour.
+    for n, row in enumerate(rows, start=1):
+        when = datetime.fromisoformat(row["interval_end"])
+        if when.minute or when.hour % step or not .16 < n / len(rows) < .84:
+            continue
+        x = 60 + n * width
+        svg.append(f'<path d="M{x:.1f} 232v9" stroke="#647d86"/>')
+        svg.append(f'<text x="{x:.1f}" y="271" text-anchor="middle">{when:%H:%M}</text>')
+    start, end = (datetime.fromisoformat(rows[i][k]) for i, k in ((0, "interval_start"), (-1, "interval_end")))
+    svg.extend([f'<text x="60" y="271">{start:%H:%M}</text>',
+                f'<text x="820" y="271" text-anchor="end">{end:%H:%M}</text>', '</g></svg>'])
+    return "\n".join(svg) + "\n"
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("run")
@@ -121,6 +166,7 @@ def main():
     parser.add_argument("--summary-only", action="store_true", help="print only, without writing files")
     parser.add_argument("--archive", action="store_true", help="verify published rows against their summary, read-only")
     parser.add_argument("--periods", nargs="+", type=float, default=[], help="simulate scheduled arrivals in seconds")
+    parser.add_argument("--figure", type=Path, help="also write a new event-only SVG, requires engine timings")
     args = parser.parse_args()
     if args.archive:
         if args.reference or args.runs_root:
@@ -153,6 +199,9 @@ def main():
         for key in ("run", "intervals", "seq", "per_interval_s", "over_600s_period", "wall_s", "queue_length_max"):
             if result[key] != saved[key]:
                 raise ValueError(f"Archived aggregate mismatch: {key}")
+        for label, archived in saved.get("phases", {}).items():
+            if any(result["phases"][label][key] != value for key, value in archived.items()):
+                raise ValueError(f"Archived phase mismatch: {label}")
         result["verified_sha256"] = saved["provenance"]["raw_sha256"]
     else:
         ends = [datetime.fromisoformat(r["interval_end"]) for r in rows]
@@ -173,6 +222,12 @@ def main():
         if args.reference:
             result["equal_to_direct_run"] = compare_direct(run, runs / args.reference, ends)
     output = json.dumps(result, ensure_ascii=False, indent=1, allow_nan=False)
+    if args.figure:
+        if "engine" not in result["per_interval_s"]:
+            parser.error("--figure needs rows with engine_s")
+        chart = event_chart(rows[(event - start) // PERIOD:])
+        with args.figure.open("x", encoding="utf-8", newline="\n") as target:
+            target.write(chart)
     if not args.archive and not args.summary_only:
         with (run / "stream-latency.json").open("x", encoding="utf-8") as target:
             target.write(output + "\n")

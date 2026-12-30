@@ -104,13 +104,13 @@ def load_surfaces(static_dir, manifest, grid, cells, gauges):
     return SurfaceTable(area, target.copy(), target, z["area_m2"].astype(np.float64), gi, gw)
 
 
-def open_pixel_blocks(static_dir, manifest, grid, rows, cols):
+def open_pixel_blocks(static_dir, manifest, grid, rows, cols, *, dataset=None):
     """(n, 144) True for detail pixels that are neither building nor permanent water, oriented like sorted_subpixels."""
     if not manifest.get("spatial_model"):
         return None
     import rasterio
 
-    spatial_dir = legacy.dataset_dir() / manifest["spatial_model"]
+    spatial_dir = (dataset or legacy.dataset_dir()) / manifest["spatial_model"]
     with rasterio.open(spatial_dir / "building_mask_2p5m.tif") as b, rasterio.open(spatial_dir / "river_mask_2p5m.tif") as r:
         closed = b.read(1) > 0
         closed |= r.read(1) > 0
@@ -154,8 +154,8 @@ def boundary_budget(work, manifest, budget_rows, tref_s=0.0):
     return out
 
 
-def sorted_subpixels(model_dir, grid, rows, cols, open_pixels=None, *, basis_raster=None):
-    """(n, 144) ascending detail elevations of each engine cell; excluded pixels (buildings, water) are +inf."""
+def detail_blocks(model_dir, grid, *, basis_raster=None):
+    """A south-up (row, column, dy, dx) view of the engine's detail elevations."""
     import rasterio
 
     s = SUBGRID_PIXELS
@@ -174,12 +174,22 @@ def sorted_subpixels(model_dir, grid, rows, cols, open_pixels=None, *, basis_ras
     if c0 < 0 or r0 < 0 or abs(tr.a - px) > 1e-6:
         raise ValueError("detail raster does not cover the model grid at the expected resolution")
     dep = dep[r0: r0 + grid.ny * s, c0: c0 + grid.nx * s]
-    blocks = dep.reshape(grid.ny, s, grid.nx, s).swapaxes(1, 2)
-    cell = blocks[rows, cols].reshape(len(rows), s * s).astype(np.float32)
+    return dep.reshape(grid.ny, s, grid.nx, s).swapaxes(1, 2)
+
+
+def open_elevations(blocks, rows, cols, open_pixels):
+    """Use the same exclusion mask and nodata convention for map and regional statistics."""
+    cell = blocks[rows, cols].reshape(len(rows), SUBGRID_PIXELS ** 2).astype(np.float32, copy=False)
     if open_pixels is not None:
-        cell = np.where(open_pixels, cell, np.inf)
-    cell = np.where(np.isfinite(cell) & (cell > -9000), cell, np.inf)
-    return np.sort(cell, axis=1)
+        cell[~open_pixels] = np.inf
+    cell[~np.isfinite(cell) | (cell <= -9000)] = np.inf
+    return cell
+
+
+def sorted_subpixels(model_dir, grid, rows, cols, open_pixels=None, *, basis_raster=None):
+    """(n, 144) ascending detail elevations of each engine cell; excluded pixels (buildings, water) are +inf."""
+    blocks = detail_blocks(model_dir, grid, basis_raster=basis_raster)
+    return np.sort(open_elevations(blocks, rows, cols, open_pixels), axis=1)
 
 
 def flooded_fraction(sorted_dep, zs, threshold=FLOOD_THRESHOLD_M):
@@ -423,10 +433,15 @@ def run_event(static_dir, *, run_id=None, window=None, threads=None, out_root=No
                 peak_area = max(peak_area, area)
                 ready = time.perf_counter() - tick
                 analysis_s = None
+                summary = None
+                regional_wet = None
                 if analyst is not None:
                     t_analysis = time.perf_counter()
-                    analyst.add(regional_stats(analyst.analysis.keys, zs, wet, sorted_dep, interval.gauge_mm),
-                                time=interval.end.isoformat(), index=frames.n - 1, spinup=interval.end <= event_start)
+                    keys = analyst.analysis.keys
+                    stats = regional_stats(keys, zs, wet, sorted_dep, interval.gauge_mm)
+                    summary, _ = analyst.add(stats, time=interval.end.isoformat(), index=frames.n - 1,
+                                             spinup=interval.end <= event_start)
+                    regional_wet = (keys.cells, stats["wet"])
                     analysis_s = time.perf_counter() - t_analysis
                 row = {"end_kst": interval.end.isoformat(), "t_s": record.t, **record.budget,
                        "flooded_area_m2": area, "latency_s": latency, "engine_s": record.engine_s,
@@ -435,7 +450,8 @@ def run_event(static_dir, *, run_id=None, window=None, threads=None, out_root=No
                 row_log.flush()
                 t_publish = time.perf_counter()
                 if on_frame is not None:
-                    on_frame(interval, event_start, tref, end, rows, cols, zs, area, record.forcing, index, weight)
+                    on_frame(interval, event_start, tref, end, rows, cols, zs, area, record.forcing, index, weight,
+                             wet=wet, floor=sorted_dep[:, 0], summary=summary, regional_wet=regional_wet)
                 publish_s = time.perf_counter() - t_publish
                 done += 1
                 if timing is not None:

@@ -1,0 +1,226 @@
+{
+ "intervals": 294,
+ "seq": [
+  0,
+  293
+ ],
+ "per_interval_s": {
+  "sent_to_published": {
+   "mean": 55.812,
+   "p95": 159.074,
+   "max": 185.643
+  },
+  "received_to_published": {
+   "mean": 24.05,
+   "p95": 69.581,
+   "max": 71.222
+  },
+  "dequeued_to_published": {
+   "mean": 4.103,
+   "p95": 11.616,
+   "max": 12.247
+  },
+  "queue_wait": {
+   "mean": 16.035,
+   "p95": 46.349,
+   "max": 48.113
+  },
+  "physics": {
+   "mean": 3.755,
+   "p95": 10.982,
+   "max": 11.588
+  },
+  "frame": {
+   "mean": 0.159,
+   "p95": 0.25,
+   "max": 0.276
+  },
+  "analysis": {
+   "mean": 0.039,
+   "p95": 0.126,
+   "max": 0.158
+  },
+  "display": {
+   "mean": 0.15,
+   "p95": 0.259,
+   "max": 0.775
+  },
+  "engine": {
+   "mean": 3.615,
+   "p95": 10.672,
+   "max": 11.338
+  },
+  "grid_map": {
+   "mean": 0.0,
+   "p95": 0.0,
+   "max": 0.0
+  }
+ },
+ "over_600s_period": 0,
+ "wall_s": {
+  "stream_total": 1206.3
+ },
+ "queue_length_max": 4,
+ "receiver_blocked_s_total": 1150.0,
+ "peak_parent_rss_mb": 2722.4296875,
+ "phases": {
+  "spinup": {
+   "count": 144,
+   "dequeued_to_published_s": {
+    "mean": 1.898,
+    "p95": 2.333,
+    "max": 2.779
+   },
+   "sent_to_published_s": {
+    "mean": 27.034,
+    "p95": 34.866,
+    "max": 38.577
+   },
+   "components_s": {
+    "physics": {
+     "mean": 1.646,
+     "p95": 2.04,
+     "max": 2.376
+    },
+    "engine": {
+     "mean": 1.588,
+     "p95": 1.802,
+     "max": 2.141
+    },
+    "grid_map": {
+     "mean": 0.0,
+     "p95": 0.0,
+     "max": 0.0
+    },
+    "frame": {
+     "mean": 0.135,
+     "p95": 0.147,
+     "max": 0.195
+    },
+    "analysis": {
+     "mean": 0.021,
+     "p95": 0.023,
+     "max": 0.025
+    },
+    "display": {
+     "mean": 0.096,
+     "p95": 0.192,
+     "max": 0.775
+    }
+   }
+  },
+  "event": {
+   "count": 150,
+   "dequeued_to_published_s": {
+    "mean": 6.22,
+    "p95": 11.724,
+    "max": 12.247
+   },
+   "sent_to_published_s": {
+    "mean": 83.44,
+    "p95": 168.947,
+    "max": 185.643
+   },
+   "components_s": {
+    "physics": {
+     "mean": 5.779,
+     "p95": 11.1,
+     "max": 11.588
+    },
+    "engine": {
+     "mean": 5.562,
+     "p95": 10.799,
+     "max": 11.338
+    },
+    "grid_map": {
+     "mean": 0.0,
+     "p95": 0.0,
+     "max": 0.0
+    },
+    "frame": {
+     "mean": 0.182,
+     "p95": 0.258,
+     "max": 0.276
+    },
+    "analysis": {
+     "mean": 0.056,
+     "p95": 0.13,
+     "max": 0.158
+    },
+    "display": {
+     "mean": 0.202,
+     "p95": 0.26,
+     "max": 0.279
+    }
+   }
+  }
+ },
+ "estimated_station_values": 0,
+ "simulated_fifo": [
+  {
+   "period_s": 600.0,
+   "missed": 0,
+   "arrival_to_publish_s": {
+    "mean": 4.103,
+    "p95": 11.616,
+    "max": 12.247
+   },
+   "last_delay_s": 11.026
+  },
+  {
+   "period_s": 10.0,
+   "missed": 37,
+   "arrival_to_publish_s": {
+    "mean": 6.738,
+    "p95": 35.575,
+    "max": 58.475
+   },
+   "last_delay_s": 58.475
+  },
+  {
+   "period_s": 6.0,
+   "missed": 66,
+   "arrival_to_publish_s": {
+    "mean": 32.243,
+    "p95": 215.06,
+    "max": 296.561
+   },
+   "last_delay_s": 296.561
+  }
+ ],
+ "run": "wsl-frozen",
+ "settings": {
+  "speed": 0.0,
+  "queue_size": 4,
+  "threads": 8,
+  "window": "extreme"
+ },
+ "producer": {
+  "blocked_s": 1044.5,
+  "max_lateness_s": 1044.6
+ },
+ "input_checks": {
+  "duplicates": 0,
+  "gaps": 0,
+  "duplicate_messages": 0,
+  "unmapped_station_readings": 0,
+  "invalid_readings": 0,
+  "conflicting_readings": 0,
+  "malformed_lines": 0,
+  "conflicting_messages": 0
+ },
+ "provenance": {
+  "git_commit_at_aggregation": "1cc68cd17a7c41a617484ae7fdd82fb9c3af6957",
+  "raw_rows": "stream.ndjson",
+  "raw_sha256": "b0914004d2ffa7d226c54bd3eabc99de10b41d21019c5ceb063f11cc7bac2a85",
+  "rainfall_sha256": "dd29a864a4248c24213333fd8f08494fbe5d1f1dfcbceec877f61f87cc3e5aa7",
+  "run_commit": "792a0eb090fce030f29b7705d2d84d35e6caf620"
+ },
+ "equal_to_direct_run": {
+  "reference": "final_extreme",
+  "intervals_compared": 294,
+  "identical_gauge_values_and_flags": 13818,
+  "max_abs_flooded_area_m2": 0.0,
+  "max_abs_qext_m3": 0.0
+ }
+}

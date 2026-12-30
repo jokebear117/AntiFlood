@@ -1,5 +1,7 @@
 """Local live controls and read-only SFINCS dashboard data."""
 
+from functools import lru_cache
+import hashlib
 import os
 import logging
 import signal
@@ -14,17 +16,47 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel
 
+from .. import regions
 from ..data import ROOT
 from ..experiment_windows import load_config
-from .briefing import BriefingCursor, read_briefing
+from .briefing import DERIVED, BriefingCursor, read_briefing
 from .config import INTERVAL_S
-from .dashboard import BUILTIN, archive_frame, archive_index, frame_grid, read_analysis, read_events, read_json
+from .dashboard import (BUILTIN, archive_change, archive_frame, archive_index, frame_grid, read_analysis,
+                        dong_history, new_flood_count, read_events, read_json)
 from .model_view import ModelView
 from .xmi import library_path
 
 router = APIRouter(prefix="/api/sfincs")
 LOG = logging.getLogger(__name__)
 IMMUTABLE = {"Cache-Control": "private, max-age=86400, immutable"}
+
+# This is a separate, recorded experiment. Never substitute it for a live result
+# or infer a match just because a new run uses the same rainfall window.
+SOLAR_SAMPLE = ROOT / "docs/results/sfincs-v2/solar-linked-live.ndjson"
+SAMPLE_INPUTS = {
+    "analysis.ndjson": "8ed6d703d3ddbebb1b4ef9f7087375f3ec1cbca52841de16f14670d75cf89980",
+    "analysis-regions.json": "be397aae8000816255a85ee983c6ab99b74e14c74ffd86be244fa2388ef81795",
+}
+
+
+@lru_cache(maxsize=8)
+def sample_digest(path, size, modified_ns):
+    # Include file metadata in the key so replacing an archive invalidates its cached result.
+    return hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+
+
+def has_solar_sample(directory):
+    if directory.name not in BUILTIN or not SOLAR_SAMPLE.is_file():
+        return False
+    try:
+        for name, expected in SAMPLE_INPUTS.items():
+            path = directory / name
+            stat = path.stat()
+            if sample_digest(path, stat.st_size, stat.st_mtime_ns) != expected:
+                return False
+    except OSError:
+        return False
+    return True
 
 
 def windows():
@@ -178,12 +210,40 @@ def resume(request: Request):
 
 @router.get("/replay")
 def saved_runs(request: Request):
-    return list(live(request).saved())
+    simulation = live(request)
+    runs = []
+    for run in simulation.saved():
+        directory = simulation.runs / run["id"]
+        runs.append({**run, "solar_sample": has_solar_sample(directory),
+                     "has_briefing": any((directory / name).is_file() for name in (DERIVED, "briefing.ndjson"))})
+    return runs
 
 
 @router.get("/model")
 def model(request: Request):
     return live(request).model.available()
+
+
+@router.get("/dong/{code}")
+def dong(code: str):
+    """Use the same 2022 polygon and code as the 30 m cell assignment."""
+    try:
+        geometry = regions.catalog().geometry("dong", code)
+    except KeyError as exc:
+        raise HTTPException(404, "Unknown administrative dong.") from exc
+    return {"type": "Feature", "geometry": geometry,
+            "properties": {"code": code, "source": regions.SOURCE["attribution"]}}
+
+
+@router.get("/dong")
+def dong_at(request: Request, lon: float, lat: float):
+    """Return the same boundary as the region list, or null outside the city mask."""
+    if not (-180 <= lon <= 180 and -85 <= lat <= 85):
+        raise HTTPException(422, "Choose a location on the map.")
+    if not (live(request).static / "manifest.json").is_file():
+        raise HTTPException(503, "The Seoul grid is unavailable.")
+    code = frame_grid(request.app.state.dataset).dong_at(lon, lat)
+    return dong(code) if code is not None else None
 
 
 @router.get("/model/point")
@@ -221,13 +281,23 @@ def run_directory(request, run_id, source):
     raise HTTPException(404, "Simulation result is unavailable.")
 
 
-def saved_index(directory):
+def saved_index(directory, *, replay=True):
+    """Keep absolute interval IDs for file and analysis lookups. Replay only shows the event."""
     display = directory / "dashboard/index.json"
-    if display.is_file():
-        return read_json(display)["frames"]
     try:
-        # Leave pre-event model warm-up out of the original research replay.
-        return [entry for _, _, _, entry in archive_index(directory) if not entry["spinup"]]
+        if display.is_file():
+            frames = read_json(display)["frames"]
+            if not replay:
+                return frames
+            if frames and "scope" not in frames[0]:
+                # Pre-review dashboards have a different mask. Regenerate from the archived fractions.
+                if (directory / "frames.nc").is_file():
+                    frames = [{**entry, "regenerated": True} for _, _, _, entry in archive_index(directory)]
+                else:
+                    frames = [{**entry, "interval": i} for i, entry in enumerate(frames)]
+        else:
+            frames = [entry for _, _, _, entry in archive_index(directory)]
+        return [entry for entry in frames if not entry["spinup"]]
     except (OSError, ValueError, KeyError) as exc:
         LOG.exception("Cannot read saved SFINCS result %s", directory.name)
         raise HTTPException(422, "This simulation result could not be read.") from exc
@@ -238,31 +308,55 @@ def replay(request: Request, run_id: str):
     return saved_index(run_directory(request, run_id, "replay"))
 
 
+def published_frame(request, run_id):
+    current = state(request)
+    if current.get("id") != run_id or not current.get("frame"):
+        raise HTTPException(404, "No published frame yet.")
+    return current["frame"]
+
+
+def visible_time(request, run_id, source, until):
+    if source == "live":
+        published = published_frame(request, run_id)["time"]
+        if until is None or datetime.fromisoformat(until) > datetime.fromisoformat(published):
+            return published
+    return until
+
+
 @router.get("/{source}/{run_id}/events")
 def events(request: Request, source: Literal["live", "replay"], run_id: str, until: str | None = None):
     """Standing query events (newest last); Replay passes the shown interval's end so later events stay hidden."""
     try:
-        return read_events(run_directory(request, run_id, source), until)
+        directory = run_directory(request, run_id, source)
+        return read_events(directory, visible_time(request, run_id, source, until))
     except ValueError as exc:
         raise HTTPException(422, "Give the time as an ISO 8601 timestamp.") from exc
 
 
 @router.get("/{source}/{run_id}/briefing")
-def briefing(request: Request, source: Literal["live", "replay"], run_id: str, until: str | None = None):
+def briefing(request: Request, source: Literal["live", "replay"], run_id: str, until: str | None = None,
+             solar_sample: bool = False):
     """Checked Solar situation items, the latest outlook and recent detected changes up to the shown interval."""
     try:
         directory = run_directory(request, run_id, source)
-        if source == "live":
-            current = state(request)
-            if current.get("id") != run_id or not current.get("frame"):
-                raise HTTPException(404, "No published frame yet.")
-            published = current["frame"]["time"]
-            if until is None or datetime.fromisoformat(until) > datetime.fromisoformat(published):
-                until = published
+        if solar_sample:
+            if source != "replay" or not until or not has_solar_sample(directory):
+                raise HTTPException(404, "No matching Solar experiment for this frame.")
+            limit = datetime.fromisoformat(until)
+            if limit.tzinfo is None:
+                raise ValueError("Missing UTC offset")
+            notices = BriefingCursor().read(SOLAR_SAMPLE, limit, 6)[-1]
+            if not notices or datetime.fromisoformat(notices["time"]) != limit:
+                raise HTTPException(404, "No Solar experiment at this interval.")
+            return {"notices": notices, "pending": False, "solar_sample": True}
+        until = visible_time(request, run_id, source, until)
         data = read_briefing(directory, until, cursor=live(request).briefing_cursor)
+        if source == "replay":
+            data["derived"] = (directory / DERIVED).is_file()
         if "notices" in data:
             # A prepared alert view already contains the evidence needed for display.
-            return {"notices": data["notices"], "pending": source == "live" and data["pending"]}
+            return {"notices": data["notices"], "pending": source == "live" and data["pending"],
+                    "derived": data.get("derived", False)}
         return data
     except ValueError as exc:
         raise HTTPException(422, "Give the time as an ISO 8601 timestamp.") from exc
@@ -270,31 +364,55 @@ def briefing(request: Request, source: Literal["live", "replay"], run_id: str, u
 
 @router.get("/{source}/{run_id}/analysis")
 def analysis(request: Request, source: Literal["live", "replay"], run_id: str, interval: int | None = None):
-    """Regional summary of one interval for analysis tools, with its definitions; not shown on the map."""
-    result = read_analysis(run_directory(request, run_id, source), interval)
+    """One absolute interval, including the warm-up offset, for regional drill-down."""
+    directory = run_directory(request, run_id, source)
+    if source == "live":
+        latest = published_frame(request, run_id)["index"]
+        if interval is None:
+            interval = latest
+        elif interval > latest:
+            raise HTTPException(404, "This interval has not been published yet.")
+    result = read_analysis(directory, interval)
     if result is None:
         raise HTTPException(404, "No regional analysis for this interval.")
+    if not result.get("spinup") and "time" in result:
+        result["new_flood_events"] = new_flood_count(directory, result["interval"], result["time"])
+    return result
+
+
+@router.get("/{source}/{run_id}/history")
+def history(request: Request, source: Literal["live", "replay"], run_id: str, interval: int, code: str):
+    directory = run_directory(request, run_id, source)
+    if source == "live" and interval > published_frame(request, run_id)["index"]:
+        raise HTTPException(404, "This interval has not been published yet.")
+    result = dong_history(directory, interval, code)
+    if result is None:
+        raise HTTPException(404, "No matching neighborhood history.")
     return result
 
 
 @router.get("/{source}/{run_id}/{index}/{asset}")
 def frame(request: Request, source: Literal["live", "replay"], run_id: str, index: int,
-          asset: Literal["frame", "depth.png", "rain.png"]):
+          asset: Literal["frame", "depth.png", "change.png", "rain.png"]):
     directory = run_directory(request, run_id, source)
     display = directory / "dashboard/index.json"
     if source == "live" and not display.is_file():
         raise HTTPException(404, "The interval is still being calculated.")
-    frames = saved_index(directory)
+    frames = saved_index(directory, replay=source == "replay")
     if not 0 <= index < len(frames):
         raise HTTPException(404, "This interval is unavailable.")
-    if display.is_file():
+    number = frames[index]["interval"]
+    if asset == "change.png" and not (number and frames[index].get("scope")):
+        raise HTTPException(404, "No previous frame for comparison.")
+    if display.is_file() and not frames[index].get("regenerated"):
         if asset == "frame":
             return frames[index]
-        return FileResponse(display.parent / f"{index}-{asset}", media_type="image/png", headers=IMMUTABLE)
+        return FileResponse(display.parent / f"{number}-{asset}", media_type="image/png", headers=IMMUTABLE)
     try:
-        archive_frames = archive_index(directory)
-        first = len(archive_frames) - len(frames)
-        entry, depth, rain = archive_frame(directory, request.app.state.dataset, first + index)
+        if asset == "change.png":
+            image = archive_change(directory, request.app.state.dataset, number)
+            return Response(image, media_type="image/png", headers=IMMUTABLE)
+        entry, depth, rain = archive_frame(directory, request.app.state.dataset, number)
     except (OSError, ValueError, RuntimeError, KeyError) as exc:
         LOG.exception("Cannot read SFINCS frame %s/%d", run_id, index)
         raise HTTPException(422, "This interval could not be read.") from exc

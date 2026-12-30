@@ -1,0 +1,114 @@
+{
+  "window": "extreme",
+  "event_intervals": 150,
+  "regions": 426,
+  "threshold_m2": 20000.0,
+  "rearm_intervals": 3,
+  "sum_new_m2": 124310262.5,
+  "sum_hidden_m2": 14743900.0,
+  "threshold_hits": 1656,
+  "missed_hits": 116,
+  "alarms": {
+    "pixel": 623,
+    "net": 626,
+    "both": 611,
+    "pixel_only": 12,
+    "net_only": 15
+  },
+  "largest_missed_hit": {
+    "time": "2022-08-08T18:00:00+09:00",
+    "code": "1150062000",
+    "name": "공항동",
+    "new_m2": 192237.5,
+    "change_m2": 18043.75,
+    "hidden_m2": 174193.75
+  },
+  "checked_against_events": true,
+  "sensitivity": [
+    {
+      "threshold_m2": 10000.0,
+      "hits": 3367,
+      "missed_hits": 306,
+      "nonpositive_change_hits": 88,
+      "affected_intervals": 47,
+      "alarms": {
+        "pixel": 1045,
+        "net": 1049,
+        "both": 1026,
+        "pixel_only": 19,
+        "net_only": 23
+      },
+      "first_signals": {
+        "dongs": 374,
+        "never_in_net": [],
+        "delay_minutes": {
+          "0": 371,
+          "240": 1,
+          "300": 1,
+          "340": 1
+        }
+      }
+    },
+    {
+      "threshold_m2": 20000.0,
+      "hits": 1656,
+      "missed_hits": 116,
+      "nonpositive_change_hits": 17,
+      "affected_intervals": 35,
+      "alarms": {
+        "pixel": 623,
+        "net": 626,
+        "both": 611,
+        "pixel_only": 12,
+        "net_only": 15
+      },
+      "first_signals": {
+        "dongs": 278,
+        "never_in_net": [
+          "1135056000"
+        ],
+        "delay_minutes": {
+          "0": 276,
+          "30": 1
+        }
+      }
+    },
+    {
+      "threshold_m2": 30000.0,
+      "hits": 915,
+      "missed_hits": 51,
+      "nonpositive_change_hits": 6,
+      "affected_intervals": 28,
+      "alarms": {
+        "pixel": 369,
+        "net": 366,
+        "both": 363,
+        "pixel_only": 6,
+        "net_only": 3
+      },
+      "first_signals": {
+        "dongs": 211,
+        "never_in_net": [
+          "1120054000",
+          "1135059500"
+        ],
+        "delay_minutes": {
+          "0": 208,
+          "10": 1
+        }
+      }
+    }
+  ],
+  "two_examples": {
+    "largest": {
+      "slots": 116,
+      "sum_new_m2": 11174118.75,
+      "nonpositive_hits": 0
+    },
+    "contrast": {
+      "slots": 116,
+      "sum_new_m2": 10518312.5,
+      "nonpositive_hits": 11
+    }
+  }
+}

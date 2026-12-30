@@ -1,4 +1,4 @@
-"""Run the nine SFINCS depth evaluation cases sequentially in a new output directory."""
+"""Run the original grid comparison or the matched-budget Extreme experiment sequentially."""
 
 import argparse
 import json
@@ -13,18 +13,36 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path, help="new directory for runs, logs and execution.json")
     parser.add_argument("reference", type=Path, help="frozen Uniform 30 m static model")
-    parser.add_argument("simple", type=Path, help="protected, cost-independent merge model")
+    parser.add_argument("control", type=Path, help="simple model, or elevation model for --matched-elevation")
     parser.add_argument("mixed", type=Path, help="protected BFR merge model")
+    parser.add_argument("--matched-elevation", action="store_true",
+                        help="Extreme only, comparing the two rules at an identical merge count")
+    parser.add_argument("--balanced", type=Path, help="additional elevation control matched by Seoul coverage")
     args = parser.parse_args()
-    models = {"reference": args.reference, "simple": args.simple, "mixed": args.mixed}
+    control = "elevation" if args.matched_elevation else "simple"
+    models = {"reference": args.reference, control: args.control, "mixed": args.mixed}
+    if args.balanced:
+        if not args.matched_elevation:
+            parser.error("--balanced needs --matched-elevation")
+        models["balanced"] = args.balanced
+    windows = ("extreme",) if args.matched_elevation else ("extreme", "localized", "dry")
+    selections = {}
     for label, model in models.items():
         if not (model / "manifest.json").is_file():
             parser.error(f"{label} model has no manifest: {model}")
+        if args.matched_elevation:
+            config = json.loads((model / "manifest.json").read_text(encoding="utf-8")).get("coarsening") or {}
+            if config.get("model", "reference") != label:
+                parser.error(f"Expected {label} model at {model}")
+            if label != "reference":
+                selections[label] = (config["parents_sha256"], config["merged_parents"], config["active_faces"])
+    if args.matched_elevation and len(set(selections.values())) != 1:
+        parser.error("Use a common selection archive with matching counts and active faces")
     root = args.output.resolve()
     root.mkdir(parents=True)
     env = dict(os.environ, OPENBLAS_NUM_THREADS="1", MKL_NUM_THREADS="1", UPSTAGE_API_KEY="")
     runs = []
-    for window in ("extreme", "localized", "dry"):
+    for window in windows:
         for label, model in models.items():
             run_id = f"eval-{window}-{label}"
             cmd = [sys.executable, "-u", "-m", "antiflood.sfincs_v2.rain_stream",

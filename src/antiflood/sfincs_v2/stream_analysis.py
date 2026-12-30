@@ -162,15 +162,15 @@ def regional_stats(keys, zs, wet, sorted_dep, gauge_mm):
             "max_depth_m": keys.region_max(depth), "rain_mm": keys.rain_matrix @ np.asarray(gauge_mm, dtype=np.float64)}
 
 
-def overlap(keys, previous, current):
-    """Per region and city-wide intersection and union of flooded pixel sets (pixel counts)."""
-    inter_cell = np.minimum(previous, current).astype(np.float64)
-    union_cell = np.maximum(previous, current).astype(np.float64)
-    inter = np.bincount(keys.key, weights=inter_cell, minlength=keys.size)
-    union = np.bincount(keys.key, weights=union_cell, minlength=keys.size)
-    new = np.bincount(keys.key, weights=current - inter_cell, minlength=keys.size)
-    receded = np.bincount(keys.key, weights=previous - inter_cell, minlength=keys.size)
-    return inter, union, new, receded
+def overlap(keys, previous, current, previous_area=None, area=None):
+    """Reduce only the intersection. Regional totals are already known in the live path."""
+    inter = np.bincount(keys.key, weights=np.minimum(previous, current), minlength=keys.size)
+    # The areas are exact multiples of 6.25 m². Subtract after reduction to avoid uint8 wraparound.
+    before = (np.bincount(keys.key, weights=previous, minlength=keys.size)
+              if previous_area is None else previous_area / PIXEL_M2)
+    now = np.bincount(keys.key, weights=current, minlength=keys.size) if area is None else area / PIXEL_M2
+    receded = before - inter
+    return inter, now + receded, now - inter, receded
 
 
 def jaccard(inter, union):
@@ -188,7 +188,6 @@ class FloodAnalysis:
         self.previous_wet = np.zeros(len(keys.cells), dtype=np.uint8)
         self.rain_ring = np.zeros((WINDOW, g))
         self.area_ring = np.zeros((WINDOW, g))
-        self.depth_ring = np.zeros((WINDOW, g))
         self.rain_short = np.zeros(g)
         self.rain_long = np.zeros(g)
         self.filled = 0
@@ -199,7 +198,7 @@ class FloodAnalysis:
         self.count = 0
 
     def state_bytes(self):
-        arrays = (self.previous_wet, self.rain_ring, self.area_ring, self.depth_ring, self.rain_short, self.rain_long,
+        arrays = (self.previous_wet, self.rain_ring, self.area_ring, self.rain_short, self.rain_long,
                   self.event_rain, self.event_max_depth)
         return int(sum(a.nbytes for a in arrays) + sum(t.nbytes for t in self.triggers.values()))
 
@@ -207,24 +206,31 @@ class FloodAnalysis:
         """Ring index of the interval `back` steps before the newest one."""
         return (self.head - back) % WINDOW
 
-    def add(self, stats, *, time, index, spinup):
-        """Fold one frame's regional stats into the state; returns (summary, events)."""
-        keys, c = self.keys, self.config
+    def _advance(self, stats):
         rain, area = stats["rain_mm"], stats["flooded_m2"]
         self.head = (self.head + 1) % WINDOW
         if self.filled >= SHORT:
             self.rain_short -= self.rain_ring[self.slot(SHORT)]
         if self.filled >= WINDOW:
             self.rain_long -= self.rain_ring[self.head]
-        self.rain_ring[self.head], self.area_ring[self.head], self.depth_ring[self.head] = rain, area, stats["mean_depth_m"]
+        self.rain_ring[self.head], self.area_ring[self.head] = rain, area
         self.rain_short += rain
         self.rain_long += rain
         self.filled = min(self.filled + 1, WINDOW)
         self.event_rain += rain
         self.event_max_depth = np.maximum(self.event_max_depth, stats["max_depth_m"])
+
+    def _overlap(self, current, previous_area, area):
+        return overlap(self.keys, self.previous_wet, current, previous_area, area)
+
+    def add(self, stats, *, time, index, spinup):
+        """Fold one frame's regional stats into the state; returns (summary, events)."""
+        keys, c = self.keys, self.config
+        rain, area = stats["rain_mm"], stats["flooded_m2"]
+        self._advance(stats)
         first = self.count == 0
         previous_area = self.area_ring[self.slot(1)] if not first else np.zeros(keys.size)
-        inter, union, new, receded = overlap(keys, self.previous_wet, stats["wet"])
+        inter, union, new, receded = self._overlap(stats["wet"], previous_area, area)
         self.previous_wet = stats["wet"]
         self.count += 1
         full_short, full_long = self.filled > SHORT, self.filled >= WINDOW

@@ -1,16 +1,22 @@
-"""Recalculate report exhibits from the archived records and two-file briefing Replay."""
-import base64
+"""Render the report's exhibits from the distribution. An optional two-file Replay adds a source check."""
+import argparse
 import csv
+from html import escape
 import json
 import math
 from pathlib import Path
 import re
-from statistics import mean
-import sys
+import runpy
+from statistics import mean, stdev
 
-root = Path("docs/results/sfincs-v2")
-brief = Path(sys.argv[1])
-html = Path("docs/REPORT.html").read_text(encoding="utf-8")
+ROOT = Path(__file__).resolve().parents[1]
+root = ROOT / "docs/results/sfincs-v2"
+report = ROOT / "docs/REPORT.html"
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("brief", type=Path, nargs="?", help="optional directory with the two original analysis files")
+parser.add_argument("output", type=Path, help="a new HTML file, or docs/REPORT.html to update the embedded exhibits")
+args = parser.parse_args()
+html = report.read_text(encoding="utf-8")
 
 
 def load(path):
@@ -24,28 +30,74 @@ def lines(path):
 def embed(key, content):
     global html
     pattern = f"<!--{key}-->.*?<!--/{key}-->"
-    assert len(re.findall(pattern, html, re.S)) == 1
-    html = re.sub(pattern, f"<!--{key}-->{content}<!--/{key}-->", html, flags=re.S)
+    html, count = re.subn(pattern, lambda _: f"<!--{key}-->{content}<!--/{key}-->", html, flags=re.S)
+    if count != 1:
+        raise ValueError(f"Expected one {key} exhibit, got {count}")
 
 
-def plot(series, limit, unit, labels):
-    svg = '<svg viewBox="0 0 680 203" role="img">'
-    for y in range(5):
-        v = limit * y / 4
-        svg += f'<path d="M51 {165-32*y}h600" stroke="#d6dee3"/><text x="44" y="{170-32*y}" text-anchor="end">{v:g}</text>'
-    for index, text in labels:
-        x = 51 + 600 * index / (len(series[0][1]) - 1)
-        svg += f'<text x="{x:.1f}" y="188" text-anchor="middle">{text}</text>'
-    svg += f'<text x="10" y="17">{unit}</text>'
-    for n, (name, values) in enumerate(series):
-        color = ("#086382", "#b04a27")[n]
-        points = " ".join(f"{51+600*i/(len(values)-1):.1f},{165-128*v/limit:.2f}" for i, v in enumerate(values))
-        svg += f'<polyline points="{points}" fill="none" stroke="{color}" stroke-width="1.9"/>'
-        svg += f'<text x="{240+200*n}" y="17" fill="{color}">━ {name}</text>'
-    return svg + "</svg>"
+def publication_chart(records):
+    """Sent-to-published delays, including the queue. All 294 timestamps are shown."""
+    delays = [r["published_at"] - r["sent_at"] for r in records]
+    service = [r["published_at"] - r["dequeued_at"] for r in records]
+    if len(delays) != 294 or min(delays) < 0 or max(delays) > 200:
+        raise ValueError("Unexpected delay range")
+
+    def x(i):
+        return 52 + i * 720 / 293
+
+    def y(v):
+        return 208 - .86 * v
+
+    peak = max(delays)
+    idx = delays.index(peak)
+    t = records[idx]["interval_end"]
+    pts = " ".join(f"{x(i):.1f},{y(v):.1f}" for i, v in enumerate(delays))
+    work = " ".join(f"{x(i):.1f},{y(v):.1f}" for i, v in enumerate(service))
+    split = x(143.5)
+    parts = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 244" role="img">',
+             '<title>개선본 294구간의 송신 시각 및 큐 인출 시각부터 게시까지 걸린 시간</title>',
+             f'<rect x="52" y="36" width="{split-52:.1f}" height="172" fill="#eef2f6"/>',
+             '<g fill="#46596c" font-size="15">',
+             '<text x="52" y="21">준비 144구간</text>',
+             f'<text x="{split+13:.1f}" y="21">폭우 150구간</text>']
+    for level in (0, 50, 100, 150, 200):
+        parts.append(f'<path d="M52 {y(level)}H772" stroke="#ccd6e1"/>'
+                     f'<text x="44" y="{y(level)+5}" text-anchor="end">{level}초</text>')
+    for i, label, anchor in ((0, "8/6 22:20", "start"), (143, "8/7 22:10", "middle"), (293, "8/8 23:10", "end")):
+        parts.append(f'<text x="{x(i):.1f}" y="233" text-anchor="{anchor}">{label}</text>')
+    parts.append(f'</g><polyline points="{pts}" fill="none" stroke="#12619a" stroke-width="2.4"/>'
+                 f'<polyline points="{work}" fill="none" stroke="#b24915" stroke-width="2.4"/>'
+                 f'<circle cx="{x(idx):.1f}" cy="{y(peak):.1f}" r="4.5" stroke="#fff" stroke-width="1" fill="#12619a"/>'
+                 f'<text x="772" y="21" font-weight="700" font-size="16" text-anchor="end" fill="#12619a">'
+                 f'최장 {peak:.3f}초 ({t[5:10].replace("-", "/")} {t[11:16]})</text></svg>')
+    return "".join(parts)
 
 
-grid = list(csv.DictReader((root / "grid-intervals.csv").read_text().splitlines()))
+def area_table(headings, rows):
+    head = "".join(f'<th scope="col">{label}</th>' for label in headings)
+    body = []
+    for name, *cells in rows:
+        values = "".join(f"<td>{value}</td>" for value in cells)
+        body.append(f'<tr><th scope="row">{escape(name)}</th>{values}</tr>')
+    return ('<div class="scroll"><table class="primary"><thead><tr>' + head
+            + '</tr></thead><tbody>' + ''.join(body) + '</tbody></table></div>')
+
+
+def analysis_table():
+    study = runpy.run_path(str(ROOT / "scripts/check-study.py"))
+    rows = study["compare"](study["CONTROL"], load(root / "review-wsl-map.json")["reference"]["matching_events"])
+    body = []
+    for key, label in zip(study["ARMS"], study["LABELS"], strict=True):
+        group = [r for r in rows if r["method"] == key]
+        updates = [r["update_ms"] for r in group]
+        state = group[0]["retained_bytes"]
+        total = mean(r["sum_ms"] for r in group)
+        body.append(f'<tr><th scope="row">{label}</th><td>{mean(updates):.3f} ± {stdev(updates):.3f}</td>'
+                    f'<td>{total:.3f}</td><td>{state:,}</td></tr>')
+    return "\n".join(body)
+
+
+grid = list(csv.DictReader((root / "grid-intervals.csv").read_text(encoding="utf-8").splitlines()))
 dry = [(a, b) for a, b in zip(grid, grid[1:]) if a["window"] == b["window"] and a["dry"] == b["dry"] == "1"]
 print("dry pairs, changed domain, changed Seoul, infiltration", len(dry),
       *(sum(a[k] != b[k] for a, b in dry) for k in ("area_m2", "city_m2")),
@@ -54,7 +106,6 @@ depth = load(root / "final-workplan-depth.json")["windows"]
 for window, models in depth.items():
     runs = [r for r in grid if r["window"] == window]
     assert [int(r["seq"]) for r in runs] == list(range(models["reference"]["spinup_intervals"] + models["reference"]["event_intervals"]))
-    series = []
     for label, field in (("reference", "ref"), ("simple", "simple"), ("mixed", "mixed")):
         t = sum(float(r[field + "_s"]) for r in runs)
         assert math.isclose(t, models[label]["interval_s"]["engine_s"]["sum"])
@@ -64,57 +115,53 @@ for window, models in depth.items():
         js = [int(r[field + "_intersection"]) / int(r[field + "_union"]) for r in runs if r[field + "_union"]]
         assert math.isclose(mean(js), models[label]["frame_comparison"]["jaccard_5cm"]["mean"])
         print(window, label, round(t, 1), round(100 * (1 - t / baseline), 2), round(mean(js), 4))
-        series.append(("단순 병합" if label == "simple" else "BFR 응용", js))
-    if window == "extreme":
-        embed("grid", plot(series, 1, "Jaccard", [(0,"1"), (49,"50"), (99,"100"), (149,"150")]))
 
-timings = lines(root / "stream-dashboard-eval-extreme-reference.ndjson")
-service = [r["published_at"] - r["dequeued_at"] for r in timings]
-embed("timing", plot([("큐 인출 후 게시", service)], 12, "초", [(0,"1"), (71,"72"), (143,"144"), (215,"216"), (293,"294")]))
-a = load(root / "final-workplan-analysis.json")
-table, inc = a["baseline_b"], a["optimized"]
 wet = load(root / "wet-pixels.json")[0]["mean_ms"]
-short = lines(root / "stream-short-pairs.ndjson")
-for name, old, new in [
-    ("state", table["table_bytes_at_end"], inc["state_bytes"]),
-    ("reads", table["frames_read"], inc["frames_read"]),
-    ("pixels", wet["dense"], wet["filtered"]),
-    ("service", *(mean(r["published_at"]-r["dequeued_at"] for r in short if r["run"].startswith(k)) for k in ("base", "current"))),
-]:
-    print(name, old, new, round(100*(1-new/old), 1))
+print(f"침수 후보 판정 {wet['dense']:.2f}ms → {wet['filtered']:.2f}ms")
 
-cases = load(root / "solar-comparison.json")["cases"]
-# The two methods shared a single identical request at 15:20.
-shared = cases["2022-08-08T15:20:00+09:00"]
-shared["direct"] = shared["agent"]
-for key in ("direct", "agent", "program"):
-    calls = [call for c in cases.values() for call in c[key].get("http", [])]
-    print(key, len(calls), sum(call["usage"]["prompt_tokens"] for call in calls),
-          sum(c[key]["elapsed_ms"] for c in cases.values()))
-
-frames = {f["time"]: f for f in lines(brief / "analysis.ndjson")}
-codes = [r["code"] for r in load(brief / "analysis-regions.json")["regions"]]
-live = lines(root / "solar-live.ndjson")
-decisions = [event for event in live if event["kind"] == "agent"]
-assert len(decisions) == 3 and len(frames) == 294
-assert all(len(d["requests"]) == 3 for d in decisions)
-for decision in decisions:
-    row = decision["row"]
-    i = codes.index(row["key"])
-    values = frames[decision["time"]]["regions"]
-    for k in ("new_m2", "change_m2", "receded_m2"):
-        assert values[k][i] == row[k]
-    assert row["name"] in decision["requests"][0]["returned"]
-    print(decision["time"], row["name"], len(decision["requests"]), row["new_m2"])
-
-snapshot = frames["2022-08-08T18:00:00+09:00"]["regions"]
-summary = '<table><tr><th>집계 기준</th><th>기준을 충족한 행정동 수</th></tr>'
-for field, label in [("new_m2", "신규 침수 면적"), ("change_m2", "침수 면적 순증가")]:
-    count = sum(area >= 20000 for area in snapshot[field])
-    summary += f"<tr><td>{label}</td><td>{count}</td></tr>"
-embed("map", summary + "</table>")
-for key, name, mime in [("screen","dashboard.jpg","jpeg"), ("system","architecture.png","png")]:
-    data = base64.b64encode((Path("docs/figures") / name).read_bytes()).decode()
-    alt = "8월 8일 13시 10분 Replay의 내곡동 Solar 알림" if key == "screen" else key
-    embed(key, f'<img alt="{alt}" src="data:image/{mime};base64,{data}">')
-Path(sys.argv[2]).write_text(html, encoding="utf-8", newline="\n")
+areas = lines(root / "review-area-intervals.ndjson")
+if args.brief:
+    brief = args.brief
+    changes = runpy.run_path(str(ROOT / "scripts/check-area-results.py"))
+    if list(changes["extract"](brief, 10000)) != areas:
+        raise ValueError("Area records differ from the Replay")
+    frames = {f["time"]: f for f in lines(brief / "analysis.ndjson")}
+    codes = [r["code"] for r in load(brief / "analysis-regions.json")["regions"]]
+    live = lines(root / "solar-linked-live.ndjson")
+    decisions = [event for event in live if event["kind"] == "agent"]
+    assert len(decisions) == 3 and len(frames) == 294
+    assert all(len(d["requests"]) == 2 and d["protocol"] == "linked-v1" for d in decisions)
+    for decision in decisions:
+        row = decision["row"]
+        i = codes.index(row["key"])
+        values = frames[decision["time"]]["regions"]
+        for k in ("new_m2", "change_m2", "receded_m2"):
+            assert values[k][i] == row[k]
+        assert row["name"] in decision["requests"][0]["returned"]
+        if decision["basis"]["kind"] == "local":
+            city = frames[decision["time"]]["city"]
+            assert decision["basis"]["city_m2"] == city["new_m2"] - city["receded_m2"]
+            assert decision["basis"]["change_m2"] == values["change_m2"][i]
+        print(decision["time"], row["name"], len(decision["requests"]), row["new_m2"])
+# Public exhibits use the distributed aggregates, without screenshots or model rasters.
+by_time = {r["time"]: r["new_receded_m2"] for r in areas}
+fresh, out = by_time["2022-08-08T21:30:00+09:00"]["1168058000"]
+embed("screen", area_table(("강남구 삼성1동", "10분간 면적"), [
+    ("새로 잠긴 곳", f"{fresh:,.2f}m²"), ("물이 빠진 곳", f"{out:,.2f}m²"),
+    ("침수 면적 순변화", f"{fresh - out:+,.0f}m²")]))
+snapshot = by_time["2022-08-08T18:00:00+09:00"]
+hits = sum(fresh >= 20000 for fresh, out in snapshot.values())
+net = sum(fresh - out >= 20000 for fresh, out in snapshot.values())
+embed("counts", area_table(("8월 8일 18시", "2만m² 이상인 동"), [
+    ("신규 침수 면적", f"{hits}개"), ("침수 면적 순증가", f"{net}개")]))
+local = next(r for r in lines(root / "solar-linked-live.ndjson")
+             if r["kind"] == "agent" and r["time"] == "2022-08-08T13:50:00+09:00")
+basis = local["basis"]
+embed("solarView", area_table(("8월 8일 13시 50분", "10분간 침수 면적 순변화"), [
+    ("서울 전체", f'{basis["city_m2"]:+,.1f}m²'.replace("-", "−")),
+    (local["row"]["name"], f'{basis["change_m2"]:+,.0f}m²')]))
+embed("timing", publication_chart(lines(root / "stream-dashboard-wsl-revised.ndjson")))
+embed("bench", analysis_table())
+mode = "w" if args.output.resolve() == report.resolve() else "x"
+with args.output.open(mode, encoding="utf-8", newline="\n") as dest:
+    dest.write(html)

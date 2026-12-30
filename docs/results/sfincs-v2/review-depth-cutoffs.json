@@ -1,0 +1,148 @@
+{
+  "window": "extreme",
+  "event_intervals": 150,
+  "cells": 637101,
+  "source": "stored float32 water surface, fixed open terrain and regional mask",
+  "online_5cm": {
+    "threshold_m2": 20000.0,
+    "hits": 1656,
+    "missed_hits": 116,
+    "nonpositive_change_hits": 17,
+    "affected_intervals": 35,
+    "alarms": {
+      "pixel": 623,
+      "net": 626,
+      "both": 611,
+      "pixel_only": 12,
+      "net_only": 15
+    },
+    "first_signals": {
+      "dongs": 278,
+      "never_in_net": [
+        "1135056000"
+      ],
+      "delay_minutes": {
+        "0": 276,
+        "30": 1
+      }
+    }
+  },
+  "depths": [
+    {
+      "cutoff_cm": 5,
+      "threshold_m2": 20000.0,
+      "hits": 1656,
+      "missed_hits": 116,
+      "nonpositive_change_hits": 17,
+      "affected_intervals": 35,
+      "alarms": {
+        "pixel": 623,
+        "net": 626,
+        "both": 611,
+        "pixel_only": 12,
+        "net_only": 15
+      },
+      "first_signals": {
+        "dongs": 278,
+        "never_in_net": [
+          "1135056000"
+        ],
+        "delay_minutes": {
+          "0.0": 276,
+          "30.0": 1
+        }
+      },
+      "gonghang_1310_m2": {
+        "new": 90000.0,
+        "net": -55775.0
+      }
+    },
+    {
+      "cutoff_cm": 10,
+      "threshold_m2": 20000.0,
+      "hits": 1231,
+      "missed_hits": 82,
+      "nonpositive_change_hits": 8,
+      "affected_intervals": 33,
+      "alarms": {
+        "pixel": 439,
+        "net": 435,
+        "both": 428,
+        "pixel_only": 11,
+        "net_only": 7
+      },
+      "first_signals": {
+        "dongs": 236,
+        "never_in_net": [],
+        "delay_minutes": {
+          "0.0": 233,
+          "10.0": 1,
+          "110.0": 1,
+          "300.0": 1
+        }
+      },
+      "gonghang_1310_m2": {
+        "new": 56475.0,
+        "net": 16925.0
+      }
+    },
+    {
+      "cutoff_cm": 15,
+      "threshold_m2": 20000.0,
+      "hits": 1003,
+      "missed_hits": 53,
+      "nonpositive_change_hits": 3,
+      "affected_intervals": 28,
+      "alarms": {
+        "pixel": 357,
+        "net": 350,
+        "both": 347,
+        "pixel_only": 10,
+        "net_only": 3
+      },
+      "first_signals": {
+        "dongs": 205,
+        "never_in_net": [
+          "1174066000"
+        ],
+        "delay_minutes": {
+          "0.0": 202,
+          "30.0": 1,
+          "60.0": 1
+        }
+      },
+      "gonghang_1310_m2": {
+        "new": 58243.75,
+        "net": 37293.75
+      }
+    },
+    {
+      "cutoff_cm": 30,
+      "threshold_m2": 20000.0,
+      "hits": 666,
+      "missed_hits": 22,
+      "nonpositive_change_hits": 0,
+      "affected_intervals": 17,
+      "alarms": {
+        "pixel": 239,
+        "net": 238,
+        "both": 237,
+        "pixel_only": 2,
+        "net_only": 1
+      },
+      "first_signals": {
+        "dongs": 156,
+        "never_in_net": [
+          "1135058000"
+        ],
+        "delay_minutes": {
+          "0.0": 155
+        }
+      },
+      "gonghang_1310_m2": {
+        "new": 42000.0,
+        "net": 37218.75
+      }
+    }
+  ]
+}

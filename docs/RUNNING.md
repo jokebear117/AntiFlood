@@ -1,8 +1,18 @@
 # 설치와 실행
 
+저장소를 복제하거나 GitHub에서 받은 소스 ZIP을 풀고 최상위 README가 있는 폴더에서 시작한다. [연구보고서 PDF](REPORT.pdf)와 [오프라인 HTML](REPORT.html)은 별도 설치 없이 열 수 있다. 아래 명령은 저장한 측정값으로 주요 표를 다시 계산한다. Windows에서는 `python3`을 `py -3`으로 바꾼다.
+
+```bash
+python3 -I -S scripts/check-study.py
+```
+
+두 실행에서 각각 294구간 모두 기한을 지켰는지, 개선본의 최장 지연이 184.465초인지 확인한다. 신규 면적이 2만m² 이상인 1,656건 중 순증가로 놓친 116건과 다섯 가지 집계 방법의 시간도 출력된다. 총면적이 늘지 않아 가려진 동을 고른 횟수는 11시점 중 기존 Solar 0번, 근거를 붙인 Solar 이름순 8번과 역순 11번이다. 외부 패키지, SFINCS, API 키와 별도 자료 없이 실행할 수 있다. `--csv trial-means.csv`를 붙이면 새 파일에 회차별 평균 15행을 쓴다. 새로 측정하려면 [5절](#5-동결-입력에서-실험-재현)을 따른다.
+
 | 목적 | 시작할 곳 | 필요한 자료 |
 | --- | --- | --- |
-| 주요 수치 검산 | [저장된 측정 기록](#저장된-게시-시간-검산) | 소스, Python과 NumPy |
+| 주요 수치 검산 | 위 명령과 [판정 재계산](#신규-침수와-알림-검산) | 제출 소스와 Python 3.11 이상 |
+| 대표 화면 확인 | [대표 Replay 열기](#대표-replay-열기) | 설치 환경, 동결 입력, 별도 전달한 전체 Replay |
+| Solar 후보와 선택 검산 | [온라인 에이전트 확인](#온라인-에이전트-확인) | Python 분석 환경, 동별 분석 두 파일 |
 | 기본 모델 실행 | [환경과 입력](#1-환경과-입력-준비) → [설치](#3-sfincs와-python-설치) → [서버](#4-서버와-대시보드) | 사용 권한이 있는 동결 입력, SFINCS |
 | 실험 1. 격자 병합 | [세 격자](#30m60m-비교-실험), [H1](#h1-선별과-건조-지형-진단) | 모델 제작 환경과 동결 입력 |
 | 실험 2. 증분 집계 | [프레임 비교](#극한강우-실행과-분석-비교), [순증가 대조](#동별-요약과-브리핑) | 저장 프레임 또는 동별 분석 두 파일 |
@@ -17,25 +27,41 @@ Windows 11의 WSL2 Ubuntu 24.04.5에서 확인했다. 명령은 Ubuntu 터미널
 - WSL 메모리는 8GiB 이상을 권장한다. [측정한 메모리](RESULTS.md)를 고려한 권장치다.
 - 전달 데이터 폴더는 약 4.54GiB다. 전체 사건 한 번에 약 8GB의 출력이 추가될 수 있다. 기본 설치와 짧은 실행에 20GiB 이상을 권장한다. 세 모델의 전체 비교 실험에는 추가 공간이 필요하다.
 
-제출본 `AntiFlood.zip`으로 실행하면 압축을 푼 `AntiFlood/`에서 그 안의 `README.md`를 따른다. 제출본은 SFINCS 소스와 대표 Replay를 포함한다. 아래 명령은 GitHub 복제본 기준이다. 공개 기록으로 게시 시간만 검산하려면 복제 후 [2절](#2-저장된-결과로-오프라인-검증)로 이동한다. [필수 데이터와 전달 조건](../Dataset/README.md)
+[필수 데이터와 전달 조건](../Dataset/README.md)을 확인한다. 공개 저장소에는 동결 모델과 대표 Replay가 없다. 계산 권한이 있는 사용자는 별도로 받은 `AntiFlood_Dataset.zip`을 풀고 `raw/`와 `processed/`가 들어 있는 폴더를 준비한다.
 
-GitHub에서 새 작업 폴더를 만들 경우에만 다음 명령을 실행한다.
+아직 저장소가 없다면 아래 명령으로 최종 제출 태그를 복제한다. 이미 소스를 받았다면 복제를 건너뛴다. 입력 없이 저장된 결과만 검산하려면 [2절](#2-저장된-결과로-오프라인-검증)로 이동한다. 과거 버전과 실행을 비교하는 명령에는 Git 이력이 있는 복제본이 필요하다.
 
 ```bash
-git clone --branch main https://github.com/jokebear117/AntiFlood.git
+git clone --branch v2.0.0 https://github.com/jokebear117/AntiFlood.git
 cd AntiFlood
 ```
 
-새 복제본으로 입력을 옮길 때는 `data_dir`에 `Dataset/`의 실제 경로를 지정한다. 해당 폴더 아래에 `raw/`와 `processed/`가 바로 있어야 한다.
+아래 `data_dir`을 동결 입력의 압축을 푼 경로로 바꾼다.
 
 ```bash
-data_dir="$HOME/Downloads/AntiFlood/Dataset"  # 실제 압축 해제 경로로 변경
+data_dir="$HOME/Downloads/AntiFlood_Dataset"
 cp -a --update=none "$data_dir/raw" "$data_dir/processed" Dataset/
 ```
 
-이 명령은 두 폴더를 합치면서 Git에 있는 경계 파일을 유지한다. 검증에는 Git의 매니페스트를 사용한다. 입력을 복사한 뒤 `Dataset/processed/sfincs_v2/` 아래에 `seoul_final/`과 `spatial_model/`가 있어야 한다. 대표 Replay를 함께 쓰려면 아래 [최종본 재현 검사](#최종본-재현-검사)의 복사 명령을 따른다.
+이 명령은 두 폴더를 합치면서 Git에 있는 경계 파일을 유지한다. 검증에는 Git의 매니페스트를 사용한다. `Dataset/processed/sfincs_v2/` 바로 아래에 `seoul_final/`과 `spatial_model/`이 있어야 한다. 전달 폴더에는 Replay가 없다. Simulation에서 사건을 끝까지 계산하면 Replay 탭에서 조회할 수 있다.
 
 ## 2. 저장된 결과로 오프라인 검증
+
+### 신규 침수와 알림 검산
+
+Python 3.11 이상만 있으면 다음 명령으로 [면적 기준별 결과](RESULTS.md#기준을-바꾸거나-첫-알림만-본다면)를 검산할 수 있다.
+
+```bash
+python3 scripts/check-area-results.py
+```
+
+[구간별 기록](results/sfincs-v2/review-area-intervals.ndjson)은 본 사건의 모든 시각을 담고 있다. `new_receded_m2`에는 10분 동안 1만m² 이상 새로 잠긴 동의 코드와 두 면적을 순서대로 기록했다. 첫 번째는 신규 침수, 두 번째는 물이 빠진 면적이다. 두 값의 차이는 첫 번째 값보다 클 수 없어 다른 동은 세 기준 중 어느 것도 넘을 수 없다.
+
+검산 프로그램은 같은 동에서 직전에 기준을 충족한 시각과의 간격으로 재알림을 계산한다. 원래 분석에서는 조건 미달이 이어진 횟수를 센다. 세 기준의 충족 건수, 누락, 공통 알림과 첫 알림 지연이 [저장된 집계](results/sfincs-v2/review-area.json)와 다르면 중단한다. 이 기록으로는 1만m² 미만의 변화나 수심 분포를 복원할 수 없다.
+
+동별 분석 파일이 있다면 `--run outputs/runs/final_extreme`을 붙여 원본에서도 같은 기록이 나오는지 확인한다. 그 뒤에 `--export outputs/changes.ndjson`을 붙이면 새 파일에 검산용 기록을 만든다.
+
+### 분석 환경 설치
 
 저장소 루트에서 Python 가상환경을 만든다. [3절](#3-sfincs와-python-설치)에서 이미 의존성을 설치했다면 해당 가상환경을 활성화하고 필요한 검산 항목으로 이동한다. 패키지를 처음 설치할 때는 인터넷이 필요하다.
 
@@ -48,13 +74,18 @@ python -m pip install -e .
 
 ### 저장된 게시 시간 검산
 
-Python과 NumPy만 있으면 다음 세 명령으로 [게시 시간 표](RESULTS.md#강우-스트림-처리-성능)를 다시 계산할 수 있다. 엔진과 입력 자료, ZIP은 사용하지 않는다.
+Python과 NumPy만 있으면 다음 명령으로 [기존 게시 시간 표](RESULTS.md#강우-스트림-처리-성능)와 [대시보드 실행](RESULTS.md#대시보드에서-시작한-전체-실행), [WSL 전후 비교](RESULTS.md#같은-환경에서-제출본과-개선본-비교)를 검산할 수 있다. 엔진과 입력 자료, ZIP은 사용하지 않는다.
 
 ```bash
 python scripts/stream-latency.py eval-extreme-reference --archive --periods 600 10 6
 python scripts/stream-latency.py eval-extreme-mixed --archive
 python scripts/stream-latency.py stream_extreme_20261213 --archive --periods 600 10 6
+python scripts/stream-latency.py review-extreme --archive --periods 600 10 6
+python scripts/stream-latency.py wsl-frozen --archive --periods 600 10 6
+python scripts/stream-latency.py wsl-revised --archive --periods 600 10 6
 ```
+
+개선본의 시간 그래프는 `python scripts/stream-latency.py wsl-revised --archive --figure event-check.svg`로 새 파일에 만든다. 본 사건 150구간의 엔진 시간과 인출부터 게시까지의 시간을 사용한다. 연구 리뷰의 막대 길이는 각 표에 사용한 [분석 갱신 시간](results/sfincs-v2/review-controls.json)의 평균과 [침수흔적](results/sfincs-v2/review-footprints.json)의 겹침 셀 수를 분모에 맞춰 환산한 값이다.
 
 `--archive`는 저장소의 구간별 기록을 읽어 줄바꿈을 LF로 맞춘 뒤 기존 SHA-256을 확인한다. 순번과 시각, 기존 지연 집계와 600초 초과 건수가 맞지 않으면 중단한다. `phases.event`는 준비 구간을 뺀 실측값이다. `simulated_fifo`는 기록한 처리 시간을 지정한 입력 간격에 적용한 모의 결과다. 새로운 TCP 실행과 직접 입력의 대조는 [5절](#tcp-지연과-직접-입력-결과-비교)에서 한다. 프로젝트 의존성을 설치한 뒤 `python scripts/check-stream-results.py`로 누락, 중복, 입력 불일치와 대기 시간 계산을 검사할 수 있다.
 
@@ -94,16 +125,18 @@ PY
 
 ### 동별 요약과 브리핑
 
-제출본의 대표 Replay 폴더를 지정한다. GitHub 복제본에서 명령을 실행해도 분석 자료는 원래 위치에서 읽는다. 아래 첫 줄은 실제 압축 해제 위치에 맞춘다.
+별도로 받은 `AntiFlood_Briefing_Replay.zip`의 실제 경로를 `archive`에 지정한다. ZIP에는 대표 SFINCS 실행 `final_extreme`의 294구간 동별 요약 `analysis.ndjson`과 동 코드 및 분석 설정 `analysis-regions.json`이 원본 그대로 들어 있다.
 
 ```bash
-submission_dir="$HOME/Downloads/AntiFlood"
-briefing_run="$submission_dir/outputs/runs/final_extreme"
+archive="$HOME/Downloads/AntiFlood_Briefing_Replay.zip"
+printf '%s  %s\n' 39c2aebc339623d64fff3645c9f0868bfc02c452d98cfd1da0178f1ffb01573c "$archive" | sha256sum -c -
+briefing_run=$(mktemp -d)
+python -m zipfile -e "$archive" "$briefing_run"
 python scripts/compare-area-only.py "$briefing_run"
 python scripts/check-briefing.py --run-dir "$briefing_run"
 ```
 
-`compare-area-only.py`는 동별 순증가만 사용하면 [놓치는 신규 침수](RESULTS.md#동별-면적만-남기면-무엇을-놓치는가)를 계산하고, 같은 폴더의 `events.ndjson`에 기록된 알림과 대조한다.
+`compare-area-only.py`는 동별 순증가로 바꿨을 때 [놓치는 신규 침수](RESULTS.md#동별-면적만-남기면-무엇을-놓치는가)를 계산한다. 이 ZIP에는 이벤트 원본이 없으므로 `checked_against_events`는 거짓이다. 전체 실행 폴더를 지정하면 저장된 알림도 대조한다.
 
 마지막 줄에 `All briefing checks passed`가 나오면 통과다. 검사는 실제 침수 분석을 읽고 Solar HTTP 응답을 테스트 응답으로 대체해 응답 형식, 근거 범위, 단일 제출, 실패 시 기본 분석, 응답 대기 중 후속 감지와 지도 시각 제한을 확인한다. 로그의 `injected internal fault`는 브리핑 작업이 오류 뒤에도 계속되는지 확인하기 위해 발생시킨다. 검사에는 엔진, 모델, 수심 프레임, API 키가 필요 없다. ZIP 없이 분석을 새로 만들려면 [5절의 극한강우 실행](#극한강우-실행과-분석-비교)을 사용한다.
 
@@ -115,13 +148,24 @@ python scripts/check-briefing.py --run-dir "$briefing_run"
 PYTHONPATH="$PWD/src" python scripts/check-solar-agent.py "$briefing_run"
 ```
 
-실제 호출이 필요할 때만 `UPSTAGE_API_KEY`를 설정하고 명령 끝에 `--solar`를 붙인다. 시간순으로 읽다가 동시 침수, 순증가 없는 신규 침수, 강우 감소 중 침수 확대 신호를 처음 포착한 경우에 한해 최대 세 번 분석한다. 이 제한은 검사용이며 최대 아홉 건의 요청이 과금될 수 있다. `--output` 뒤에 새 파일 경로를 지정하면 선택과 알림을 저장한다. 기존 파일은 덮어쓰지 않는다.
+실제 호출이 필요할 때만 `UPSTAGE_API_KEY`를 설정하고 명령 끝에 `--solar`를 붙인다. 동시 침수, 순증가 없는 신규 침수, 강우 감소 중 침수 확대가 처음 나타날 때만 분석한다. 한 시점에 조회와 선택을 합해 최대 두 번, 세 시점에 최대 여섯 번 과금될 수 있다. `--output` 뒤에 새 파일 경로를 지정하면 선택과 알림을 저장한다. 기존 파일은 덮어쓰지 않는다.
+
+**신규 침수가 순변화에 가려진 11시점**은 다음 명령으로 확인한다. 같은 두 파일에서 매 시각의 지역, 조회 결과와 최종 선택을 다시 만들고 [저장 기록](results/sfincs-v2/solar-contrast.ndjson)과 대조한다. 저장된 도구 선택을 사용하므로 API 호출은 없다.
+
+```bash
+PYTHONPATH="$PWD/src" python scripts/check-solar-agent.py "$briefing_run" --contrast
+PYTHONPATH="$PWD/src" python scripts/check-solar-agent.py "$briefing_run" --paired
+```
+
+첫 명령은 기존 방식이다. 각 행에 시각, 신규 면적 최대 후보, 조건 우선 후보, Solar 선택이 나온다. 두 논릿값은 순변화가 가린 동이 10분 신규 면적 후보에 들었는지와 그중 하나를 골랐는지를 나타낸다. 기존 11행은 모두 `True False`다.
+
+두 번째 명령은 [이름순과 역순](results/sfincs-v2/solar-linked.ndjson)의 모델 입력 해시와 선택한 근거를 확인한다. 선택이 달라진 세 시점의 [원래 순서 재요청](results/sfincs-v2/solar-linked-repeat.ndjson)과 [대시보드 재분석](results/sfincs-v2/solar-linked-live.ndjson)의 세 선택 및 150시점 표시 내용도 확인한다. 마지막 줄의 `PASS`를 확인한다. 이 실험을 새로 할 때만 두 번째 명령에 `--solar --output 새파일.ndjson`을 추가한다. 11시점의 조회, 선택, 역순 선택에 최대 33회 과금되며 후속 재요청과 대시보드용 분석은 포함하지 않는다.
 
 ### Solar 세 사례 재현
 
 아래 세 사례와 자연어 질의 다섯 건은 이전 구현의 실험 기록이다. 현재 자동 분석에서는 질문을 입력하지 않는다.
 
-위에서 지정한 `briefing_run`을 사용한다. [비교 스크립트](../scripts/compare-solar.py)는 이 두 입력 파일의 SHA-256을 확인하고 294구간을 시간순으로 읽는다. 77개 시점의 후보와 원본을 대조하고 세 시점의 요청을 복원한다. 저장된 응답으로 검증과 표시 결정을 재현한다. 출력의 시간과 사용량은 당시 기록이다. 기본 명령은 API 키와 인터넷이 필요 없다.
+위에서 압축을 푼 `briefing_run`을 사용한다. [비교 스크립트](../scripts/compare-solar.py)는 이 두 입력 파일의 SHA-256을 확인하고 294구간을 시간순으로 읽는다. 77개 시점의 후보와 원본을 대조하고 세 시점의 요청을 복원한다. 저장된 응답으로 검증과 표시 결정을 재현한다. 출력의 시간과 사용량은 당시 기록이다. 기본 명령은 API 키와 인터넷이 필요 없다.
 
 ```bash
 PYTHONPATH="$PWD/src" python scripts/compare-solar.py "$briefing_run"
@@ -129,13 +173,13 @@ PYTHONPATH="$PWD/src" python scripts/compare-solar.py "$briefing_run"
 
 마지막 `agent` 행에서 요청 3회, 입력 8,178토큰, 출력 690토큰이 나오고 15:20에는 전망 기각 사유가 한 건 남아야 한다. [측정 기록](results/sfincs-v2/solar-comparison.json)에서 `direct`는 최종 입력이다. 15:20은 추가 동이 없어서 같은 `agent` 응답을 사용한다. `http`에는 요청별 입력 해시, 함수 이름과 인수, 사용량이 있고 `accepted`에는 검증 뒤 결정이 있다. 최종 화면에 추가한 지역 숫자 설명은 프로그램이 동별 원본에서 채운다.
 
-기존 버전까지 대조하려면 제출 패키지에도 사용한 [버전별 비교 코드](../scripts/baselines/)를 임시 복제본에 적용한다.
+기존 세 버전은 [공개 비교 코드](../scripts/baselines/)에 있는 당시의 브리핑과 API 모듈을 사용한다. 아래 명령은 공개 커밋 `7a26633`의 소스를 임시 폴더에 풀고 각 버전의 두 파일을 덮어쓴다. 원래 실행 폴더와 현재 코드는 유지한다.
 
 ```bash
 for pair in "original 9bb8ab0" "summary a9d55f6" "comparison 419519b"; do
   read -r stage rev <<< "$pair"
   snapshot=$(mktemp -d)
-  cp -r src "$snapshot/"
+  git archive 7a26633 src | tar -x -C "$snapshot"
   cp -r "scripts/baselines/$rev/src/." "$snapshot/src/"
   PYTHONPATH="$snapshot/src" python scripts/compare-solar.py "$briefing_run" --stage "$stage"
 done
@@ -184,17 +228,44 @@ python -m antiflood.api
 
 [대시보드](http://127.0.0.1:8000/)와 [상태 확인](http://127.0.0.1:8000/api/health)을 연다. 정상 설치에서는 `engine_ready`, `data_ready`, `stream_ready`, `map_ready`가 참이다. 저장된 실행이 없으면 `replay_ready`는 거짓이다. 상태 확인은 파일 존재와 기본 입력을 검사하므로 실제 계산까지 확인하려면 아래의 짧은 실행을 사용한다.
 
-시뮬레이션과 Replay에는 API 키가 필요 없다. 설정을 바꾸려면 [.env.example](../.env.example)을 루트의 `.env`로 복사한다. 서버는 `ANTIFLOOD_PORT`, `ANTIFLOOD_SFINCS_THREADS`, `ANTIFLOOD_OUTPUT`을 읽는다. 라이브 실행에서 Solar 상황 분석을 쓰려면 `UPSTAGE_API_KEY`를 넣고, 모델을 바꿀 때는 `UPSTAGE_MODEL`을 지정한다. 키가 없으면 감지한 변화와 프로그램이 사실에서 만든 기본 분석만 표시된다. 별도 설치 경로는 `SFINCS_LIBRARY`에 공유 라이브러리의 절대 경로를 지정한다. 명령행 실험에는 셸에서 직접 `export`한다. 예제는 기본 출력 경로를 사용한다.
+시뮬레이션과 Replay에는 API 키가 필요 없다. 설정을 바꾸려면 [.env.example](../.env.example)을 루트의 `.env`로 복사한다. 실제 키는 Git에서 제외된 로컬 `.env`에만 저장한다. 서버는 `ANTIFLOOD_PORT`, `ANTIFLOOD_SFINCS_THREADS`, `ANTIFLOOD_OUTPUT`을 읽는다. 라이브 실행에서 Solar 상황 분석을 쓰려면 `UPSTAGE_API_KEY`를 넣고, 모델을 바꿀 때는 `UPSTAGE_MODEL`을 지정한다. 키가 없으면 감지한 변화와 프로그램이 사실에서 만든 기본 분석만 표시된다. 별도 설치 경로는 `SFINCS_LIBRARY`에 공유 라이브러리의 절대 경로를 지정한다. 명령행 실험에는 셸에서 직접 `export`한다. 예제는 기본 출력 경로를 사용한다.
 
 | 탭 | 확인 방법 |
 | --- | --- |
-| Simulation | Extreme rain을 선택하고 Run을 누른다. 모델을 읽은 뒤 준비 구간부터 계산한다. Pause와 Stop은 구간 경계에서 반영되며 Resume으로 이어 갈 수 있다. |
-| Replay | 처음 설치하면 저장된 실행이 없다. Simulation에서 사건을 끝까지 실행하거나 [5절](#극한강우-실행과-분석-비교)에서 `final_extreme`을 생성한 뒤 Extreme rain을 선택한다. Play 또는 시간 슬라이더로 사건 150구간을 탐색한다. 브리핑 기록이 있는 실행에서는 하단 상황 분석에서 서울 전체 상황, 주요 지역 분석과 30분 조건부 전망을 볼 수 있다. 저장된 브리핑은 생성 당시의 결과로 표시한다. |
-| Model | 지형, 건물, 도로, 토지 피복, 관측소, 배수능력, 펌프장, 배수 구역, 하천 경계를 선택한다. 지도에서 지점을 눌러 선택한 레이어의 값을 확인한다. |
+| Simulation | Extreme rain을 선택하고 **Run simulation**을 누른다. 준비 구간부터 계산한다. Pause와 Stop은 구간 경계에서 반영된다. 일시정지한 계산은 Resume으로 이어 간다. |
+| Replay | [대표 기록](#대표-replay-열기)을 설치하거나 Simulation을 끝까지 실행한다. 지도 아래 시계를 누르거나 강우 그래프를 드래그해 시각을 고른다. 재생 버튼을 누르면 10분씩 진행한다. Peaks에서 저장된 사건의 지표별 최대 시각을 고른다. 브리핑에 표시한 조건부 추세는 강우 가정에 따른 규칙 분석이다. |
+| Model | 지형, 강우 관측소와 하천 경계를 기본으로 표시한다. Replay에서 선택한 동의 경계는 동 이름 옆 **×**로 숨긴다. 지도에서 지점을 누른 뒤 토지 피복, 건물, 배수능력 등을 켜면 같은 좌표에서 값을 다시 읽는다. |
 
-Simulation에서는 준비 구간이 끝난 뒤 변화가 감지되면 분석이 자동으로 시작된다. 키가 있으면 Upstage에 서울 요약, 대표 동, 직전 판단과 도구로 조회한 일부 지역의 수치를 보낸다. 한 번의 분석에 최대 세 건의 API 요청이 과금될 수 있다. 하단 독을 펼치면 근거와 갱신 시각을 확인할 수 있다. Replay에서는 추가 요금 없이 저장된 알림을 읽는다.
+**지도와 통계 읽기.** Depth는 30m 셀 안에서 가장 깊은 곳의 모의 수심을 표시한다. 10 min change에서는 직전 10분 동안 새로 잠긴 부분이 있는 셀이 짙은 녹색, 물이 빠진 부분이 있는 셀이 회색이다. 동을 확대하면 주변 지역이 옅어지고 도로와 하천이 배경에 보인다. 면적은 건물과 상시 수면을 제외한 2.5m 지형 픽셀 중 수심이 5cm 이상인 곳만 합산한다. 색칠된 셀 전체가 잠긴 것으로 계산하면 면적을 과대평가한다.
 
-터미널에서 시작한 서버는 Ctrl+C로 종료한다. Windows에서 `Launch.cmd`를 쓰려면 기본 WSL 배포판에서 먼저 설치한다. [시작 스크립트](../scripts/launch.sh)는 현재 복제본의 `src/`와 `.venv`를 우선 사용한다. 프로젝트 가상환경이 없으면 기존 `~/.venvs/antiflood`를 사용한다. 공유 라이브러리는 명시한 `SFINCS_LIBRARY`가 우선이고, 설정하지 않으면 복제본에 빌드한 파일을 먼저 찾는다. 8000번 포트의 기존 서버를 재사용하므로 다른 복제본의 서버는 먼저 종료한다.
+Replay의 시간축에는 각 10분 동안 관측소에서 측정한 강우량 중 최댓값(mm)을 표시한다. 오른쪽 작은 지도는 모델에 입력한 강우 강도(mm/h)를 보여 준다. 지도에서 **Aa**를 누르면 지명을 숨기거나 다시 표시할 수 있다.
+
+지도에서 지점을 누르면 해당 30m 셀의 중심이 속한 행정동의 통계가 열린다. 오른쪽 **Seoul** 목록에서 자치구별로 동을 골라도 된다. 동 이름 옆의 조준점은 선택한 동을 확대하고 **×**는 서울 전체로 돌아간다. 동별 막대는 최근 한 시간의 침수 면적을 10분 간격으로 보여 준다. 이전 기록이 부족한 구간은 순변화 대신 가로줄로 표시한다. 면적에 마우스를 올리면 반올림 전의 m² 값을 볼 수 있다.
+
+Simulation에서 준비 구간이 끝나고 변화가 감지되면 분석이 시작된다. 키가 있으면 Upstage에 서울 요약, 대표 동, 직전 판단과 조회한 일부 지역의 수치를 보낸다. 분석 한 번에 최대 두 건의 API 요청이 과금되며, 전체 실행에서는 분석이 반복된다. 오른쪽 아래 브리핑을 펼치면 지도 시각에 맞는 근거가 나온다. **Solar 선택**은 Solar가 고른 지역에만 붙는다. Replay는 저장된 알림을 읽으므로 추가 요금이 없다.
+
+터미널에서 시작한 서버는 Ctrl+C로 종료한다. Windows에서 `Launch.cmd`를 쓰려면 기본 WSL 배포판에서 먼저 설치한다. [시작 스크립트](../scripts/launch.sh)는 현재 복제본의 `src/`와 `.venv`를 우선 사용한다. 프로젝트 가상환경이 없으면 기존 `~/.venvs/antiflood`를 사용한다. 공유 라이브러리는 명시한 `SFINCS_LIBRARY`가 우선이고, 설정하지 않으면 복제본에 빌드한 파일, `~/sfincs/install/lib/libsfincs.so` 순으로 찾는다. 8000번 포트의 기존 서버를 재사용하므로 다른 복제본의 서버는 먼저 종료한다.
+
+### 대표 Replay 열기
+
+동결 입력과 설치 환경을 준비하고 별도로 받은 `AntiFlood_Replay.zip`을 사용한다. 대표 실행이 이미 있으면 압축 해제를 건너뛴다. 작은 `AntiFlood_Briefing_Replay.zip`에는 지도에 필요한 수면 자료가 없다.
+
+```bash
+(
+  set -e
+  archive="$HOME/Downloads/AntiFlood_Replay.zip"
+  test ! -e outputs/runs/final_extreme
+  printf '%s  %s\n' 38de2fd2b1809fdab057d75e18b57aca3367812fbb484bdfbb332f776bdf30ca "$archive" | sha256sum -c -
+  python -m zipfile -e "$archive" .
+)
+```
+
+서버에서 **Replay**를 열고 **Extreme rain**을 선택한다. 시계를 누르면 날짜와 시각을 직접 고를 수 있다. **Peaks**에서 서울 전체의 신규 침수 최대(17:50), 총 침수 최대(22:10), 물 빠짐 최대(13:30)와 관측소 강우 최대(20:40) 시점으로 이동할 수 있다. 아래 예시는 모두 2022년 8월 8일 한국 시각이다.
+
+1. **21:30**에 **10 min change**를 누르고 오른쪽 **Seoul** 목록에서 [강남구 삼성1동](http://127.0.0.1:8000/?replay=final_extreme&at=2022-08-08T21:30&dong=1168058000&layer=change)을 선택한다. 10분간 21,018.75m²가 새로 잠겼고 20,618.75m²에서 물이 빠졌다. 순변화는 +400m²다. **Area details**에서 서울 전체의 신규 면적과 순증가가 각각 2만m² 이상인 동은 30곳과 27곳이다. 반복 억제 후 기록한 신규 침수 이벤트는 17건이다.
+2. **22:10**으로 옮겨 오른쪽 아래 브리핑을 펼치고 [강남구 대치2동](http://127.0.0.1:8000/?replay=final_extreme&at=2022-08-08T22:10&dong=1168061000&layer=change)을 누른다. 지도가 대치2동으로 이동한다. 10분간 새로 잠긴 면적은 109,531.25m²이고 침수 면적은 108,931.25m² 늘었다. [강남구 역삼1동의 18시 변화](http://127.0.0.1:8000/?replay=final_extreme&at=2022-08-08T18:00&dong=1168064000&layer=change)도 같은 방식으로 볼 수 있다.
+3. **13:50**에 **Solar 재분석**을 펼치고 **동대문구 용신동**을 누른다. [저장 기록](results/sfincs-v2/solar-linked-live.ndjson)에서 최근 10분간 서울의 침수 면적은 1,318,712.5m² 줄었는데 용신동은 49,850m² 늘었다. 대표 기록의 분석 파일과 동 코드 파일이 실험 입력과 일치할 때만 저장된 재분석을 연결한다. 실행 폴더에도 브리핑이 있으면 **Solar 재분석 보기**를 꺼서 해당 기록을 확인한다.
+4. 동 이름 옆 **×**를 눌러 서울 전체로 돌아간다. 21시 10분의 **Net change**는 +450,450m²다. **Area details**를 열면 완충 구역까지 포함한 순변화(**With buffer**)는 −504,925m²다. 직전 구간이 없으면 전체 영역의 순변화는 표시하지 않는다.
 
 ## 5. 동결 입력에서 실험 재현
 
@@ -239,6 +310,60 @@ python -m antiflood.sfincs_v2.run Dataset/processed/sfincs_v2/seoul_final --wind
 OPENBLAS_NUM_THREADS=1 python scripts/sfincs-stream-analysis.py direct_dry
 ```
 
+### 개선본의 대조 실험
+
+**직전 셀 보관, 증분 집계, 공간 합산 횟수**를 분리하려면 전체 대표 Replay를 준비한 뒤 아래 명령을 실행한다. [다섯 가지 방법](RESULTS.md#시간-이력과-공간-합산을-분리한-비교)을 세 번씩 실행한다. 처음 한 번 자료를 미리 읽고, 구간별 측정과 실행 환경, 입력 해시를 새 임시 폴더에 쓴다. 기록한 실험과 같은 조건을 맞추려면 WSL 파일시스템에 실행 자료를 둔다. 실행 이름 대신 절대 경로도 지정할 수 있다.
+
+```bash
+out=$(mktemp -d)
+OPENBLAS_NUM_THREADS=1 python scripts/sfincs-stream-analysis.py final_extreme --crossed > "$out/times.json" &&
+  python -I -S scripts/check-study.py --controls "$out/times.json" --csv "$out/means.csv"
+```
+
+두 번째 명령에서 게시 시간, 지도, 알림과 Solar 선택은 제출 기록을 검산한다. 집계 방법의 시간과 배열 크기만 새 측정값으로 바뀐다. 시간은 장비와 저장 위치에 따라 달라진다.
+
+아래 명령은 완주한 30m 극한강우 실행을 읽는다. 제출본의 `final_extreme`을 그대로 사용할 수 있다. 같은 자료를 새로 만들려면 [극한강우 실행](#극한강우-실행과-분석-비교)에서 사용하지 않은 실행 이름을 정하고 `run`에 그 이름을 넣는다. 결과는 표준 출력에만 쓴다. `--figure`를 추가할 때만 지정한 새 파일을 만든다.
+
+```bash
+run=final_extreme
+directory="outputs/runs/$run"
+OPENBLAS_NUM_THREADS=1 python scripts/sfincs-stream-analysis.py "$run" --controls
+OPENBLAS_NUM_THREADS=1 python scripts/sfincs-stream-analysis.py "$run" --detail-cost
+python scripts/compare-area-only.py "$directory"
+python scripts/compare-area-only.py "$directory" --depth-sensitivity
+python scripts/check-dashboard-grid.py "$directory" --figure outputs/gonghang-check.svg
+python scripts/check-dashboard-grid.py "$directory" --lookup
+python scripts/check-solar-agent.py "$directory" --compare \
+  docs/results/sfincs-v2/solar-live.ndjson docs/results/sfincs-v2/solar-review.ndjson \
+  docs/results/sfincs-v2/solar-review-online.ndjson
+```
+
+첫 명령은 현재 프레임의 읽기와 동별 통계 생성을 한 번만 수행한 뒤 네 방법의 실행 순서를 구간마다 바꾼다. 두 번째 명령은 직전 셀별 개수를 버리고 동별 면적만 남기는 방법과 개선본을 교대로 실행한다. `event_ms`는 준비 구간을 뺀 값이고 `interval_ms`에는 준비 구간도 들어 있다.
+
+`compare-area-only.py`는 기준별 누락과 첫 알림 지연, 두 동만 소개할 때의 차이를 계산한다. `--depth-sensitivity`를 주면 준비 마지막 구간과 사건 150구간의 수면에 5, 10, 15, 30cm를 각각 적용한다. `check-dashboard-grid.py`는 지도에 쓰는 원래 격자를 대조하고 공항동의 변화 그림을 로컬 `outputs/gonghang-check.svg`에 만든다. 마지막 명령은 세 번의 Solar 기록에 있는 수치와 비교 규칙을 다시 계산한다. API를 호출하지 않는다. Node.js 24가 있으면 `node scripts/check-flood-view.mjs "$directory"`로 화면의 지역 분류와 알림 시각도 검사할 수 있다.
+
+`--lookup`은 같은 동별 기록에 기본 읽기 버퍼, 64KiB 버퍼, 같은 64KiB 버퍼와 구간별 시작 위치를 차례로 적용한다. 매 구간 순서를 바꾸고 응답이 같아야 시간을 출력한다. [기록한 실험](RESULTS.md#시각을-옮길-때-동별-자료를-읽는-시간)에서는 Windows에 둔 자료를 WSL에서 읽었다.
+
+별도로 실행한 개선본의 극한강우 폴더에 `dashboard/`와 `frames.nc`가 있다면 `python scripts/check-dashboard-grid.py "$new_run" --reference "$directory"`로 기존 동별 지표와 이벤트, 새 실행의 수심 지도 표시 범위와 변화 지도 색상을 비교한다. `new_run`에는 해당 폴더 경로를 지정한다. 프로그램을 통해 실제 응답을 다시 얻으려면 [온라인 에이전트 확인](#온라인-에이전트-확인) 절차를 사용한다. 선택은 달라질 수 있다.
+
+서울시 침수흔적도 OA-15636의 2022년 ZIP이 있으면 다음 비교도 할 수 있다. 별도 자료로, 기본 계산에 필요하지 않다. 사용한 ZIP의 SHA-256은 `7c67b3de1f7710bc0a5ba5af5ab04ae16adf930fe56164c7d3a2fd05d56515ca`다.
+
+```bash
+sha256sum Dataset/raw/inundation/inundation_2022.zip
+python scripts/compare-footprints.py "$directory"
+```
+
+`recorded.by_end`는 해당 폭우가 끝날 때까지 시작한 서울시 침수흔적과 비교한다. `lowest_ground`는 서울 전체 선택 셀 수만 맞춘다. `lowest_given_dong_counts`는 행정동별로도 모의가 선택한 셀 수를 맞춘 뒤 평균 지면고가 낮은 곳부터 채운다. 두 방법 모두 침수흔적 위치를 사용하지 않고 셀을 고른다.
+
+제출본과 개선본의 출력을 대조하려면 두 복제본에서 같은 동결 입력과 엔진을 사용한다. 각각의 루트에서 아래 첫 명령의 실행 이름을 `baseline-3`과 `revised-3`으로 지정한다. 두 번째 명령은 개선본에서 실행하며 제출본 위치를 실제 경로로 바꾼다.
+
+```bash
+OPENBLAS_NUM_THREADS=1 python -m antiflood.sfincs_v2.rain_stream --window extreme \
+  --threads 8 --queue 4 --speed 0 --intervals 3 --display --run-id revised-3
+python scripts/compare-short-stream.py ../AntiFlood-submitted/outputs/runs/baseline-3 \
+  --updated outputs/runs/revised-3
+```
+
 ### TCP 지연과 직접 입력 결과 비교
 
 극한강우 직접 실행 `final_extreme`이 완료된 후 TCP와 화면 게시를 포함해 같은 사건을 실행한다. 지연 집계는 TCP 로그의 모든 구간이 게시 색인과 일치하는지 확인한다. `--reference`는 두 실행의 `forcing.ndjson`에서 강우와 품질 코드를 대조하고 `budgets.csv`의 전체 시각이 맞아야 면적과 유입량 오차를 계산한다. 결과는 TCP 실행 폴더의 `stream-latency.json`에 한 번만 쓴다. 다시 확인할 때는 `--summary-only`를 붙이면 파일을 쓰지 않는다.
@@ -248,9 +373,38 @@ python -m antiflood.sfincs_v2.rain_stream --window extreme --speed 0 --queue 4 -
 python scripts/stream-latency.py stream_extreme --reference final_extreme
 ```
 
+### 제출본과 개선본의 전체 사건 대조
+
+WSL에서 같은 엔진, 동결 입력, 큐 길이와 스레드 수로 294구간을 두 번 실행한다. 일반 실행용 가상환경에서 `SFINCS_LIBRARY`를 절대 경로로 설정한다. 1차 측정에 사용한 로컬 동결본 `792a0eb`와 공개 커밋 [7a26633](https://github.com/jokebear117/AntiFlood/commit/7a266336ad4ccb9d05e9f0240c0b526f13102145)의 아래 다섯 경로는 Git에서 내용이 같다. 두 실행 모두 지도를 게시하며 서버와 브라우저, Solar는 따로 시작하지 않는다. 같은 컴퓨터에서 다른 계산과 겹치지 않게 실행한다.
+
+```bash
+export OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
+reference="$PWD/Dataset/processed/sfincs_v2/seoul_final"
+pair="$PWD/outputs/reproduction/pair"
+mkdir -p "$pair"
+mkdir "$pair/frozen"
+git archive 7a26633 src EXPERIMENT_WINDOWS.json pyproject.toml engine web | tar -x -C "$pair/frozen"
+ln -s "$PWD/Dataset" "$pair/frozen/Dataset"
+args=(--static-dir "$reference" --window extreme --speed 0 --queue 4 --threads 8 --display)
+(
+  cd "$pair/frozen" && PYTHONPATH="$PWD/src" UPSTAGE_API_KEY="" python -u -m antiflood.sfincs_v2.rain_stream \
+    "${args[@]}" --out-root "$pair/baseline" --run-id eval-extreme-frozen
+)
+PYTHONPATH="$PWD/src" UPSTAGE_API_KEY="" python -u -m antiflood.sfincs_v2.rain_stream \
+  "${args[@]}" --out-root "$pair/runs" --run-id eval-extreme-reference
+before="$pair/baseline/eval-extreme-frozen"
+after="$pair/runs/eval-extreme-reference"
+python scripts/compare-short-stream.py "$before" --updated "$after"
+python scripts/check-dashboard-grid.py "$after" --reference "$before"
+python scripts/stream-latency.py eval-extreme-frozen --runs-root "$pair/baseline" --summary-only --periods 600 10 6
+python scripts/stream-latency.py eval-extreme-reference --runs-root "$pair/runs" --summary-only --periods 600 10 6
+```
+
+[격자 비교](#같은-개수의-셀-묶음을-고르는-격자-실험)도 함께 할 때는 두 번째 실행을 생략하고 격자 비교의 `runs/eval-extreme-reference`를 `after`로 사용한다. 지연 집계에도 해당 `runs`를 지정한다. `--updated`는 수심 지도의 표시 범위와 변화 지도 추가를 허용하며 강우, 물수지, 수면, 동별 분석, 이벤트와 강우 지도를 대조한다. `check-dashboard-grid.py`는 개선한 지도와 같은 실행의 저장 수면을 대조한다.
+
 ### 준비 12구간의 게시 시간 비교
 
-[실험 3](RESULTS.md#게시까지-걸린-시간)의 비교 기준 `ee10fcf`에서 실행에 쓰는 `src/`, 기간 설정, Git의 동결 입력은 `a432432`와 같다. 이 절은 Git 이력이 있는 WSL 복제본에서 진행한다. 이력 없는 소스 사본에서도 [저장된 값](#저장된-게시-시간-검산)은 검산할 수 있다.
+[실험 3](RESULTS.md#게시까지-걸린-시간)의 비교 기준 `ee10fcf`에서 사용한 소스와 기간 설정은 공개 커밋 `a432432`와 같다. 이 절은 Git 이력이 있는 WSL 복제본에서 진행한다. 소스 ZIP에서도 [저장된 값](#저장된-게시-시간-검산)은 검산할 수 있다.
 
 두 비교에 공통으로 사용하는 기존 소스를 별도 경로에 준비한다. 현재 작업 트리는 바뀌지 않는다.
 
@@ -258,8 +412,7 @@ python scripts/stream-latency.py stream_extreme --reference final_extreme
 project="$PWD"
 comparison=$(mktemp -d)
 mkdir "$comparison/base"
-cp -r src EXPERIMENT_WINDOWS.json "$comparison/base/"
-cp -r scripts/baselines/a432432/src/. "$comparison/base/src/"
+git archive a432432 src EXPERIMENT_WINDOWS.json | tar -x -C "$comparison/base"
 ```
 
 새 측정이 필요할 때만 다음 네 번의 실행을 시작한다. 각 실행은 같은 동결 입력을 읽고 별도 모델 사본을 만든다. 가상환경, 엔진, 스레드 수, 강우, 큐 용량과 게시 설정은 동일하게 유지한다. 짧은 실행은 완주 로그를 요구하는 `stream-latency.py` 대신 [출력 비교 스크립트](../scripts/compare-short-stream.py)로 확인한다.
@@ -297,11 +450,11 @@ PYTHONPATH="$comparison:$project/src" python scripts/compare-briefing-lookup.py 
 
 최종 세 사례는 [Solar 세 사례 재현](#solar-세-사례-재현)에서 확인한다. 아래 절차는 과거 문장 응답과 비교하는 별도 실험이다.
 
-오프라인으로 과거 Solar 응답을 채점하려면 같은 사건의 `briefing-before.ndjson`과 평가에 사용한 `briefing.ndjson`을 해당 실행 폴더에 준비한다. 이 기록은 최종 제출 ZIP에 들어 있지 않다. 기존 영어 응답 표의 코드 버전과 기록은 [LLM 응답 품질](RESULTS.md#llm-응답-품질)에 설명되어 있다. 현재 채점 명령 `python scripts/briefing-quality.py final_extreme`은 실행 폴더에 `briefing-quality.json`을 쓴다. 새 Solar 응답을 얻는 실험에는 인터넷과 UPSTAGE API 키가 필요하며 비용이 발생할 수 있다.
+오프라인으로 과거 Solar 응답을 채점하려면 같은 사건의 `briefing-before.ndjson`과 평가에 사용한 `briefing.ndjson`을 해당 실행 폴더에 준비한다. 이 기록은 입력 데이터와 브리핑 검증용 ZIP에 들어 있지 않다. 기존 영어 응답 표의 코드 버전과 기록은 [LLM 응답 품질](RESULTS.md#llm-응답-품질)에 설명되어 있다. 현재 채점 명령 `python scripts/briefing-quality.py final_extreme`은 실행 폴더에 `briefing-quality.json`을 쓴다. 새 Solar 응답을 얻는 실험에는 인터넷과 UPSTAGE API 키가 필요하며 비용이 발생할 수 있다.
 
 ### 30분 전망 재채점
 
-[30분 전망 실험](RESULTS.md#30분-뒤의-변화와-우선-관찰-지역)은 극한강우 `final_extreme`과 국지성 강우 `eval-localized-reference`의 기존 `analysis.ndjson`, `analysis-regions.json`을 읽는다. 제출본에는 극한강우 Replay만 들어 있다. 두 번째 경로에는 [기존 격자 비교](#30m60m-비교-실험)에서 보관한 균일 모델의 국지성 강우 실행 폴더를 지정한다. 두 폴더가 없으면 [시점별 채점표](results/sfincs-v2/solar-outlook.json)의 `evaluations`에서 답과 원본 면적 차이를 확인할 수 있다.
+[30분 전망 실험](RESULTS.md#30분-뒤의-변화와-우선-관찰-지역)은 극한강우 `final_extreme`과 국지성 강우 `eval-localized-reference`의 기존 `analysis.ndjson`, `analysis-regions.json`을 읽는다. 브리핑용 ZIP에는 극한강우만 들어 있다. 두 번째 경로에는 [기존 격자 비교](#30m60m-비교-실험)에서 보관한 균일 모델의 국지성 강우 실행 폴더를 지정한다. 두 폴더가 없으면 [시점별 채점표](results/sfincs-v2/solar-outlook.json)의 `evaluations`에서 답과 원본 면적 차이를 확인할 수 있다.
 
 ```bash
 PYTHONPATH="$PWD/src" python scripts/solar-outlook.py score "$briefing_run" \
@@ -350,6 +503,29 @@ runs="$experiment/runs"
 OPENBLAS_NUM_THREADS=1 python scripts/compare-wet-pixels.py "$runs"/eval-{extreme,localized,dry}-reference
 ```
 
+### 같은 개수의 셀 묶음을 고르는 격자 실험
+
+위에서 준비한 모델 제작용 가상환경과 일반 실행용 가상환경을 사용한다. 일반 실행용 가상환경을 활성화한 뒤 `SFINCS_LIBRARY`와 모델 제작용 Python의 경로를 확인한다. 새 작업 폴더에서 서울 극한강우 하나에 대해 균일 30m, 고도 차이, 다섯 특성, 서울 안의 병합량까지 맞춘 고도 차이 순서로 네 번 실행한다. 시간 측정 중에는 다른 모델 계산을 동시에 시작하지 않는다.
+
+```bash
+export OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
+mp="$PWD/.venv-model/bin/python"
+reference="$PWD/Dataset/processed/sfincs_v2/seoul_final"
+experiment="$PWD/outputs/reproduction/equal"
+"$mp" -m antiflood.sfincs_v2.coarsening "$experiment/selection" --matched-elevation
+for kind in elevation mixed balanced; do
+  "$mp" -m antiflood.sfincs_v2.coarsened_model "$reference" \
+    "$experiment/selection/merge-parents.npz" "$kind" "$experiment/$kind"
+done
+python scripts/run-sfincs-depth.py "$experiment/runs" "$reference" \
+  "$experiment/elevation" "$experiment/mixed" --matched-elevation --balanced "$experiment/balanced"
+python scripts/compare-sfincs-depth.py "$experiment/runs" "$experiment/depth.json" --matched-elevation
+```
+
+`merge-selection.json`에는 병합 후보 수, 선정한 묶음 수, 고도 차이 상한과 서울 안의 셀 수에 따른 분포가 기록된다. 세 혼합 격자의 후보 파일과 병합량, 활성 셀 수가 다르면 실행을 중단한다. `depth.json`에서는 같은 동과 시각의 신규 침수 기준 충족 및 알림을 각각 대조한다. 자카드 유사도의 `mean`은 각 시각을 동등하게 평균하고, `pooled`는 모든 시각의 교집합 합을 합집합 합으로 나눈다. `by_reference_area`는 균일 격자의 침수 면적 순으로 75구간씩 나눈 결과다. 저장량 진단에는 실행 폴더의 `model/sfincs_map.nc`도 필요하다.
+
+모델 제작에는 HydroMT-SFINCS 2.0.0, HydroMT 1.4.1, pyflwdir 0.6.0, NumPy 2.5.5, rasterio 1.5.2를 사용했다. 시험 장비에서 위 네 실행과 세 혼합 격자, 제출본의 294구간 대조 결과를 보관하는 데 약 35GiB를 썼다. 동결 입력과 설치 공간은 별도다. [선택 기록](results/sfincs-v2/review-grid-selection.json)과 [네 모델의 비교 결과](results/sfincs-v2/review-grid-depth.json)를 확인할 수 있다.
+
 ### H1 선별과 건조 지형 진단
 
 [기각한 H1](RESULTS.md#h1을-기각한-이유)의 재현에만 사용한다. 30m/60m 비교의 모델 제작 환경과 단순 병합 모델을 준비한다. 실험 스크립트는 상대 경로를 사용하므로 별도 작업 폴더에서 실행한다.
@@ -391,29 +567,19 @@ study=$(mktemp -d)
 
 ## 최종본 재현 검사
 
-아래 설치 검증 당시 실행 코드의 버전은 `7ff0730`이었다. 같은 컴퓨터의 WSL2 Ubuntu에서 소스를 별도로 복제하고 새 가상환경과 엔진을 만들었다. 시스템 패키지와 운영체제는 공유했다. 8000번 포트가 이미 사용 중이면 서버 시작 전에 `export ANTIFLOOD_PORT=18157`을 실행하고 [별도 포트](http://127.0.0.1:18157/)로 접속한다.
+**설치와 입력.** 1차 제출 당시 별도 복제본에서 새 가상환경과 엔진을 설치했다. 재제출본은 WSL2 Ubuntu의 기존 연구 환경에서 동결 입력 검사를 통과했다. 8000번 포트를 사용 중이면 서버 실행 전 `export ANTIFLOOD_PORT=18157`을 설정하고 [별도 포트](http://127.0.0.1:18157/)로 접속한다.
 
-**Level 1.** 1절과 3절에 따라 권한이 있는 입력을 복사하고 설치한다. 새 엔진 빌드, Python 패키지와 MapLibre 설치, 동결 해시, 서버와 브라우저 접속을 확인했다.
-
-**Level 2.** 2절에서 제출본의 Replay 경로(`briefing_run`)를 지정한 셸에서 실행한다. 그림 1은 셀과 픽셀의 관계를 나타낸 본문 도식이다. 그림 2와 6은 저장소의 구조도와 실제 Replay 알림 발췌를 다시 삽입한다. 아래 명령은 그림 3의 교집합과 합집합, 그림 4의 기준별 행정동 수, 그림 5의 게시 시각으로 그래프와 표를 다시 만든다. 원본 보고서와 비교할 때 줄바꿈은 LF로 맞춘다.
+**연구보고서.** 다음 명령은 공개 저장소에 포함된 동별 면적, 실행 시간, 집계 방식별 측정값과 Solar 선택 기록으로 보고서의 그림과 표를 다시 생성해 비교한다. Python 표준 라이브러리로 실행할 수 있다. 별도 전달받은 동별 두 파일까지 대조하려면 `report-figures.py` 다음에 `"$briefing_run"`을 첫 인수로 넣는다.
 
 ```bash
-python scripts/report-figures.py "$briefing_run" /tmp/antiflood-report.html
-diff --strip-trailing-cr docs/REPORT.html /tmp/antiflood-report.html
+out=$(mktemp -d)
+python3 -I -S scripts/report-figures.py "$out/report.html"
+diff --strip-trailing-cr docs/REPORT.html "$out/report.html"
 ```
 
-[구간별 비교 자료](results/sfincs-v2/grid-intervals.csv)는 세 사건에 대한 아홉 실행에서 추출했다. 646행에는 준비 구간도 들어가며 사건 중에만 교집합과 합집합을 계산했다. 원본 폴더가 있으면 `python scripts/extract-grid-evidence.py "$experiment/runs" > /tmp/grid.csv`로 추출한다. 이 명령은 5절의 격자별 실행 결과와 동결 모델을 사용한다. 새 실행에서는 시간이 달라진다. [증분 상태](results/sfincs-v2/final-workplan-analysis.json)와 [침수 판정](results/sfincs-v2/wet-pixels.json)은 저장된 배열 크기, 접근 횟수와 평균 시간에서 절감률만 다시 계산한다. [이전 Solar 비교](results/sfincs-v2/solar-comparison.json)는 15시 20분의 공통 응답을 두 방법에 한 번씩 반영한다.
+**실제 계산과 화면.** 5절의 짧은 TCP 명령에 `--display`를 붙였다. 첫 세 구간의 강우 입력 순서와 426개 동의 수치가 대표 기록과 일치했다. 각 구간의 강우와 수심 지도, 직전 프레임이 있는 두 구간의 변화 지도까지 PNG 여덟 장을 게시했다. 브라우저에서는 별도 계산을 시작해 일시정지, 재개와 중지를 확인했다. 사건 중의 동별 판정과 저장된 Solar 선택은 [대표 Replay](#대표-replay-열기)로 확인했다. 준비 구간만으로는 폭우 때의 처리 시간이나 브리핑을 검증할 수 없다.
 
-**Level 3.** 5절의 짧은 TCP 명령에 `--display`를 붙인다. 처음 세 구간의 입력 순서와 강우, 동별 침수 면적은 정확히 일치하고 동별 수심의 최대 절대 차이는 0.0001m 이하여야 한다. 실제로 세 구간 모두 동별 수치가 일치했고 서울 평균 강우 한 값만 약 2×10⁻¹⁷mm 달랐다. 누락과 중복은 없었고 지도 PNG 여섯 장을 생성했다. 준비 구간에서는 Solar를 호출하지 않는다. 실제 분석은 2절의 온라인 에이전트 명령에 `--solar`를 붙여 대표 요약을 시간순으로 공급했다. 미래 자료 변경, 지연 응답과 비동기 처리는 대체 응답 검사로 확인했다. 전 구간을 하나의 라이브 실행으로 재측정하지 않았다.
-
-그림 6은 제출본의 대시보드에서 Replay → Extreme rain을 열고 8월 8일 13시 10분의 내곡동 알림을 펼치면 확인할 수 있다. 새 GitHub 복제본에 같은 Replay를 설치하려면 2절에서 지정한 경로를 사용한다. 이 명령은 기존 실행 폴더가 있으면 복사를 건너뛴다.
-
-```bash
-test -f "$briefing_run/frames.nc" && test ! -e outputs/runs/final_extreme && (
-  mkdir -p outputs/runs &&
-  cp -a "$briefing_run" outputs/runs/final_extreme
-)
-```
+**전체 사건.** [버전별 전체 실행](RESULTS.md#같은-환경에서-제출본과-개선본-비교)은 294구간 각각의 지연을 기록했다. 이후 집계 방법의 비교에는 같은 대표 프레임을 사용했다. [기존 격자 자료](results/sfincs-v2/grid-intervals.csv)는 세 사건에 대한 아홉 실행에서 추출했다. 원본이 있으면 `python scripts/extract-grid-evidence.py "$experiment/runs" > "$out/grid.csv"`로 추출한다.
 
 ## 7. 기존 검증 기록과 범위
 
